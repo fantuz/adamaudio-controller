@@ -4,6 +4,7 @@ import os
 import tempfile
 import time
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -60,6 +61,7 @@ class LayoutTests(unittest.TestCase):
         dialog.stage("Right")
         draft = dialog.preview
         self.assertEqual(draft.serial, "DEMO-R")
+        self.assertEqual(draft.model, "A7V")
         self.assertEqual(draft.delay, 3)
         self.assertFalse(dialog.reconnect)
         self.w.panel = p = PanelEditor(self.w, draft)
@@ -83,11 +85,47 @@ class LayoutTests(unittest.TestCase):
         )
         p.reject()
 
+    def test_model_mismatch_blocks_staging_and_panel_import_even_with_same_serial(self):
+        layout = simulated()
+        layout.devices["Left"] = replace(layout.devices["Left"], model="A8H")
+        self.assertEqual(Positions.from_layout(layout), Positions.from_layout(simulated()))
+        original = self.w.pair
+        with patch("adamcontroller.layoutui.simulated", return_value=layout):
+            dialog = LayoutDialog(self.w)
+            state, cells, action = dialog.tiles["Left"]
+            self.assertEqual(state.text(), "MODEL DIFFERS")
+            self.assertIn("A8H", cells[0].text())
+            self.assertFalse(action.isEnabled())
+            dialog.stage("Left")
+            self.assertIsNone(dialog.preview)
+            self.w.pair = (replace(original[0], model="A8H-L"), original[1])
+            dialog = LayoutDialog(self.w)
+            self.assertTrue(dialog.tiles["Left"][2].isEnabled())
+            self.w.pair = original
+            dialog.stage("Left")
+            self.assertIsNone(dialog.preview)
+            self.w.pair = (replace(original[0], model="A8H"), original[1])
+            dialog.stage("Left")
+            draft = dialog.preview
+            self.assertEqual(draft.model, "A8H")
+            self.assertTrue(draft.matches(self.w.pair[0]))
+            self.assertFalse(draft.matches(replace(self.w.pair[0], serial="OTHER")))
+        self.w.pair = original
+        self.w.panel = p = PanelEditor(self.w, draft)
+        p.show()
+        self.wait()
+        self.assertEqual(p.changes(), {})
+        self.assertFalse(p.apply.isEnabled())
+        self.assertEqual(self.w.session.clients[0].panel["delay"], 0)
+        p.reject()
+
     def test_inactive_voicing_and_unknown_serial_block_import(self):
         self.w.dispatch("set_voicing", "UNR")
         self.wait()
         with self.assertRaises(ValueError):
             DelayPreview("A", 101, "invalid")
+        with self.assertRaises(ValueError):
+            DelayPreview("A", 10, "invalid", "Sub8 PRO")
         dialog = LayoutDialog(self.w)
         dialog.stage("Left")
         self.w.panel = p = PanelEditor(self.w, dialog.preview)

@@ -26,7 +26,16 @@ def smoke_test(executable: Path) -> None:
     if invoke("--version") != VERSION.encode("ascii"):
         raise RuntimeError("The frozen CLI reported a different version.")
     help_text = invoke("--help")
-    commands = (b"discover", b"inspect", b"diff", b"panel", b"curves", b"plan", b"compare-response")
+    commands = (
+        b"models",
+        b"discover",
+        b"inspect",
+        b"diff",
+        b"panel",
+        b"curves",
+        b"plan",
+        b"compare-response",
+    )
     if not all(command in help_text for command in commands):
         raise RuntimeError("The frozen CLI help is missing a read-only command.")
     # Exercise NumPy and the offline exchange modules in a standalone package.

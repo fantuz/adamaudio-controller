@@ -1,4 +1,4 @@
-"""Local A7V history tests. No user database, network or physical device is used."""
+"""A Series history tests using isolated local files and synthetic devices."""
 
 import json
 import sqlite3
@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from adamcontroller.backplate import demo_defaults
-from adamcontroller.history import History
+from adamcontroller.history import History, history_serial
 
 
 class HistoryTests(unittest.TestCase):
@@ -27,6 +27,27 @@ class HistoryTests(unittest.TestCase):
 
     def record(self):
         return self.history.record(self.serial, "UNR", self.values, "Before edit")
+
+    def test_model_and_serial_scope_preserves_legacy_history(self):
+        legacy = self.record()
+        self.assertEqual(history_serial("A7V", self.serial), self.serial)
+        keys = [history_serial(name, self.serial) for name in ("A4V", "A44H", "A77H", "A8H")]
+        self.assertEqual(len(set(keys)), 4)
+        self.assertEqual(history_serial("A8H Right", self.serial), keys[-1])
+        for key in keys:
+            self.assertEqual(self.history.list(key), [])
+            with self.assertRaises(ValueError):
+                self.history.get(key, legacy.id)
+            entry = self.history.record(key, "UNR", self.values, "Before edit")
+            self.assertEqual(self.history.list(key), [entry])
+            with self.assertRaises(ValueError):
+                self.history.get(self.serial, entry.id)
+        self.assertEqual(self.history.list(self.serial), [legacy])
+        self.assertEqual(self.history.list("A4V:" + self.serial), [])
+        self.assertNotIn(self.serial.encode(), self.path.read_bytes())
+        for args in (("Sub10 PRO", "TEST"), ("A4V", ""), ("A44H", None), ("A8H", "A\0B")):
+            with self.assertRaises(ValueError):
+                history_serial(*args)
 
     def test_lazy_creation_persistence_and_detached_snapshots(self):
         with patch("adamcontroller.history._default_path", return_value=self.path):

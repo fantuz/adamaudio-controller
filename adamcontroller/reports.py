@@ -109,6 +109,8 @@ def _values(report):
         if ("Object", ono) in rows or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", cid):
             raise ValueError(_INVALID)
         rows["Object", ono] = f"{class_name(cid)} · {cid} v{version} · parent 0x{parent:08X}"
+        if cid.startswith("1.1.1.") and (setting := _text(obj.get("setting", ""))):
+            rows["Setting", f"{ono} {class_name(cid)}"] = setting
         if cid == "1.1.2" or cid.startswith("1.1.2."):
             for key in ("reading", "status", "law"):
                 if value := _text(obj.get(key, "")):

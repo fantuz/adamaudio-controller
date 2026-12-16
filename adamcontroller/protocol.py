@@ -31,6 +31,18 @@ _BRIGHTNESS = 0x03030079
 _INPUTS = ("RCA", "XLR")
 _VOICINGS = ("Pure", "UNR", "Ext")
 
+# Candidate A Series layouts. A new model must independently confirm the
+# definition, role and raw range for the specific control being changed.
+_SERIES_CONTROLS = {
+    "level": (_LEVEL, ("Gain", "Ext trim"), "b", ((-120, 24), (-40, 12))),
+    "mute": (_MUTE, ("Mute",), "H", ((1, 5),)),
+    "input": (_INPUT, ("Input", "Input Select"), "H", ((0, 1),)),
+    "voicing": (_VOICING, ("Voicing",), "H", ((0, 2),)),
+    "sleep": (_SLEEP, ("Sleep",), "H", ((0, 1),)),
+    "identify": (_LED, ("Identify",), "b", ((0, 1),)),
+    "brightness": (_BRIGHTNESS, ("Front LED Brightness",), "H", ((0, 255),)),
+}
+
 
 def endpoint(text):
     host, _, port = text.strip().partition(":")
@@ -245,7 +257,9 @@ class Speaker:
         except StatusError as exc:
             if exc.status not in (8, 11):
                 raise
-            return self._text(4), self._text(3)
+            raise ProtocolError(
+                "Cannot verify the hardware model. Use Explorer for device information."
+            ) from exc
         if count != 1:
             raise ProtocolError("Invalid monitor model description")
         try:
@@ -266,6 +280,31 @@ class Speaker:
     def _write(self, obj: int, value: int, level: int = 4, codec: Struct = _UINT16) -> None:
         if self._call(obj, level, 2, codec.pack(value)) != (0, b""):
             raise ProtocolError(f"Unexpected acknowledgement for object {obj:#010x}")
+
+    def check_control(self, control: str) -> None:
+        """Read the candidate object's contract before any experimental write."""
+        obj, roles, fmt, limits = _SERIES_CONTROLS[control]
+        cid, level = ("1.1.1.1.2", 5) if fmt == "b" else ("1.1.1.4", 4)
+        try:
+            count, data = self._call(obj, 1, 1)
+            if count != 1 or decode_class(data) != (cid, 1):
+                raise ProtocolError(f"Unexpected {control} class or version.")
+            count, data = self._call(obj, 1, 5)
+            if count != 1 or decode_string(data).strip() not in roles:
+                raise ProtocolError(f"Unexpected {control} role.")
+        except ValueError as exc:
+            raise ProtocolError(f"Malformed {control} metadata.") from exc
+        count, data = self._call(obj, level, 1)
+        codec = Struct("!3" + fmt)
+        if count != 3 or len(data) != codec.size:
+            raise ProtocolError(f"Missing {control} value or limits.")
+        value, low, high = codec.unpack(data)
+        if (low, high) not in limits or not low <= value <= high:
+            raise ProtocolError(f"Unexpected {control} value or range.")
+        if control == "mute" and value not in (1, 5):
+            raise ProtocolError("Unrecognized mute state.")
+        if control == "level" and not -40 <= value <= 12:
+            raise ProtocolError("Gain outside supported trim range.")
 
     def level(self) -> int:
         """Read the Ext trim in signed half-decibel steps."""

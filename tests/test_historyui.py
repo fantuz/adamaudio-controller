@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
 
 from adamcontroller.backplate import SPECS, demo_defaults
 from adamcontroller.backup import load_backup
-from adamcontroller.history import History
+from adamcontroller.history import History, history_serial
 from adamcontroller.historyui import HistoryDialog
 from adamcontroller.panelui import PanelEditor
 from adamcontroller.stereo import Channel
@@ -58,6 +58,28 @@ class HistoryDialogTests(unittest.TestCase):
 
     def record(self, **changes):
         return self.history.record("LEFT", "UNR", self.before | changes, "Before edit")
+
+    def test_mixed_pair_history_and_export_stay_with_selected_model(self):
+        self.record(bass=1)
+        self.owner.pair = (replace(self.owner.pair[0], model="A77H"), self.owner.pair[1])
+        self.panel = PanelEditor(self.owner)
+        self.addCleanup(self.panel.hide)
+        self.reply()
+        dlg = HistoryDialog(self.panel)
+        self.assertIn("A77H", dlg.windowTitle())
+        self.assertFalse(dlg.entries)
+        dlg.snapshot.click()
+        key = history_serial("A77H", "LEFT")
+        self.assertEqual(self.history.list(key), dlg.entries)
+        self.assertEqual(self.history.list("LEFT")[0].values["bass"], 1)
+        path = self.path / "profile.json"
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")) as save:
+            dlg.export.click()
+        self.assertIn("A77H-history-", save.call_args.args[2])
+        self.assertEqual(load_backup(path, model="A77H"), self.before)
+        with self.assertRaises(ValueError):
+            load_backup(path)
+        self.owner.dispatch.assert_not_called()
 
     def test_restore_selects_previous_compatible_entry_and_waits_for_readback(self):
         entry = self.record(bass=1, brightness=0)

@@ -22,6 +22,11 @@ class Monitor(Sample):
     def __init__(self):
         super().__init__(VirtualSpeaker("PRIVATE", -8))
 
+    def _call(self, ono, level, index, arg=b""):
+        if (ono, level, index) == (1, 3, 6):
+            return 1, _text("ADAM Audio") + _text("A7V") + _text("Example")
+        return super()._call(ono, level, index, arg)
+
     def close(self):
         self.closed = True
 
@@ -52,10 +57,40 @@ class CliTests(unittest.TestCase):
             find.return_value = [("Private name", Monitor.ip, Monitor.port)]
             result = json.loads(self.invoke("discover", "--json", "--seconds", "1.5"))
             self.assertEqual(result, [{"ip": Monitor.ip, "port": Monitor.port}])
-            find.assert_called_once_with(1.5)
+            find.assert_called_once_with(1.5, include_tcp=True)
             self.assertIn("192.0.2.33:12345", self.invoke("discover"))
             find.return_value = []
             self.assertEqual(json.loads(self.invoke("discover", "--json", expected=1)), [])
+
+    def test_models_offline_and_preview_inspect(self):
+        models = json.loads(self.invoke("models", "--json"))
+        self.assertEqual(len(models), 7)
+        self.assertIn("Sub8 PRO", self.invoke("models"))
+
+        class Sub(Monitor):
+            transport = "tcp"
+
+            def _call(self, ono, level, index, arg=b""):
+                if (ono, level, index) == (1, 3, 6):
+                    return 1, _text("ADAM Audio") + _text("Sub10 PRO") + _text("Example")
+                return super()._call(ono, level, index, arg)
+
+        address = "tcp://" + Monitor.ip + ":45100"
+        with patch(
+            "adamcontroller.cli.discover", return_value=[("Sub", "tcp://" + Monitor.ip, 45100)]
+        ):
+            self.assertIn(address, self.invoke("discover"))
+            self.assertEqual(json.loads(self.invoke("discover", "--json"))[0]["transport"], "tcp")
+        with patch("adamcontroller.cli.TcpReader", return_value=Sub()) as client:
+            text = self.invoke("inspect", address)
+            client.assert_called_once_with(Monitor.ip, 45100)
+            self.assertIn("Read-only AES70 preview", text)
+            self.assertIn("Global Settings", text)
+            self.assertNotIn("PRIVATE", text)
+            report = json.loads(self.invoke("inspect", address, "--json"))
+            self.assertNotIn("Ext trim", report["fields"])
+            self.assertEqual(report["transport"], "tcp")
+            self.assertEqual(report["firmware_check"]["comparison"], "unknown")
 
     def test_read_only(self):
         with patch("adamcontroller.cli.Speaker") as factory:

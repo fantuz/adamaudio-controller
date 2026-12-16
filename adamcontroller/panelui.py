@@ -1,4 +1,4 @@
-"""A7V rear-panel monitoring and explicit, single-channel configuration changes."""
+"""A Series rear-panel monitoring and explicit, single-channel configuration changes."""
 
 from datetime import datetime
 
@@ -93,7 +93,7 @@ class PanelEditor(QDialog):
     def __init__(self, owner, delay_preview=None):
         super().__init__(owner)
         self.owner = owner
-        self.setWindowTitle("A7V rear panel  ·  ADAM Controller")
+        self.setWindowTitle("A Series rear panel  ·  ADAM Controller")
         self.setModal(True)
         self.setStyleSheet(STYLE)
         self.setMinimumWidth(650)
@@ -102,6 +102,7 @@ class PanelEditor(QDialog):
             ("Monitor",) if len(owner.pair) == 1 else ("Left", "Right")
         )
         self.serials = tuple(ch.serial for ch in owner.pair)
+        self.models = tuple(ch.model for ch in owner.pair)
         self.delay_preview = delay_preview
         self.enabled = owner.enabled
         self.channel = None
@@ -122,7 +123,9 @@ class PanelEditor(QDialog):
         layout.setSpacing(11)
         self.flag = label("", "pill")
         self.target = QComboBox()
-        self.target.addItems([f"{name}  ·  A7V" for name in self.targets])
+        self.target.addItems(
+            [f"{name}  ·  {model}" for name, model in zip(self.targets, self.models)]
+        )
         self.target.setAccessibleName("Selected monitor")
         self.target.setMinimumWidth(140)
         if delay_preview:
@@ -140,7 +143,7 @@ class PanelEditor(QDialog):
         grid.setVerticalSpacing(7)
         grid.setColumnStretch(2, 1)
         self.preview = label("PREVIEW", "kicker")
-        grid.addWidget(label("A7V CONTROL", "kicker"), 0, 0)
+        grid.addWidget(label("CONTROL", "kicker"), 0, 0)
         grid.addWidget(label("REPORTED", "kicker"), 0, 1)
         grid.addWidget(self.preview, 0, 2)
         self.fields = {}
@@ -244,7 +247,10 @@ class PanelEditor(QDialog):
         try:
             if result.error:
                 raise ValueError(result.error)
-            if tuple(c.serial for c in result.channels) != self.serials:
+            if (
+                tuple(c.serial for c in result.channels) != self.serials
+                or tuple(c.model for c in result.channels) != self.models
+            ):
                 raise ValueError(
                     "Monitor identity changed. Reconnect to verify the selected monitor."
                 )
@@ -305,8 +311,8 @@ class PanelEditor(QDialog):
         self.enabled = result.enabled
         if self.delay_preview:
             draft, self.delay_preview = self.delay_preview, None
-            if draft.serial != channel.serial:
-                self.message = "Speaker changed. No delay imported."
+            if not draft.matches(channel):
+                self.message = "Speaker model or serial changed. No delay imported."
             elif draft.delay == self.reported["delay"]:
                 self.message = f"{draft.title} matches the reported delay. Nothing to apply."
             else:
@@ -442,10 +448,15 @@ class PanelEditor(QDialog):
         self.dialog_open = True
         try:
             path, _ = QFileDialog.getSaveFileName(
-                self, "Back up reported settings", "A7V-panel.json", "JSON (*.json)"
+                self,
+                "Back up reported settings",
+                f"{self.channel.model}-panel.json",
+                "JSON (*.json)",
             )
             if path:
-                save_backup(path, self.reported, mode=self.channel.voicing)
+                save_backup(
+                    path, self.reported, mode=self.channel.voicing, model=self.channel.model
+                )
                 self.message = "Saved the monitor’s reported EQ, delay and LED settings."
         except (OSError, ValueError) as exc:
             self.message = f"Could not save the backup. {exc}"
@@ -462,7 +473,7 @@ class PanelEditor(QDialog):
                 self, "Preview a panel backup", "", "JSON (*.json)"
             )
             if path:
-                data = load_backup(path)
+                data = load_backup(path, model=self.channel.model)
                 self.draft = dict(data)
                 source = getattr(data, "mode", None)
                 self.loaded = f"Backup from {source}. " if source else "Backup loaded. "
@@ -481,7 +492,7 @@ class PanelEditor(QDialog):
             return
         index = self.target.currentIndex()
         changes = self.compatible()
-        lines = [f"{self.targets[index]} A7V    ·    {self.channel.voicing}"]
+        lines = [f"{self.targets[index]} {self.channel.model}    ·    {self.channel.voicing}"]
         for key, new in changes.items():
             spec = SPECS[key]
             lines.append(

@@ -61,7 +61,7 @@ class VendorTests(unittest.TestCase):
         self.path.write_text(json.dumps(self.doc), encoding="utf-8")
         return vendor.load(str(self.path))
 
-    def test_selected_system_uses_exact_serial_only(self):
+    def test_selected_system_requires_exact_serial(self):
         layout = self.read()
         self.assertEqual(
             (layout.name, layout.layout, layout.mode), ("Studio", "stereo-one-sub", "Flat")
@@ -84,6 +84,28 @@ class VendorTests(unittest.TestCase):
         self.assertEqual(layout.devices["Right"].profiles, {"Flat": vendor.Profile(100, 12)})
         self.assertFalse(hasattr(layout.devices["Right"], "socketAddress"))
         self.assertFalse(hasattr(layout.devices["Left"].profiles["Manual"], "deviceCalibration"))
+
+    def test_a_series_models_match_by_model_and_serial(self):
+        for raw, expected in (
+            ("A4V", "A4V"),
+            ("A44H", "A44H"),
+            ("A7V", "A7V"),
+            ("A77H", "A77H"),
+            ("A8H", "A8H"),
+            ("A8H-Left", "A8H"),
+        ):
+            with self.subTest(model=raw):
+                self.positions["Left"]["model"] = raw
+                layout = self.read()
+                left = layout.match("MONITOR-1", expected)
+                self.assertIs(left, layout.devices["Left"])
+                self.assertIs(left, layout.match("MONITOR-1", raw))
+                self.assertEqual(left.model, expected)
+                self.assertEqual(left.profiles["Manual"], vendor.Profile(17, -5.5))
+                wrong = "A4V" if expected == "A7V" else "A7V"
+                self.assertIsNone(layout.match("MONITOR-1", wrong))
+                self.assertIsNone(layout.match("monitor-1", expected))
+                self.assertEqual(layout.match("MONITOR-2").model, "A7V")
 
     def test_no_rounding_or_clamping_delays(self):
         for value in (True, -0.1, 10.1, 0.04, 1.23, None, "0.5", []):
@@ -112,8 +134,10 @@ class VendorTests(unittest.TestCase):
 
     def test_other_models_and_positions_are_ignored(self):
         self.positions["Centre"] = device("EXTRA")
-        self.positions["Left"]["model"] = "A4V"
-        self.assertEqual(tuple(self.read().devices), ("Right",))
+        self.positions["Left"]["name"] = "A7V"
+        for model in ("Sub8 PRO", "Sub10 PRO", "S3H", "A7V studio", None, [], {}):
+            self.positions["Left"]["model"] = model
+            self.assertEqual(tuple(self.read().devices), ("Right",))
         del self.positions["Right"]
         with self.assertRaises(ValueError):
             self.read()

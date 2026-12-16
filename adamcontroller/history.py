@@ -1,4 +1,4 @@
-"""Local, per-monitor A7V history. Checksums detect damage, not forged files."""
+"""Local A Series history, keyed by model and serial with legacy A7V compatibility."""
 
 import hashlib
 import json
@@ -9,6 +9,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .backplate import validate_mode, validate_values
+from .models import active_model
+
+HistorySerial = str | tuple[str, str]
 
 
 @dataclass(frozen=True)
@@ -34,10 +37,24 @@ def _default_path() -> Path:
     return fallback
 
 
-def _monitor_key(serial: str) -> str:
+def history_serial(model: str, serial: str) -> HistorySerial:
+    """Keep the original A7V key. Partition other devices by canonical model."""
+    model = active_model(model)
+    if not model:
+        raise ValueError("History requires a supported A Series model.")
     if not isinstance(serial, str) or not serial.strip() or not serial.isprintable():
         raise ValueError("A monitor serial number is required for history.")
-    return hashlib.sha256(serial.encode()).hexdigest()
+    return serial if model == "A7V" else (model, serial)
+
+
+def _monitor_key(serial: HistorySerial) -> str:
+    if isinstance(serial, tuple) and len(serial) == 2:
+        identity = history_serial(*serial)
+    else:
+        identity = history_serial("A7V", serial)
+    # The separator cannot occur in a printable serial, including a legacy A7V key.
+    material = identity if isinstance(identity, str) else "\0".join(identity)
+    return hashlib.sha256(material.encode()).hexdigest()
 
 
 def _positive(value: int) -> bool:
@@ -97,7 +114,9 @@ class History:
         except sqlite3.Error as exc:
             raise OSError(f"Could not access monitor history. {exc}") from exc
 
-    def record(self, serial: str, mode: str, values: dict[str, int], reason: str) -> Entry:
+    def record(
+        self, serial: HistorySerial, mode: str, values: dict[str, int], reason: str
+    ) -> Entry:
         """Save a full snapshot with an app-supplied label free of device identifiers."""
         key = _monitor_key(serial)
         _validate(mode, values, reason)
@@ -118,7 +137,7 @@ class History:
                 raise OSError("Monitor history entry was not saved.")
         return entry
 
-    def list(self, serial: str, limit: int = 100) -> list[Entry]:
+    def list(self, serial: HistorySerial, limit: int = 100) -> list[Entry]:
         key = _monitor_key(serial)
         if not _positive(limit):
             raise ValueError("History limit must be a positive integer.")
@@ -130,7 +149,7 @@ class History:
             )
             return [_entry(key, row) for row in rows]
 
-    def get(self, serial: str, id: int) -> Entry:
+    def get(self, serial: HistorySerial, id: int) -> Entry:
         key = _monitor_key(serial)
         if not _positive(id):
             raise ValueError("Invalid monitor history id.")

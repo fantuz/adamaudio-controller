@@ -17,6 +17,40 @@ def _class(identifier):
     return pack(f"!H{len(parts)}HH", len(parts), *parts, 1)
 
 
+class SubSample:
+    """Illustrative standard classes only. No assumptions about real subwoofer mappings."""
+
+    def _call(self, ono, level, index):
+        members = {
+            501: ("1.1.1.5", "Example gain", pack("!fff", -6.5, -24, 6)),
+            502: ("1.1.1.3", "Example polarity", b"\x01"),
+            503: ("1.1.1.7", "Example delay", pack("!fff", 0.003, 0, 0.02)),
+            504: ("1.1.1.2", "Example mute", b"\x02"),
+        }
+        if ono == 1 and level == 3:
+            return 1, {
+                1: pack("!H", 1),
+                3: _text("DEMO-SUB"),
+                4: _text("Demo subwoofer"),
+                6: _text("Simulation") + _text("Sub8 PRO") + _text("Example"),
+                20: _text("Sample"),
+            }[index]
+        if (ono, level, index) == (ROOT, 1, 1):
+            return 1, _class("1.1.3")
+        if (ono, level, index) == (ROOT, 3, 6):
+            return 1, pack("!H", len(members)) + b"".join(
+                pack("!I", key) + _class(cid) + pack("!I", ROOT)
+                for key, (cid, _, _) in members.items()
+            )
+        if ono in members:
+            _, role, value = members[ono]
+            if (level, index) == (1, 5):
+                return 1, _text(role)
+            if (level, index) == (4, 1):
+                return (1 if len(value) == 1 else 3), value
+        raise StatusError(8)
+
+
 class Sample:
     """Illustrative data only. The sample deliberately includes some unsupported queries."""
 
@@ -46,7 +80,7 @@ class Sample:
                 1: pack("!H", 1),
                 3: _text(v.serial),
                 4: _text("Demo " + v.serial[-1]),
-                6: _text("Simulation") + _text("A7V") + _text("Example"),
+                6: _text("Simulation") + _text(v.model) + _text("Example"),
                 20: _text("Sample"),
             }[index]
         if ono == ROOT and (level, index) == (1, 1):

@@ -1,4 +1,4 @@
-"""Match a connected A7V to local ADAM Control profiles, without using cached endpoints."""
+"""Match A Series monitors to local ADAM Control profiles without using cached endpoints."""
 
 from dataclasses import dataclass
 
@@ -8,6 +8,7 @@ from . import vendor
 from .art import GOLD, MINT, MUTED
 from .backplate import SPECS, validate_values
 from .dialogs import button, card, label, row
+from .models import active_model
 from .positions import SIDES, Positions, key
 
 
@@ -16,9 +17,17 @@ class DelayPreview:
     serial: str
     delay: int
     title: str
+    model: str = "A7V"
 
     def __post_init__(self):
         validate_values({"delay": self.delay}, partial=True)
+        model = active_model(self.model)
+        if model is None:
+            raise ValueError("Choose a supported A Series monitor for the delay preview.")
+        object.__setattr__(self, "model", model)
+
+    def matches(self, channel):
+        return self.serial == channel.serial and self.model == active_model(channel.model)
 
 
 def simulated():
@@ -53,6 +62,7 @@ class LayoutDialog(QDialog):
         self.owner = owner
         self.live = owner.live
         self.serials = tuple(ch.serial for ch in owner.pair)
+        self.models = tuple(active_model(ch.model) for ch in owner.pair)
         self.preview = None
         self.reconnect = False
         self.source = None
@@ -69,7 +79,8 @@ class LayoutDialog(QDialog):
         self.current = label("", wrap=True)
         self.current.setText(
             "   /   ".join(
-                f"{side}   {masked(ch.serial)}" for side, ch in zip(owner.sides, owner.pair)
+                f"{side}   {ch.model}   {masked(ch.serial)}"
+                for side, ch in zip(owner.sides, owner.pair)
             )
             + "    ·    "
             + (owner.position_source if self.live else "Simulated pair")
@@ -100,7 +111,7 @@ class LayoutDialog(QDialog):
             grid.setHorizontalSpacing(14)
             grid.setVerticalSpacing(7)
             cells = []
-            for i, name in enumerate(("Serial", "Saved build", "Gain", "Delay")):
+            for i, name in enumerate(("Monitor", "Saved build", "Gain", "Delay")):
                 grid.addWidget(label(name), i, 0)
                 cell = label("—", "")
                 grid.addWidget(cell, i, 1)
@@ -219,7 +230,7 @@ class LayoutDialog(QDialog):
         elif how == "auto":
             message = "Remove both local assignments and match serial numbers in the active ADAM Control system on reconnect."
         elif how == "import":
-            message = "Replace saved positions with the A7Vs shown above, including offline speakers. Only serial hashes are stored."
+            message = "Replace saved positions with the monitors shown above, including offline speakers. Only serial hashes are stored."
         elif how in SIDES:
             message = f"Assign {masked(self.serials[0])} to {how}. This replaces any saved monitor in that position."
         else:
@@ -242,15 +253,21 @@ class LayoutDialog(QDialog):
         self.accept()
 
     def unchanged(self):
-        return self.live == self.owner.live and self.serials == tuple(
-            c.serial for c in self.owner.pair or ()
+        pair = self.owner.pair or ()
+        return (
+            self.live == self.owner.live
+            and self.serials == tuple(c.serial for c in pair)
+            and self.models == tuple(active_model(c.model) for c in pair)
         )
 
     def compatible(self, device):
         if not device or not self.unchanged() or device.serial not in self.serials:
             return False
-        side = self.owner.sides[self.serials.index(device.serial)]
-        return side in (device.position, "Monitor")
+        index = self.serials.index(device.serial)
+        return device.model == self.models[index] and self.owner.sides[index] in (
+            device.position,
+            "Monitor",
+        )
 
     def render(self):
         for side, (status, cells, action) in self.tiles.items():
@@ -260,11 +277,12 @@ class LayoutDialog(QDialog):
             if linked:
                 status.setText("MATCHED" if self.live else "SIMULATED")
             elif device and device.serial in self.serials:
-                status.setText("SIDE DIFFERS")
+                model = self.models[self.serials.index(device.serial)]
+                status.setText("MODEL DIFFERS" if device.model != model else "SIDE DIFFERS")
             else:
                 status.setText("OFFLINE" if device else "UNASSIGNED")
             status.setStyleSheet(f"color:{MINT if linked else MUTED};")
-            cells[0].setText(masked(device.serial) if device else "—")
+            cells[0].setText(f"{device.model}   {masked(device.serial)}" if device else "—")
             cells[1].setText(device.firmware[:10] if device and device.firmware else "—")
             cells[1].setToolTip(device.firmware if device else "")
             cells[2].setText(
@@ -285,6 +303,9 @@ class LayoutDialog(QDialog):
         profile = device.profiles.get(name)
         if profile and profile.delay is not None:
             self.preview = DelayPreview(
-                device.serial, profile.delay, f"ADAM Control   ·   {side}   ·   {name}"
+                device.serial,
+                profile.delay,
+                f"ADAM Control   ·   {side}   ·   {name}",
+                device.model,
             )
             self.accept()

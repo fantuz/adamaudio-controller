@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from .models import A_SERIES, PROFILES
 from .platforms import KEY_BANKS
 from .searchretry import SearchRetry
 from .session import endpoint
@@ -70,10 +71,11 @@ class Setup(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(23, 22, 23, 22)
         layout.setSpacing(13)
-        layout.addWidget(label("Connect your A7Vs", "heading"))
+        layout.addWidget(label("Connect A Series monitors", "heading"))
         layout.addWidget(
             label(
-                "Connect each monitor to your LAN. Keep XLR or RCA connected for audio. Close other monitor control apps.",
+                "Connect each monitor to your LAN and close other control apps. "
+                "A4V, A44H, A77H and A8H controls are experimental. For Sub PRO, use Explorer.",
                 wrap=True,
             )
         )
@@ -112,7 +114,12 @@ class Setup(QDialog):
         self.flip = button("Swap L / R", self.swap)
         self.link = button("Connect read-only", self.connect_pair, "primary")
         layout.addLayout(row(self.flip, None, self.link))
-        layout.addWidget(button("Use simulated monitors", self.use_demo))
+        self.demo_model = QComboBox()
+        self.demo_model.setAccessibleName("Simulated monitor model")
+        self.demo_model.addItems([p.model for p in PROFILES if p.family == A_SERIES])
+        self.demo_model.setCurrentText("A7V")
+        self.demo_button = button("Use simulated monitors", self.use_demo)
+        layout.addLayout(row(label("Demo model"), self.demo_model, None, self.demo_button))
         self.single.toggled.connect(self.single_mode)
         if parent.addresses and len(parent.addresses) == 1:
             self.single.setChecked(True)
@@ -149,9 +156,7 @@ class Setup(QDialog):
             self.retry.cancel()
             self.help.setText("Search finished. Kept the addresses you edited.")
             return
-        self.retry.finish(
-            result, "No OCA devices found. Check the LAN or enter an IPv4 address."
-        )
+        self.retry.finish(result, "No OCA devices found. Check the LAN or enter an IPv4 address.")
         if result.error or not result.found:
             return
         for i, field in enumerate(self.fields):
@@ -160,7 +165,7 @@ class Setup(QDialog):
                 field.addItem(f"{ip}:{port}  ·  {name}")
             field.setCurrentIndex(i if i < field.count() else -1)
         self.help.setText(
-            f"Found {len(result.found)} OCA device(s). Verify the addresses and channel order. For one A7V, select ‘Control one monitor only’."
+            f"Found {len(result.found)} OCA device(s). Check the addresses and channel order. For one speaker, select ‘Control one monitor only’."
         )
 
     def connect_pair(self):
@@ -179,7 +184,7 @@ class Setup(QDialog):
             self.accept()
 
     def use_demo(self):
-        if self.owner.connect_pair(None):
+        if self.owner.connect_pair(None, demo_model=self.demo_model.currentText()):
             self.accept()
 
 

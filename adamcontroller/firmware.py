@@ -19,6 +19,10 @@ def decode_application(count: int, data: bytes) -> tuple[str, str]:
     marker, version, build, selector = _RECORD.unpack(data)
     if (marker, version, selector) != (0x80000000, 1, 4):
         raise ValueError("Unrecognized A7V application record")
+    return build_time(build).isoformat(sep=" "), f"0x{build:08X}"
+
+
+def build_time(build: int) -> datetime:
     # Packed calendar fields matched both the vendor state and update manifest.
     # Validate the calendar before displaying either the timestamp or its ID.
     try:
@@ -32,4 +36,4 @@ def decode_application(count: int, data: bytes) -> tuple[str, str]:
         )
     except ValueError as exc:
         raise ValueError("Invalid A7V application build timestamp") from exc
-    return timestamp.isoformat(sep=" "), f"0x{build:08X}"
+    return timestamp

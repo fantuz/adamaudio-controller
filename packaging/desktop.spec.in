@@ -78,9 +78,9 @@ if sys.platform == "darwin":
             "NSMicrophoneUsageDescription": (
                 "Measure levels and room response locally when you start the microphone."
             ),
-            "NSBonjourServices": ["_oca._udp"],
+            "NSBonjourServices": ["_oca._udp", "_oca._tcp"],
             "NSLocalNetworkUsageDescription": (
-                "Find and control your ADAM Audio monitors on your local network."
+                "Find ADAM Audio monitors and subwoofers on your LAN and control A7V monitors."
             ),
         },
     )

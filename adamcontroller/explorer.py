@@ -1,6 +1,5 @@
 """A bounded, getter-only snapshot of one OCA endpoint. No generic method input."""
 
-import re
 from collections import deque
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -9,6 +8,7 @@ from struct import Struct, unpack
 from time import monotonic, perf_counter
 
 from . import __version__
+from .actuators import decode_setting, setting_method
 from .firmware import (
     APPLICATION_METHOD,
     APPLICATION_OBJECT,
@@ -16,9 +16,11 @@ from .firmware import (
     FIRMWARE_FIELDS,
     decode_application,
 )
+from .models import profile_for
 from .oca import class_name, decode_class, decode_members, decode_model, decode_string
 from .protocol import ProtocolError, StatusError
 from .sensors import decode_reading, reading_method
+from .updates import firmware_check
 
 ROOT = 100
 MAX_REQUESTS = 180
@@ -103,6 +105,7 @@ class Node:
     reading: str = ""
     status: str = ""
     law: str = ""
+    setting: str = ""
 
 
 @dataclass
@@ -120,6 +123,25 @@ class Snapshot:
     last_trim: dict | None = None
     enumeration: str = "Unavailable"
     raw_limits: dict = field(default_factory=dict)
+    firmware_check: dict = field(default_factory=dict)
+    transport: str = "udp"
+
+    @property
+    def profile(self):
+        return profile_for(self.fields, simulated=self.simulated)
+
+    @property
+    def a7v_controls(self):
+        profile = self.profile
+        return self.transport in ("udp", "demo") and bool(profile and profile.a7v)
+
+    @property
+    def support(self):
+        if not self.profile:
+            return "Identity only"
+        if self.transport == "tcp":
+            return "Read-only AES70 preview"
+        return self.profile.support
 
     @property
     def latency(self):
@@ -129,6 +151,7 @@ class Snapshot:
     def export(self, private=False):
         """JSON-ready data. Full local reports may contain personal device names and roles."""
         out = asdict(self)
+        out["support"] = self.support
         out["median_ms"] = self.latency
         out["redacted"] = not private
         if not private:
@@ -248,6 +271,12 @@ class _Reader:
             query.result, query.detail = "Network error", str(exc)
         except (StructError, ValueError) as exc:
             query.result, query.detail = "Undecoded", str(exc)
+        if self.report.transport == "tcp" and query.result in (
+            "Timeout",
+            "Invalid",
+            "Network error",
+        ):
+            raise _Limit("TCP read interrupted. Results are partial.")
         return None
 
     def identity(self):
@@ -266,33 +295,24 @@ class _Reader:
                     "No readable device identity. Check the address and UDP port."
                 )
                 return False
-        if not re.search(
-            r"(?<![A-Z0-9])A7V(?![A-Z0-9])",
-            fields.get("Model") or fields.get("Name", ""),
-            re.IGNORECASE,
-        ):
+        profile = self.report.profile
+        if not profile:
             self.report.notices.append(
-                "A7V identity unconfirmed. Stopped after device information."
+                "Unrecognized manufacturer or model. Stopped after device information."
             )
-            return False
-        return True
+        return profile
 
     def controls(self):
         fields = self.report.fields
-        # The editable device name alone must never enable the vendor query.
-        if fields.get("Model", "").strip().casefold() == "a7v" and (
-            self.report.simulated
-            or fields.get("Manufacturer", "").strip().casefold() == "adam audio"
-        ):
-            build = self._get(
-                APPLICATION_OBJECT,
-                APPLICATION_METHOD,
-                FIRMWARE_FIELDS[0],
-                decode_application,
-                multi=True,
-            )
-            if build is not None:
-                fields.update(zip(FIRMWARE_FIELDS, build))
+        build = self._get(
+            APPLICATION_OBJECT,
+            APPLICATION_METHOD,
+            FIRMWARE_FIELDS[0],
+            decode_application,
+            multi=True,
+        )
+        if build is not None:
+            fields.update(zip(FIRMWARE_FIELDS, build))
         for ono, (label, level, _, _) in CONTROLS.items():
             value = self._get(
                 ono,
@@ -303,6 +323,8 @@ class _Reader:
             )
             if value is not None:
                 self.report.fields[label] = value
+
+    def components(self):
         value = self._get(3, (3, 1), "Firmware components", firmware)
         if value is not None:
             self.report.fields["Firmware components"] = value
@@ -352,7 +374,7 @@ class _Reader:
                 if children is None:
                     if parent == ROOT:
                         report.notices.append(
-                            "No readable root list. Direct A7V replies are still shown."
+                            "No readable root list. Direct replies are still shown."
                         )
                     else:
                         report.enumeration = "Partial"
@@ -412,18 +434,35 @@ class _Reader:
                         or ""
                     )
             node.role = self._get(node.ono, (1, 5), "Role", decode_string) or ""
-            self.extra_control(node)
+            if report.a7v_controls:
+                self.extra_control(node)
+            elif method := setting_method(node.class_id):
+                node.setting = (
+                    self._get(
+                        node.ono,
+                        method,
+                        "Actuator setting",
+                        lambda count, data: decode_setting(node.class_id, count, data),
+                        True,
+                    )
+                    or ""
+                )
 
 
 def inspect_monitor(speaker, cancel=None, *, simulated=False):
     report = Snapshot("Simulation" if simulated else f"{speaker.ip}:{speaker.port}", simulated)
+    report.transport = "demo" if simulated else getattr(speaker, "transport", "udp")
     reader = _Reader(speaker, report, cancel)
     try:
         if reader.identity():
-            reader.controls()
+            if report.a7v_controls:
+                reader.controls()
+            reader.components()
             reader.members()
     except _Limit as e:
         report.notices.append(str(e))
         if report.objects:
             report.enumeration = "Partial"
+    if report.profile and not simulated:
+        report.firmware_check = firmware_check(report.profile, report.fields)
     return report

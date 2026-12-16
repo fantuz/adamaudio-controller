@@ -201,6 +201,7 @@ class BackplateTests(unittest.TestCase):
             lost_ack,
             lambda d: d.values.update(bass=0),
             lambda d: setattr(d, "serial", "sim-2"),
+            lambda d: setattr(d, "model", "A4V"),
             lambda d: setattr(d, "mode", "Ext"),
             lambda d: d.values.update(desk=-2),
             invalid_ack,

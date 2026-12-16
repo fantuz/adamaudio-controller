@@ -68,7 +68,8 @@ class ExplorerWireTests(unittest.TestCase):
         if not recursive:
             allowed[100, 3, 6] = None
         if model != "A7V":
-            allowed = {k: v for k, v in allowed.items() if k[0] == 1}
+            ids = {1} if model == "Other" else {1, 3, 100, 701, 702}
+            allowed = {k: v for k, v in allowed.items() if k[0] in ids}
             allowed[1, 3, 6] = string("ADAM Audio") + string(model) + string("Rev B")
         seen = []
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
@@ -145,3 +146,13 @@ class ExplorerWireTests(unittest.TestCase):
         report = self.inspect(model="Other")
         self.assertEqual(report.fields["Model"], "Other")
         self.assertFalse(report.objects)
+
+    def test_preview_devices_use_only_standard_getters_even_if_named_a7v(self):
+        for model in ("A4V", "A44H", "A77H", "A8H", "Sub8 PRO", "Sub10 PRO"):
+            with self.subTest(model=model):
+                report = self.inspect(model=model)
+                self.assertEqual(report.fields["Firmware components"], "#1  1.2.3")
+                self.assertEqual(report.objects[0].law, "RMS")
+                self.assertNotIn("Firmware ID", report.fields)
+                self.assertNotIn("Ext trim", report.fields)
+                self.assertEqual(report.firmware_check["comparison"], "unknown")

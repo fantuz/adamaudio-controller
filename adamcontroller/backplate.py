@@ -1,8 +1,9 @@
-"""Validated A7V backplate controls. Values on the wire and in backups are integers."""
+"""A Series backplate controls with verified scalar metadata and integer settings."""
 
 from dataclasses import dataclass
 from struct import Struct, pack
 
+from .models import active_model
 from .oca import decode_class, decode_model, decode_string
 from .protocol import ProtocolError, Speaker
 
@@ -59,9 +60,9 @@ def demo_defaults() -> dict[str, int]:
 def validate_values(values: dict, *, partial: bool = False) -> None:
     """Reject missing, unknown, non-integer and out-of-profile values before I/O."""
     if not isinstance(values, dict) or values.keys() - SPECS.keys():
-        raise ValueError("Unknown A7V setting or invalid settings object.")
+        raise ValueError("Unknown A Series setting or invalid settings object.")
     if not partial and values.keys() != SPECS.keys():
-        raise ValueError("Incomplete A7V settings.")
+        raise ValueError("Incomplete A Series settings.")
     for key, value in values.items():
         spec = SPECS[key]
         if type(value) is not int or not spec.minimum <= value <= spec.maximum:
@@ -74,32 +75,31 @@ def validate_mode(voicing: str, changes: dict) -> None:
     """Validate only the settings that would actually change, never switch modes."""
     validate_values(changes, partial=True)
     if voicing not in ("Pure", "UNR", "Ext"):
-        raise ValueError("Unknown A7V voicing.")
+        raise ValueError("Unknown A Series voicing.")
     if voicing == "Ext" and EQ_KEYS.intersection(changes):
         raise ValueError("Backplate EQ changes require Pure or UNR.")
     if voicing != "Ext" and "delay" in changes:
         raise ValueError("Delay changes require Ext.")
 
 
-def _verify(speaker: Speaker, expected: str | None = None) -> str:
+def _verify(speaker: Speaker, expected=None) -> tuple[str, str]:
     model, serial = speaker.identity()
-    if model != "A7V" or not isinstance(serial, str) or not serial.strip():
-        raise ProtocolError("A verified A7V with a serial number is required.")
-    if expected is not None and serial != expected:
-        raise ProtocolError("Monitor identity changed. Reconnect and check the serial number.")
-    return serial
+    if not active_model(model) or not isinstance(serial, str) or not serial.strip():
+        raise ProtocolError("A verified A Series model and serial number are required.")
+    if expected is not None and (model, serial) != expected:
+        raise ProtocolError("Monitor identity changed. Reconnect and check the model and serial.")
+    return model, serial
 
 
-def _hardware_model(speaker: Speaker) -> None:
-    # identity() permits a display-name fallback on old firmware. Require a
-    # real model descriptor as well before enabling a new profile's setters.
+def _hardware_model(speaker: Speaker, expected_model: str) -> None:
+    # Independently confirm the descriptor before accepting a panel write.
     count, data = speaker._call(1, 3, 6)
     try:
         maker, model, _ = decode_model(data)
     except ValueError as exc:
-        raise ProtocolError("Invalid A7V model description.") from exc
-    if count != 1 or maker.strip().casefold() != "adam audio" or model.strip() != "A7V":
-        raise ProtocolError("The hardware model must be an ADAM Audio A7V.")
+        raise ProtocolError("Invalid A Series model description.") from exc
+    if count != 1 or maker.strip().casefold() != "adam audio" or model.strip() != expected_model:
+        raise ProtocolError("The hardware model does not match the selected ADAM Audio monitor.")
 
 
 def _metadata(speaker: Speaker, spec: Spec) -> None:
@@ -126,14 +126,14 @@ def _get(speaker: Speaker, spec: Spec) -> int:
 
 
 def read(speaker: Speaker, *, validate: bool = True) -> dict[str, int]:
-    """Use validate=False only for polling a previously verified, serial-bound A7V."""
+    """Use validate=False only for polling a previously verified, serial-bound monitor."""
     if validate:
-        serial = _verify(speaker)
+        identity = _verify(speaker)
         for spec in SPECS.values():
             _metadata(speaker, spec)
     values = {key: _get(speaker, spec) for key, spec in SPECS.items()}
     if validate:
-        _verify(speaker, serial)
+        _verify(speaker, identity)
     return values
 
 
@@ -144,6 +144,7 @@ def apply(
     changes: dict[str, int],
     *,
     expected_mode: str | None = None,
+    expected_model: str = "A7V",
 ) -> dict[str, int]:
     """Preflight all fields before the first write and stop on any uncertainty.
 
@@ -156,8 +157,9 @@ def apply(
     validate_values(changes, partial=True)
     expected = before.copy()
     pending = {k: changes[k] for k in SPECS if k in changes and changes[k] != expected[k]}
-    _verify(speaker, serial)
-    _hardware_model(speaker)
+    identity = expected_model, serial
+    _verify(speaker, identity)
+    _hardware_model(speaker, expected_model)
     if read(speaker) != expected:
         raise ProtocolError("Monitor settings changed. Refresh before applying changes.")
     if not pending:
@@ -170,7 +172,7 @@ def apply(
     try:
         for key, value in pending.items():
             spec = SPECS[key]
-            _verify(speaker, serial)
+            _verify(speaker, identity)
             if speaker.voicing() != mode or _get(speaker, spec) != expected[key]:
                 raise ProtocolError("Voicing or setting changed during apply.")
             attempted.append(spec.label)
@@ -181,7 +183,7 @@ def apply(
                 raise ProtocolError(f"{spec.label} readback mismatch.")
             expected[key] = value
         final = read(speaker, validate=False)
-        _verify(speaker, serial)
+        _verify(speaker, identity)
         if speaker.voicing() != mode or final != expected:
             raise ProtocolError("Final monitor state differs from the requested settings.")
         return final

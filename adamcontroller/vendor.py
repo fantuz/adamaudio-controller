@@ -8,13 +8,15 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from .models import active_model
+
 _MAX_BYTES = 4 * 1024 * 1024
 _STATE = Path("com.adam-audio.adam-control") / "system-configuration" / "system-state-internal.json"
 
 
 @dataclass(frozen=True)
 class Profile:
-    """A7V delay in integer tenths of a millisecond and a display-only gain in dB."""
+    """A Series delay in integer tenths of a millisecond and a display-only gain in dB."""
 
     delay: int | None
     gain: float | None
@@ -26,6 +28,7 @@ class Device:
     serial: str = field(repr=False)
     firmware: str
     profiles: dict[str, Profile]
+    model: str = "A7V"
 
 
 @dataclass(frozen=True)
@@ -35,9 +38,13 @@ class Layout:
     mode: str
     devices: dict[str, Device]
 
-    def match(self, serial: str) -> Device | None:
-        """Require an exact hardware serial, even if the name or address changed."""
-        return next((d for d in self.devices.values() if d.serial == serial), None)
+    def match(self, serial: str, model: str = "A7V") -> Device | None:
+        """Require the exact hardware serial and a matching A Series model."""
+        canonical = active_model(model)
+        return next(
+            (d for d in self.devices.values() if d.serial == serial and d.model == canonical),
+            None,
+        )
 
 
 def _directory(key, fallback):
@@ -121,7 +128,7 @@ def _profiles(raw):
 
 
 def load(path: Path | str | None = None) -> Layout:
-    """Read only schema 2. Extract only the selected system's Left and Right A7Vs."""
+    """Read schema 2 Left and Right A Series monitors in the selected system only."""
     source = default_path() if path is None else Path(path)
     try:
         with source.open("rb") as stream:
@@ -159,18 +166,20 @@ def load(path: Path | str | None = None) -> Layout:
             raise ValueError("Multiple ADAM Control positions have the same serial number.")
         if serial:
             seen.add(serial)
-        if position not in ("Left", "Right") or device.get("model") != "A7V":
+        model = active_model(_text(device.get("model")))
+        if position not in ("Left", "Right") or not model:
             continue
         if not serial or serial != serial.strip():
-            raise ValueError("An A7V position is missing a valid serial number.")
+            raise ValueError(f"The {model} position is missing a valid serial number.")
         devices[position] = Device(
             position,
             serial,
             _firmware(_text(device.get("firmwareVersion"))),
             _profiles(calibration.get(position)),
+            model,
         )
     if not devices:
-        raise ValueError("The selected ADAM Control system has no Left or Right A7V.")
+        raise ValueError("The selected system has no Left or Right A Series monitor.")
     return Layout(
         name,
         _text(system.get("systemType"), "Unknown"),

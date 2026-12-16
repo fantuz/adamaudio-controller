@@ -22,6 +22,7 @@ from .art import GOLD, MINT, MUTED, Fader, Monitor, brand, db
 from .diagnostics import Diagnostics
 from .dialogs import Options, Setup, button, card, label, row
 from .midi import MidiController
+from .models import active_model
 from .platforms import Integrations
 from .positions import SIDES, Positions
 from .session import ControlOptions, Session
@@ -106,7 +107,7 @@ class Controller(QWidget):
     def __init__(self, smoke=False, settings=None):
         super().__init__()
         self.setObjectName("main")
-        self.setWindowTitle("ADAM Controller  ·  A7V")
+        self.setWindowTitle("ADAM Controller  ·  A Series")
         self.setMinimumWidth(685)
         self.setMaximumWidth(720)
         self.settings = settings or QSettings("fantuz", "ADAM Controller")
@@ -175,7 +176,12 @@ class Controller(QWidget):
         self.badge = label("DEMO", "pill")
         self.badge.setMinimumWidth(99)
         self.prefs = button("Settings", self.options, "bar")
-        self.explore = button("Explorer", self.open_explorer, "bar", "Read-only AES70 diagnostics")
+        self.explore = button(
+            "Explorer",
+            self.open_explorer,
+            "bar",
+            "Read A Series and Sub PRO diagnostics and firmware",
+        )
         self.rear = button("Rear panel", self.open_panel, "bar", "Live EQ, delay, LEDs and backups")
         self.tools = button("Tools", lambda: None, "bar")
         tools = QMenu(self.tools)
@@ -190,10 +196,11 @@ class Controller(QWidget):
         tools.addSeparator()
         self.store_ref = tools.addAction("Remember current level", self.save_reference)
         self.recall_ref = tools.addAction("Recall reference", self.restore_reference)
+        self.model_heading = label("A Series", "heading")
         layout.addLayout(
             row(
                 logo,
-                label("A7V Controller", "heading"),
+                self.model_heading,
                 self.badge,
                 None,
                 self.rear,
@@ -480,7 +487,11 @@ class Controller(QWidget):
     def open_layout(self):
         from .layoutui import LayoutDialog
 
-        if self._wait_for_poll(self.open_layout, navigation=True) or self.layout_open or not self.pair:
+        if (
+            self._wait_for_poll(self.open_layout, navigation=True)
+            or self.layout_open
+            or not self.pair
+        ):
             return
         self.pending = None
         self.layout_open = True
@@ -563,7 +574,7 @@ class Controller(QWidget):
             self.paint_controls()
             self.poll()
 
-    def connect_pair(self, values, use_positions=True):
+    def connect_pair(self, values, use_positions=True, *, demo_model="A7V"):
         if self.busy:
             return False
         # A mapping tested in Demo must never become active on a new physical target.
@@ -592,7 +603,7 @@ class Controller(QWidget):
         self.note.setText("Reading monitor settings…" if values else "Starting demo…")
         self.paint_controls()
         if not values:
-            return self.dispatch("demo")
+            return self.dispatch("demo", demo_model)
         return self.dispatch("connect_single" if len(values) == 1 else "connect", values)
 
     def toggle_enabled(self):
@@ -607,6 +618,11 @@ class Controller(QWidget):
             names = "\n".join(
                 f"{side}   {ch.model}   {ch.serial}" for side, ch in zip(self.sides, self.pair)
             )
+            if any(active_model(ch.model) != "A7V" for ch in self.pair):
+                names += (
+                    "\n\nExperimental controls for this model have only been tested in simulation. "
+                    "The controller checks the device's control metadata before writing."
+                )
             if (
                 QMessageBox.question(
                     self,
@@ -782,6 +798,9 @@ class Controller(QWidget):
 
     def paint_controls(self):
         pair = self.pair
+        models = list(dict.fromkeys(active_model(ch.model) for ch in pair or ()))
+        family = " / ".join(m for m in models if m) or "A Series"
+        self.model_heading.setText(f"{family} Controller" if len(models) == 1 else family)
         interactive = not self.busy or self.busy in BACKGROUND_READS
         navigating = interactive or self.busy in NAVIGABLE_WRITES
         active = bool(pair and self.enabled)
@@ -865,7 +884,7 @@ class Controller(QWidget):
                 b.setEnabled(active and awake)
                 b.setChecked(bool(pair and all(getattr(ch, key) == name for ch in pair)))
         if self.tray:
-            self.tray.setToolTip(f"A7V  ·  {self.badge.text()}  ·  {db(value)} dB")
+            self.tray.setToolTip(f"{family}  ·  {self.badge.text()}  ·  {db(value)} dB")
             for name, btn in [
                 ("mute", self.mute),
                 ("dim", self.dim),
@@ -948,7 +967,7 @@ class Controller(QWidget):
                 and self.tray
                 and self.isHidden()
             ):
-                self.tray.showMessage("A7V control locked", result.error)
+                self.tray.showMessage("Monitor control locked", result.error)
         else:
             if result.order:
                 self.addresses = [self.addresses[i] for i in result.order]
@@ -1180,7 +1199,19 @@ def main():
                 QTimer.singleShot(30, check)
             else:
                 panel = window.explorer
-                ok = panel.report and panel.report.simulated and panel.sensors.rowCount() == 3
+                ok = panel.report and panel.report.simulated
+                if panel.target.currentIndex() == 0 and ok and panel.sensors.rowCount() == 3:
+                    panel.target.setCurrentIndex(2)
+                    panel.start()
+                    QTimer.singleShot(30, check)
+                    return
+                ok = (
+                    ok
+                    and panel.target.currentIndex() == 2
+                    and panel.metrics[0].text() == "Sub8 PRO"
+                    and panel.controls.rowCount() == 4
+                    and not panel.report.firmware_check
+                )
                 app.exit(0 if ok else 1)
 
         QTimer.singleShot(30, check)

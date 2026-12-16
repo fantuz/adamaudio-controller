@@ -109,6 +109,7 @@ def build(smoke_test: bool) -> Path:
             cli = folder / ("adamctl.exe" if system == "windows" else "adamctl")
             help_text = subprocess.check_output([str(cli), "--help"], cwd=DIST, timeout=60)
             commands = (
+                b"models",
                 b"discover",
                 b"inspect",
                 b"diff",

@@ -1,4 +1,4 @@
-"""Controls for one A7V or a stereo pair. Levels are signed half-dB units.
+"""Controls for one A Series monitor or a stereo pair. Levels are signed half-dB units.
 
 Use one worker thread per pair. Creating a pair and reading it never change
 the speakers. The UI should only invoke a setter after the user opts in.
@@ -6,10 +6,10 @@ the speakers. The UI should only invoke a setter after the user opts in.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from .models import active_model
 from .protocol import ProtocolError, Speaker
 
 MIN_LEVEL, MAX_LEVEL = -40, 12
@@ -38,6 +38,7 @@ class Stereo:
         self._speakers = (left,) if right is None else (left, right)
         self.sides = ("Monitor",) if right is None else _SIDES
         self._serials: tuple[str, ...] | None = None
+        self._models: tuple[str, ...] = ()
         self._dim: tuple[tuple[Channel, ...], tuple[int, ...]] | None = None
         self.ceiling = ceiling
         # Only retain the latest actual trim command for each serial-bound channel.
@@ -63,8 +64,11 @@ class Stereo:
             model, serial = model.strip(), serial.strip()
         except Exception as exc:
             raise StereoError(f"{self.sides[i]} identification failed: {exc}") from exc
-        if not re.search(r"(?<![A-Z0-9])A7V(?![A-Z0-9])", model, re.I) or not serial:
-            raise StereoError(f"{self.sides[i]} must be an A7V with a serial number.")
+        if not active_model(model) or not serial:
+            raise StereoError(
+                f"{self.sides[i]} must be an A Series monitor with a serial number. "
+                "Use Explorer for Sub PRO and unrecognized devices."
+            )
         return model, serial
 
     def _verify_pair(self) -> tuple[tuple[str, str], ...]:
@@ -73,14 +77,25 @@ class Stereo:
         serials = tuple(serial.casefold() for _, serial in identities)
         if len(set(serials)) != len(serials):
             raise StereoError("Select two different speakers. The serial numbers match.")
-        if self._serials is not None and self._serials != serials:
+        models = tuple(model for model, _ in identities)
+        if self._serials is not None and (self._serials != serials or self._models != models):
             raise StereoError("Speaker identity changed. Reconnect and check left and right.")
         self._serials = serials
+        self._models = models
         return identities
 
     def identities(self) -> tuple[tuple[str, str], ...]:
         """Validate the connected pair without querying levels or other settings."""
         return self._verify_pair()
+
+    def matches(self, i, model, serial):
+        """Compare a single snapshot to the pinned target without contacting its partner."""
+        return (
+            self._serials is not None
+            and self._models[i] == model
+            and isinstance(serial, str)
+            and serial.casefold() == self._serials[i]
+        )
 
     @staticmethod
     def _level(speaker: Speaker) -> int | None:
@@ -132,13 +147,19 @@ class Stereo:
         # A peer may have changed while reading status or waiting for its
         # partner's acknowledgement. Recheck the actual destination, including
         # during recovery when the other member of the pair may be offline.
-        if self._serials is None or self._identity(i)[1].casefold() != self._serials[i]:
+        model, serial = self._identity(i)
+        if not self.matches(i, model, serial):
             raise StereoError("Speaker identity changed. Reconnect and check left and right.")
         return self._speakers[i]
+
+    def _check_control(self, i, control):
+        if active_model(self._models[i]) != "A7V":
+            self._speakers[i].check_control(control)
 
     def _write(
         self, i: int, control: str, value: int | str | bool, *, attempted: list[int] | None = None
     ) -> None:
+        self._check_control(i, control)
         speaker = self._target(i)
         if control == "level":
             self.last_trim[i] = {
@@ -162,6 +183,14 @@ class Stereo:
         """UDP writes are not atomic. Never roll back attenuation by raising gain."""
         failures = []
         attempted = []
+        # A linked operation must not change the first channel if the other
+        # channel already reports an incompatible control.
+        if len(values) > 1:
+            for i in range(len(values)):
+                try:
+                    self._check_control(i, control)
+                except (OSError, ValueError) as exc:
+                    raise StereoError(f"{self.sides[i]} {control}: {exc}") from exc
         for i, value in enumerate(values):
             try:
                 self._write(i, control, value, attempted=attempted)
@@ -324,4 +353,5 @@ class Stereo:
 
     def flash_verified(self, index: int) -> None:
         """Flash a known target. Distinguish a lost LED ACK from a changed serial."""
+        self._check_control(index, "identify")
         self._target(index).identify()

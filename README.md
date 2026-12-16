@@ -1,8 +1,8 @@
 # ADAM Controller
 
-An independent, open-source desktop remote for **one ADAM Audio A7V or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
+An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v1.0.2](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.0.2)** keeps navigation steady during monitor commands and retries [Windows discovery](#windows-first-search) once if a new firewall rule appears after an empty search. See the [release notes](docs/releases/v1.0.2.md) and [verification guide](docs/TESTING.md#navigation-and-discovery).
+**[v1.1.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.1.0)** adds experimental A4V, A44H, A77H and A8H controls alongside A7V, read-only Sub PRO diagnostics and [firmware checks](#check-for-a-firmware-update). See [model support](#network-device-support), [release notes](docs/releases/v1.1.0.md) and the [offline test guide](docs/TESTING.md#multi-model-lan-tests).
 
 ## Downloads
 
@@ -19,9 +19,9 @@ Choose a native build from the [latest GitHub release](https://github.com/fantuz
 
 On Windows, run the installer. On macOS, extract the app and move it to Applications. The app is unnotarized. If blocked, [run from source](#run-from-source). On Linux, extract the archive and run `./"ADAM Controller"` inside the extracted folder. Linux builds target Ubuntu 24.04 and compatible distributions.
 
-**Start in Demo.** The app opens with two simulated A7Vs. A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting. To return to Demo from a live session, choose **Connection → Use simulated monitors**.
+**Start in Demo.** The app opens with two simulated A7Vs. Choose **Connection → Demo model → Use simulated monitors** to try any of the five models. A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting. Starting a new demo resets its temporary history.
 
-**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. The live Windows permission prompt, speaker, microphone and playback checks for v1.0.2 remain pending.
+**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Hardware validation for v1.1.0 remains pending.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
@@ -35,7 +35,7 @@ Open **Tools → Analysis & calibration → EQ & compare**. Select **Example** t
 
 **Import…** accepts Room EQ Wizard (REW) text and the controller’s room JSON or CSV files. **Add room takes** copies the current measurements and position averages. Compare two takes, save a project or export a printable report. See [EQ planning and REW exchange](docs/EQ.md) for the complete workflow and supported formats.
 
-**Suggestions only.** The planner uses up to six cut-only peaking filters for external DSP. It sends no settings to the speakers. The four A7V room adaptation controls remain available separately under **Rear panel**.
+**Suggestions only.** The planner uses up to six cut-only peaking filters for external DSP. It sends no settings to the speakers. The four A Series room adaptation controls remain available separately under **Rear panel**.
 
 ## Measure your room
 
@@ -57,7 +57,16 @@ Open **Tools → Device & firmware info…** and select the monitor. Check its h
 
 **Application firmware** is the build date and time reported by the A7V. **Firmware ID** is the corresponding hexadecimal identifier. Explorer and `adamctl inspect` include both fields. The device supplies no time zone. An unavailable reading stays unknown, even if a cached version or a manual note exists.
 
-The open-source controller version, installed ADAM Control app version (detected on Windows), application firmware and bootloader are separate. The app never flashes firmware. Use ADAM Control to check for updates. [What the monitors reported](docs/A7V-HARDWARE.md#application-firmware-and-speaker-positions).
+The open-source controller version, installed ADAM Control app version (detected on Windows), application firmware and bootloader are separate. The app never flashes firmware. [What the monitors reported](docs/A7V-HARDWARE.md#application-firmware-and-speaker-positions).
+
+### Check for a firmware update
+
+1. Open **Explorer → Read device → Firmware**. On a connected A7V, **Tools → Device & firmware info** shows the comparison too. The app compares a validated A7V application build with the A Series entry in the locally installed ADAM Control package when available. An older build gets an update reminder. A match only describes that package.
+2. Use **Get ADAM Control** to visit [The Collective](https://downloads.adam-audio.com/home) for the official Windows or macOS utility. The vendor's [change log](https://www.adam-audio.com/en/adam-control-version-change-log/) lists releases. This controller never sends the device identity online or checks a server in the background.
+3. **Mute the audio source upstream** and close this controller. Use wired Ethernet. In ADAM Control, select the correct device and check [Global Settings](https://www.adam-audio.com/content/uploads/2026/10/adam-audio-sub8-pro-sub10-pro-subwoofer-user-manual-english.pdf#page=7) for a firmware offer. Keep power and Ethernet connected throughout the update.
+4. Close ADAM Control and read the device again. Verify voicing and level before unmuting. ADAM Control can switch an A Series monitor to Ext, which bypasses the rear Level knob.
+
+The offline check reads only the short identifiers in `resources/firmware/index.json` under the default Windows installation or, if present, the macOS app resources. With no usable local index, it labels a dated reference from ADAM Control 1.0.2 (16 December 2026). The A Series package ID was `0x12BEC6C0` and the Sub PRO package was `1.0.3`. Only the A7V application query has been verified. Other models show the relevant package separately from any reported components. Bootloader, hardware revision, saved notes and software versions cannot establish installed application firmware. Only ADAM Control can confirm an applicable update.
 
 ## Speaker layout and calibration
 
@@ -81,11 +90,11 @@ Open **Rear panel** and select a monitor. **Reported** refreshes every 1.25 seco
 
 | Voicing | Editable controls |
 | --- | --- |
-| Pure or UNR | Bass, Desk, Presence and Treble in the A7V’s discrete EQ steps |
+| Pure or UNR | Bass, Desk, Presence and Treble in verified discrete EQ steps |
 | Ext | Delay from 0 to 10 ms in 0.1 ms steps |
 | All three | Front brightness from 0 to 255, rear LEDs and alternate front LED colours. Zero brightness may hide status warnings. |
 
-1. **Back up…** saves the selected monitor’s eight reported settings in a checksummed JSON profile. Save a separate file for each speaker. The source voicing is recorded for reference.
+1. **Back up…** saves the selected monitor’s eight reported settings in a checksummed JSON profile. Save a separate file for each speaker. The source voicing is recorded for reference. Backups require a matching model. A8H left and right variants share the A8H profile. Existing A7V files remain compatible.
 2. **Restore…** previews the differences. Review the speaker, values and skipped settings. **Apply…** asks for confirmation, writes only compatible changes and checks the monitor’s reply. **Revert** discards a preview. If a physical setting changes during editing, revert and review the fresh readings.
 3. To restore skipped controls, mute the source, choose the appropriate voicing separately and reopen the profile. **Ext bypasses the rear level knob.** Profiles leave voicing, input, level, mute, sleep and proprietary calibration filters untouched.
 
@@ -101,25 +110,43 @@ For a worked example, see [Restore three LED settings together](docs/TESTING.md#
 2. With control enabled, check the monitor and highlighted differences. Lower the source level first. **Restore selected writes immediately in one click.** The app checks identity, voicing and the current settings again, saves a backup, writes only changed values and checks all eight readings. Incompatible changes block the entire history restore.
 3. If interrupted, refresh before retrying. A sequence of network commands can stop partway through. The **Before restore** entry preserves the previous settings. History excludes level, mute, input, power and proprietary filters. Voicing is saved for reference only.
 
-History stays on this computer in the app's local data folder (`%LOCALAPPDATA%\ADAM Controller\history.sqlite3` on Windows). The database uses a hash of each serial number. It is unencrypted and entries do not expire automatically. Export important profiles separately. Demo uses a temporary database.
+History stays on this computer in the app's local data folder (`%LOCALAPPDATA%\ADAM Controller\history.sqlite3` on Windows). The database keeps existing A7V serial hashes. Other models use a hash of the model and serial together. It is unencrypted and entries do not expire automatically. Export important profiles separately. Demo uses a temporary database.
 
 ## Explore one monitor without enabling control
 
 Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor data. Explorer reports are for diagnostics and cannot be restored as profiles.
 
-![Read-only AES70 explorer with simulated objects](assets/explorer.png)
+### Network device support
 
-1. Connect a powered A7V to the same LAN as the computer. Leave other control apps closed. You can inspect just one monitor without setting up a stereo pair.
-2. Select **Find monitors**. Choose a discovered endpoint, or replace the contents of the address field with the monitor's IPv4 address. Add a port if needed, for example `192.0.2.10:49494`.
-3. Select **Read monitor**. Check that the top right shows **LAN** and the intended address. A scan is a snapshot. Repeat the read to check for changes or select the other speaker to inspect it separately.
+| Hardware | Available in v1.1.0 | Hardware evidence |
+| --- | --- | --- |
+| A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
+| A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |
+| Sub8 PRO, Sub10 PRO | Read-only inspection over AES70/TCP, including advertised settings and components | Simulated TCP replies only |
+| Missing, unrecognized or conflicting model | Basic device information only | No model-specific requests |
+
+ADAM documents the [A Series](https://www.adam-audio.com/en/a-series/) and specifies AES70/TCP for [Sub8 PRO](https://www.adam-audio.com/en/subwoofers/sub8-pro/) and [Sub10 PRO](https://www.adam-audio.com/en/subwoofers/sub10-pro/). Original Sub8, Sub10 MK2 and USB S Control devices have no profile here. Discovery names are editable. Only the manufacturer and model description select a profile. Control connections also require a serial number. A device that only supplies a friendly name can no longer enter control mode.
+
+**Experimental A Series controls.** Use **Connection** to control a monitor or pair over UDP. Level, Dim, individual trims, mute, sleep, input, voicing, Identify, EQ, delay and LED controls use the candidate A Series mappings. On A4V, A44H, A77H and A8H the app checks class, version, role, current value and limits for the relevant settings before writing. If a mapping differs, the operation stops. A linked operation checks both monitors before its first write. The app pins each reported model and serial for the session, including during recovery. Only A7V uses vendor firmware queries and event subscriptions. Other models refresh by polling.
+
+**Synthetic coverage has limits.** Simulated devices reproduce expected replies. Real firmware may use different roles, ranges, step sizes or meanings. Keep the source muted for initial checks. If a setting is refused, inspect the role and class in Explorer and follow the [new model verification guide](docs/TESTING.md#optional-hardware-validation-for-a-new-model).
+
+**Subwoofers and TCP.** Try **Explorer → Demo · Sub8 PRO example → Read device** without hardware. Explorer uses advertised object numbers and exact [AES70 classes](https://docs.deuso.de/AES70-OCC/Control%20Classes.html). Gain, delay, mute, polarity, switches and basic numeric or Boolean controls appear when readable. Raw switch values and steps retain their reported scale. Sub PRO and all TCP sessions are read-only. There are no crossover or bass management writes.
+
+![Explorer showing simulated Sub8 PRO settings in the LAN preview](assets/sub-pro-preview.png)
+
+1. Connect the device to the same LAN as the computer. Leave other control apps closed. You can inspect one device directly from Demo.
+2. Select **Find devices**. Choose the advertised endpoint. For manual entry use `192.0.2.10:49494` for UDP or `tcp://192.0.2.20:40001` for TCP. These are examples. Use the device's actual advertised port. TCP requires an explicit port.
+3. Select **Read device**. Check the LAN address and transport at the top right. Repeat the read to refresh the snapshot.
 4. Use **Export JSON** to save a local report. By default it omits the address, serial, name, object roles and raw reply bytes. The optional identifying-data checkbox includes those fields and the first 64 parameter bytes per response. Review the report before sharing. The app never uploads it.
 
 | Tab | What to look for |
 | --- | --- |
-| Overview | Identity, application firmware, build ID, firmware components if supported, current Ext gain, input, sleep, mute, voicing and EQ switch positions. The last trim command and immediate readback are available only for the same connected channel and serial in this session. |
+| Overview | Identity, component versions and reported settings. A7V adds application build ID, Ext gain, input, sleep, mute, voicing and EQ. The last trim command and readback require the same connected channel and serial in this session. |
 | Objects | Reported object numbers, parent blocks, roles, class IDs and versions. Unknown vendor classes keep their numeric IDs. |
 | Sensors | Advertised sensors, reading status, metering method and decoded values when available. A meter in dB does not establish sound pressure at your seat. |
 | Requests | Each getter, OCA method ID, result and round-trip time. Select a row for more detail. A timeout means no reply arrived in time. Unsupported and undecoded replies are shown separately. |
+| Firmware | Package source, application comparison when available, official links and [update instructions](#check-for-a-firmware-update). |
 
 The explorer pauses normal polling and blocks controller actions while open. Reading a snapshot with a live pair connected leaves control locked until you explicitly enable it again. No change of voicing, wake command or test signal is needed. The median round-trip time covers successfully decoded queries. It excludes timeouts and is unrelated to audio latency.
 
@@ -127,17 +154,17 @@ The reader checks the model before asking for A7V-specific controls. It requests
 
 ## Connect one monitor or a pair
 
-1. Plug each A7V into a separate LAN port on a router or Ethernet switch. Your computer can connect to the same LAN by Ethernet or Wi-Fi. No Internet connection is needed. If you have one cable run to the desk, put a powered switch at the desk and run a short cable to each monitor. A passive RJ45 Y cable cannot turn one switch port into two.
+1. Plug each monitor into a separate LAN port on a router or Ethernet switch. Your computer can connect to the same LAN by Ethernet or Wi-Fi. No Internet connection is needed. If you have one cable run to the desk, put a powered switch at the desk and run a short cable to each monitor. A passive RJ45 Y cable cannot turn one switch port into two.
 2. Keep the analog audio cables connected. Turn your source down, close other monitor controllers and leave both speakers powered on.
 3. Choose **Connect monitors** and **Find monitors on this network**. For a single speaker, check **Control one monitor only** and choose its address. A single A7V can connect directly to a computer over link-local Ethernet. For a pair select the left and right monitors. You can also type each IPv4 address, optionally followed by its UDP port, e.g. `192.0.2.10:49494`. Discovery uses the advertised port.
-4. Choose **Connect read-only**. Check the model and serial numbers in the **Enable control** confirmation. The app checks the hardware model when available, even if the network name starts with ASeries. After enabling, use **ID** to blink the front LED. This works in UNR without a gain change. If the channels are reversed, use **Connection → Swap L / R** and reconnect.
+4. Choose **Connect read-only**. Check the model and serial numbers in the **Enable control** confirmation. The app requires a hardware model description. After enabling, use **ID** to blink the front LED if supported. This works on A7V in UNR without a gain change. If the channels are reversed, use **Connection → Swap L / R** and reconnect.
 5. For level and Dim, all connected monitors must be awake in **Ext** voicing and report supported level data. **Ext bypasses the rear level knobs.** Reduce your source level before changing voicing, input, wake or mute state. Start with a small downward step and verify the result.
 
 [ADAM's networking instructions](https://support.adam-audio.com/hc/en-gb/articles/9189460690962-How-many-A-Series-speakers-can-I-connect-and-control-at-the-same-time-and-is-a-Dolby-Atmos-or-other-immersive-setup-possible) and [rear knob behavior](https://support.adam-audio.com/hc/en-gb/articles/9190225289490-Why-do-my-A-Series-loudspeakers-have-a-different-level-in-Backplate-mode-compared-to-Manual-or-Sonarworks-mode).
 
 ### Windows first search
 
-Choose **Find monitors** in Connection or Explorer. Windows may ask about network access during the three-second search. Choose according to your network and local policy. Only allow access on a network you trust. The app and installer leave firewall rules unchanged.
+Choose **Find monitors** in Connection or **Find devices** in Explorer. Windows may ask about network access during the three-second search. Choose according to your network and local policy. Only allow access on a network you trust. The app and installer leave firewall rules unchanged.
 
 If the search finds nothing and the app initially saw no matching rule, you can leave the dialog open for up to 30 seconds. A new matching inbound UDP allow rule triggers **one fresh search**. The app checks the executable path, active profiles and mDNS port. Other network restrictions can still prevent discovery.
 
@@ -202,22 +229,24 @@ Extract the [standalone CLI](#downloads). Inside the extracted folder, use `.\ad
 
 ```sh
 adamctl discover --seconds 5
+adamctl models
+adamctl inspect tcp://192.0.2.20:40001
 adamctl inspect 192.0.2.10 --json > baseline.json
 adamctl panel 192.0.2.10 --seconds 60
 adamctl inspect 192.0.2.10 --json > current.json
 adamctl diff baseline.json current.json --json
 ```
 
-Discovery lists network addresses and ports. Inspection redacts names, addresses, serials, roles and raw replies. Diff runs offline. Exit code 0 means success, 1 means no candidates or no readable A7V controls and 2 indicates a usage or I/O error. No command opens a remote-control server.
+`models` lists supported profiles offline. Discovery lists addresses and ports. TCP results have a `tcp://` prefix in text or a `"transport": "tcp"` field in JSON. Unmarked addresses use UDP. Inspection redacts names, addresses, serials, roles and raw replies. Diff runs offline and compares advertised values by object number and class. Exit code 0 means success, 1 means no candidates, no readable A7V controls or no usable preview inventory, and 2 indicates a usage or I/O error. No command opens a remote-control server.
 
-`panel` watches voicing, input, EQ and raw gain on one verified A7V for 1–300 seconds. It samples roughly every 350 ms and discards readings spanning a voicing change. Add `--json` for timestamped changes and final differences. **Mute the source before moving physical controls.** Our UNR knob sweep left raw gain unchanged. LAN readings cannot establish the knob’s position or acoustic SPL.
+`panel` watches voicing, input, EQ and raw gain on one verified A Series monitor for 1–300 seconds. It samples roughly every 350 ms and discards readings spanning a voicing change. Add `--json` for timestamped changes and final differences. **Mute the source before moving physical controls.** Our A7V UNR knob sweep left raw gain unchanged. LAN readings cannot establish the knob’s position or acoustic SPL.
 
 ### Limitations
 
 - The fader is monitor trim. It cannot fade to silence. Use Mute or your interface for that. The level limit cannot protect against a loud input, other controllers, state changes or firmware behavior.
 - UDP changes to two independent devices cannot be atomic. The app checks acknowledgements and reads back settings. After a partial gain failure it attempts to undo confirmed increases. Panel changes have no automatic rollback. If interrupted, read the monitor again and compare with the saved profile before restoring any differences. Check both channels before resuming playback. Loss of communication locks control. A verified pair with incomplete status may offer a one-time Wake or Mute.
 - The app never automatically restores levels on quit or reconnect. Moving the fader, changing input or voicing, sleeping, disconnecting, losing contact or an external level change can discard Dim's restore point. Note your original calibration before trying this build.
-- If discovery fails, check for isolated Wi-Fi clients and try manual addresses. The service is `_oca._udp.local.` over mDNS. The control protocol is AES70/OCA over unicast UDP. Use a trusted LAN.
+- If discovery fails, check for isolated Wi-Fi clients and try manual addresses. Connection browses `_oca._udp.local.` over mDNS. Explorer and CLI discovery also browse `_oca._tcp.local.`. Use a trusted LAN. Discovery never connects to candidates automatically.
 - Use the official [ADAM Control](https://downloads.adam-audio.com/adam-audio/series/a7v) app for full calibration, SoundID profiles and firmware updates. The Explorer's component 0 identifies the bootloader. See [version and update checks](docs/A7V-HARDWARE.md#version-and-update-checks) before interpreting it as a speaker firmware revision.
 
 ## Run from source

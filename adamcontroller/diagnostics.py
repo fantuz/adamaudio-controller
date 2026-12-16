@@ -5,8 +5,8 @@ import json
 from pathlib import Path
 from threading import Event
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -26,10 +26,11 @@ from PySide6.QtWidgets import (
 
 from .art import GOLD, MINT, MUTED
 from .dialogs import button, card, label, row
-from .explorer import EXTRA_CONTROLS
+from .explorer import EXTRA_CONTROLS, ROOT
 from .firmware import FIRMWARE_FIELDS
 from .searchretry import SearchRetry
-from .session import endpoint
+from .tcpreader import inspection_endpoint
+from .updates import CAUTION, CHANGE_LOG, DOWNLOADS, HOW_TO
 
 STYLE = """
 QLineEdit#filter { color:#edf2f9; background:#1b2029; border:1px solid #39424f;
@@ -123,7 +124,7 @@ class Diagnostics(QDialog):
         self.target = QComboBox()
         self.target.setEditable(True)
         self.target.setInsertPolicy(QComboBox.NoInsert)
-        self.target.lineEdit().setPlaceholderText("Select a monitor or enter IPv4[:port]")
+        self.target.lineEdit().setPlaceholderText("IPv4[:port] or tcp://IPv4:port")
         self.target.setMinimumWidth(230)
         self.target.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         if owner.addresses:
@@ -131,12 +132,12 @@ class Diagnostics(QDialog):
             for i, addr in enumerate(owner.addresses):
                 side = "Monitor" if len(owner.addresses) == 1 else ("Left", "Right")[i]
                 self.add_target(addr, sides[i] if sides and i < len(sides) else side)
-        for i, side in enumerate(("Left", "Right")):
-            text = f"Demo  ·  {side} monitor"
+        for i, name in enumerate(("Left monitor", "Right monitor", "Sub8 PRO example")):
+            text = f"Demo  ·  {name}"
             self.targets[text] = i
             self.target.addItem(text)
-        self.find = button("Find monitors", self.search)
-        self.read = button("Read monitor", self.start, "primary")
+        self.find = button("Find devices", self.search)
+        self.read = button("Read device", self.start, "primary")
         self.stop = button("Cancel", self.cancel.set)
         self.stop.hide()
         select = QHBoxLayout()
@@ -144,10 +145,7 @@ class Diagnostics(QDialog):
         for b in (self.find, self.read, self.stop):
             select.addWidget(b)
         layout.addLayout(select)
-        self.notice = label(
-            "Find a monitor or enter an address. Reading a live monitor leaves the controller locked.",
-            wrap=True,
-        )
+        self.notice = label("", wrap=True)
         self.notice.setMinimumHeight(32)
         layout.addWidget(self.notice)
         self.metrics = []
@@ -156,7 +154,10 @@ class Diagnostics(QDialog):
             frame, box = card()
             box.setContentsMargins(13, 10, 13, 10)
             box.setSpacing(5)
-            box.addWidget(label(key, "kicker"))
+            caption = label(key, "kicker")
+            if not self.metrics:
+                self.metric_title = caption
+            box.addWidget(caption)
             field = label("—", "metric")
             box.addWidget(field)
             self.metrics.append(field)
@@ -187,6 +188,29 @@ class Diagnostics(QDialog):
             (self.log, "Requests"),
         ):
             self.tabs.addTab(w, title)
+        firmware = QWidget()
+        guide = QVBoxLayout(firmware)
+        self.package = label("", "kicker", wrap=True)
+        self.comparison = label("", "metric", wrap=True)
+        self.reported = label("", wrap=True)
+        guide.addWidget(self.package)
+        guide.addWidget(self.comparison)
+        guide.addWidget(self.reported)
+        guide.addSpacing(7)
+        guide.addWidget(label("HOW TO CHECK FOR UPDATES", "kicker"))
+        guide.addWidget(label(HOW_TO, wrap=True))
+        warning = label(CAUTION, wrap=True)
+        warning.setStyleSheet("color:#ffcb74")
+        guide.addWidget(warning)
+        self.downloads = button(
+            "Get ADAM Control", lambda: self.open_link(DOWNLOADS), "chip", DOWNLOADS
+        )
+        self.changes = button(
+            "Official change log", lambda: self.open_link(CHANGE_LOG), "chip", CHANGE_LOG
+        )
+        guide.addLayout(row(self.downloads, self.changes, None))
+        guide.addStretch()
+        self.tabs.addTab(firmware, "Firmware")
         self.filter = QLineEdit()
         self.filter.setObjectName("filter")
         self.filter.setClearButtonEnabled(True)
@@ -215,7 +239,10 @@ class Diagnostics(QDialog):
         self.target.currentTextChanged.connect(self.retry.cancel)
         self.target.currentTextChanged.connect(self.reset)
         self.reset()
-        self.tab_changed()
+
+    def open_link(self, url):
+        if not QDesktopServices.openUrl(QUrl(url)):
+            self.notice.setText("Could not open your browser. The link is shown on hover.")
 
     def compare_snapshot(self):
         from .comparison import Comparison
@@ -238,6 +265,11 @@ class Diagnostics(QDialog):
         self.detail.clear()
         self.full.setChecked(False)
         self.mode.setText("")
+        self.metric_title.setText("MODEL")
+        self.package.setText("OFFICIAL FIRMWARE UPDATES")
+        self.comparison.setText("Read a device to check its reported firmware.")
+        self.reported.clear()
+        self.tabs.setTabText(4, "Firmware")
         for w in self.metrics:
             w.setText("—")
         for view in (self.info, self.controls, self.objects, self.sensors, self.log):
@@ -246,8 +278,10 @@ class Diagnostics(QDialog):
             self.tabs.setTabText(i, name)
         self.filter.clear()
         self.notice.setText(
-            "Select one monitor or type its IP address. Taking a snapshot locks any active stereo controls."
+            "Find A Series or Sub PRO devices, or enter IPv4[:port] for UDP or tcp://IPv4:port "
+            "for TCP. A live snapshot locks active controls."
         )
+        self.tab_changed()
 
     def request_detail(self, row, *_):
         self.detail.clear()
@@ -262,14 +296,17 @@ class Diagnostics(QDialog):
 
     def tab_changed(self):
         index = self.tabs.currentIndex()
-        self.filter.setVisible(index != 0)
+        self.filter.setVisible(index in (1, 2, 3))
         self.detail.setVisible(index == 3)
         self.hint.setText(
             (
-                "Ext trim is a gain setting. It only applies in Ext voicing. Actual listening level needs a calibrated microphone.",
+                "Ext trim only applies in Ext voicing. Listening level needs a calibrated microphone."
+                if self.report and self.report.a7v_controls
+                else "Explorer reads advertised AES70 objects. Raw values have no assumed scale.",
                 "The list comes from the root block. Unknown classes keep their numeric ID. Parent 100 is the root.",
                 "Only advertised sensors appear here. A dB reading has no assumed reference. An empty list cannot rule out internal sensors.",
                 "Each row is one getter. RTT is the reply time. Select a row for details. Missing values are never treated as zero.",
+                "This check is offline. Only ADAM Control can confirm an available update.",
             )[index]
         )
         self.filter.clear()
@@ -298,7 +335,7 @@ class Diagnostics(QDialog):
         self.compare.setEnabled(not action and self.report is not None)
 
     def search(self, retry=False):
-        if self.owner.dispatch("discover", "retry" if retry else "first"):
+        if self.owner.dispatch("discover", "explorer_retry" if retry else "explorer"):
             self.reset()
             self.working("discover")
             self.retry.begin(retry)
@@ -309,10 +346,10 @@ class Diagnostics(QDialog):
         value = self.targets.get(text, text)
         if isinstance(value, str):
             try:
-                endpoint(value)
+                inspection_endpoint(value)
             except ValueError:
                 self.notice.setText(
-                    "Choose a monitor or enter one IPv4 address with an optional UDP port."
+                    "Choose a device or enter IPv4[:port] for UDP or tcp://IPv4:port for TCP."
                 )
                 return
         self.cancel.clear()
@@ -324,7 +361,9 @@ class Diagnostics(QDialog):
     def results(self, result):
         self.working("")
         if result.action == "discover":
-            self.retry.finish(result, "No OCA monitors found. Check the LAN or type an IPv4 address.")
+            self.retry.finish(
+                result, "No OCA devices found. Check the LAN or type an IPv4 address."
+            )
         if result.error:
             self.notice.setText(result.error)
         elif result.action == "discover":
@@ -336,7 +375,7 @@ class Diagnostics(QDialog):
             if first:
                 self.target.setCurrentText(first)
                 self.notice.setText(
-                    f"Found {len(result.found)} OCA endpoint(s). Choose a monitor and select Read monitor."
+                    f"Found {len(result.found)} OCA endpoint(s). Choose one and select Read device."
                 )
         elif result.snapshot:
             self.show_snapshot(result.snapshot)
@@ -346,20 +385,45 @@ class Diagnostics(QDialog):
         self.save.setEnabled(True)
         self.compare.setEnabled(True)
         f = s.fields
+        profile = s.profile
+        a7v = s.a7v_controls
+        self.metric_title.setText("EXT TRIM" if a7v else "MODEL")
         valid = sum(r.result == "OK" for r in s.requests)
         self.mode.setText(
-            ("DEMO   /   SYNTHETIC DATA" if s.simulated else "LAN   /   " + s.endpoint)
+            "DEMO   /   SYNTHETIC DATA"
+            if s.simulated
+            else f"LAN   /   {s.transport.upper()}   /   {s.endpoint}"
         )
         notes = list(s.notices)
+        self.reported.clear()
+        self.package.setText("OFFICIAL FIRMWARE UPDATES")
+        self.tabs.setTabText(4, "Firmware")
         if s.simulated:
-            notes.insert(
-                0, "These sample sensors illustrate the display. No monitor was contacted."
+            notes.insert(0, "These example values are simulated. No device was contacted.")
+            self.comparison.setText("Demo uses synthetic data. No firmware comparison was made.")
+        elif check := s.firmware_check:
+            self.package.setText(f"{check['source']}  ·  {check['package']}")
+            self.comparison.setText(check["message"])
+            build = f.get("Application firmware", "Unavailable")
+            if f.get("Firmware ID"):
+                build += f"  ·  {f['Firmware ID']}"
+            parts = f.get("Firmware components", "Unavailable")
+            self.reported.setText(
+                f"{profile.model} application over LAN  ·  {build}\n"
+                f"Reported components  ·  {parts[:120]}"
             )
+            if check["comparison"] == "older":
+                self.tabs.setTabText(4, "Firmware •")
+                notes.insert(0, "An older build was reported. See Firmware for update guidance.")
+            elif not a7v:
+                notes.insert(0, f"{profile.model}  ·  {s.support}. See Firmware for updates.")
+        else:
+            self.comparison.setText("No verified model for a firmware comparison.")
         if not notes:
-            notes.append("Snapshot taken at " + s.started + ". Select Read monitor to refresh.")
+            notes.append("Snapshot taken at " + s.started + ". Select Read device to refresh.")
         self.notice.setText(" ".join(notes))
         values = [
-            f.get("Ext trim", "—"),
+            f.get("Ext trim", "—") if a7v else (profile.model if profile else "—"),
             str(len(s.objects)) if s.enumeration != "Unavailable" else "—",
             f"{valid} / {len(s.requests)}",
             f"{s.latency:.2f} ms" if s.latency is not None else "—",
@@ -407,6 +471,15 @@ class Diagnostics(QDialog):
         else:
             controls.append(("Last trim request", "None in this session"))
         controls.extend((k, f[k]) for _, _, k in EXTRA_CONTROLS.values() if k in f)
+        if not a7v:
+            controls = [
+                (n.role or n.kind, n.setting)
+                for n in s.objects
+                if n.class_id.startswith("1.1.1.") and n.ono > ROOT
+            ]
+            if not controls:
+                controls = [("Settings", "None reported")]
+        self.controls.horizontalHeaderItem(0).setText("Monitor setting" if a7v else "AES70 control")
         fill(self.info, info)
         fill(self.controls, controls)
 
@@ -446,13 +519,13 @@ class Diagnostics(QDialog):
             (("Objects", self.objects), ("Sensors", self.sensors), ("Requests", self.log)), 1
         ):
             self.tabs.setTabText(i, f"{title}   {view.rowCount()}")
-        self.apply_filter()
+        self.tab_changed()
 
     def export(self):
         if not self.report:
             return
         path, _ = QFileDialog.getSaveFileName(
-            self, "Save diagnostics", "a7v-diagnostics.json", "JSON (*.json)"
+            self, "Save diagnostics", "adam-diagnostics.json", "JSON (*.json)"
         )
         if path:
             try:

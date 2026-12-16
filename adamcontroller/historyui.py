@@ -1,4 +1,4 @@
-"""Local settings history for the A7V selected in the rear-panel editor."""
+"""Local settings history for the monitor selected in the rear-panel editor."""
 
 from datetime import datetime
 
@@ -9,6 +9,7 @@ from .art import GOLD, MINT, MUTED
 from .backplate import SPECS, validate_mode
 from .backup import save_backup
 from .dialogs import button, card, label, row
+from .history import history_serial
 
 STYLE = """
 QListWidget { background:transparent; border:none; outline:none; font-size:13px; }
@@ -36,7 +37,7 @@ class HistoryDialog(QDialog):
         self.live = panel.owner.live
         self.history = getattr(getattr(panel.owner, "session", None), "history", None)
         self.entries = []
-        self.setWindowTitle("A7V panel history  ·  ADAM Controller")
+        self.setWindowTitle(f"{self.channel.model} panel history  ·  ADAM Controller")
         self.setModal(True)
         self.setStyleSheet(STYLE)
         self.resize(750, 510)
@@ -44,7 +45,7 @@ class HistoryDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 16)
         layout.setSpacing(12)
-        target = f"{panel.targets[self.index]} A7V    ·    {self.channel.voicing}"
+        target = f"{panel.targets[self.index]} {self.channel.model}    ·    {self.channel.voicing}"
         layout.addLayout(
             row(
                 label("Panel history", "heading"),
@@ -109,7 +110,9 @@ class HistoryDialog(QDialog):
         try:
             if self.history is None:
                 raise OSError("History storage is unavailable.")
-            self.entries = self.history.list(self.channel.serial)
+            self.entries = self.history.list(
+                history_serial(self.channel.model, self.channel.serial)
+            )
         except (ValueError, OSError) as exc:
             error = f"Could not read this monitor’s history. {exc}"
         self.empty.setVisible(not self.entries)
@@ -147,6 +150,7 @@ class HistoryDialog(QDialog):
             and owner.session.history is self.history
             and bool(owner.pair)
             and tuple(c.serial for c in owner.pair) == panel.serials
+            and tuple(c.model for c in owner.pair) == panel.models
             and owner.pair[self.index] == self.channel
         )
 
@@ -204,7 +208,10 @@ class HistoryDialog(QDialog):
             return
         try:
             self.history.record(
-                self.channel.serial, self.channel.voicing, self.before, "Manual snapshot"
+                history_serial(self.channel.model, self.channel.serial),
+                self.channel.voicing,
+                self.before,
+                "Manual snapshot",
             )
         except (OSError, ValueError) as exc:
             self.notice.setText(f"Could not save a snapshot. {exc}\n{self.notice.text()}")
@@ -215,11 +222,14 @@ class HistoryDialog(QDialog):
     def save(self):
         entry = self.entries[self.timeline.currentRow()]
         path, _ = QFileDialog.getSaveFileName(
-            self, "Export selected settings", f"A7V-history-{entry.id}.json", "JSON (*.json)"
+            self,
+            "Export selected settings",
+            f"{self.channel.model}-history-{entry.id}.json",
+            "JSON (*.json)",
         )
         if path:
             try:
-                save_backup(path, entry.values, mode=entry.mode)
+                save_backup(path, entry.values, mode=entry.mode, model=self.channel.model)
                 self.export.setText("Exported  ✓")
             except (OSError, ValueError) as exc:
                 self.preview()

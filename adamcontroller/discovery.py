@@ -1,14 +1,15 @@
-"""Find OCA UDP endpoints using DNS-SD. Discovery alone can't verify the model."""
+"""Find OCA endpoints using DNS-SD. Discovery alone can't verify the model."""
 
 from ipaddress import IPv4Address
 from math import isfinite
 from time import monotonic, sleep
 
 _SERVICE = "_oca._udp.local."
+_TCP_SERVICE = "_oca._tcp.local."
 
 
-def discover(seconds: float = 3.0) -> list[tuple[str, str, int]]:
-    """Return unique (display name, IPv4 address, UDP port) candidates."""
+def discover(seconds: float = 3.0, *, include_tcp=False) -> list[tuple[str, str, int]]:
+    """Return (name, host, port). Only diagnostics opt into tcp:// hosts."""
     if not isfinite(seconds) or seconds <= 0:
         raise ValueError("Discovery duration must be positive and finite.")
 
@@ -22,6 +23,9 @@ def discover(seconds: float = 3.0) -> list[tuple[str, str, int]]:
     services: dict[str, list[tuple[str, str, int]]] = {}
 
     def changed(zeroconf, service_type, name, state_change):
+        tcp = service_type == _TCP_SERVICE
+        if service_type != _SERVICE and not (include_tcp and tcp):
+            return
         key = name.casefold()
         if state_change == ServiceStateChange.Removed:
             services.pop(key, None)
@@ -43,13 +47,15 @@ def discover(seconds: float = 3.0) -> list[tuple[str, str, int]]:
             ip = IPv4Address(address)
             if ip.is_multicast or ip.is_unspecified or address == "255.255.255.255":
                 continue
-            endpoints.append((label or address, address, info.port))
+            host = f"tcp://{address}" if tcp else address
+            endpoints.append((label or address, host, info.port))
         services[key] = endpoints
 
     zc = Zeroconf(ip_version=IPVersion.V4Only)
     try:
         deadline = monotonic() + seconds
-        browser = ServiceBrowser(zc, _SERVICE, handlers=[changed])
+        types = [_SERVICE, _TCP_SERVICE] if include_tcp else _SERVICE
+        browser = ServiceBrowser(zc, types, handlers=[changed])
         try:
             sleep(seconds)
         finally:

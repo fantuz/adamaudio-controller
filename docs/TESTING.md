@@ -1,8 +1,42 @@
-# A7V verification guide
+# ADAM Controller verification guide
 
 The [Phase 1 report](VALIDATION-v1.0.0.md#phase-1-results) compares the [v1.0.0 baseline](VALIDATION-v1.0.0-baseline.csv) with the [patched Windows build](VALIDATION-v1.0.0.csv) that preceded v1.0.1. The sheets preserve the version and build identifiers actually tested. The release workflow reruns the offline suite on all six build targets.
 
-See the [earlier hardware results](A7V-HARDWARE.md) for tested values, LED observations, voicing changes and independent restoration checks. Live A7V, microphone and playback validation for v1.0.2 is pending.
+See the [earlier hardware results](A7V-HARDWARE.md) for tested values, LED observations, voicing changes and independent restoration checks. Live monitor, subwoofer, microphone and playback validation for v1.1.0 remains deferred.
+
+## Multi-model LAN tests
+
+On 16 December 2026 the Windows x64 v1.1.0 preflight passed all 396 offline tests, Ruff and the offscreen GUI smoke test. The following tests use synthetic replies, loopback sockets, temporary files and the offscreen GUI. They need no monitors, subwoofer, microphone or sound output.
+
+From the repository root, install the dependencies in `requirements.txt` and run the following commands in the project environment. The first two suites exercise the active profiles. The final command runs all offline checks, including TCP, firmware comparisons, backup compatibility and release assembly.
+
+```sh
+python -m unittest discover -s tests -p test_series_wire.py -v
+python -m unittest discover -s tests -p test_demo_session.py -v
+python -m unittest discover -s tests -v
+```
+
+For a manual repeat, choose **Connection → Demo model** and select each model in turn. Click **Use simulated monitors**. Confirm the model name and **DEMO** badge. Step down and back up by 0.5 dB, toggle Mute, change an LED value and restore the original from History. Repeat with the next model. Each demo starts with new temporary history.
+
+| Case | Expected result |
+| --- | --- |
+| [Discovery](../tests/test_discovery.py) and [retry](../tests/test_searchretry.py) | Explorer finds UDP and TCP advertisements in one timed search. Distinct transports can share the same host and port. Connection sees UDP only. No discovery result triggers a connection. |
+| [Active A Series UDP controls](../tests/test_series_wire.py) | An independent simulator receives real datagrams over loopback. Test A4V, A44H, A7V, A77H, A8H, A8H L and A8H R. Exercise gain in both directions, mute, wake, input, Identify, voicing, EQ, delay and LEDs. Restore the initial values and compare state. Verify A8H stereo offsets, Dim, per-channel mute and trim. |
+| [Incompatible or changing devices](../tests/test_series_wire.py) | Reject wrong classes, versions, roles, ranges and stale readback. Refuse both writes when one partner fails preflight, including A7V paired with A4V. Stop on same-serial model replacement. Subwoofers and unrecognized devices receive no control writes. |
+| [Model-specific Demo](../tests/test_demo_session.py) | Select each of the five models in the Connection dialog. Verify the heading, 0.5 dB steps, mute, brightness and both history entries for each monitor with network sockets disabled. |
+| [A Series and Sub PRO inspection](../tests/test_explorer_wire.py) | A7V over UDP retains its application and panel reads. Other recognized models get standard queries in Explorer, even when their editable name is A7V. Unrecognized hardware stops after identity. |
+| [TCP framing](../tests/test_tcpreader.py) | A simulated Sub8 PRO replies with a mixture of fragmented and coalesced frames, a stale reply, a heartbeat and an unsupported method. An invalid size, disconnect or timeout ends the snapshot. |
+| [Model checks and firmware](../tests/test_models.py) | Compare the two recorded A7V build IDs with a temporary package index. Verify older, matching, newer and unavailable results. Test damaged indexes and reject unrecognized classes, bad ranges and manufacturer mismatches. No component or Sub PRO package is taken as proof of installed firmware. |
+| [Explorer](../tests/test_diagnostics.py) and [CLI](../tests/test_cli.py) | A demo subwoofer shows four illustrative settings. No links open automatically. TCP requires an explicit read. Redacted exports and offline comparison exclude roles and serials. |
+
+### Optional hardware validation for a new model
+
+1. Keep other controllers closed. Open **Explorer → Find devices** and choose one endpoint. For Sub PRO record whether discovery lists a TCP endpoint. Use the advertised port. Skip the test if the transport is unavailable.
+2. Select **Read device**. Compare the reported manufacturer and model to the label on the device. Check the transport, firmware components, object roles, standard settings and sensor classes. Record unsupported getters separately. Leave physical settings unchanged.
+3. Export a redacted snapshot and take a second reading. Use **Compare** to check repeatability. Review both files before sharing. Keep any full report with addresses, roles, serials and reply bytes private.
+4. Close the controller. If you need to verify an official update offer, follow the [firmware guide](../README.md#check-for-a-firmware-update). Stop before installing any update. Record the utility version and any offer separately from the reported firmware.
+
+To move an experimental control to hardware-verified status, collect per-model evidence for object IDs, roles, value widths, limits, units and mode restrictions. Test one reversible setting at a time with upstream audio muted, a fresh backup and explicit approval. Check readback and the physical result, then independently confirm restoration. Never apply an A7V backup to another model.
 
 ## Navigation and discovery
 

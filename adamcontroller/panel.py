@@ -1,10 +1,11 @@
-"""Observe a physical A7V backplate. No setters, subscriptions or test signals."""
+"""Observe an A Series backplate. No setters, subscriptions or test signals."""
 
 from datetime import datetime, timezone
 from math import isfinite
 from time import monotonic, sleep
 
 from .explorer import CONTROLS, control_value
+from .models import active_model
 
 # Fixed objects only. Keep the gain as a raw value, with no assumed relation
 # between Ext trim and the physical level control in Pure or UNR.
@@ -23,12 +24,12 @@ def _sample(device):
 
 
 def watch(device, seconds, on_change=None):
-    """Poll one serial-verified A7V. Emit only value changes, never identifiers."""
+    """Poll one verified monitor. Emit only value changes, never identifiers."""
     if not isfinite(seconds) or not 1 <= seconds <= 300:
         raise ValueError("Choose 1 to 300 seconds.")
     identity = device.identity()
-    if identity[0].strip().upper() != "A7V" or not identity[1].strip():
-        raise ValueError("This test requires a verified A7V with a serial number.")
+    if not active_model(identity[0]) or not identity[1].strip():
+        raise ValueError("This test requires a verified A Series monitor with a serial number.")
 
     def verify():
         if device.identity() != identity:

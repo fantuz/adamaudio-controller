@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
 from adamcontroller.backplate import demo_defaults
 from adamcontroller.backup import load_backup, save_backup
+from adamcontroller.layoutui import DelayPreview
 from adamcontroller.panelui import PanelEditor
 from adamcontroller.stereo import Channel
 
@@ -92,6 +93,53 @@ class PanelEditorTests(unittest.TestCase):
         self.load("Pure", brightness=89)
         self.assertFalse(self.d.apply.isEnabled())
         self.assertEqual(self.w.dispatch.call_args_list, [call("panel_read", 0)] * 2)
+
+    def test_preview_and_confirmation_follow_the_selected_model(self):
+        self.w.pair = (self.w.pair[0], replace(self.w.pair[1], model="A4V"))
+        self.d = PanelEditor(self.w)
+        self.addCleanup(self.d.hide)
+        self.d.target.setCurrentIndex(1)
+        self.respond()
+        self.assertIn("A4V", self.d.target.currentText())
+        with patch(
+            "adamcontroller.panelui.QFileDialog.getSaveFileName", return_value=(str(self.path), "")
+        ) as save:
+            self.d.save.click()
+        self.assertEqual(save.call_args.args[2], "A4V-panel.json")
+        self.assertEqual(load_backup(self.path, model="A4V"), self.values)
+        self.load("Ext", delay=10)
+        self.assertIn("different model", self.d.notice.text())
+        self.assertFalse(self.d.changes())
+        self.assertFalse(self.d.apply.isEnabled())
+        save_backup(self.path, self.values | {"delay": 10}, mode="Ext", model="A4V")
+        with patch(
+            "adamcontroller.panelui.QFileDialog.getOpenFileName", return_value=(str(self.path), "")
+        ):
+            self.d.load.click()
+        self.assertEqual(self.d.changes(), {"delay": 10})
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Cancel) as confirm:
+            self.d.apply.click()
+        self.assertIn("Right A4V", confirm.call_args.args[2])
+        self.assertTrue(all(c.args[0] == "panel_read" for c in self.w.dispatch.call_args_list))
+
+    def test_model_change_invalidates_edit_even_with_identical_serial(self):
+        self.respond()
+        self.d.fields["bass"].choices[1].click()
+        self.d.poll()
+        self.w.pair = (replace(self.w.pair[0], model="A8H"), self.w.pair[1])
+        self.respond()
+        self.assertIn("identity changed", self.d.notice.text())
+        self.assertFalse(self.d.apply.isEnabled())
+        self.assertFalse(self.d.history_button.isEnabled())
+
+    def test_imported_delay_requires_matching_serial_and_model(self):
+        preview = DelayPreview("TEST-R", 25, "Example", model="A44H")
+        self.d = PanelEditor(self.w, preview)
+        self.addCleanup(self.d.hide)
+        self.respond()
+        self.assertIn("No delay imported", self.d.notice.text())
+        self.assertFalse(self.d.changes())
+        self.assertFalse(self.d.apply.isEnabled())
 
     def test_dirty_conflict_survives_polls_until_reverted(self):
         self.respond()

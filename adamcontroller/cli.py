@@ -11,9 +11,12 @@ from .analysiscli import add_analysis_commands
 from .discovery import discover
 from .explorer import CONTROLS, inspect_monitor
 from .firmware import FIRMWARE_FIELDS
+from .models import PROFILES
 from .panel import watch
 from .protocol import Speaker, endpoint
 from .reports import compare_reports, identity_match, load_snapshot
+from .tcpreader import TcpReader, inspection_endpoint
+from .updates import DOWNLOADS, HOW_TO
 
 
 def _text(value):
@@ -28,27 +31,50 @@ def _text(value):
 def _discover(args):
     if not 0 < args.seconds <= 60:
         raise ValueError("Choose a discovery time above 0 and at most 60 seconds.")
-    found = [{"ip": ip, "port": port} for _, ip, port in discover(args.seconds)]
+    found = []
+    for _, host, port in discover(args.seconds, include_tcp=True):
+        item = {"ip": host.removeprefix("tcp://"), "port": port}
+        if host.startswith("tcp://"):
+            item["transport"] = "tcp"
+        found.append(item)
     if args.json:
         print(json.dumps(found, indent=2))
     elif found:
         print("OCA candidates (model unverified)")
         for item in found:
-            print(f"{item['ip']}:{item['port']}")
+            scheme = "tcp://" if "transport" in item else ""
+            print(f"{scheme}{item['ip']}:{item['port']}")
     else:
         print("No OCA monitors found.")
     return 0 if found else 1
 
 
+def _models(args):
+    rows = [dict(model=p.model, family=p.family, support=p.support) for p in PROFILES]
+    if args.json:
+        print(json.dumps(rows, indent=2))
+    else:
+        for row in rows:
+            print(f"{row['model']:<13} {row['family']:<11} {row['support']}")
+        print("Only A7V controls have hardware evidence. TCP inspection is always read-only.")
+        print(HOW_TO, DOWNLOADS)
+    return 0
+
+
 def _inspect(args):
-    with closing(Speaker(*endpoint(args.address))) as monitor:
-        report = inspect_monitor(monitor).export()
+    transport, ip, port = inspection_endpoint(args.address)
+    client = TcpReader if transport == "tcp" else Speaker
+    with closing(client(ip, port)) as monitor:
+        snapshot = inspect_monitor(monitor)
+        report = snapshot.export()
     fields = report["fields"]
     readable = any(label in fields for label, *_ in CONTROLS.values())
+    if snapshot.profile and not snapshot.a7v_controls:
+        readable = "Firmware components" in fields or report["enumeration"] != "Unavailable"
     if args.json:
         print(json.dumps(report, indent=2))
     else:
-        print("A7V explorer  |  Read only")
+        print("AES70 explorer  |  Read only  | ", transport.upper(), " | ", report["support"])
         for field, value in fields.items():
             if field not in ("Name", "Serial"):
                 print(f"{field:<22} {_text(value)}")
@@ -63,10 +89,21 @@ def _inspect(args):
         for obj in report["objects"]:
             if obj["reading"]:
                 print(f"{obj['kind']:<22} {_text(obj['reading'])}  {_text(obj['status'])}")
+            if obj["setting"]:
+                print(f"0x{obj['ono']:08X} {obj['kind']:<22} {_text(obj['setting'])}")
+        if check := report["firmware_check"]:
+            print(check["source"], check["package"])
+            print(check["message"])
+            print(check["instructions"])
+            print(check["downloads"], check["change_log"])
         for notice in report["notices"]:
             print(_text(notice))
         if not readable:
-            print("No readable A7V controls.")
+            print(
+                "No readable A7V controls."
+                if snapshot.a7v_controls
+                else "No usable device inventory."
+            )
     return 0 if readable else 1
 
 
@@ -121,33 +158,42 @@ def _diff(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="adamctl" if getattr(sys, "frozen", False) else "python -m adamcontroller.cli",
-        description="Read A7V diagnostics and analyze local response files without speaker control.",
+        description="Read ADAM Audio LAN diagnostics and analyze local response files.",
     )
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(required=True)
+    models = commands.add_parser("models", help="List model support offline.")
     find = commands.add_parser("discover", help="List local OCA addresses and ports.")
     find.add_argument(
         "--seconds", type=float, default=3, help="Discovery time (default 3, max 60)."
     )
     read = commands.add_parser(
-        "inspect", help="Read firmware and diagnostics for one monitor and hide identifying data."
+        "inspect", help="Read firmware and diagnostics for one device and hide identifying data."
     )
     read.add_argument(
-        "address", metavar="IPv4[:port]", help="Single monitor, default UDP port 49494."
+        "address", metavar="ADDRESS", help="IPv4[:port] for UDP or tcp://IPv4:port for TCP."
     )
     diff = commands.add_parser("diff", help="Compare two exported JSON snapshots offline.")
     diff.add_argument("before", type=Path)
     diff.add_argument("after", type=Path)
     panel = commands.add_parser(
-        "panel", help="Observe physical A7V mode, input, raw gain and EQ changes."
+        "panel", help="Observe A Series mode, input, raw gain and EQ changes."
     )
     panel.add_argument(
-        "address", metavar="IPv4[:port]", help="One A7V. Mute the source before moving controls."
+        "address",
+        metavar="IPv4[:port]",
+        help="One A Series monitor. Mute the source before moving controls.",
     )
     panel.add_argument(
         "--seconds", type=int, default=60, help="Observation time in seconds (1 to 300)."
     )
-    for command, handler in ((find, _discover), (read, _inspect), (diff, _diff), (panel, _panel)):
+    for command, handler in (
+        (models, _models),
+        (find, _discover),
+        (read, _inspect),
+        (diff, _diff),
+        (panel, _panel),
+    ):
         command.add_argument("--json", action="store_true", help="Print JSON for automation.")
         command.set_defaults(run=handler)
     add_analysis_commands(commands, _text)

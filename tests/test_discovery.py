@@ -22,13 +22,13 @@ class DiscoveryTests(unittest.TestCase):
         self.enterContext(patch.dict(sys.modules, {"zeroconf": self.api}))
         self.sleep = self.enterContext(patch("adamcontroller.discovery.sleep"))
 
-    def emit(self, label, record, event="Added"):
+    def emit(self, label, record, event="Added", service=SERVICE):
         callback = self.api.ServiceBrowser.call_args.kwargs["handlers"][0]
         self.zc.get_service_info.return_value = record
         callback(
             zeroconf=self.zc,
-            service_type=SERVICE,
-            name=f"{label}.{SERVICE}",
+            service_type=service,
+            name=f"{label}.{service}",
             state_change=getattr(self.api.ServiceStateChange, event),
         )
 
@@ -68,6 +68,22 @@ class DiscoveryTests(unittest.TestCase):
         self.sleep.side_effect = announcements
         self.assertEqual(discover(0.25), [])
         self.sleep.assert_called_once_with(0.25)
+
+    def test_tcp_and_udp_can_share_address_and_port_without_crossing_into_controls(self):
+        tcp = "_oca._tcp.local."
+
+        def announce(seconds):
+            for service in (SERVICE, tcp):
+                self.emit("Device", info("192.0.2.7", port=12345), service=service)
+            self.emit("Alias", info("192.0.2.7", port=12345), service=tcp)
+
+        self.sleep.side_effect = announce
+        self.assertEqual(discover(), [("Device", "192.0.2.7", 12345)])
+        self.assertEqual(
+            discover(include_tcp=True),
+            [("Alias", "tcp://192.0.2.7", 12345), ("Device", "192.0.2.7", 12345)],
+        )
+        self.assertEqual(self.api.ServiceBrowser.call_args.args, (self.zc, [SERVICE, tcp]))
 
     def test_timeout_on_one_service_does_not_abort_discovery(self):
         def announcements(seconds):

@@ -59,7 +59,7 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(out["different_at_end"]["Voicing"], ["UNR", "Pure"])
 
     def test_serial_replacement_and_other_models_rejected(self):
-        for who in [("A4V", "id"), ("A7V", "")]:
+        for who in [("Sub8 PRO", "id"), ("A7V", "")]:
             self.device.identity.return_value = who
             with self.assertRaises(ValueError):
                 watch(self.device, 1)

@@ -16,6 +16,8 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from adamcontroller.backplate import EQ_KEYS, SPECS, demo_defaults
 from adamcontroller.backup import load_backup
+from adamcontroller.dialogs import Setup
+from adamcontroller.history import history_serial
 from adamcontroller.historyui import HistoryDialog
 from adamcontroller.panelui import PanelEditor
 from adamcontroller.session import VirtualSpeaker
@@ -98,6 +100,36 @@ class DemoSessionTests(unittest.TestCase):
         # The controller stores integer half-dB steps.
         self.assertEqual(tuple(c.level / 2 for c in self.w.pair), (left, right))
         self.assertEqual(self.w.fader.value() / 2, max(left, right))
+
+    def test_each_demo_model_controls_and_verifies_history_without_lan(self):
+        models = ["A4V", "A44H", "A7V", "A77H", "A8H"]
+        for model in models:
+            with self.subTest(model=model):
+
+                def select(d):
+                    picker = d.demo_model
+                    self.assertEqual([picker.itemText(i) for i in range(picker.count())], models)
+                    picker.setCurrentText(model)
+                    self.click(d.demo_button)
+
+                self.dialog(self.w.open_setup, Setup, select)
+                self.assertEqual([ch.model for ch in self.w.pair], [model] * 2)
+                self.assertIn(model, self.w.model_heading.text())
+                self.assertFalse(self.w.live)
+                self.click(self.w.down)
+                self.levels(-9.5, -9)
+                self.click(self.w.mute)
+                self.assertTrue(all(ch.mute for ch in self.w.pair))
+                self.click(self.w.mute)
+                self.click(self.w.up)
+                self.levels(-9, -8.5)
+                self.assertTrue(self.w.dispatch("set_brightness", 32))
+                self.wait()
+                for ch in self.w.pair:
+                    entries = self.w.session.history.list(history_serial(ch.model, ch.serial))
+                    self.assertEqual([entry.values["brightness"] for entry in entries], [32, 128])
+                self.assertTrue(self.w.dispatch("set_brightness", 128))
+                self.wait()
 
     def test_d1_linked_steps_drag_limit_dim_and_mute(self):
         w = self.w

@@ -431,7 +431,7 @@ class StudioTab(QWidget):
         )
         self._message(
             " ".join(result.warnings)
-            or "Use a single speaker or its position average. These filters do not map to the four A7V rear controls.",
+            or "Use a single speaker or its position average. These filters do not map to the four A Series rear controls.",
             bool(result.warnings),
         )
 

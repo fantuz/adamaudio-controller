@@ -24,7 +24,45 @@ class BackupTests(unittest.TestCase):
         loaded = load_backup(self.path)
         self.assertEqual(loaded, self.values)
         self.assertEqual(loaded.mode, "Pure")
+        self.assertEqual(loaded.model, "A7V")
         self.assertEqual(set(json.loads(self.path.read_text())["settings"]), set(demo_defaults()))
+
+    def test_legacy_a7v_and_all_active_models_are_separate(self):
+        old = self.path.read_bytes()
+        save_backup(self.path, self.values, mode="Pure", model="A7V")
+        self.assertEqual(self.path.read_bytes(), old)
+        models = ("A4V", "A44H", "A7V", "A77H", "A8H")
+        for source in models:
+            save_backup(self.path, self.values, mode="Ext", model=source)
+            doc = json.loads(self.path.read_bytes())
+            self.assertEqual((doc["schema"], doc["model"]), (1, source))
+            restored = load_backup(self.path, model=source)
+            self.assertEqual((restored, restored.model), (self.values, source))
+            for target in models:
+                if source != target:
+                    with self.subTest(source=source, target=target):
+                        with self.assertRaisesRegex(ValueError, "different model"):
+                            load_backup(self.path, model=target)
+                        with self.assertRaisesRegex(ValueError, "relabeled"):
+                            save_backup(self.path, restored, model=target)
+
+    def test_variant_names_use_canonical_model_and_checksum_covers_model(self):
+        save_backup(self.path, self.values, model="A8H Left")
+        self.assertEqual(load_backup(self.path, model="A8H-R").model, "A8H")
+        doc = json.loads(self.path.read_bytes())
+        doc["model"] = "A77H"
+        self.path.write_text(json.dumps(doc))
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            load_backup(self.path, model="A77H")
+
+    def test_invalid_target_model_never_replaces_backup(self):
+        for name in (None, "", "A7X", "Sub8 PRO", "Sub10 PRO", "Unknown A7V"):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    save_backup(self.path, self.values, model=name)
+                with self.assertRaises(ValueError):
+                    load_backup(self.path, model=name)
+        self.assertEqual(load_backup(self.path), self.values)
 
     def test_corrupt_or_incompatible(self):
         original = json.loads(self.path.read_text())

@@ -30,6 +30,11 @@ class MockDevice(Sample):
     def __init__(self, *args):
         super().__init__(VirtualSpeaker("ID-ONLY", -6))
 
+    def _call(self, ono, level, index, arg=b""):
+        if (ono, level, index) == (1, 3, 6):
+            return 1, _text("ADAM Audio") + _text("A7V") + _text("Example")
+        return super()._call(ono, level, index, arg)
+
     def close(self):
         pass
 
@@ -56,7 +61,7 @@ class SnapshotTests(unittest.TestCase):
             }
             attempts = 0
 
-            def _call(self, ono, level, index):
+            def _call(self, ono, level, index, arg=b""):
                 if (ono, level, index) == (1, 3, 4):
                     self.attempts += 1
                     if self.attempts == 1:
@@ -78,7 +83,7 @@ class SnapshotTests(unittest.TestCase):
                     if (ono, level, index) == (0x0304006B, 5, 1):
                         return 3, pack("!BBB", 20, 0, 10)
                     raise AssertionError("Unexpected read")
-                return super()._call(ono, level, index)
+                return super()._call(ono, level, index, arg)
 
         report = inspect_monitor(Controls())
         self.assertEqual(report.fields["Name"], "Demo Y")
@@ -120,12 +125,12 @@ class SnapshotTests(unittest.TestCase):
 
     def test_timeout_and_unknown_wire_format(self):
         class Odd(MockDevice):
-            def _call(self, ono, level, index):
+            def _call(self, ono, level, index, arg=b""):
                 if ono == 0x01010002:
                     return 1, b"\x00\x01"
                 if ono == 0x02010015:
                     raise TimeoutError("test")
-                return super()._call(ono, level, index)
+                return super()._call(ono, level, index, arg)
 
         data = inspect_monitor(Odd())
         results = {q.getter: q for q in data.requests}
@@ -166,14 +171,14 @@ class SnapshotTests(unittest.TestCase):
             return pack("!HI", 1, ono) + _class("1.1.3")
 
         class Blocks(MockDevice):
-            def _call(self, ono, level, index):
+            def _call(self, ono, level, index, arg=b""):
                 if ono == 100 and (level, index) == (3, 6):
                     raise StatusError(14)
                 if (level, index) == (3, 5):
                     return 1, block({100: 201, 201: 202, 202: 201}[ono])
                 if (level, index) == (1, 5):
                     return 1, _text("Sub")
-                return super()._call(ono, level, index)
+                return super()._call(ono, level, index, arg)
 
         report = inspect_monitor(Blocks())
         self.assertEqual(report.enumeration, "By block")
@@ -181,12 +186,12 @@ class SnapshotTests(unittest.TestCase):
 
     def test_no_sensor_queries_for_reserved_object(self):
         class WrongID(MockDevice):
-            def _call(self, ono, level, index):
+            def _call(self, ono, level, index, arg=b""):
                 if (ono, level, index) == (100, 3, 6):
                     return 1, pack("!HI", 1, 2) + _class("1.1.2.2.1") + pack("!I", 100)
                 if ono == 2:
                     raise AssertionError("Must not reinterpret a manager as a meter")
-                return super()._call(ono, level, index)
+                return super()._call(ono, level, index, arg)
 
         report = inspect_monitor(WrongID())
         self.assertEqual(report.objects[0].ono, 2)
@@ -247,6 +252,75 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(self.w.busy)
         self.assertIsNone(self.w.pending)
         self.assertFalse(self.w.pair[0].sleep)
+
+    def test_sub_demo_and_firmware_tab_never_open_network_automatically(self):
+        with (
+            patch("socket.socket", side_effect=AssertionError),
+            patch(
+                "adamcontroller.diagnostics.QDesktopServices.openUrl", return_value=True
+            ) as launch,
+        ):
+            self.d.target.setCurrentIndex(2)
+            self.d.read.click()
+            self.wait()
+            self.assertTrue(self.d.report.simulated)
+            self.assertEqual(self.d.metrics[0].text(), "Sub8 PRO")
+            self.assertEqual(self.d.controls.rowCount(), 4)
+            self.assertEqual(self.d.controls.item(1, 1).text(), "Non-inverted")
+            self.d.tabs.setCurrentIndex(4)
+            self.assertIn("synthetic", self.d.comparison.text())
+            launch.assert_not_called()
+            self.d.downloads.click()
+            self.d.changes.click()
+            self.assertEqual(launch.call_count, 2)
+            self.d.target.setCurrentIndex(0)
+            self.assertIn("Read a device", self.d.comparison.text())
+
+    def test_tcp_discovery_and_explicit_read_uses_only_tcp(self):
+        class Device(MockDevice):
+            transport = "tcp"
+
+            def _call(self, ono, level, index):
+                if (ono, level, index) == (1, 3, 6):
+                    return 1, _text("ADAM Audio") + _text("Sub10 PRO") + _text("Example")
+                return super()._call(ono, level, index)
+
+        with (
+            patch("adamcontroller.session.Speaker", side_effect=AssertionError),
+            patch("adamcontroller.session.TcpReader", return_value=Device()) as client,
+        ):
+            result = Result("discover", found=[("Sub", "tcp://192.0.2.30", 40004)])
+            self.d.results(result)
+            client.assert_not_called()
+            self.d.start()
+            self.wait()
+            client.assert_called_once_with("192.0.2.30", 40004)
+            self.assertIn("TCP", self.d.mode.text())
+            self.assertIn("Sub10 PRO", self.d.notice.text())
+            self.assertIn("unavailable", self.d.comparison.text())
+            self.assertFalse(self.w.live)
+
+    def test_older_package_notice_clears_on_a_matching_read(self):
+        class OldDevice(MockDevice):
+            build_id = 0x09CC9701
+
+            def _call(self, ono, level, index, arg=b""):
+                if ono == 0x03050023:
+                    return 4, pack("!IIII", 0x80000000, 1, self.build_id, 4)
+                return super()._call(ono, level, index, arg)
+
+        device = OldDevice()
+        with patch("adamcontroller.updates._index_path", return_value=None):
+            self.d.show_snapshot(inspect_monitor(device))
+            self.assertIn("older build", self.d.notice.text())
+            self.assertIn("•", self.d.tabs.tabText(4))
+            self.assertIn("0x09CC9701", self.d.reported.text())
+            self.assertIn("0x12BEC6C0", self.d.package.text())
+            device.build_id = 0x12BEC6C0
+            self.d.show_snapshot(inspect_monitor(device))
+            self.assertEqual(self.d.tabs.tabText(4), "Firmware")
+            self.assertIn("matches", self.d.comparison.text())
+            self.assertNotIn("0x09CC9701", self.d.reported.text())
 
     def test_discovered_monitor_is_explicit(self):
         self.d.results(Result("discover", found=[("speaker", "192.0.2.30", 49494)]))

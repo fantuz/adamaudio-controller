@@ -23,9 +23,9 @@ from PySide6.QtWidgets import (
 from . import __version__
 from .dialogs import button, card, label, row
 from .firmware import FIRMWARE_FIELDS
+from .models import active_model
+from .updates import CHANGE_LOG, DOWNLOADS
 
-DOWNLOADS = "https://downloads.adam-audio.com/adam-audio/series/a7v"
-CHANGE_LOG = "https://www.adam-audio.com/en/adam-control-version-change-log/"
 IDENTITY = (
     "Model",
     "Manufacturer",
@@ -111,7 +111,7 @@ def _summary(snapshot):
         value = " ".join(values[key].split())
         host = None if snapshot.simulated else snapshot.endpoint.partition(":")[0]
         for private in (f.get("Serial"), f.get("Name"), host):
-            if private and private.casefold() != "a7v":
+            if private and not (key == "Model" and private == f.get("Model")):
                 value = re.sub(re.escape(private), "[hidden]", value, flags=re.I)
         values[key] = value
     return values
@@ -126,6 +126,8 @@ def redacted_text(snapshot, vendor_version=None):
     lines.extend(f"{key}  {info[key]}" for key in IDENTITY + STATE + COMPONENTS if key in info)
     if info["Application firmware"] == MISSING:
         lines.append("Installed speaker firmware is unconfirmed.")
+    if check := snapshot.firmware_check:
+        lines.extend((f"{check['source']}  {check['package']}", check["message"]))
     return "\n".join(lines)
 
 
@@ -205,14 +207,15 @@ class DeviceInfo(QDialog):
         box.addLayout(row(self.entry, self.save, self.remove))
         layout.addWidget(frame)
         warning = label(
-            "Mute the audio source and close this controller before connecting ADAM Control. "
-            "It may switch to Ext and bypass the rear Level knob. Check voicing before playback.",
+            "Mute the source and close this controller. In ADAM Control, check Global Settings "
+            "over Ethernet. Keep power and LAN connected. Ext can bypass the rear Level knob. "
+            "Check voicing before playback.",
             wrap=True,
         )
         warning.setStyleSheet("color:#ffcb74")
         layout.addWidget(warning)
         self.downloads = button(
-            "Open A7V downloads", lambda: self._open(DOWNLOADS), "chip", DOWNLOADS
+            "Get ADAM Control", lambda: self._open(DOWNLOADS), "chip", DOWNLOADS
         )
         self.changes = button(
             "Open ADAM Control change log", lambda: self._open(CHANGE_LOG), "chip", CHANGE_LOG
@@ -285,7 +288,13 @@ class DeviceInfo(QDialog):
             self.fields[key].setText(value)
             self.fields[key].setCursorPosition(0)
         if s.simulated:
-            self.firmware_status.setText("Demo shows a simulated build date and firmware ID.")
+            self.firmware_status.setText(
+                "Demo uses simulated data. No firmware comparison was made."
+            )
+        elif check := s.firmware_check:
+            self.firmware_status.setText(
+                f"{check['source']}  ·  {check['package']}\n{check['message']}"
+            )
         elif s.fields.get("Application firmware"):
             self.firmware_status.setText(
                 "Build date and ID read over LAN. Use ADAM Control to check for updates."
@@ -308,7 +317,9 @@ class DeviceInfo(QDialog):
         if s.simulated:
             self.note.setText("Local firmware notes are disabled for demo monitors.")
         elif serial and serial.casefold() == self.serials[index].casefold():
-            digest = sha256(serial.casefold().encode()).hexdigest()
+            model = active_model(s.fields.get("Model"))
+            key = serial.casefold() if model == "A7V" else f"{model}\0{serial.casefold()}"
+            digest = sha256(key.encode()).hexdigest()
             self.note_key = f"firmware_notes/{digest}"
             self._load_note()
         elif serial:

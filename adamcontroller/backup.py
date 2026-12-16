@@ -1,4 +1,4 @@
-"""Portable single-monitor A7V profiles. Parsing never contacts a device."""
+"""Portable A Series profiles. Parsing never contacts a device."""
 
 import hashlib
 import json
@@ -7,17 +7,19 @@ import tempfile
 from pathlib import Path
 
 from .backplate import validate_values
+from .models import active_model
 
 _FORMAT = "adamaudio-controller/backplate"
 _MAX_BYTES = 16384
 
 
 class Profile(dict):
-    """Settings with the source voicing retained for review, never applied implicitly."""
+    """Settings with their source model and voicing retained for review."""
 
-    def __init__(self, settings, mode):
+    def __init__(self, settings, mode, model="A7V"):
         super().__init__(settings)
         self.mode = mode
+        self.model = model
 
 
 def _digest(payload):
@@ -25,11 +27,20 @@ def _digest(payload):
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
-def _validated(settings, mode):
+def _model(name):
+    model = active_model(name)
+    if not model:
+        raise ValueError("Panel backups require a supported A Series monitor.")
+    return model
+
+
+def _validated(settings, mode, model):
+    if isinstance(settings, Profile) and settings.model != model:
+        raise ValueError("A backup cannot be relabeled for a different model.")
     if mode not in (None, "Pure", "UNR", "Ext"):
         raise ValueError("Unexpected source voicing in backup.")
     validate_values(settings)
-    return Profile(settings, mode)
+    return Profile(settings, mode, model)
 
 
 def _unique(pairs):
@@ -39,14 +50,15 @@ def _unique(pairs):
     return data
 
 
-def save_backup(path, settings, *, mode=None):
+def save_backup(path, settings, *, mode=None, model="A7V"):
     """Atomically replace an explicitly selected file after validating every setting."""
+    model = _model(model)
     payload = {
         "format": _FORMAT,
         "schema": 1,
-        "model": "A7V",
+        "model": model,
         "voicing": mode,
-        "settings": _validated(settings, mode),
+        "settings": _validated(settings, mode, model),
     }
     payload["sha256"] = _digest(payload)
     dest = Path(path)
@@ -64,28 +76,30 @@ def save_backup(path, settings, *, mode=None):
             temp.unlink(missing_ok=True)
 
 
-def load_backup(path):
+def load_backup(path, *, model="A7V"):
     """Reject unexpected shapes, invalid values, duplicate fields and damaged files."""
+    model = _model(model)
     with Path(path).open("rb") as stream:
         raw = stream.read(_MAX_BYTES + 1)
     if len(raw) > _MAX_BYTES:
-        raise ValueError("This file exceeds the A7V backup size limit.")
+        raise ValueError("This file exceeds the panel backup size limit.")
     try:
         doc = json.loads(raw, object_pairs_hook=_unique)
     except (ValueError, RecursionError) as exc:
-        raise ValueError("Invalid A7V backup JSON.") from exc
+        raise ValueError("Invalid panel backup JSON.") from exc
     if (
         type(doc) is not dict
         or doc.keys() != {"format", "schema", "model", "voicing", "settings", "sha256"}
         or doc["format"] != _FORMAT
-        or doc["model"] != "A7V"
         or type(doc["schema"]) is not int
         or doc["schema"] != 1
     ):
         raise ValueError(
-            "Choose an A7V panel backup, schema 1. Explorer snapshots cannot be applied."
+            f"Choose an {model} panel backup, schema 1. Explorer snapshots cannot be applied."
         )
-    profile = _validated(doc["settings"], doc["voicing"])
+    if doc["model"] != model:
+        raise ValueError(f"This backup is for a different model. Choose an {model} backup.")
+    profile = _validated(doc["settings"], doc["voicing"], model)
     digest = doc.pop("sha256")
     if digest != _digest(doc):
         raise ValueError("Backup checksum mismatch. Select an intact file.")

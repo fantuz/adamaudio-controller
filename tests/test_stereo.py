@@ -42,7 +42,15 @@ class StereoTests(unittest.TestCase):
             self.assertFalse(call[0].startswith("set_"))
 
     def test_duplicate_or_unsupported_devices_cannot_be_written(self):
-        for identity in [("A7V", " l "), ("A7V", ""), ("A7X", "R"), ("A7V2", "R")]:
+        for identity in [
+            ("A7V", " l "),
+            ("A7V", ""),
+            ("A7X", "R"),
+            ("A7V2", "R"),
+            ("A7V / Sub8 PRO", "R"),
+            ("Sub10 PRO", "R"),
+            ("A8H demo", "R"),
+        ]:
             with self.subTest(identity=identity):
                 self.right.identity.return_value = identity
                 with self.assertRaises(StereoError):

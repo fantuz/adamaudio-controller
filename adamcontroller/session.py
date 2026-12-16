@@ -1,4 +1,4 @@
-"""A serial worker owns the UDP sockets. Simulation never opens a socket."""
+"""A serial worker owns the sockets. Simulation never opens a socket."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,15 +9,18 @@ from . import backplate
 from .discovery import discover
 from .explorer import Snapshot, inspect_monitor
 from .firewall import discovery_hint
-from .history import History
+from .history import History, history_serial
+from .models import active_model
 from .positions import Positions
 from .protocol import Speaker, endpoint
-from .sample import Sample
+from .sample import Sample, SubSample
 from .stereo import Stereo
+from .tcpreader import TcpReader, inspection_endpoint
 
 
 class VirtualSpeaker:
-    def __init__(self, serial, level):
+    def __init__(self, serial, level, model="A7V"):
+        self.model = model
         self.serial = serial
         self._level = level
         self._mute = self._sleep = False
@@ -26,7 +29,14 @@ class VirtualSpeaker:
         self.panel = backplate.demo_defaults()
 
     def identity(self):
-        return "A7V", self.serial
+        return self.model, self.serial
+
+    def check_control(self, control):
+        # Demo has an in-memory implementation for every controller setting.
+        if not callable(
+            getattr(self, "identify" if control == "identify" else "set_" + control, None)
+        ):
+            raise ValueError("Unknown simulated control.")
 
     def level(self):
         return self._level
@@ -151,9 +161,13 @@ class Session(QObject):
         if changed:
             self.changed.emit(self.known_pair, frozenset(changed))
 
-    def subscribe(self):
+    def subscribe(self, channels):
         counts = []
-        for client in self.clients:
+        for client, channel in zip(self.clients, channels):
+            if active_model(channel.model) != "A7V":
+                # Only the A7V registration format has been observed on hardware.
+                counts.append(0)
+                continue
             register = getattr(client, "subscribe_events", None)
             try:
                 counts.append(register() if register else 0)
@@ -180,21 +194,24 @@ class Session(QObject):
             self.enabled = False
         side = None
         owned = False
-        simulated = type(target) is int and target in (0, 1)
-        if simulated:
+        simulated = type(target) is int and target in (0, 1, 2)
+        if simulated and target == 2:
+            device = SubSample()
+        elif simulated:
             if not self.live and len(self.clients) == 2:
                 side = target
                 device = Sample(self.clients[side])
             else:
                 device = Sample(VirtualSpeaker(("DEMO-L", "DEMO-R")[target], -18 + target))
         else:
-            ip, port = endpoint(target)
-            if self.live:
+            transport, ip, port = inspection_endpoint(target)
+            if self.live and transport == "udp":
                 side = next(
                     (i for i, c in enumerate(self.clients) if (c.ip, c.port) == (ip, port)), None
                 )
             owned = side is None
-            device = Speaker(ip, port) if owned else self.clients[side]
+            client = TcpReader if transport == "tcp" else Speaker
+            device = client(ip, port) if owned else self.clients[side]
         try:
             snapshot = inspect_monitor(device, cancel, simulated=simulated)
         finally:
@@ -203,6 +220,10 @@ class Session(QObject):
         if (
             side is not None
             and self.known_pair
+            and snapshot.profile
+            and self.stereo.matches(
+                side, snapshot.fields.get("Model"), snapshot.fields.get("Serial")
+            )
             and self.known_pair[side] == snapshot.fields.get("Serial")
         ):
             last = self.stereo.last_trim[side]
@@ -211,23 +232,29 @@ class Session(QObject):
 
     def _device_info(self, index, cancel=None):
         if type(index) is not int or index not in range(len(self.clients)) or not self.known_pair:
-            raise ValueError("Choose a connected A7V.")
+            raise ValueError("Choose a connected A Series monitor.")
         if self.live:
             self.enabled = False
         device = self.clients[index]
-        expected = ("A7V", self.known_pair[index])
-        if device.identity() != expected:
+        expected = device.identity()
+        if expected[1] != self.known_pair[index] or not self.stereo.matches(index, *expected):
             raise RuntimeError("Monitor identity changed. Reconnect before reading device info.")
         report = inspect_monitor(
             device if self.live else Sample(device), cancel, simulated=not self.live
         )
-        if device.identity() != expected or report.fields.get("Serial") != expected[1]:
+        if (
+            device.identity() != expected
+            or not report.profile
+            or (report.fields.get("Model"), report.fields.get("Serial")) != expected
+        ):
             raise RuntimeError("Could not verify the monitor identity after reading device info.")
         return Result("device_info", live=self.live, enabled=self.enabled, snapshot=report)
 
     def _record(self, channel, values, reason, *, verified=False):
         try:
-            self.history.record(channel.serial, channel.voicing, values, reason)
+            self.history.record(
+                history_serial(channel.model, channel.serial), channel.voicing, values, reason
+            )
         except (OSError, ValueError) as exc:
             if verified:
                 # The prior backup is durable. Never replay a completed write on a disk error.
@@ -284,7 +311,12 @@ class Session(QObject):
             if action == "panel_restore":
                 # The UI sends only the selected row id. Never trust a caller's
                 # copy of the saved target or allow cross-monitor restores.
-                changes = self.history.get(channel.serial, changes).values
+                key = history_serial(channel.model, channel.serial)
+                changes = self.history.get(key, changes).values
+            if getattr(changes, "model", active_model(channel.model)) != active_model(
+                channel.model
+            ):
+                raise ValueError("The backup belongs to a different monitor model.")
             backplate.validate_values(changes, partial=True)
             delta = {k: v for k, v in changes.items() if before[k] != v}
             backplate.validate_mode(channel.voicing, delta)
@@ -298,7 +330,12 @@ class Session(QObject):
                 self._record(channel, fresh, "Before " + label)
             if self.live:
                 values = backplate.apply(
-                    device, channel.serial, before, delta, expected_mode=channel.voicing
+                    device,
+                    channel.serial,
+                    before,
+                    delta,
+                    expected_mode=channel.voicing,
+                    expected_model=channel.model,
                 )
             else:
                 if device.panel != before:
@@ -346,8 +383,9 @@ class Session(QObject):
         if action == "discover":
             # Get the baseline before Zeroconf opens its first socket. Only the
             # Windows GUI requests a watch. Do not monitor a retry or CLI scan.
-            hint = discovery_hint() if value == "first" else ""
-            return Result(action, found=discover(), firewall_hint=hint)
+            hint = discovery_hint() if value in ("first", "explorer") else ""
+            found = discover(include_tcp=value in ("explorer", "explorer_retry"))
+            return Result(action, found=found, firewall_hint=hint)
         if action in ("demo", "connect", "connect_single"):
             self.close()
             if action == "demo":
@@ -355,7 +393,13 @@ class Session(QObject):
                 if not self._demo_dir.isValid():
                     raise OSError("Unable to create the temporary Demo history.")
                 self.history = History(Path(self._demo_dir.path()) / "history.sqlite3")
-                self.clients = [VirtualSpeaker("DEMO-L", -18), VirtualSpeaker("DEMO-R", -17)]
+                model = active_model("A7V" if value is None else value)
+                if not model:
+                    raise ValueError("Choose an A Series model for the demo.")
+                self.clients = [
+                    VirtualSpeaker("DEMO-L", -18, model),
+                    VirtualSpeaker("DEMO-R", -17, model),
+                ]
                 self.enabled = True
             else:
                 addresses = [endpoint(s) for s in value]
@@ -407,11 +451,12 @@ class Session(QObject):
         if action in ("connect", "connect_single"):
             order = options.positions.order(serials)
             if order == (1, 0):
+                expected = tuple((c.model, c.serial) for c in reversed(channels))
                 self.clients.reverse()
                 self.stereo = Stereo(*self.clients, ceiling=ceiling)
                 try:
                     channels = self.stereo.read()
-                    if tuple(c.serial for c in channels) != serials[::-1]:
+                    if tuple((c.model, c.serial) for c in channels) != expected:
                         raise RuntimeError("Monitor changed while matching positions. Reconnect.")
                 except Exception:
                     # A failed reorder must not expose recovery writes to a replacement.
@@ -421,7 +466,7 @@ class Session(QObject):
                 serials = serials[::-1]
             if len(serials) == 1:
                 self.stereo.sides = (options.positions.side(serials[0]),)
-            subscriptions = self.subscribe()
+            subscriptions = self.subscribe(channels)
         if self.known_pair and serials != self.known_pair:
             raise RuntimeError("The monitor pair changed. Reconnect to check the new pair.")
         self.known_pair = serials

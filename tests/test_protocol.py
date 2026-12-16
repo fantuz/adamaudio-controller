@@ -56,16 +56,13 @@ class SpeakerTests(unittest.TestCase):
         self.peer.sendto(frame(response(1, status=3), response(2, b"\x00\x05SN01\x00")), self.addr)
         self.assertEqual(result.result(), ("A7V", "SN01"))
 
-    def test_identity_fallback_requires_unsupported_method(self):
+    def test_unsupported_model_never_uses_an_editable_name_for_control(self):
         for code in (8, 11):
             result = self.worker.submit(self.speaker.identity)
             self.command(1, 3, 6)
             self.reply(status=code)
-            self.command(1, 3, 4)
-            self.reply(b"\x00\x03A7V")
-            self.command(1, 3, 3)
-            self.reply(b"\x00\x04SN01")
-            self.assertEqual(result.result(), ("A7V", "SN01"))
+            with self.assertRaisesRegex(ProtocolError, "hardware model"):
+                result.result()
 
     def test_bad_model_has_no_friendly_name_fallback(self):
         for payload in (b"\x00\x03A7V", b"\x00\x05Other\x00\x03A7V\x00\x00"):
