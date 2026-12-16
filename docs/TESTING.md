@@ -28,6 +28,21 @@ The app opens in Demo. Press minus once and check that both readouts decrease by
 3. Move to the front before toggling **Alternate colours**. Observe the status LED in the same operating state. Restore the original setting and confirm the colour returns. Record the physical observation separately from the reported switch value.
 4. Reconnect read-only, save a second profile under a different filename and compare all eight settings and the voicing with the original. Verify the remaining monitor state separately. If a request times out, read the current state before attempting another change.
 
+## Restore three LED settings together
+
+Try this in Demo first. The example uses brightness 128, rear LEDs on and alternate colours off as the starting values. Always restore your own saved settings.
+
+1. In **Rear panel**, select one monitor. Use **Back up…** to save the reported settings under a new filename. Keep this file unchanged. On a physical monitor, verify the serial and original voicing before enabling control.
+2. Set brightness to a different, nonzero value and toggle both LED switches. Check that **Apply 3…** lists only the three LED settings. Cancel if any other control appears. Confirm and wait for readback and another refresh.
+3. Save the temporary settings to a different file. Choose **Restore…** and select the **first** backup. The **Reported** column should still show the temporary values. **Restore preview** should show the originals, with exactly three differences.
+
+![Demo restore preview with the original brightness and both LED switches ready to apply](../assets/restore-preview.png)
+
+4. Confirm **Apply 3…** once. Wait for verified readback and another refresh. Save a third file and compare it with the first. The temporary file should differ only in those three settings and the checksum.
+5. Close the panel and lock controls. For independent verification, reconnect read-only and compare a fresh backup with the original. Check voicing, input, mute, sleep and reported gain separately. If any operation times out, read the current values before sending another command.
+
+The screenshot shows Demo. The [physical GUI test](A7V-HARDWARE.md#multi-setting-restore-through-the-gui) used a single A7V in UNR.
+
 ## Read-only command line
 
 Run the executable from its extracted directory, using `./adamctl` or `.\adamctl.exe` as appropriate. Replace the sample IP with the discovered address.
@@ -44,4 +59,4 @@ adamctl diff before.json after.json
 
 One physical A7V confirmed discovery, identity, the Identify flash, physical selector and EQ reporting, and remote switching between UNR and Ext. All eight panel settings passed individual write and restore checks. Separate read-only sessions reproduced the original backup byte for byte. The UNR knob sweep produced no change in raw gain.
 
-Automated tests use synthetic monitors, local UDP fixtures and offline Qt dialogs. Hardware coverage is limited to the [tested settings and modes](A7V-HARDWARE.md). The desktop restore workflow, stereo writes and MIDI mappings have been exercised in simulation. An acoustic test is still needed to measure the EQ response, delay or SPL. Use ADAM Control for firmware updates and proprietary calibration filters.
+The regular test suite uses synthetic monitors, local UDP fixtures and offline Qt dialogs. A separate GUI test verified a three-setting LED restore on a physical A7V. Stereo writes and MIDI mappings have been exercised in simulation. An acoustic test is still needed to measure the EQ response, delay or SPL. See [version and update checks](A7V-HARDWARE.md#version-and-update-checks) for the limits of firmware reporting.

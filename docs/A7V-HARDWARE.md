@@ -4,7 +4,24 @@
 
 All eight panel controls accepted a change, held it and returned to their saved values. After each test session, a separate read-only connection produced a profile identical to the original backup, byte for byte. These results cover one monitor and the values below.
 
-## Panel writes and restoration
+## Multi-setting restore through the GUI
+
+**Passed on one physical A7V in UNR.** The test ran the [v0.5.0 Qt interface](https://github.com/fantuz/adamaudio-controller/tree/v0.5.0/adamcontroller) from source on Windows x64. Qt Test drove the widgets offscreen, including Qt file pickers, the restore preview and both confirmation dialogs. The controller used its normal LAN worker with the real speaker. The test used isolated preferences and left the user's desktop settings alone.
+
+| Setting | Initial backup | Applied together | Restored together |
+| --- | ---: | ---: | ---: |
+| Front brightness | 128 | 96 | 128 |
+| Rear LEDs | On | Off | On |
+| Alternate front LED colours | Off | On | Off |
+
+1. The GUI connected to one serial-verified monitor in read-only mode. **Back up…** produced a new profile that matched the earlier baseline byte for byte.
+2. After enabling control, **Apply 3…** confirmed the three temporary LED changes. The monitor reported the new values on readback and a subsequent refresh. A second backup captured that state.
+3. **Restore…** opened the initial GUI backup. **Restore preview** showed exactly three differences. The second **Apply 3…** restored those values. The GUI verified the reply, refreshed the panel and saved the restored profile. Controls were locked again.
+4. A new read-only connection checked the monitor twice. The earlier baseline, initial GUI backup, restored GUI backup and independent export were byte-for-byte identical. The temporary profile differed in only the three LED settings. EQ, delay, voicing, input, mute, sleep and gain readings stayed unchanged.
+
+Each Apply confirmation covers a sequence of verified writes. A network interruption can leave some changes applied. Read the current state before retrying. See the [repeatable test](TESTING.md#restore-three-led-settings-together).
+
+## Individual panel writes and restoration
 
 The tests used the [v0.5.0 controller](https://github.com/fantuz/adamaudio-controller/tree/v0.5.0) and its [panel write and readback code](../adamcontroller/backplate.py). Each test started by verifying the model, serial, voicing and eight saved values. The controller checked the object's role, class and limits, changed one setting and checked both the acknowledgement and the reported value. Further reads confirmed the change during the hold. The test then restored that field from the original backup using the [profile reader](../adamcontroller/backup.py) and checked the full panel before continuing.
 
@@ -37,10 +54,25 @@ Hold times are the requested observation intervals. The last two tests ran twice
 - **Read-only CLI.** The packaged Windows `adamctl panel` command returned nine stable UNR samples in a three-second capture with no changes.
 - **Connection recovery.** Two new-session read attempts timed out, one after EQ restoration and one before the Ext test. Fresh reads confirmed the expected state before testing continued. No write was replayed to resolve a timeout.
 
+## Version and update checks
+
+Checked on **16 December 2026**. The controller, manufacturer software and speaker firmware use separate version numbers.
+
+| Item | Finding |
+| --- | --- |
+| Open-source ADAM Controller | [v0.5.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.5.0) was the [latest stable release](https://github.com/fantuz/adamaudio-controller/releases/latest). The tested GUI source matched the tag. The Windows x64 portable archive matched GitHub's SHA-256 digest, and all 241 extracted files matched the archive. |
+| ADAM Control from ADAM Audio | [ADAM's A7V downloads](https://downloads.adam-audio.com/adam-audio/series/a7v) listed 1.0.2 for Windows and macOS. |
+| A7V hardware and bootloader | The monitor reported hardware revision `HW v1.5` and a single component `#0 0.1.9999`. [AES70 assigns component 0 to the bootloader](https://docs.deuso.de/AES70-OCC/Data%20Types/Management%20Datatypes.html). |
+| Installed speaker firmware | **Unknown.** The device revision query returned OCA status 11 (unknown method). The OCA discovery record exposed only protocol and TXT record versions. Neither identified an A Series firmware release. |
+
+The latest A Series speaker firmware identified by name in [ADAM's change log](https://www.adam-audio.com/en/adam-control-version-change-log/) was **M4R2**, bundled with the earlier A Control 1.1.1. The 1.0.3 firmware entry concerns Sub8 PRO and Sub10 PRO. These entries cannot establish whether this A7V needs an update.
+
+For a device-specific check, mute the source upstream and close other controllers before connecting ADAM Control. ADAM's change log warns that connection can select Ext, which bypasses the rear Level knob. Check [Global Settings in ADAM Control](https://www.adam-audio.com/content/uploads/2026/10/adam-audio-sub8-pro-sub10-pro-subwoofer-user-manual-english.pdf#page=7) for a firmware offer. Verify the original voicing and settings before resuming playback. No firmware update was performed in this test.
+
 ## Final state and limits
 
 After the EQ and delay session and after both LED sessions, the monitor reported UNR, XLR, awake, mute off and raw gain zero. All eight profile values matched the original file. No gain command was sent during these tests. Keep the audio source muted upstream when changing voicing because Ext bypasses the rear Level knob.
 
-The hardware tests exercised individual settings through the controller library. The desktop restore dialog was exercised in Demo. A full multi-setting restore through that dialog, EQ writes in Pure, stereo operation, physical MIDI and Stream Deck input, and persistence across power cycles remain unverified on hardware. Measuring the actual frequency response, delay or listening level requires an acoustic test.
+The GUI test covered three LED settings in one voicing. Windows native file pickers, mixed EQ and delay restores across voicings, EQ writes in Pure, stereo operation, physical MIDI and Stream Deck input, and persistence across power cycles remain unverified on hardware. Measuring the actual frequency response, delay or listening level requires an acoustic test.
 
 See the [verification guide](TESTING.md) to repeat a check on another monitor. Keep private diagnostic exports and device identifiers out of public reports.

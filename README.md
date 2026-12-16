@@ -23,7 +23,7 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 **Verified on one A7V.** All eight panel controls passed write, readback and individual restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal.
 
-The tests covered EQ and LEDs in UNR and delay in Ext. Stereo operation and multi-setting restore through the desktop dialog still need physical testing. See the [hardware results](docs/A7V-HARDWARE.md) and [verification guide](docs/TESTING.md).
+The tests covered EQ and LEDs in UNR and delay in Ext. The [live desktop restore test](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) changed three LED settings together and restored them from a fresh backup. A separate connection confirmed that all eight values matched the original. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
 ![ADAM Controller in demo mode](assets/preview.png)
 
@@ -42,6 +42,8 @@ Open **Rear panel** and select a monitor. **Reported** refreshes every 1.25 seco
 1. **Back up…** saves the selected monitor’s eight reported settings in a checksummed JSON profile. Save a separate file for each speaker. The source voicing is recorded for reference.
 2. **Restore…** previews the differences. Review the speaker, values and skipped settings. **Apply…** asks for confirmation, writes only compatible changes and checks the monitor’s reply. **Revert** discards a preview. If a physical setting changes during editing, revert and review the fresh readings.
 3. To restore skipped controls, mute the source, choose the appropriate voicing separately and reopen the profile. **Ext bypasses the rear level knob.** Profiles leave voicing, input, level, mute, sleep and proprietary calibration filters untouched.
+
+For a worked example, see [Restore three LED settings together](docs/TESTING.md#restore-three-led-settings-together). The preview shows how many values will change. Loading a file alone never writes to the monitor.
 
 ## Explore one monitor without enabling control
 
@@ -144,7 +146,7 @@ Discovery lists network addresses and ports. Inspection redacts names, addresses
 - UDP changes to two independent devices cannot be atomic. The app checks acknowledgements and reads back settings. After a partial gain failure it attempts to undo confirmed increases. Panel changes have no automatic rollback. If interrupted, read the monitor again and compare with the saved profile before restoring any differences. Check both channels before resuming playback. Loss of communication locks control. A verified pair with incomplete status may offer a one-time Wake or Mute.
 - The app never automatically restores levels on quit or reconnect. Moving the fader, changing input or voicing, sleeping, disconnecting, losing contact or an external level change can discard Dim's restore point. Note your original calibration before trying this build.
 - If discovery fails, allow local network access, check for isolated Wi-Fi clients and try manual addresses. The service is `_oca._udp.local.` over mDNS. The control protocol is AES70/OCA over unicast UDP. Use a trusted LAN.
-- The official [ADAM Control](https://downloads.adam-audio.com/adam-audio/series/a7v) app is still needed for full calibration, SoundID profiles and firmware updates.
+- Use the official [ADAM Control](https://downloads.adam-audio.com/adam-audio/series/a7v) app for full calibration, SoundID profiles and firmware updates. The Explorer's component 0 identifies the bootloader. See [version and update checks](docs/A7V-HARDWARE.md#version-and-update-checks) before interpreting it as a speaker firmware revision.
 
 ## Run from source
 
