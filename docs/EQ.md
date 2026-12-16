@@ -9,6 +9,10 @@ Open **Tools → Analysis & calibration → EQ & compare**. This tab works offli
 3. Choose **Before / after**. Green now shows an independent second example response. The table summarizes changes by frequency range. Neither example is a measurement of an A7V.
 4. Use **Project → Save project…** to keep the curves and settings. Try **Export → Printable report…** to create a self-contained HTML report with the chart.
 
+At 800 × 600 the tab uses tighter spacing automatically. In **Plan EQ**, look beside **Before** for the target and beside the frequency range for **Cuts** and **Limit**. Resizing the window preserves your selections.
+
+![Plan EQ in an 800 × 600 window with the example response and three suggested cuts](../assets/eq-compact-131.png)
+
 ![Example comparing two synthetic responses](../assets/compare.png)
 
 ## Bring your own measurements
@@ -65,6 +69,8 @@ The change is **After minus Before**. Raw mode preserves level differences. **Ma
 Comparison uses the common part of the selected frequency range at about 96 samples per octave. The table shows the signed mean and peak absolute change in each populated band. Very narrow spikes may fall between analysis points. Use the original data to investigate fine detail.
 
 **Mixed mic correction** warns that only one curve has a recorded correction. A difference could come from the microphone file alone. Even when both are corrected, verify the same file and orientation. Desktop comparisons, printable reports and the `compare-response` command show these notes. CLI JSON includes a `warnings` list. Desktop analysis CSV includes `before_mic_corrected` and, for comparisons, `after_mic_corrected`.
+
+After a save or export, the current warning remains beside the confirmation at the bottom of the tab. Changing the analysis updates the warning. The printable report keeps the analysis advice and omits the file operation message.
 
 ## Save and share
 

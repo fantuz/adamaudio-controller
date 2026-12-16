@@ -1,5 +1,17 @@
 # ADAM Controller verification guide
 
+## v1.3.1 offline checks
+
+The Windows x64 preflight on 16 December 2026 passed **487 automated tests**, Ruff, the source startup check and the packaged application smoke test. Checks used Demo, synthetic response curves, offscreen Qt and local loopback peers. Live discovery, physical monitors and subwoofers, microphone capture and playback remain deferred.
+
+| Regression | How to check | Result |
+| --- | --- | --- |
+| [EQ layout](../tests/test_viewports.py) | Open **Analysis & calibration → EQ & compare → Example**. Switch between **Plan EQ** and **Before / after**. Resize from 800 × 600 to 768 × 552 and back to 1010 × 728. | The v1.3.0 plan needed 85 px of horizontal and 124 px of vertical scrolling at 800 × 600 on Windows. With v1.3.1 both scroll ranges stayed at zero for the example at all three sizes and 100%, 125%, 150% and 200% scale. Settings survived resizing. |
+| [Analysis warnings](../tests/test_calibration_workflow.py) | Compare one corrected curve with an uncorrected curve. Save the project, then export HTML and CSV. Return to **Plan EQ**. | **Mixed mic correction** stayed visible beside each confirmation. The HTML kept the warning and omitted the private save name. Switching modes cleared the comparison warning. |
+| [Explorer](../tests/test_diagnostics.py) and [sensor messages](../tests/test_sensors.py) | In Sub8 PRO Demo, inspect **Requests → 506 → Shape**. Exercise empty, unknown and multi-byte counts and malformed simulated sensor replies. | The Shape detail ended in `1 byte  ·  04`. Zero and larger counts used “bytes”. Unknown counts were omitted. |
+
+The [stress test](../tests/stress_demo.py) completed 10,000 linked half-steps over 50 Demo sessions. Offscreen idle frames and focus stayed stable for 60 seconds. This check does not measure flicker on a physical display.
+
 ## v1.3.0 offline checks
 
 On 16 December 2026 the Windows x64 preflight passed **483 automated tests**, Ruff, the source startup check and the packaged desktop smoke test. The checks used Demo, simulated measurements, offscreen Qt and peers bound to 127.0.0.1. Physical monitors and subwoofers, LAN discovery, microphones, playback and the official firmware updater were excluded.

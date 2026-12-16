@@ -62,6 +62,14 @@ class SensorTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 decode_reading(cls, count, data)
 
+    def test_incorrect_reading_size_message(self):
+        for cls, size in (("1.1.2.1.1", "1 byte"), ("1.1.2.2", "12 bytes")):
+            with (
+                self.subTest(cls=cls),
+                self.assertRaisesRegex(ValueError, f"^Expected {size} for GetReading$"),
+            ):
+                decode_reading(cls, 1, b"")
+
     def test_invalid_numeric_replies(self):
         valid = pack("!3f", 0, -80, 0)
         for count, data in (

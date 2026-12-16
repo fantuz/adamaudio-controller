@@ -7,6 +7,8 @@ Wire types: https://github.com/DeutscheSoft/AES70.js/tree/master/src/controller/
 from math import isfinite
 from struct import Struct
 
+from .oca import format_byte_count
+
 # Exact IDs only. Never select a method by role, prefix or object number.
 # Each entry contains the definition level, wire format and display unit.
 _BOOLEAN = "1.1.2.1.1"
@@ -53,7 +55,7 @@ def decode_reading(class_id: str, count: int, data: bytes) -> str:
         raise ValueError("Unsupported sensor class")
     _, codec, unit = spec
     if not isinstance(data, bytes) or len(data) != codec.size:
-        raise ValueError(f"Expected {codec.size} bytes for GetReading")
+        raise ValueError(f"Expected {format_byte_count(codec.size)} for GetReading")
     values = codec.unpack(data)
     if type(count) is not int or count != len(values):
         raise ValueError(f"Expected {len(values)} GetReading parameters")

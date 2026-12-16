@@ -69,6 +69,7 @@ class ViewportTests(unittest.TestCase):
         self.assertEqual(w.demo_picker.currentText(), "A77H")
         self.assertEqual(w.model_heading.text(), "A77H Controller")
 
+        self.check_eq_example()
         for light in (False, True):
             if light:
                 settings.setValue("desktop/light", True)
@@ -98,6 +99,41 @@ class ViewportTests(unittest.TestCase):
             self.assertFalse(w.compact)
             self.assertEqual(w.width(), 1024)
             w.resize(720, 630)
+
+    def check_eq_example(self):
+        from PySide6.QtTest import QTest
+
+        from adamcontroller.calibration import Calibration
+        from adamcontroller.project import COMPARE, PLAN
+
+        window = Calibration()
+        studio = window.studio
+        window.tabs.setCurrentIndex(2)
+        scroll = window.tabs.currentWidget()
+        window.resize(800, 600)
+        window.show()
+        self.addCleanup(window.deleteLater)
+        studio.example()
+        for mode in (PLAN, COMPARE):
+            studio.mode.setCurrentText(mode)
+            settings = studio.settings()
+            controls = (
+                (studio.after, studio.match) if mode == COMPARE else (studio.cut, studio.single_cut)
+            )
+            for width, height in ((800, 600), (768, 552), (1010, 728)):
+                with self.subTest(mode=mode, size=(width, height)):
+                    window.resize(width, height)
+                    QTest.qWait(30)
+                    self.assertEqual(studio.settings(), settings)
+                    self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                    self.assertEqual(scroll.verticalScrollBar().maximum(), 0)
+                    for widget in (studio.export, studio.plot, studio.notice, *controls):
+                        self.assertTrue(widget.isVisible())
+                        bounds = widget.rect().translated(
+                            widget.mapTo(scroll.viewport(), widget.rect().topLeft())
+                        )
+                        self.assertTrue(scroll.viewport().rect().contains(bounds), widget)
+        window.hide()
 
     def check_frame(self, w, scale, case):
         from PySide6.QtTest import QTest

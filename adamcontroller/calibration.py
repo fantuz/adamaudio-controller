@@ -136,6 +136,16 @@ class Calibration(QDialog):
         self.tabs.currentChanged.connect(self._page)
         self.room.eq_requested.connect(self._review_eq)
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        size = event.size()
+        compact = size.width() < 920 or size.height() < 700
+        if compact != self.studio.compact:
+            self.tabs.tabBar().setStyleSheet(
+                "QTabBar::tab { padding: 8px 8px; }" if compact else ""
+            )
+            self.studio.set_compact(compact)
+
     def _review_eq(self, take):
         if (
             self.audio.analyzing

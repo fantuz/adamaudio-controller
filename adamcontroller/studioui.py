@@ -54,6 +54,13 @@ from .studioplot import LILAC, ResponsePlot
 FORMATS = "Responses (*.txt *.frd *.dat *.csv *.json *.tsv);;All files (*)"
 PROJECTS = "Controller project (*.adamproj);;All files (*)"
 
+COMPACT_STYLE = """
+QPushButton, QComboBox, QDoubleSpinBox {
+    padding: 3px 5px; min-height: 18px; font-size: 12px;
+}
+QPushButton#chip { padding: 3px 5px; }
+"""
+
 
 class _Signals(QObject):
     complete = Signal(object, object)
@@ -168,28 +175,15 @@ class StudioTab(QWidget):
         self.tip = label("", wrap=True)
         self.tip.setMinimumHeight(32)
         self.after_title = label("After")
-        self.form = QWidget()
-        options = QVBoxLayout(self.form)
-        options.setContentsMargins(0, 0, 0, 0)
-        options.addLayout(
-            row(
-                label("Target"),
-                self.target,
-                self.target_file,
-                None,
-                label("Cuts"),
-                self.count,
-                label("Limit"),
-                self.cut,
-            )
-        )
+        targets = (label("Target"), self.target, self.target_file)
+        cuts = (label("Cuts"), self.count, label("Limit"), self.cut)
+        self.plan_options = targets + cuts
         self.legend_b = _legend("Predicted", MINT)
         self.legend_t = _legend("Target", LILAC)
         self.plot = ResponsePlot()
         self.metric_value = label("", "value")
         self.summary = label("SUGGESTED FILTERS", "kicker")
         self.details = label("", wrap=True)
-        self.details.setMinimumHeight(32)
         side, stats = card()
         side.setFixedWidth(255)
         stats.addWidget(self.summary)
@@ -236,22 +230,25 @@ class StudioTab(QWidget):
         layout = QVBoxLayout(self)
         layout.setSpacing(9)
         layout.setContentsMargins(0, 8, 0, 0)
-        layout.addLayout(
-            row(
-                self.import_file,
-                self.use_room,
-                self.example_button,
-                self.mic_file,
-                None,
-                self.badge,
-                self.projects,
-                self.export,
-            )
+        files = row(
+            self.import_file,
+            self.use_room,
+            self.example_button,
+            self.mic_file,
+            None,
+            self.badge,
+            self.projects,
+            self.export,
         )
-        layout.addLayout(row(self.mode, label("Before"), self.source, self.after_title, self.after))
-        layout.addLayout(
-            row(label("Range"), self.low, label("to"), self.high, self.form, self.match, None)
+        responses = row(
+            self.mode, label("Before"), self.source, self.after_title, self.after, *targets
         )
+        limits = row(label("Range"), self.low, label("to"), self.high, self.match, None, *cuts)
+        self.bars = (files, responses, limits)
+        for bar in self.bars:
+            layout.addLayout(bar)
+        self.stats, self.table = stats, table
+        self.compact = False
         graphs = row(chart, side)
         graphs.setStretch(0, 1)
         layout.addLayout(graphs, 1)
@@ -262,6 +259,20 @@ class StudioTab(QWidget):
             field.valueChanged.connect(self._changed)
         self.match.toggled.connect(self._changed)
         self._set([], Settings(), None)
+
+    def set_compact(self, compact):
+        """Fit the same controls and plot into a short or narrow calibration dialog."""
+        self.compact = compact
+        self.setStyleSheet(COMPACT_STYLE if compact else "")
+        self.layout().setSpacing(4 if compact else 9)
+        self.layout().setContentsMargins(0, 4 if compact else 8, 0, 0)
+        for bar in self.bars:
+            bar.setSpacing(4 if compact else 8)
+        self.stats.setSpacing(2 if compact else 10)
+        margin = 7 if compact else 14
+        self.stats.setContentsMargins(15, margin, 15, margin)
+        self.table.setVerticalSpacing(1 if compact else 8)
+        self.updateGeometry()
 
     def room_ready(self):
         self.use_room.setEnabled(bool(self.room.takes))
@@ -437,23 +448,31 @@ class StudioTab(QWidget):
             self._refresh()
 
     def _message(self, text, warning=False):
-        self.notice.setText(text[:320])
+        # File operations share the footer with the current analysis. Keep its
+        # warnings visible and never copy transient status into the report.
+        text = text[:320]
+        if self.analysis_warning:
+            text = self.analysis_warning + ("   ·   " + text if text else "")
+            warning = True
+        self.notice.setText(text)
         self.notice.setStyleSheet("color:" + (GOLD if warning else "#a8b5c6"))
 
     def _refresh(self):
+        self.analysis_warning = ""
         self.result = None
         comparing = self.mode.currentText() == COMPARE
         has_data = bool(self.curves)
         for item in (self.after_title, self.after, self.match):
             item.setVisible(comparing)
-        self.form.setVisible(not comparing)
+        for item in self.plan_options:
+            item.setVisible(not comparing)
+            item.setEnabled(has_data)
         self.legend_t.setVisible(not comparing)
         self.legend_b.setText("●  After" if comparing else "●  Predicted")
         for item in (
             self.mode,
             self.low,
             self.high,
-            self.form,
             self.match,
             self.source,
             self.after,
@@ -466,20 +485,18 @@ class StudioTab(QWidget):
             item.setEnabled(has_data)
         for kind, action in self.export_actions.items():
             action.setEnabled(has_data and kind == "rew")
-        for line in self.fields:
-            for cell in line:
-                cell.clear()
         self.summary.setText("BEFORE / AFTER" if comparing else "SUGGESTED FILTERS")
+        self.details.setMinimumHeight(16 if comparing else 32)
         self.metric_value.setText("—")
         self.details.clear()
         self.confidence.clear()
         self.confidence.setToolTip("")
-        self.single_cut.hide()
         self.mic_file.setEnabled(has_data and not self.curves[self.source.currentIndex()].corrected)
         self.side_note.setText("No changes are sent to your speakers.")
         self.tip.setText("The shaded range marks the analysis band.")
         self.plot.render_result(None, comparing, (self.low.value(), self.high.value()))
         if not has_data:
+            self._rows([])
             self.badge.setText("OFFLINE")
             self.details.setText("Select Example for a silent walkthrough.")
             self._message(
@@ -500,6 +517,7 @@ class StudioTab(QWidget):
         try:
             result = analyze(self.curves, s, self.custom)
         except (ValueError, ArithmeticError) as exc:
+            self._rows([])
             self._message(str(exc), True)
             self.tip.setText("Adjust the selection or frequency range.")
             return
@@ -514,6 +532,17 @@ class StudioTab(QWidget):
             self._show_plan(s, result)
         self.report_note = self.notice.text()
 
+    def _rows(self, rows, *, preview=False):
+        for i, line in enumerate(self.fields):
+            for j, cell in enumerate(line):
+                cell.setText(rows[i][j] if i < len(rows) else "")
+                cell.setVisible(i < len(rows))
+        self.single_cut.setVisible(preview)
+
+    def _advice(self, warnings, fallback):
+        self.analysis_warning = " ".join(warnings)
+        self._message("" if self.analysis_warning else fallback)
+
     def _show_plan(self, s, result):
         improvement = result.rms_before - result.rms_after
         small = bool(result.filters) and improvement < 0.1
@@ -524,10 +553,7 @@ class StudioTab(QWidget):
         self.details.setText("RMS deviation from target\nBefore → predicted")
         rows = [("Hz", "Gain", "Q")] if result.filters else []
         rows.extend((f"{f.frequency:g}", f"{f.gain:+g} dB", f"{f.q:g}") for f in result.filters)
-        for line, values in zip(self.fields, rows):
-            for cell, value in zip(line, values):
-                cell.setText(value)
-        self.single_cut.setVisible(len(result.filters) > 1)
+        self._rows(rows, preview=len(result.filters) > 1)
         if rows:
             source = self.curves[s.source]
             if small:
@@ -553,10 +579,9 @@ class StudioTab(QWidget):
         self.tip.setText(
             f"{target[:54]}   ·   {result.low:g}–{result.high:g} Hz   ·   Cuts only. Remeasure to verify the prediction."
         )
-        self._message(
-            " ".join(result.warnings)
-            or "Use a single speaker or its position average. These filters do not map to the four A Series rear controls.",
-            bool(result.warnings),
+        self._advice(
+            result.warnings,
+            "Use a single speaker or its position average. These filters do not map to the four A Series rear controls.",
         )
 
     def _show_compare(self, s, result):
@@ -568,11 +593,9 @@ class StudioTab(QWidget):
             (f"{lo:.0f}–{hi:.0f}", f"{mean:+.2f}", f"{peak:.2f}")
             for lo, hi, mean, peak in band_changes(result)
         )
-        for line, values in zip(self.fields, rows):
-            for cell, value in zip(line, values):
-                cell.setText(value)
+        self._rows(rows)
         self.side_note.setText(
-            f"Peak difference   {result.peak:.2f} dB\n\nAfter offset   {result.offset:+.2f} dB"
+            f"Peak difference   {result.peak:.2f} dB\nAfter offset   {result.offset:+.2f} dB"
         )
         self.tip.setText(
             f"After − before   ·   {result.hz[0]:g}–{result.hz[-1]:g} Hz   ·   "
@@ -582,11 +605,9 @@ class StudioTab(QWidget):
                 else "Raw levels. No matching offset."
             )
         )
-        notes = comparison_warnings(a, b)
-        self._message(
-            " ".join(notes)
-            or "For a before/after check, keep the same position, microphone, gain and routing.",
-            bool(notes),
+        self._advice(
+            comparison_warnings(a, b),
+            "For a before/after check, keep the same position, microphone, gain and routing.",
         )
 
     def _confirm_replace(self):

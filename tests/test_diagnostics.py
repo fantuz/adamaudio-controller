@@ -16,7 +16,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication, QFileDialog
 
 from adamcontroller.diagnostics import Diagnostics
-from adamcontroller.explorer import inspect_monitor
+from adamcontroller.explorer import Request, Snapshot, inspect_monitor
 from adamcontroller.protocol import StatusError
 from adamcontroller.sample import Sample, _class, _text
 from adamcontroller.session import Result, Session, VirtualSpeaker
@@ -252,6 +252,27 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(self.w.busy)
         self.assertIsNone(self.w.pending)
         self.assertFalse(self.w.pair[0].sleep)
+
+    def test_request_detail_byte_counts(self):
+        self.d.report = Snapshot("Simulation", simulated=True)
+        for size, suffix in ((None, ""), (0, "  ·  0 bytes"), (2, "  ·  2 bytes")):
+            with self.subTest(size=size):
+                request = Request(501, "4.1", "Setting", "OK", detail="Value", bytes_received=size)
+                self.d.report.requests = [request]
+                self.d.request_detail(0)
+                self.assertEqual(self.d.detail.text(), "501  ·  Setting  ·  Value" + suffix)
+
+    def test_sub8_shape_reply_is_one_byte(self):
+        with patch("socket.socket", side_effect=AssertionError("Unexpected LAN access")):
+            self.d.target.setCurrentIndex(2)
+            self.d.read.click()
+            self.wait()
+        self.d.tabs.setCurrentWidget(self.d.log)
+        row = next(
+            i for i, q in enumerate(self.d.report.requests) if q.ono == 506 and q.getter == "Shape"
+        )
+        self.d.log.setCurrentCell(row, 0)
+        self.assertEqual(self.d.detail.text(), "506  ·  Shape  ·  Linkwitz-Riley  ·  1 byte  ·  04")
 
     def test_sub_demo_and_firmware_tab_never_open_network_automatically(self):
         with (

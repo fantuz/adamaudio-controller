@@ -28,6 +28,7 @@ from .art import GOLD, MINT, MUTED
 from .dialogs import button, card, label, row
 from .explorer import EXTRA_CONTROLS, ROOT
 from .firmware import FIRMWARE_FIELDS
+from .oca import format_byte_count
 from .searchretry import SearchRetry
 from .tcpreader import inspection_endpoint
 from .updates import CAUTION, CHANGE_LOG, DOWNLOADS, HOW_TO
@@ -297,8 +298,9 @@ class Diagnostics(QDialog):
         self.detail.clear()
         if self.report and 0 <= row < len(self.report.requests):
             q = self.report.requests[row]
-            length = "" if q.bytes_received is None else f"  ·  {q.bytes_received} bytes"
-            text = f"{q.ono}  ·  {q.getter}  ·  {q.detail}{length}"
+            text = f"{q.ono}  ·  {q.getter}  ·  {q.detail}"
+            if q.bytes_received is not None:
+                text += "  ·  " + format_byte_count(q.bytes_received)
             if q.response_hex:
                 text += "  ·  " + q.response_hex
             self.detail.setText(text)

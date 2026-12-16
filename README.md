@@ -2,7 +2,7 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v1.3.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.3.0)** adds ADAM Control profile comparison, firmware audits, command timing graphs, microphone correction and EQ review, session replay and a read-only Sub PRO bass management view. See [release notes](docs/releases/v1.3.0.md), [model support](#network-device-support) and [offline test results](docs/TESTING.md#v130-offline-checks).
+**[v1.3.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.3.1)** fits the [EQ example](docs/EQ.md#try-the-example) into an 800 × 600 window, keeps analysis warnings visible after saves and exports, and corrects single-byte labels in diagnostics. See the [release notes](docs/releases/v1.3.1.md), [model support](#network-device-support) and [offline test results](docs/TESTING.md#v131-offline-checks).
 
 ## Downloads
 
@@ -23,13 +23,13 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 
-**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.3.0 are deferred.
+**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.3.1 are deferred.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
 ![ADAM Controller with the direct Demo model selector and Dashboard](assets/controller-120.png)
 
-## Try v1.3.0 without hardware
+## Try v1.3.1 without hardware
 
 | Goal | Start here |
 | --- | --- |
@@ -157,7 +157,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v1.3.0 | Hardware evidence |
+| Hardware | Available in v1.3.1 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

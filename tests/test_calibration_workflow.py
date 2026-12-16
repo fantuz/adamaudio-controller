@@ -123,6 +123,33 @@ class DemoHandoff(unittest.TestCase):
         self.assertIsNone(room.job)
         return room.history[-1]
 
+    def test_save_and_export_preserve_warning_without_leaking_filename(self):
+        studio = self.studio
+        studio.example()
+        studio.curves[0] = replace(studio.curves[0], corrected=True)
+        studio.curves[1] = replace(studio.curves[1], warnings=("Clipping",), position="Desk")
+        studio.mode.setCurrentText(COMPARE)
+        warning = "Mixed mic correction"
+        self.assertIn(warning, studio.notice.text())
+        self.assertIn("Flagged recording", studio.notice.text())
+        self.assertIn("Different speakers or positions", studio.notice.text())
+        private = "private-session-" + "x" * 92
+        for kind, suffix in (("project", "adamproj"), ("report", "html"), ("csv", "csv")):
+            dest = self.folder / f"{private}.{suffix}"
+            action = studio.save_project if kind == "project" else studio.export_actions[kind]
+            with patch.object(QFileDialog, "getSaveFileName", return_value=(str(dest), "")):
+                action.trigger()
+            self.assertTrue(dest.is_file())
+            self.assertFalse(studio.dirty)
+            self.assertEqual(studio.notice.text().count(warning), 1)
+            self.assertIn(f"Saved {kind} to {dest.name}", studio.notice.text())
+        report = (self.folder / f"{private}.html").read_text(encoding="utf-8")
+        self.assertIn(warning, report)
+        self.assertNotIn("private-session", report)
+        studio.mode.setCurrentText(PLAN)
+        self.assertNotIn(warning, studio.notice.text())
+        self.assertNotIn(warning, studio.export_text("report"))
+
     def test_demo_to_conservative_preview_to_corrected_project(self):
         room, studio = self.room, self.studio
         self.simulate()

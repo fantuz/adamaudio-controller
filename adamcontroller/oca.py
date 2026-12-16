@@ -225,6 +225,10 @@ for _index, _type in enumerate(_BASIC_TYPES, 1):
     _CLASSES[f"1.1.2.1.{_index}"] = f"Oca{_type}Sensor"
 
 
+def format_byte_count(size: int) -> str:
+    return "1 byte" if size == 1 else f"{size} bytes"
+
+
 def class_name(class_id: str) -> str:
     """Look up exact classes only. Manufacturer subclasses keep their own ID."""
     return _CLASSES.get(class_id, "Unknown")
