@@ -9,9 +9,9 @@ from pathlib import Path
 from . import __version__
 from .discovery import discover
 from .explorer import CONTROLS, inspect_monitor
-from .protocol import Speaker
+from .panel import watch
+from .protocol import Speaker, endpoint
 from .reports import compare_reports, identity_match, load_snapshot
-from .session import endpoint
 
 
 def _text(value):
@@ -63,6 +63,36 @@ def _inspect(args):
     return 0 if readable else 1
 
 
+def _panel(args):
+    def show(event):
+        values = event["settings"]
+        print(
+            f"{event['elapsed_s']:6.2f}s  "
+            + " | ".join(f"{key} {_text(value)}" for key, value in values.items()),
+            flush=True,
+        )
+
+    if not 1 <= args.seconds <= 300:
+        raise ValueError("Choose 1 to 300 seconds.")
+    if not args.json:
+        print(
+            "READ ONLY  |  Mute or disconnect the source before moving controls. "
+            "Ext ignores the rear knob. Return controls to their original positions."
+        )
+    with closing(Speaker(*endpoint(args.address))) as monitor:
+        report = watch(monitor, args.seconds, None if args.json else show)
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(
+            "Stable samples", report["samples"], "| Modes", ", ".join(report["observed_voicings"])
+        )
+        print("Raw gain values", report["raw_gain_values"], "| No knob angle or SPL is inferred.")
+        for key, (old, new) in report["different_at_end"].items():
+            print(f"Changed at end  |  {key}  {old} -> {new}")
+    return 0
+
+
 def _diff(args):
     a, b = load_snapshot(args.before), load_snapshot(args.after)
     same = identity_match(a, b)
@@ -99,7 +129,16 @@ def main(argv=None):
     diff = commands.add_parser("diff", help="Compare two exported JSON snapshots offline.")
     diff.add_argument("before", type=Path)
     diff.add_argument("after", type=Path)
-    for command, handler in ((find, _discover), (read, _inspect), (diff, _diff)):
+    panel = commands.add_parser(
+        "panel", help="Observe physical A7V mode, input, raw gain and EQ changes."
+    )
+    panel.add_argument(
+        "address", metavar="IPv4[:port]", help="One A7V. Mute the source before moving controls."
+    )
+    panel.add_argument(
+        "--seconds", type=int, default=60, help="Observation time in seconds (1 to 300)."
+    )
+    for command, handler in ((find, _discover), (read, _inspect), (diff, _diff), (panel, _panel)):
         command.add_argument("--json", action="store_true", help="Print JSON for automation.")
         command.set_defaults(run=handler)
     try:
@@ -107,6 +146,8 @@ def main(argv=None):
         return args.run(args)
     except SystemExit as exc:
         return exc.code
+    except KeyboardInterrupt:
+        return 130
     except (ValueError, OSError, RuntimeError) as exc:
         print(f"Error: {_text(exc)}", file=sys.stderr)
         return 2

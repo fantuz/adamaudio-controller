@@ -90,7 +90,7 @@ class Controller(QWidget):
         super().__init__()
         self.setObjectName("main")
         self.setWindowTitle("ADAM Controller  ·  A7V")
-        self.setMinimumWidth(555)
+        self.setMinimumWidth(650)
         self.setMaximumWidth(720)
         self.settings = settings or QSettings("fantuz", "ADAM Controller")
         self.smoke = smoke
@@ -101,6 +101,7 @@ class Controller(QWidget):
         self.recovery = False
         self.pair = self.addresses = self.dialog = None
         self.explorer = None
+        self.panel = None
         self.ceiling = 0 if smoke else self.settings.value("ceiling", 0, int)
         self.ceiling = max(-40, min(12, self.ceiling))
         self.dim_steps = max(1, min(40, self.settings.value("dim_steps", 24, int)))
@@ -144,6 +145,7 @@ class Controller(QWidget):
         self.badge = label("DEMO", "pill")
         self.prefs = button("Settings", self.options, "bar")
         self.explore = button("Explorer", self.open_explorer, "bar", "Read-only AES70 diagnostics")
+        self.rear = button("Rear panel", self.open_panel, "bar", "Live EQ, delay, LEDs and backups")
         self.tools = button("Tools", lambda: None, "bar")
         tools = QMenu(self.tools)
         self.tools.setMenu(tools)
@@ -161,6 +163,7 @@ class Controller(QWidget):
                 label("A7V Controller", "heading"),
                 self.badge,
                 None,
+                self.rear,
                 self.explore,
                 self.tools,
                 self.prefs,
@@ -384,8 +387,24 @@ class Controller(QWidget):
         self.dialog.deleteLater()
         self.dialog = None
 
+    def open_panel(self):
+        from .panelui import PanelEditor
+
+        if self.busy or self.panel or self.explorer or not self.pair:
+            return
+        self.pending = None
+        self.panel = PanelEditor(self)
+        try:
+            self.panel.exec()
+        finally:
+            self.panel.timer.stop()
+            self.panel.deleteLater()
+            self.panel = None
+            self.paint_controls()
+            self.poll()
+
     def open_explorer(self):
-        if self.busy or self.explorer:
+        if self.busy or self.explorer or self.panel:
             return
         self.pending = None
         self.explorer = Diagnostics(self)
@@ -464,8 +483,11 @@ class Controller(QWidget):
             return False
         if self.explorer and action not in ("inspect", "discover"):
             return False
+        if self.panel and action not in ("panel_read", "panel_apply"):
+            return False
         self.busy = action
         self.explore.setEnabled(False)
+        self.rear.setEnabled(False)
         self.open_setup.setEnabled(False)
         self.enable.setEnabled(False)
         self.request.emit(action, value, self.ceiling, ControlOptions(self.blink, self.dim_steps))
@@ -474,6 +496,7 @@ class Controller(QWidget):
     def poll(self):
         if (
             self.live
+            and not self.panel
             and not self.busy
             and not QApplication.activeModalWidget()
             and not self.fader.isSliderDown()
@@ -481,7 +504,7 @@ class Controller(QWidget):
             self.dispatch("poll")
 
     def control(self, action, value):
-        if not self.enabled or not self.pair or self.closing or self.explorer:
+        if not self.enabled or not self.pair or self.closing or self.explorer or self.panel:
             return
         if action in ("step", "set_level", "set_dim") and not self.fader.isEnabled():
             return
@@ -498,7 +521,7 @@ class Controller(QWidget):
 
     @Slot(str)
     def shortcut(self, key):
-        if QApplication.activeModalWidget():
+        if QApplication.activeModalWidget() or self.panel:
             return
         if self.recovery and key in ("sleep", "mute") and not self.busy:
             name = "Wake" if key == "sleep" else "Mute"
@@ -531,7 +554,7 @@ class Controller(QWidget):
 
     @Slot(bool)
     def on_lock(self, locked):
-        if self.explorer:
+        if self.explorer or self.panel:
             return
         self.locked = locked
         if not (self.auto and self.live and self.enabled and self.pair):
@@ -586,6 +609,7 @@ class Controller(QWidget):
         self.open_setup.setText("Connection" if self.live else "Connect monitors")
         self.open_setup.setEnabled(not self.busy)
         self.explore.setEnabled(not self.busy)
+        self.rear.setEnabled(bool(pair) and not self.busy)
         self.tools.setEnabled(not self.busy)
         self.light.setEnabled(active and awake)
         self.max_label.setText("Limit   " + db(self.ceiling) + " dB")
@@ -640,6 +664,18 @@ class Controller(QWidget):
     def result(self, result):
         self.busy = ""
         if self.closing:
+            return
+        if self.panel and result.action in ("panel_read", "panel_apply"):
+            self.enabled = result.enabled
+            self.recovery = result.recovery
+            self.pair, self.dimmed = result.channels, result.dimmed
+            if result.error:
+                self.auto_slept = False
+                self.note.setText(result.error + "  ·  Control locked.")
+            elif result.action == "panel_apply":
+                self.note.setText("Rear panel changes verified.")
+            self.panel.results(result)
+            self.paint_controls()
             return
         if self.explorer and result.action in ("inspect", "discover"):
             if self.live and result.action == "inspect":
@@ -759,6 +795,8 @@ class Controller(QWidget):
         self.closing = True
         if self.explorer:
             self.explorer.cancel.set()
+        if self.panel:
+            self.panel.timer.stop()
         self.timer.stop()
         if self.tray:
             self.tray.hide()
@@ -796,6 +834,21 @@ def main():
                 QTimer.singleShot(30, check)
             elif not window.pair or window.live or not window.fader.isEnabled():
                 app.exit(1)
+            elif not getattr(window, "panel_checked", False):
+                if not window.panel:
+                    from .panelui import PanelEditor
+
+                    window.panel = PanelEditor(window)
+                    window.panel.show()
+                else:
+                    if len(window.panel.reported) != 8:
+                        app.exit(1)
+                        return
+                    window.panel.reject()
+                    window.panel.deleteLater()
+                    window.panel = None
+                    window.panel_checked = True
+                QTimer.singleShot(30, check)
             elif window.explorer is None:
                 window.explorer = Diagnostics(window)
                 window.explorer.start()

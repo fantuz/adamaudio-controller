@@ -1,26 +1,49 @@
 # ADAM Controller
 
-An independent, open-source desktop remote for a **single ADAM Audio A7V or a stereo pair**. Control the monitors over the local network while your audio interface continues to feed XLR or RCA. Built with Python and Qt for Windows, macOS and Linux.
+An independent, open-source desktop remote for **one ADAM Audio A7V or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**v0.3.0** adds verified step feedback, single-monitor operation, per-channel controls, snapshot comparison, a read-only CLI and offline calibration tools.
+**v0.4.0** adds live rear-panel readings, per-monitor EQ, delay and LED controls, JSON profiles with restore previews, and the read-only `adamctl panel` command.
 
-**Experimental hardware support.** On one physical A7V we verified discovery, identity, diagnostics and two Identify commands. A listener confirmed the second white flash. Gain and other checked settings stayed unchanged. Gain changes, other settings writes and stereo operation were tested with simulated devices and local UDP replies. Keep a physical volume control within reach. This app is independent of ADAM Audio.
+## Downloads
+
+Choose a native build from the [latest GitHub release](https://github.com/fantuz/adamaudio-controller/releases/latest). The desktop app and standalone command line each run without a separate Python installation.
+
+| System | Desktop app | Read-only CLI |
+| --- | --- | --- |
+| Windows x64 | [Installer](https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-windows-x86_64-setup.exe) | [adamctl ZIP](https://github.com/fantuz/adamaudio-controller/releases/latest/download/adamctl-windows-x86_64.zip) |
+| Windows Arm64 | [Installer](https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-windows-arm64-setup.exe) | [adamctl ZIP](https://github.com/fantuz/adamaudio-controller/releases/latest/download/adamctl-windows-arm64.zip) |
+| macOS Apple silicon | [App ZIP](https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-macos-arm64.zip) | [adamctl ZIP](https://github.com/fantuz/adamaudio-controller/releases/latest/download/adamctl-macos-arm64.zip) |
+| macOS Intel | [App ZIP](https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-macos-x86_64.zip) | [adamctl ZIP](https://github.com/fantuz/adamaudio-controller/releases/latest/download/adamctl-macos-x86_64.zip) |
+| Linux x64 | [tar.gz](https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-linux-x86_64.tar.gz) | [adamctl ZIP](https://github.com/fantuz/adamaudio-controller/releases/latest/download/adamctl-linux-x86_64.zip) |
+| Linux Arm64 | [tar.gz](https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-linux-arm64.tar.gz) | [adamctl ZIP](https://github.com/fantuz/adamaudio-controller/releases/latest/download/adamctl-linux-arm64.zip) |
+
+On Windows, run the installer. On macOS, extract the app and move it to Applications. The app is unnotarized. If blocked, [run from source](#run-from-source). On Linux, extract the archive and run `./"ADAM Controller"` inside the extracted folder. Linux builds target Ubuntu 24.04 and compatible distributions.
+
+**Start in Demo.** The app opens with two simulated A7Vs. Try a 0.5 dB step, then open **Rear panel** to save, change and restore a setting.
+
+**Experimental hardware support.** One physical A7V confirmed discovery, identity, the white Identify flash, all three voicings and readings for all eight panel controls. The new writes, profile restores and stereo operation have been tested in simulation only. Keep physical volume control within reach. See the [A7V verification guide](docs/TESTING.md) before testing.
 
 ![ADAM Controller in demo mode](assets/preview.png)
 
-## Try it
+## Rear panel and profiles
 
-The [build workflow](https://github.com/fantuz/adamaudio-controller/actions/workflows/build.yml) creates portable desktop archives. Open a successful run and download the artifact for your platform. GitHub requires sign-in to download workflow artifacts. Extract the outer artifact, then the archive inside.
+Open **Rear panel** and select a monitor. **Reported** refreshes every 1.25 seconds. **Preview** shows your edits. You can inspect values and save backups while connected read-only. To edit, close the panel, choose **Enable control** in the main window and reopen the panel.
 
-- **Windows x64** — Extract the whole folder. Run `ADAM Controller.exe` with its `_internal` folder alongside it.
-- **macOS** — Use the appropriate Apple silicon or Intel archive. The app is not notarized. If your system blocks it, use the source instructions below.
-- **Linux x64** — Extract the tarball and run `./"ADAM Controller"` inside the extracted folder. The build targets Ubuntu 24.04 and similar distributions with compatible Qt and glibc dependencies.
+![A7V rear panel with reported values and an editable preview](assets/panel.png)
 
-The app opens in **Demo** every time. Try dragging the fader, turning the mouse wheel over it or pressing Dim twice. The simulated left speaker starts 0.5 dB below the right one. Both move together and keep that difference.
+| Voicing | Editable controls |
+| --- | --- |
+| Pure or UNR | Bass, Desk, Presence and Treble in the A7V’s discrete EQ steps |
+| Ext | Delay from 0 to 10 ms in 0.1 ms steps |
+| All three | Front brightness from 0 to 255, rear LEDs and alternate front LED colours. Zero brightness may hide status warnings. |
+
+1. **Back up…** saves the selected monitor’s eight reported settings in a checksummed JSON profile. Save a separate file for each speaker. The source voicing is recorded for reference.
+2. **Restore…** previews the differences. Review the speaker, values and skipped settings. **Apply…** asks for confirmation, writes only compatible changes and checks the monitor’s reply. **Revert** discards a preview. If a physical setting changes during editing, revert and review the fresh readings.
+3. To restore skipped controls, mute the source, choose the appropriate voicing separately and reopen the profile. **Ext bypasses the rear level knob.** Profiles leave voicing, input, level, mute, sleep and proprietary calibration filters untouched.
 
 ## Explore one monitor without enabling control
 
-Version 0.2.0 adds the **AES70 explorer**. Open **Explorer** from the main window. In Demo the example data is synthetic, including the example sensors. No hardware is needed to try the panel.
+Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor data. Explorer reports are for diagnostics and cannot be restored as profiles.
 
 ![Read-only AES70 explorer with simulated objects](assets/explorer.png)
 
@@ -86,16 +109,19 @@ The monitor clears its one-byte Identify flag itself. No brightness toggle or sc
 
 ### Read-only command line
 
-Windows and Linux packages include `adamctl` beside the desktop executable. Use `.\adamctl.exe` in PowerShell or `./adamctl` on Linux from the extracted app folder. From source on any platform, including macOS, replace `adamctl` with `python -m adamcontroller.cli` after installing the requirements.
+Extract the [standalone CLI](#downloads). Inside the extracted folder, use `.\adamctl.exe` in PowerShell or `./adamctl` on macOS and Linux. From source, replace `adamctl` with `python -m adamcontroller.cli`. Substitute your monitor’s IP address below.
 
 ```sh
 adamctl discover --seconds 5
 adamctl inspect 192.0.2.10 --json > baseline.json
+adamctl panel 192.0.2.10 --seconds 60
 adamctl inspect 192.0.2.10 --json > current.json
 adamctl diff baseline.json current.json --json
 ```
 
 Discovery lists network addresses and ports. Inspection redacts names, addresses, serials, roles and raw replies. Diff runs offline. Exit code 0 means success, 1 means no candidates or no readable A7V controls and 2 indicates a usage or I/O error. No command opens a remote-control server.
+
+`panel` watches voicing, input, EQ and raw gain on one verified A7V for 1–300 seconds. It samples roughly every 350 ms and discards readings spanning a voicing change. Add `--json` for timestamped changes and final differences. **Mute the source before moving physical controls.** Our UNR knob sweep left raw gain unchanged. LAN readings cannot establish the knob’s position or acoustic SPL.
 
 ### Limitations
 
@@ -132,9 +158,10 @@ For a local build with the virtual environment activated, use the commands below
 python -m pip install -r packaging/requirements-build.txt
 python -m unittest discover -s tests -v
 python build.py --smoke-test
+python packaging/portable_cli.py
 ```
 
-The resulting archive is in `dist/`. The test suite and startup smoke test do not discover or operate real speakers.
+The desktop and CLI archives are in `dist/`. The test suite and startup smoke tests run offline.
 
 ## Credits and license
 

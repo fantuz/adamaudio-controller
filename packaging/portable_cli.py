@@ -1,0 +1,115 @@
+"""Build a standalone console ZIP on this host after python build.py --smoke-test."""
+
+import os
+import platform
+import subprocess
+import sys
+from pathlib import Path
+from runpy import run_path
+from zipfile import ZIP_DEFLATED, ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT / "build" / "portable-cli"
+LICENSES = ROOT / "build" / "licenses"
+DIST = ROOT / "dist"
+VERSION = run_path(str(ROOT / "adamcontroller" / "__init__.py"))["__version__"]
+
+
+def smoke_test(executable: Path) -> None:
+    """Check the frozen entry point offline, without relying on the desktop app."""
+    if not executable.is_file() or not os.access(executable, os.X_OK):
+        raise RuntimeError(f"Missing CLI executable or execute permission: {executable}")
+
+    def invoke(flag):
+        return subprocess.check_output([str(executable), flag], cwd=WORK, timeout=60).strip()
+
+    if invoke("--version") != VERSION.encode("ascii"):
+        raise RuntimeError("The frozen CLI reported a different version.")
+    help_text = invoke("--help")
+    if not all(command in help_text for command in (b"discover", b"inspect", b"diff", b"panel")):
+        raise RuntimeError("The frozen CLI help is missing a read-only command.")
+
+
+def archive(executable: Path, output: Path) -> None:
+    # Only distribute explicitly named files. The desktop license collection
+    # also contains notices for Qt and optional input libraries absent here.
+    entry = f"adamctl/{executable.name}"
+    versions = (LICENSES / "Versions.txt").read_text(encoding="utf-8").splitlines()
+    packages = {"Python", "zeroconf", "ifaddr", "PyInstaller"}
+    cli_versions = [line for line in versions if line.partition(" ")[0] in packages]
+    if len(cli_versions) != len(packages):
+        raise RuntimeError("Run python build.py --smoke-test to collect dependency notices.")
+    staging = WORK / "adamctl.zip"
+    with ZipFile(staging, "w", compression=ZIP_DEFLATED) as zipfile:
+        zipfile.write(executable, entry)
+        zipfile.write(ROOT / "LICENSE", "adamctl/LICENSE")
+        zipfile.write(ROOT / "docs" / "TESTING.md", "adamctl/docs/TESTING.md")
+        for name in (
+            "Python.txt",
+            "zeroconf/COPYING",
+            "ifaddr/LICENSE.txt",
+            "PyInstaller/COPYING.txt",
+        ):
+            zipfile.write(LICENSES / name, f"adamctl/licenses/{name}")
+        zipfile.writestr("adamctl/licenses/Versions.txt", "\n".join(cli_versions) + "\n")
+
+    with ZipFile(staging) as zipfile:
+        if zipfile.testzip() is not None:
+            raise RuntimeError("The portable CLI ZIP failed its integrity check.")
+        if sys.platform != "win32" and not (zipfile.getinfo(entry).external_attr >> 16) & 0o111:
+            raise RuntimeError("The ZIP lost the CLI execute permission.")
+    staging.replace(output)
+
+
+def build() -> Path:
+    system = {"win32": "windows", "darwin": "macos", "linux": "linux"}[sys.platform]
+    machine = platform.machine().lower()
+    arch = {"amd64": "x86_64", "aarch64": "arm64"}.get(machine, machine)
+    if arch not in ("arm64", "x86_64"):
+        raise RuntimeError(f"Unsupported native CLI architecture: {machine}")
+    WORK.mkdir(exist_ok=True, parents=True)
+    DIST.mkdir(exist_ok=True)
+    binary_dir = WORK / "bin"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "PyInstaller",
+            "--noconfirm",
+            "--clean",
+            "--noupx",
+            "--onefile",
+            "--console",
+            "--name",
+            "adamctl",
+            "--collect-submodules",
+            "zeroconf",
+            "--exclude-module",
+            "PySide6",
+            "--exclude-module",
+            "shiboken6",
+            "--exclude-module",
+            "rtmidi",
+            "--exclude-module",
+            "pynput",
+            "--specpath",
+            str(WORK),
+            "--workpath",
+            str(WORK / "work"),
+            "--distpath",
+            str(binary_dir),
+            str(ROOT / "run_cli.py"),
+        ],
+        cwd=ROOT,
+        env={**os.environ, "PYINSTALLER_CONFIG_DIR": str(WORK / "pyinstaller-cache")},
+        check=True,
+    )
+    executable = binary_dir / ("adamctl.exe" if system == "windows" else "adamctl")
+    smoke_test(executable)
+    output = DIST / f"adamctl-{VERSION}-{system}-{arch}.zip"
+    archive(executable, output)
+    return output
+
+
+if __name__ == "__main__":
+    print(build())

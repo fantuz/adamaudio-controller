@@ -31,6 +31,17 @@ _INPUTS = ("RCA", "XLR")
 _VOICINGS = ("Pure", "UNR", "Ext")
 
 
+def endpoint(text):
+    host, _, port = text.strip().partition(":")
+    ip = IPv4Address(host)
+    if ip.is_multicast or ip.is_unspecified or int(ip) == 0xFFFFFFFF:
+        raise ValueError("Enter a single speaker's IPv4 address.")
+    port = int(port or 49494)
+    if not 1 <= port <= 65535:
+        raise ValueError("Port must be between 1 and 65535.")
+    return str(ip), port
+
+
 class ProtocolError(OSError):
     """The speaker rejected a command or returned an invalid response."""
 

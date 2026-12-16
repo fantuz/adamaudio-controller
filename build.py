@@ -27,7 +27,14 @@ def collect_licenses() -> None:
             shutil.copyfile(parent / "LICENSE.txt", target / "Python.txt")
             break
 
-    packages = ["PySide6-Essentials", "shiboken6", "zeroconf", "ifaddr", "PyInstaller"]
+    packages = [
+        "PySide6-Essentials",
+        "shiboken6",
+        "zeroconf",
+        "ifaddr",
+        "PyInstaller",
+        "python-rtmidi",
+    ]
     if sys.platform != "win32":
         packages += ["pynput", "six"]
         if sys.platform == "darwin":
@@ -90,7 +97,7 @@ def build(smoke_test: bool) -> Path:
         if system in ("windows", "linux"):
             cli = folder / ("adamctl.exe" if system == "windows" else "adamctl")
             help_text = subprocess.check_output([str(cli), "--help"], cwd=DIST, timeout=60)
-            if not all(name in help_text for name in (b"discover", b"inspect", b"diff")):
+            if not all(name in help_text for name in (b"discover", b"inspect", b"diff", b"panel")):
                 raise RuntimeError("The bundled CLI did not list all read-only commands.")
 
     if system == "macos":

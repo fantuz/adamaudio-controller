@@ -1,26 +1,15 @@
 """A serial worker owns the UDP sockets. Simulation never opens a socket."""
 
 from dataclasses import dataclass
-from ipaddress import IPv4Address
 
 from PySide6.QtCore import QObject, Signal, Slot
 
+from . import backplate
 from .discovery import discover
 from .explorer import Snapshot, inspect_monitor
-from .protocol import Speaker
+from .protocol import Speaker, endpoint
 from .sample import Sample
 from .stereo import Stereo
-
-
-def endpoint(text):
-    host, _, port = text.strip().partition(":")
-    ip = IPv4Address(host)
-    if ip.is_multicast or ip.is_unspecified or int(ip) == 0xFFFFFFFF:
-        raise ValueError("Enter a single speaker's IPv4 address.")
-    port = int(port or 49494)
-    if not 1 <= port <= 65535:
-        raise ValueError("Port must be between 1 and 65535.")
-    return str(ip), port
 
 
 class VirtualSpeaker:
@@ -30,7 +19,7 @@ class VirtualSpeaker:
         self._mute = self._sleep = False
         self._input = "XLR"
         self._voicing = "Ext"
-        self._brightness = 128
+        self.panel = backplate.demo_defaults()
 
     def identity(self):
         return "A7V", self.serial
@@ -69,10 +58,10 @@ class VirtualSpeaker:
         pass
 
     def brightness(self):
-        return self._brightness
+        return self.panel["brightness"]
 
     def set_brightness(self, value):
-        self._brightness = value
+        self.panel["brightness"] = value
 
     def close(self):
         pass
@@ -92,6 +81,7 @@ class Result:
     confirmed: tuple = ()
     feedback_warning: str = ""
     brightness: tuple = ()
+    panel: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -116,6 +106,7 @@ class Session(QObject):
             "solo",
             "trim_channel",
             "set_brightness",
+            "panel_apply",
         )
     )
 
@@ -125,12 +116,14 @@ class Session(QObject):
         self.stereo = None
         self.live = self.enabled = False
         self.known_pair = None
+        self._panel_state = {}
 
     @Slot()
     def close(self):
         for client in self.clients:
             client.close()
         self.clients.clear()
+        self._panel_state.clear()
         self.stereo = self.known_pair = None
         self.live = self.enabled = False
 
@@ -169,6 +162,57 @@ class Session(QObject):
             snapshot.last_trim = last.copy() if last else None
         return Result("inspect", snapshot=snapshot)
 
+    def _panel(self, action, value, *, retry=True):
+        if not self.known_pair:
+            raise RuntimeError("Connect a verified monitor first.")
+        writing = action == "panel_apply"
+        if writing and not self.enabled:
+            raise RuntimeError("Control is locked. No command sent.")
+        index, before, changes = value if writing else (value, None, None)
+        if type(index) is not int or index not in range(len(self.clients)):
+            raise ValueError("Select a connected monitor.")
+        device = self.clients[index]
+        channels = self.stereo.read()
+        channel = channels[index]
+        if tuple(ch.serial for ch in channels) != self.known_pair:
+            raise RuntimeError("Monitor identity changed. Reconnect.")
+        previous = self._panel_state.get(index)
+        if writing:
+            backplate.validate_values(before)
+            backplate.validate_values(changes, partial=True)
+            if previous != (channel.serial, channel.voicing, before) or channel.sleep:
+                raise ValueError("Monitor or voicing changed. Refresh the panel before applying.")
+            delta = {k: v for k, v in changes.items() if before[k] != v}
+            backplate.validate_mode(channel.voicing, delta)
+            if self.live:
+                values = backplate.apply(device, channel.serial, before, delta)
+            else:
+                if device.panel != before:
+                    raise ValueError("Settings changed. Refresh the panel before applying.")
+                device.panel.update(delta)
+                values = device.panel.copy()
+        elif self.live:
+            values = backplate.read(device, validate=previous is None)
+        else:
+            values = device.panel.copy()
+        if self.live:
+            if device.identity() != (channel.model, channel.serial):
+                raise RuntimeError("Monitor identity changed during refresh.")
+            if device.voicing() != channel.voicing:
+                if not writing and retry:
+                    # A physical button press can split a sample across two modes.
+                    return self._panel(action, value, retry=False)
+                raise RuntimeError("Voicing changed during refresh. Read again.")
+        self._panel_state[index] = (channel.serial, channel.voicing, values.copy())
+        return Result(
+            action,
+            channels,
+            dimmed=self.stereo.dimmed,
+            live=self.live,
+            enabled=self.enabled,
+            panel=values,
+        )
+
     def execute(self, action, value=None, ceiling=0, options=ControlOptions()):
         targets = None
         if action == "inspect":
@@ -192,6 +236,8 @@ class Session(QObject):
         if self.stereo is None:
             raise RuntimeError("Select a monitor or pair first.")
         self.stereo.ceiling = ceiling
+        if action in ("panel_read", "panel_apply"):
+            return self._panel(action, value)
         if action in ("wake_verified", "mute_verified"):
             if not self.live or not self.known_pair:
                 raise RuntimeError("Verify the connected monitors first.")
@@ -254,6 +300,7 @@ class Session(QObject):
         try:
             result = self.execute(action, value, ceiling, options)
         except Exception as exc:
+            self._panel_state.clear()
             if action not in ("discover", "inspect"):
                 self.enabled = False
             recovery = False

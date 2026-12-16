@@ -2,6 +2,7 @@
 
 from struct import pack
 
+from .backplate import SPECS
 from .explorer import CONTROLS, ROOT
 from .protocol import StatusError
 
@@ -50,6 +51,9 @@ class Sample:
         if ono in members and (level, index) == (1, 5):
             return 1, _text(members[ono][1])
         if ono in CONTROLS and index == 1:
+            for key, spec in SPECS.items():
+                if ono == spec.ono:
+                    return 3, pack("!3" + spec.fmt, v.panel[key], spec.minimum, spec.maximum)
             readings = {
                 "Ext trim": v.level(),
                 "Mute": 5 if v.mute() else 1,

@@ -9,5 +9,6 @@ __pycache__/
 build/
 dist/
 release/
+installers/
 .DS_Store
 .ruff_cache/
