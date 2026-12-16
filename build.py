@@ -106,7 +106,16 @@ def build(smoke_test: bool) -> Path:
         if system in ("windows", "linux"):
             cli = folder / ("adamctl.exe" if system == "windows" else "adamctl")
             help_text = subprocess.check_output([str(cli), "--help"], cwd=DIST, timeout=60)
-            if not all(name in help_text for name in (b"discover", b"inspect", b"diff", b"panel")):
+            commands = (
+                b"discover",
+                b"inspect",
+                b"diff",
+                b"panel",
+                b"curves",
+                b"plan",
+                b"compare-response",
+            )
+            if not all(name in help_text for name in commands):
                 raise RuntimeError("The bundled CLI did not list all read-only commands.")
 
     if system == "macos":

@@ -1,0 +1,69 @@
+# EQ planning and REW exchange
+
+Open **Tools → Analysis & calibration → EQ & compare**. This tab works offline and stops any meter input when you enter it. The room measurements tab can still hold completed takes.
+
+## Try the example
+
+1. Select **Example**. Two synthetic curves appear in the project. **Plan EQ** starts with a flat target and a 40–500 Hz range. Gold shows the baseline, violet shows the target and green shows a model prediction.
+2. Hover over the graph for frequency and dB values. Try **Gentle tilt**, lower the cut limit and compare the proposed frequencies, gains and Q. The blue-green shading marks the fitting range. Filter skirts can extend beyond it.
+3. Choose **Before / after**. Green now shows an independent second example response. The table summarizes changes by frequency range. Neither example is a measurement of an A7V.
+4. Use **Project → Save project…** to keep the curves and settings. Try **Export → Printable report…** to create a self-contained HTML report with the chart.
+
+![Example comparing two synthetic responses](../assets/compare.png)
+
+## Bring your own measurements
+
+- **Add room takes** copies all current takes and qualifying spatial averages into the project. It creates a snapshot. Later changes to your audio devices or room session do not change that copy. Rename important snapshots before adding more.
+- **Import…** reads the controller’s room JSON or CSV reports from v0.9.0 onward. CSV carries a quality flag. JSON also carries the original warning text. Choose the numbered curve in **Before**. Use one speaker at a time. Both and flagged takes are available for comparison only.
+- For Room EQ Wizard, export a **single frequency response as text**. Use ascending positive frequencies in Hz, magnitude in dB and optional phase in degrees. Supported extensions include TXT, FRD, DAT, CSV and TSV. Native REW MDAT projects and ZMA impedance data are outside this importer. Use UTF-8 or ASCII. A labeled header is optional. Use one consistent delimiter.
+- **Export → Selected response for REW…** writes the Before selection as frequency and relative level, plus phase if supplied. **Target curve for REW…** writes the level-matched target. In REW choose **File → Import Frequency Response**. REW needs at least five data rows. See [REW import formats](https://www.roomeqwizard.com/help/help/html/dataimport.html).
+- Imported text has no independent quality or SPL verification. Check the labels, routing and signal processing yourself. Plain text shared through third-party apps can lose simulation or warning comments.
+
+Input files are limited to 32 MiB, 128 curves and 524,288 points in total. A project can hold 128 curves and up to 650,000 points including a custom target, within 48 MiB. The planner needs several measured points around a peak even if a two-point file is valid as a target.
+
+## Choose a target
+
+| Target | Shape before level matching |
+| --- | --- |
+| Flat | Constant level |
+| Gentle tilt | Falls by 0.5 dB per octave |
+| Bass lift | +3 dB through 80 Hz, tapering to zero by 250 Hz |
+| Load target… | One curve covering the chosen range. Two or more Hz and dB pairs suffice. |
+
+The planner aligns the target using the median difference across shared 500–2000 Hz data when at least half an octave is available. Otherwise it uses the selected overlap. It fits on a logarithmic frequency grid so densely sampled treble does not dominate. Bass lift changes the goal. All proposed filters are still cuts.
+
+**Cuts** sets the maximum count from 1 to 6. **Limit** bounds the combined attenuation from 1 to 6 dB. The defaults are four filters and 6 dB. The planner looks for broad, supported peaks and checks the predicted RMS deviation from target. It may return fewer cuts or none. A deep null is a reason to check the listening position and room before reaching for EQ. Repeat measurements with fixed input gain and processing, especially with a built-in microphone.
+
+**Generic EQ filters…** exports peaking filter lines with frequency, gain and Q in [Equalizer APO text syntax](https://sourceforge.net/p/equalizerapo/wiki/Configuration%20reference/). Prediction uses [digital peaking filters](https://www.w3.org/TR/audio-eq-cookbook/) at 48 kHz. Check your processor, sample rate and channel mapping. File export has no automatic routing, gain compensation or installation. A simulated filter export needs confirmation.
+
+The [A7V’s four rear EQ controls](https://www.adam-audio.com/en/a-series/a7v/) use discrete steps. A generic parametric plan cannot be copied into those controls directly. The planner never installs filters, edits ADAM Control profiles or sends monitor commands.
+
+## Compare before and after
+
+Use a new measurement after applying a change independently. Keep the same channel, microphone, placement, processing, input gain and routing. Import both responses. Adding a second individual response selects comparison automatically. In larger projects select **Before / after** and choose both entries explicitly. Simulated and real curves cannot form one pair.
+
+The change is **After minus Before**. Raw mode preserves level differences. **Match levels** adds one constant offset to After, using the same midrange or overlap rule as target alignment. It helps compare shape. Leave it off to check gain changes. The offset is shown and included in CSV. RMS difference describes the size of a change. It does not establish an improvement. Compare the new measurement with the same target to judge that.
+
+Comparison uses the common part of the selected frequency range at about 96 samples per octave. The table shows the signed mean and peak absolute change in each populated band. Very narrow spikes may fall between analysis points. Use the original data to investigate fine detail.
+
+## Save and share
+
+A local `.adamproj` file contains response data, optional phase, labels, quality flags, simulation status, custom target and analysis choices. Reopening recomputes the plan. Raw mic audio, live control state and device IDs are excluded. File stems can become curve names. Review names before sharing projects, reports or REW exports. Keep original room reports for timing, decay, waterfall and impulse data.
+
+Analysis CSV includes the selected frequencies and either the prediction, target and filter change or the two displayed responses, difference and level offset. For importing a measurement again, use the project, original room report or REW response export.
+
+## Command line
+
+From a standalone CLI folder use `.\adamctl.exe` on Windows or `./adamctl` on macOS and Linux. From the repository use `python -m adamcontroller.cli`. The first two examples use the bundled synthetic response. Substitute your own files in the remaining examples.
+
+```text
+adamctl curves examples/response.txt
+adamctl plan examples/response.txt --target gentle-tilt --low 40 --high 500
+adamctl curves room.json --json
+adamctl plan room.json --index 1 --max-filters 4 --max-cut 5 --json
+adamctl plan left.txt --custom-target target.txt --eq-text
+adamctl compare-response before.txt after.txt --low 40 --high 500 --match --json
+adamctl compare-response room.json room.json --before-index 1 --after-index 2
+```
+
+Indices start at 1. Use `--allow-simulation` with `--eq-text` only for a deliberate synthetic example. These commands read local response files and print results. They do not open an audio stream or contact a speaker.

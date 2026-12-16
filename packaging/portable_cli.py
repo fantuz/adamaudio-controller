@@ -26,8 +26,18 @@ def smoke_test(executable: Path) -> None:
     if invoke("--version") != VERSION.encode("ascii"):
         raise RuntimeError("The frozen CLI reported a different version.")
     help_text = invoke("--help")
-    if not all(command in help_text for command in (b"discover", b"inspect", b"diff", b"panel")):
+    commands = (b"discover", b"inspect", b"diff", b"panel", b"curves", b"plan", b"compare-response")
+    if not all(command in help_text for command in commands):
         raise RuntimeError("The frozen CLI help is missing a read-only command.")
+    # Exercise NumPy and the offline exchange modules in a standalone package.
+    example = ROOT / "examples" / "response.txt"
+    subprocess.run(
+        [str(executable), "plan", str(example), "--json"],
+        check=True,
+        cwd=WORK,
+        timeout=60,
+        stdout=subprocess.PIPE,
+    )
 
 
 def archive(executable: Path, output: Path) -> None:
@@ -35,7 +45,7 @@ def archive(executable: Path, output: Path) -> None:
     # also contains notices for Qt and optional input libraries absent here.
     entry = f"adamctl/{executable.name}"
     versions = (LICENSES / "Versions.txt").read_text(encoding="utf-8").splitlines()
-    packages = {"Python", "zeroconf", "ifaddr", "PyInstaller"}
+    packages = {"Python", "zeroconf", "ifaddr", "PyInstaller", "numpy"}
     cli_versions = [line for line in versions if line.partition(" ")[0] in packages]
     if len(cli_versions) != len(packages):
         raise RuntimeError("Run python build.py --smoke-test to collect dependency notices.")
@@ -44,6 +54,11 @@ def archive(executable: Path, output: Path) -> None:
         zipfile.write(executable, entry)
         zipfile.write(ROOT / "LICENSE", "adamctl/LICENSE")
         zipfile.write(ROOT / "docs" / "TESTING.md", "adamctl/docs/TESTING.md")
+        zipfile.write(ROOT / "docs" / "EQ.md", "adamctl/docs/EQ.md")
+        zipfile.write(ROOT / "examples" / "response.txt", "adamctl/examples/response.txt")
+        for notice in (LICENSES / "numpy").rglob("*"):
+            if notice.is_file():
+                zipfile.write(notice, "adamctl/licenses/" + notice.relative_to(LICENSES).as_posix())
         for name in (
             "Python.txt",
             "zeroconf/COPYING",

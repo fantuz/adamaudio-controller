@@ -1,3 +1,3 @@
 """Independent LAN controller for ADAM Audio A7V studio monitors."""
 
-__version__ = "0.9.0"
+__version__ = "1.0.0"

@@ -1,4 +1,4 @@
-"""Read-only terminal access to the A7V explorer. Run python -m adamcontroller.cli."""
+"""Read-only terminal diagnostics and offline response analysis."""
 
 import argparse
 import json
@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 from . import __version__
+from .analysiscli import add_analysis_commands
 from .discovery import discover
 from .explorer import CONTROLS, inspect_monitor
 from .firmware import FIRMWARE_FIELDS
@@ -120,7 +121,7 @@ def _diff(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="adamctl" if getattr(sys, "frozen", False) else "python -m adamcontroller.cli",
-        description="Read A7V diagnostics without enabling speaker control.",
+        description="Read A7V diagnostics and analyze local response files without speaker control.",
     )
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(required=True)
@@ -149,6 +150,7 @@ def main(argv=None):
     for command, handler in ((find, _discover), (read, _inspect), (diff, _diff), (panel, _panel)):
         command.add_argument("--json", action="store_true", help="Print JSON for automation.")
         command.set_defaults(run=handler)
+    add_analysis_commands(commands, _text)
     try:
         args = parser.parse_args(argv)
         return args.run(args)

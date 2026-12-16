@@ -2,7 +2,7 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A7V or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v0.9.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.9.0)** adds a [live microphone meter and guided room measurements](#measure-your-room) and reduces flicker during background refresh. Try both new tools in silent simulation. Real microphone and playback validation is pending.
+**[v1.0.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.0.0)** adds [REW exchange, EQ planning and before/after comparison](#plan-eq-and-check-the-result). Save your responses and target as a project, or use the same analysis from the command line. Try the complete workflow in silent simulation. Live acoustic validation is pending.
 
 ## Downloads
 
@@ -26,6 +26,16 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
 ![ADAM Controller in demo mode](assets/preview.png)
+
+## Plan EQ and check the result
+
+Open **Tools → Analysis & calibration → EQ & compare**. Select **Example** to preview a silent, simulated project. The gold line is the baseline, violet is the target and green is the prediction. Switch to **Before / after** for an independent second response.
+
+![EQ preview with a simulated three-filter plan](assets/eq.png)
+
+**Import…** accepts Room EQ Wizard (REW) text and the controller’s room JSON or CSV files. **Add room takes** copies the current measurements and position averages. Compare two takes, save a project or export a printable report. See [EQ planning and REW exchange](docs/EQ.md) for the complete workflow and supported formats.
+
+**Suggestions only.** The planner uses up to six cut-only peaking filters for external DSP. It sends no settings to the speakers. The four A7V room adaptation controls remain available separately under **Rear panel**.
 
 ## Measure your room
 
@@ -173,6 +183,8 @@ The monitor clears its one-byte Identify flag itself. No brightness toggle or sc
 ![Listening position calculator with example measurements](assets/calibration.png)
 
 ### Read-only command line
+
+The standalone CLI includes a synthetic response in `examples/response.txt`. Run `adamctl plan examples/response.txt` for a silent preview. The [file commands](docs/EQ.md#command-line) work without LAN or audio devices.
 
 Extract the [standalone CLI](#downloads). Inside the extracted folder, use `.\adamctl.exe` in PowerShell or `./adamctl` on macOS and Linux. From source, replace `adamctl` with `python -m adamcontroller.cli`. Substitute your monitor’s IP address below.
 

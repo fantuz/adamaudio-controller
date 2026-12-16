@@ -20,6 +20,7 @@ from .audioui import AudioTools
 from .dialogs import button, card, label, row
 from .meterui import MeterTab
 from .roomui import RoomTab
+from .studioui import StudioTab
 
 STYLE = """
 QTabWidget::pane { border:0; margin-top:8px; }
@@ -114,11 +115,13 @@ class Calibration(QDialog):
         self.tabs = QTabWidget()
         self.meter = MeterTab()
         self.room = RoomTab()
+        self.studio = StudioTab(self.room)
         self.audio = AudioTools(self.meter, self.room, self.tabs, self)
         layout.addWidget(self.audio)
         for page, title in (
             (self.meter, "Live meter"),
             (self.room, "Room measurements"),
+            (self.studio, "EQ && compare"),
             (self._alignment_page(), "Listening position"),
             (self._recording_page(), "Stereo WAV"),
         ):
@@ -132,6 +135,8 @@ class Calibration(QDialog):
     def _page(self, index):
         if index >= 2 or (index == 1 and self.audio.simulated):
             self.audio.stop()
+        if index == 2:
+            self.studio.room_ready()
         if index < 2 and self.audio.simulated:
             self.audio.status.setText(
                 "Silent simulation   ·   No microphone or playback. Choose a side and click Simulate."
@@ -293,6 +298,8 @@ class Calibration(QDialog):
 
     def done(self, result):
         self.audio.stop()
+        if not self.studio.confirm_close():
+            return
         if self.job is not None:
             self.job.cancel.set()
         super().done(result)

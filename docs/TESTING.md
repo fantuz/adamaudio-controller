@@ -14,6 +14,13 @@ The automated suite checks known gain, delay, clock drift, polarity, clipping, m
 
 **Pending physical validation** can be combined in one session. Check a USB or built-in microphone with playback off first. Once routing and levels are independently confirmed, follow the [live sweep guide](MEASUREMENTS.md#run-a-live-sweep-when-ready). Compare repeated left and right takes, the combined response and a second position. Save the report before changing devices. Do not interpret a simulated graph as an A7V measurement.
 
+## Check the EQ workspace
+
+1. Open **Tools → Analysis & calibration → EQ & compare** and click **Example**. The default 40–500 Hz fit should lower predicted RMS deviation, with negative gains only. Change the target or cut limit and confirm a fresh fit. Set the low end above the high end and verify that the preview and filter export are cleared.
+2. Choose **Before / after**. Toggle level matching. Save a project, clear the workspace and open it again. Check both selections, the displayed offset, the comparison CSV and the printable HTML report.
+3. Import a v0.9 or later room report. A flagged take or Both should be available for comparison but blocked for planning. Check that a simulation cannot be presented as a real before/after result.
+4. Follow the [file-only CLI examples](EQ.md#command-line). No command in that section needs a monitor. A separate live session is still needed to validate the microphone, physical acoustic results, external filter application and remeasurement.
+
 ## Check a layout and delay preview
 
 1. In Demo choose **Tools → Speaker layout & calibration**. Change between Flat and Manual. Preview the Flat delay for Left. Only the delay should differ, at 1.2 ms. Revert without applying. Preview a Manual delay for Right, confirm it in Demo and check that Left did not change.

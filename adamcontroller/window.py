@@ -1163,6 +1163,11 @@ def main():
                 lab = Calibration(window)
                 lab.audio.begin()
                 lab.audio.stream._tick()
+                lab.tabs.setCurrentIndex(2)
+                lab.studio.example()
+                if not lab.studio.result or not lab.studio.result.filters:
+                    app.exit(1)
+                    return
                 lab.accept()
                 lab.deleteLater()
                 window.explorer = Diagnostics(window)
