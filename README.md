@@ -21,7 +21,9 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 **Start in Demo.** The app opens with two simulated A7Vs. Try a 0.5 dB step, then open **Rear panel** to save, change and restore a setting.
 
-**Experimental hardware support.** One physical A7V confirmed discovery, identity, the white Identify flash, all three voicings and readings for all eight panel controls. The new writes, profile restores and stereo operation have been tested in simulation only. Keep physical volume control within reach. See the [A7V verification guide](docs/TESTING.md) before testing.
+**Verified on one A7V.** All eight panel controls passed write, readback and individual restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal.
+
+The tests covered EQ and LEDs in UNR and delay in Ext. Stereo operation and multi-setting restore through the desktop dialog still need physical testing. See the [hardware results](docs/A7V-HARDWARE.md) and [verification guide](docs/TESTING.md).
 
 ![ADAM Controller in demo mode](assets/preview.png)
 
@@ -139,7 +141,7 @@ Discovery lists network addresses and ports. Inspection redacts names, addresses
 ### Limitations
 
 - The fader is monitor trim. It cannot fade to silence. Use Mute or your interface for that. The level limit cannot protect against a loud input, other controllers, state changes or firmware behavior.
-- UDP changes to two independent devices cannot be atomic. If an operation fails, verify both channels before resuming playback. The app checks acknowledgements and reads back settings. It attempts to undo confirmed increases after a partial failure. Loss of communication locks control. A verified pair with incomplete status may offer a one-time Wake or Mute.
+- UDP changes to two independent devices cannot be atomic. The app checks acknowledgements and reads back settings. After a partial gain failure it attempts to undo confirmed increases. Panel changes have no automatic rollback. If interrupted, read the monitor again and compare with the saved profile before restoring any differences. Check both channels before resuming playback. Loss of communication locks control. A verified pair with incomplete status may offer a one-time Wake or Mute.
 - The app never automatically restores levels on quit or reconnect. Moving the fader, changing input or voicing, sleeping, disconnecting, losing contact or an external level change can discard Dim's restore point. Note your original calibration before trying this build.
 - If discovery fails, allow local network access, check for isolated Wi-Fi clients and try manual addresses. The service is `_oca._udp.local.` over mDNS. The control protocol is AES70/OCA over unicast UDP. Use a trusted LAN.
 - The official [ADAM Control](https://downloads.adam-audio.com/adam-audio/series/a7v) app is still needed for full calibration, SoundID profiles and firmware updates.

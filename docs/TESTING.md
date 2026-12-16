@@ -1,5 +1,7 @@
 # A7V verification guide
 
+See the [hardware test results](A7V-HARDWARE.md) for the tested values, LED observations, voicing changes and independent restoration checks on one A7V.
+
 ## Start with Demo
 
 The app opens in Demo. Press minus once and check that both readouts decrease by 0.5 dB. Open Rear panel, save a backup and change delay or an LED setting. Apply the simulated change. Load the file, check the preview, apply it and confirm the original values return. Select UNR in the main window to try the EQ controls. Select Ext to try delay. Compare the two channels independently.
@@ -19,9 +21,16 @@ The app opens in Demo. Press minus once and check that both readouts decrease by
 4. Close the panel before enabling writes. Make one change at a time. Confirm the monitor, old value and intended new value. Check readback and the physical control indication. If the monitor rejects an operation, check all settings before retrying. Multiple UDP commands cannot be atomic.
 5. To restore, load the appropriate profile, inspect changes and explicitly apply. Reopen the profile in the other mode if any inactive controls were skipped. Profiles never switch voicing, change gain, mute, power or input, or replace proprietary DSP filters. Compare final settings and check the physical level knob before gradually bringing up the source.
 
+## Check the LEDs without changing audio
+
+1. Select one verified monitor and save its original settings. Record its voicing, input, sleep state, mute and reported gain separately. Leave the voicing and audio controls alone during LED checks.
+2. With a clear view of the back, toggle **Rear LEDs** once and apply. Check the physical indicators and the **Reported** column. After about ten seconds, restore the original value and check both again.
+3. Move to the front before toggling **Alternate colours**. Observe the status LED in the same operating state. Restore the original setting and confirm the colour returns. Record the physical observation separately from the reported switch value.
+4. Reconnect read-only, save a second profile under a different filename and compare all eight settings and the voicing with the original. Verify the remaining monitor state separately. If a request times out, read the current state before attempting another change.
+
 ## Read-only command line
 
-Run the executable from its extracted directory, using ./adamctl or .\\adamctl.exe as appropriate. Replace the sample IP with the discovered address.
+Run the executable from its extracted directory, using `./adamctl` or `.\adamctl.exe` as appropriate. Replace the sample IP with the discovered address.
 
 ```sh
 adamctl discover
@@ -33,6 +42,6 @@ adamctl diff before.json after.json
 
 ## Coverage
 
-Physical tests on one A7V verified discovery, serial/model checks, the Identify pulse, all eight field descriptors and readings, and selector and EQ reporting. Three complete manual voicing cycles were visible on LAN. The UNR knob sweep produced no change in raw gain. We could not measure acoustic output through the network.
+One physical A7V confirmed discovery, identity, the Identify flash, physical selector and EQ reporting, and remote switching between UNR and Ext. All eight panel settings passed individual write and restore checks. Separate read-only sessions reproduced the original backup byte for byte. The UNR knob sweep produced no change in raw gain.
 
-Automated tests use synthetic monitors, local UDP fixtures and offline Qt dialogs. The new EQ, delay and LED writes, restores, stereo writes and physical MIDI hardware still need device testing. Use ADAM Control for firmware updates and proprietary calibration filters.
+Automated tests use synthetic monitors, local UDP fixtures and offline Qt dialogs. Hardware coverage is limited to the [tested settings and modes](A7V-HARDWARE.md). The desktop restore workflow, stereo writes and MIDI mappings have been exercised in simulation. An acoustic test is still needed to measure the EQ response, delay or SPL. Use ADAM Control for firmware updates and proprietary calibration filters.
