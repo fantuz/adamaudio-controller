@@ -108,6 +108,9 @@ class DemoSessionTests(unittest.TestCase):
 
                 def select(d):
                     picker = d.demo_model
+                    self.assertGreaterEqual(
+                        d.intro.height(), d.intro.heightForWidth(d.intro.width())
+                    )
                     self.assertEqual([picker.itemText(i) for i in range(picker.count())], models)
                     picker.setCurrentText(model)
                     self.click(d.demo_button)

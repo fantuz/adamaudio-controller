@@ -72,13 +72,12 @@ class Setup(QDialog):
         layout.setContentsMargins(23, 22, 23, 22)
         layout.setSpacing(13)
         layout.addWidget(label("Connect A Series monitors", "heading"))
-        layout.addWidget(
-            label(
-                "Connect each monitor to your LAN and close other control apps. "
-                "A4V, A44H, A77H and A8H controls are experimental. For Sub PRO, use Explorer.",
-                wrap=True,
-            )
+        self.intro = label(
+            "Close other controllers. A4V, A44H, A77H and A8H controls are experimental. "
+            "Use Explorer for Sub PRO.",
+            wrap=True,
         )
+        layout.addWidget(self.intro)
         self.search = button("Find monitors on this network", self.scan)
         layout.addWidget(self.search)
         self.single = QCheckBox("Control one monitor only")
@@ -125,11 +124,21 @@ class Setup(QDialog):
             self.single.setChecked(True)
             self.fields[0].setEditText(parent.addresses[0])
         self.adjustSize()
+        self.fit_content()
+
+    def fit_content(self):
+        # adjustSize caps a top-level window at two thirds of the screen.
+        # Keep wrapped instructions legible on shorter displays.
+        height = self.layout().totalHeightForWidth(self.width())
+        if height > self.height():
+            self.resize(self.width(), height)
 
     def single_mode(self, checked):
         self.captions[0].setText(("MONITOR" if checked else "LEFT") + "   /   IPv4 ADDRESS")
         for widget in (self.fields[1], self.captions[1], self.flip):
             widget.setVisible(not checked)
+        if not checked:
+            self.fit_content()
 
     def swap(self):
         self.retry.edited()
