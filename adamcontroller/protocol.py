@@ -1,0 +1,199 @@
+"""Synchronous AES70/OCP.1 client for one ADAM A-Series monitor.
+
+The wire mappings are based on observations published by dmach/pacontrol,
+irudoy/sd-plugins and Perhan35/hass-adam-audio-control. This client only
+uses unicast UDP. Use a separate Speaker per monitor and serialize its calls.
+"""
+
+import math
+import socket
+from ipaddress import IPv4Address
+from struct import Struct
+from time import monotonic
+
+_HEADER = Struct("!BHIBH")
+_REQUEST = Struct("!IIIHHB")
+_REPLY = Struct("!IIBB")
+_UINT16 = Struct("!H")
+_INT8 = Struct("!b")
+
+_MANAGER = 1
+_LEVEL = 0x01010002
+_INPUT = 0x0101000B
+_MUTE = 0x02010015
+_VOICING = 0x03010069
+_SLEEP = 0x0303006C
+_LED = 0x0304000C
+_INPUTS = ("RCA", "XLR")
+_VOICINGS = ("Pure", "UNR", "Ext")
+
+
+class ProtocolError(OSError):
+    """The speaker rejected a command or returned an invalid response."""
+
+
+def _packet(kind: int, body: bytes) -> bytes:
+    # OCP.1's size excludes the first (sync) byte.
+    return _HEADER.pack(0x3B, 1, _HEADER.size - 1 + len(body), kind, 1) + body
+
+
+def _response(data: bytes, wanted: int) -> tuple[int, bytes] | None:
+    """Match a handle, ignoring heartbeats, notifications and late replies."""
+    if len(data) < _HEADER.size:
+        return None
+    sync, version, length, kind, count = _HEADER.unpack_from(data)
+    if (sync, version, kind) != (0x3B, 1, 3):
+        return None
+    if length != len(data) - 1 or not count:
+        raise ProtocolError("Invalid OCA response header")
+    pos = _HEADER.size
+    match = None
+    for _ in range(count):
+        if len(data) - pos < _REPLY.size:
+            raise ProtocolError("Truncated OCA response")
+        size, handle, status, params = _REPLY.unpack_from(data, pos)
+        if not _REPLY.size <= size <= len(data) - pos:
+            raise ProtocolError("Invalid OCA response length")
+        if handle == wanted:
+            if status:
+                raise ProtocolError(f"Monitor returned OCA status {status}")
+            if match is not None:
+                raise ProtocolError("Duplicate OCA response handle")
+            match = params, data[pos + _REPLY.size : pos + size]
+        pos += size
+    if pos != len(data):
+        raise ProtocolError("Trailing bytes in OCA response")
+    return match
+
+
+class Speaker:
+    """One monitor. Setters check the acknowledgement, callers verify state."""
+
+    def __init__(self, ip: str, port: int = 49494, timeout: float = 0.7):
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("Expected a positive timeout")
+        self.ip = str(IPv4Address(ip))
+        self.port = port
+        self._timeout = timeout
+        self._handle = 0
+        self._heartbeat_due = 0.0
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            # The OS only forwards packets from this monitor's address/port.
+            self._sock.connect((self.ip, self.port))
+        except Exception:
+            self._sock.close()
+            raise
+
+    def close(self) -> None:
+        self._sock.close()
+
+    def _call(self, obj: int, level: int, method: int, arg: bytes = b"") -> tuple[int, bytes]:
+        self._sock.settimeout(self._timeout)
+        now = monotonic()
+        if now >= self._heartbeat_due:
+            # Refresh on active sessions. Re-open idle sessions on demand.
+            self._sock.send(_packet(4, _UINT16.pack(30)))
+            self._heartbeat_due = now + 15
+        self._handle = self._handle % 0xFFFFFFFF + 1
+        body = _REQUEST.pack(_REQUEST.size + len(arg), self._handle, obj, level, method, bool(arg))
+        self._sock.send(_packet(1, body + arg))
+        deadline = monotonic() + self._timeout
+        # An absolute deadline bounds the wait even when stale packets arrive.
+        while (remaining := deadline - monotonic()) > 0:
+            self._sock.settimeout(remaining)
+            try:
+                data = self._sock.recv(65535)
+            except TimeoutError:
+                break
+            reply = _response(data, self._handle)
+            if reply is not None:
+                return reply
+        self._heartbeat_due = 0.0
+        raise TimeoutError(f"No reply from {self.ip} for OCA object {obj:#010x}")
+
+    def _text(self, method: int) -> str:
+        count, data = self._call(_MANAGER, 3, method)
+        if count != 1 or len(data) < 2:
+            raise ProtocolError("Invalid monitor identity")
+        size = _UINT16.unpack_from(data)[0]
+        try:
+            value = data[2:].decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ProtocolError("Invalid UTF-8 in monitor identity") from exc
+        if size not in (len(value), len(data) - 2):
+            raise ProtocolError("Invalid monitor identity length")
+        return value.rstrip("\x00").strip()
+
+    def identity(self) -> tuple[str, str]:
+        """Return the model name and serial number from OcaDeviceManager."""
+        return self._text(4), self._text(3)
+
+    def _read(self, obj: int, level: int = 4, codec: Struct = _UINT16) -> int:
+        count, data = self._call(obj, level, 1)
+        # Numeric actuators may append minimum and maximum after the value.
+        if count not in (1, 3) or len(data) != count * codec.size:
+            raise ProtocolError(f"Unexpected OCA value for object {obj:#010x}")
+        return codec.unpack_from(data)[0]
+
+    def _write(self, obj: int, value: int, level: int = 4, codec: Struct = _UINT16) -> None:
+        if self._call(obj, level, 2, codec.pack(value)) != (0, b""):
+            raise ProtocolError(f"Unexpected acknowledgement for object {obj:#010x}")
+
+    def level(self) -> int:
+        """Read the Ext trim in signed half-decibel steps."""
+        return self._read(_LEVEL, 5, _INT8)
+
+    def set_level(self, value: int) -> None:
+        if type(value) is not int or not -40 <= value <= 12:
+            raise ValueError("Level must be an integer from -40 to 12 in half-dB steps")
+        self._write(_LEVEL, value, 5, _INT8)
+
+    def mute(self) -> bool:
+        """Return the reported state. Some firmware may return a stale value."""
+        value = self._read(_MUTE)
+        if value not in (1, 5):
+            raise ProtocolError(f"Unknown mute state {value}")
+        return value == 5
+
+    def set_mute(self, value: bool) -> None:
+        if type(value) is not bool:
+            raise ValueError("Mute requires a boolean")
+        self._write(_MUTE, 5 if value else 1)
+
+    def sleep(self) -> bool:
+        value = self._read(_SLEEP)
+        if value not in (0, 1):
+            raise ProtocolError(f"Unknown sleep state {value}")
+        return bool(value)
+
+    def set_sleep(self, value: bool) -> None:
+        if type(value) is not bool:
+            raise ValueError("Sleep requires a boolean")
+        self._write(_SLEEP, int(value))
+
+    def input(self) -> str:
+        value = self._read(_INPUT)
+        if value >= len(_INPUTS):
+            raise ProtocolError(f"Unknown input {value}")
+        return _INPUTS[value]
+
+    def set_input(self, value: str) -> None:
+        if value not in _INPUTS:
+            raise ValueError("Input must be XLR or RCA")
+        self._write(_INPUT, _INPUTS.index(value))
+
+    def voicing(self) -> str:
+        value = self._read(_VOICING)
+        if value >= len(_VOICINGS):
+            raise ProtocolError(f"Unknown voicing {value}")
+        return _VOICINGS[value]
+
+    def set_voicing(self, value: str) -> None:
+        if value not in _VOICINGS:
+            raise ValueError("Voicing must be Pure, UNR or Ext")
+        self._write(_VOICING, _VOICINGS.index(value))
+
+    def identify(self) -> None:
+        """Blink this monitor's LED."""
+        self._write(_LED, 0x0101, 5)

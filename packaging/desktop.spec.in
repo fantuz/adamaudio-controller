@@ -1,0 +1,59 @@
+"""PyInstaller specification. build.py copies this into build/<product>.spec."""
+
+import sys
+from pathlib import Path
+from runpy import run_path
+
+from PyInstaller.utils.hooks import collect_submodules
+
+
+root = Path(SPECPATH).parent
+product = Path(SPEC).stem
+version = run_path(str(root / "adamcontroller" / "__init__.py"))["__version__"]
+icon = str(root / "assets" / "icon.png")
+
+# Some zeroconf imports live inside Cython extensions. pynput selects its
+# backend dynamically, and a headless builder may not have a display server.
+hidden = collect_submodules("zeroconf")
+if sys.platform != "win32":
+    backend = "darwin" if sys.platform == "darwin" else "xorg"
+    hidden += [f"pynput.{part}._{backend}" for part in ("keyboard", "mouse")]
+
+a = Analysis(
+    [str(root / "run.py")],
+    pathex=[str(root)],
+    datas=[
+        (icon, "assets"),
+        (str(root / "LICENSE"), "."),
+        (str(Path(SPECPATH) / "licenses"), "licenses"),
+    ],
+    hiddenimports=hidden,
+)
+pyz = PYZ(a.pure)
+exe = EXE(
+    pyz,
+    a.scripts,
+    [],
+    name=product,
+    console=False,
+    exclude_binaries=True,
+    upx=False,
+    icon=icon if sys.platform == "win32" else None,
+)
+coll = COLLECT(exe, a.binaries, a.datas, name=product, upx=False)
+
+if sys.platform == "darwin":
+    app = BUNDLE(
+        coll,
+        name=f"{product}.app",
+        icon=icon,
+        bundle_identifier="io.github.fantuz.adamcontroller",
+        version=version,
+        info_plist={
+            "CFBundleVersion": version,
+            "NSBonjourServices": ["_oca._udp"],
+            "NSLocalNetworkUsageDescription": (
+                "Find and control your ADAM Audio monitors on your local network."
+            ),
+        },
+    )

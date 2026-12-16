@@ -1,0 +1,27 @@
+ADAM Controller uses open-source components. The application license is
+in LICENSE. Versions.txt identifies the installed dependencies and their
+project pages. Each component retains its original license and copyright.
+
+Qt, Qt for Python (PySide6) and Shiboken
+Copyright The Qt Company Ltd. and other contributors.
+The shared libraries are distributed under GNU LGPL version 3. See
+LGPL-3.0.txt and GPL-3.0.txt. Source archives for corresponding versions
+are available from https://download.qt.io/archive/qt/ and
+https://download.qt.io/official_releases/QtForPython/ .
+Qt third-party notices are at https://doc.qt.io/qt-6/licenses-used-in-qt.html .
+
+The libraries are installed separately beside the application in
+_internal, or under Contents/Frameworks in the macOS application bundle.
+You may replace them with compatible builds and reverse engineer the
+application to debug your modifications to LGPL-covered components.
+Modifying a macOS bundle may require signing the modified copy again.
+
+python-zeroconf is distributed under GNU LGPL version 2.1 or later.
+See zeroconf/COPYING for the text and copyright notices.
+Source code is available at https://github.com/python-zeroconf/python-zeroconf .
+
+Where used, pynput is distributed under GNU LGPL version 3.
+Source code is available at https://github.com/moses-palmer/pynput .
+
+The executable uses the PyInstaller bootloader. Its license includes
+an exception for bundled applications. See PyInstaller/COPYING.txt.

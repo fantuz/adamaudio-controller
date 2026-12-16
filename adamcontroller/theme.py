@@ -1,0 +1,36 @@
+STYLE = """
+QWidget { color: #edf2f9; font-size: 14px; }
+QDialog, QWidget#main, QMenu, QMessageBox { background: #101318; }
+QLabel { background: transparent; }
+QLabel#heading { font-size: 19px; font-weight: 700; }
+QLabel#hint { font-size: 12px; color: #a8b5c6; }
+QLabel#kicker { font-size: 11px; color: #a4b1c3; font-weight: 600; letter-spacing: 1.3px; }
+QLabel#big { font-size: 54px; font-weight: 600; }
+QLabel#pill { font-size: 11px; font-weight: bold; letter-spacing: 1px;
+  background: #343029; color: #ffcb74; border-radius: 5px; padding: 5px 9px; }
+QFrame#card { background: #1b2029; border: 1px solid #2b323d; border-radius: 13px; }
+QPushButton, QComboBox, QDoubleSpinBox {
+  border: 1px solid #39424f; background: #262d37; padding: 7px 11px;
+  font-weight: 600; border-radius: 7px; min-height: 19px;
+}
+QPushButton:hover { background: #333e4a; border-color: #536677; }
+QPushButton:pressed { background: #13191f; }
+QPushButton:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: #6be6bc; }
+QPushButton:disabled { color: #778295; background: #1d222b; border-color: #2e3540; }
+QPushButton#primary, QPushButton:checked { color: #0f2821; border-color: #6be6bc; background: #6be6bc; }
+QPushButton#primary:hover, QPushButton:checked:hover { background: #9ff3d6; }
+QPushButton#primary:disabled { color: #9fbcaf; background: #263631; border-color: #334941; }
+QPushButton#minus { font-size: 22px; }
+QPushButton#chip { font-size: 12px; min-height: 14px; padding: 4px 7px; }
+QPushButton#mute:checked { color: #33111b; background: #ff8a97; border-color: #ff8a97; }
+QPushButton#dim:checked { color: #332516; background: #f6bf5d; border-color: #f6bf5d; }
+QPushButton#bar { padding: 7px 9px; }
+QMenu::item { padding: 7px 18px; }
+QMenu::item:selected { background: #33404c; }
+QComboBox QAbstractItemView, QToolTip { background: #232a34; color: #edf2f9; }
+QComboBox QLineEdit, QDoubleSpinBox QLineEdit { background: transparent; }
+QCheckBox { spacing: 9px; }
+QCheckBox::indicator { border: 1px solid #586475; border-radius: 4px;
+  background: #252c38; width: 16px; height: 16px; }
+QCheckBox::indicator:checked { background: #6be6bc; border-color: #6be6bc; }
+"""

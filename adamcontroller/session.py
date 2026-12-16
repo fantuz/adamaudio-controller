@@ -1,0 +1,181 @@
+"""A serial worker owns the UDP sockets. Simulation never opens a socket."""
+
+from dataclasses import dataclass
+from ipaddress import IPv4Address
+
+from PySide6.QtCore import QObject, Signal, Slot
+
+from .discovery import discover
+from .protocol import Speaker
+from .stereo import Stereo
+
+
+def endpoint(text):
+    host, _, port = text.strip().partition(":")
+    ip = IPv4Address(host)
+    if ip.is_multicast or ip.is_unspecified or int(ip) == 0xFFFFFFFF:
+        raise ValueError("Enter a single speaker's IPv4 address.")
+    port = int(port or 49494)
+    if not 1 <= port <= 65535:
+        raise ValueError("Port must be between 1 and 65535.")
+    return str(ip), port
+
+
+class VirtualSpeaker:
+    def __init__(self, serial, level):
+        self.serial = serial
+        self._level = level
+        self._mute = self._sleep = False
+        self._input = "XLR"
+        self._voicing = "Ext"
+
+    def identity(self):
+        return "A7V", self.serial
+
+    def level(self):
+        return self._level
+
+    def set_level(self, value):
+        self._level = value
+
+    def mute(self):
+        return self._mute
+
+    def set_mute(self, value):
+        self._mute = value
+
+    def sleep(self):
+        return self._sleep
+
+    def set_sleep(self, value):
+        self._sleep = value
+
+    def input(self):
+        return self._input
+
+    def set_input(self, value):
+        self._input = value
+
+    def voicing(self):
+        return self._voicing
+
+    def set_voicing(self, value):
+        self._voicing = value
+
+    def identify(self):
+        pass
+
+    def close(self):
+        pass
+
+
+@dataclass
+class Result:
+    action: str
+    channels: tuple | None = None
+    error: str = ""
+    dimmed: bool = False
+    live: bool = False
+    enabled: bool = False
+    found: list | None = None
+    recovery: bool = False
+
+
+class Session(QObject):
+    finished = Signal(object)
+    writes = frozenset(
+        (
+            "set_level",
+            "step",
+            "set_dim",
+            "set_mute",
+            "set_sleep",
+            "set_input",
+            "set_voicing",
+            "identify",
+        )
+    )
+
+    def __init__(self):
+        super().__init__()
+        self.clients = []
+        self.stereo = None
+        self.live = self.enabled = False
+        self.known_pair = None
+
+    @Slot()
+    def close(self):
+        for client in self.clients:
+            client.close()
+        self.clients.clear()
+        self.stereo = self.known_pair = None
+        self.live = self.enabled = False
+
+    def execute(self, action, value=None, ceiling=0):
+        if action == "discover":
+            return Result(action, found=discover())
+        if action in ("demo", "connect"):
+            self.close()
+            if action == "demo":
+                self.clients = [VirtualSpeaker("DEMO-L", -18), VirtualSpeaker("DEMO-R", -17)]
+                self.enabled = True
+            else:
+                addresses = [endpoint(s) for s in value]
+                if len(addresses) != 2 or addresses[0][0] == addresses[1][0]:
+                    raise ValueError("Choose two different monitors.")
+                self.live = True
+                for ip, port in addresses:
+                    self.clients.append(Speaker(ip, port))
+            self.stereo = Stereo(*self.clients, ceiling=ceiling)
+        if self.stereo is None:
+            raise RuntimeError("Select a monitor pair first.")
+        self.stereo.ceiling = ceiling
+        if action in ("wake_verified", "mute_verified"):
+            if not self.live or not self.known_pair:
+                raise RuntimeError("Verify this pair first.")
+            if action == "wake_verified":
+                self.stereo.set_sleep(False)
+            else:
+                self.stereo.set_mute(True)
+            self.enabled = False
+        elif action == "lock":
+            self.enabled = False
+        elif action == "enable":
+            if not self.known_pair:
+                raise RuntimeError("Read both monitors before enabling control.")
+            self.enabled = True
+        elif action in self.writes:
+            if not self.enabled:
+                raise RuntimeError("Control is locked. No command sent.")
+            getattr(self.stereo, action)(value)
+        elif action not in ("poll", "connect", "demo"):
+            raise ValueError("Unknown operation.")
+        channels = self.stereo.read()
+        serials = tuple(c.serial for c in channels)
+        if self.known_pair and serials != self.known_pair:
+            raise RuntimeError("The monitor pair changed. Reconnect to check the new pair.")
+        self.known_pair = serials
+        return Result(
+            action, channels, dimmed=self.stereo.dimmed, live=self.live, enabled=self.enabled
+        )
+
+    @Slot(str, object, int)
+    def run(self, action, value, ceiling):
+        try:
+            result = self.execute(action, value, ceiling)
+        except Exception as exc:
+            if action != "discover":
+                self.enabled = False
+            recovery = False
+            if action != "discover" and self.live and self.stereo:
+                try:
+                    serials = tuple(s for _, s in self.stereo.identities())
+                    if self.known_pair in (None, serials):
+                        self.known_pair = serials
+                        recovery = True
+                except (RuntimeError, OSError):
+                    pass
+            result = Result(
+                action, error=str(exc) or type(exc).__name__, live=self.live, recovery=recovery
+            )
+        self.finished.emit(result)
