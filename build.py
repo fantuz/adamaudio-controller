@@ -56,6 +56,13 @@ def collect_licenses() -> None:
         for item in dist.files or ():
             if not item.parts[0].endswith(".dist-info"):
                 continue
+            if package == "numpy" and item.parts[1:2] == ("licenses",):
+                # Several bundled libraries use the same LICENSE.txt basename.
+                # Preserve the complete tree, including prefixed notice names.
+                destination = target / package / Path(*item.parts[2:])
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(dist.locate_file(item), destination)
+                continue
             if not item.name.lower().startswith(("license", "copying", "notice", "copyright")):
                 continue
             if "qt-commercial" in item.name.lower():

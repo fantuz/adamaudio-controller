@@ -1,9 +1,11 @@
 """Offline EV1 framing, idle drains and interleaving with requests over loopback."""
 
+import select
 import socket
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from struct import pack, unpack_from
+from time import monotonic
 from unittest.mock import patch
 
 from adamcontroller.events import EMITTERS, notification_sources, subscription
@@ -88,6 +90,21 @@ class SpeakerEventsTests(unittest.TestCase):
             self.respond(status=5 if obj == reject else 0)
         self.assertEqual(result.result(), 7 if reject is None else 6)
 
+    def expect_idle_events(self, expected):
+        # A successful loopback send need not be readable yet, especially on
+        # macOS. As in the session timer, allow a burst to span several drains.
+        seen = set()
+        deadline = monotonic() + 2
+        while True:
+            ready, _, _ = select.select(
+                [self.speaker._sock], [], [], max(0, deadline - monotonic())
+            )
+            self.assertTrue(ready, f"Timed out waiting for {expected - seen}")
+            seen.update(self.speaker.take_events())
+            if seen >= expected or monotonic() >= deadline:
+                break
+        self.assertEqual(seen, expected)
+
     def test_idle_burst_and_cleanup(self):
         self.subscribe()
         self.assertEqual(self.speaker.subscribe_events(), 7)
@@ -95,7 +112,7 @@ class SpeakerEventsTests(unittest.TestCase):
         timeout = self.speaker._sock.gettimeout()
         for event in (notification(), notification(), notification(INPUT), b"noise"):
             self.peer.sendto(event, self.addr)
-        self.assertEqual(self.speaker.take_events(), {"voicing", "input"})
+        self.expect_idle_events({"voicing", "input"})
         self.assertFalse(self.speaker.take_events())
         self.assertEqual(self.speaker._sock.gettimeout(), timeout)
         self.speaker.close()
@@ -121,8 +138,9 @@ class SpeakerEventsTests(unittest.TestCase):
     def test_rejected_source_cannot_raise_event(self):
         self.subscribe(reject=VOICING)
         self.peer.sendto(notification(), self.addr)
+        self.expect_idle_events(set())
         self.peer.sendto(notification(INPUT), self.addr)
-        self.assertEqual(self.speaker.take_events(), {"input"})
+        self.expect_idle_events({"input"})
 
     def test_unsupported_and_lost_reply_leave_reading_available(self):
         for status in (11, None):

@@ -391,6 +391,7 @@ class MeterTab(QWidget):
             "Microphone response" if response else "Microphone correction",
             "",
             "Microphone text (*.txt *.cal *.csv *.frd);;All files (*)",
+            options=QFileDialog.Option.DontUseNativeDialog,
         )
         if not path or not self.isEnabled() or self.source != source:
             return

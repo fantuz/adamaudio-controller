@@ -545,7 +545,11 @@ class RoomTab(QWidget):
 
     def _save(self, kind):
         path, _ = QFileDialog.getSaveFileName(
-            self, "Export room measurements", "room." + kind, f"{kind.upper()} (*.{kind})"
+            self,
+            "Export room measurements",
+            "room." + kind,
+            f"{kind.upper()} (*.{kind})",
+            options=QFileDialog.Option.DontUseNativeDialog,
         )
         if not path:
             return
