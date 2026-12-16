@@ -19,7 +19,9 @@ Choose a native build from the [latest GitHub release](https://github.com/fantuz
 
 On Windows, run the installer. On macOS, extract the app and move it to Applications. The app is unnotarized. If blocked, [run from source](#run-from-source). On Linux, extract the archive and run `./"ADAM Controller"` inside the extracted folder. Linux builds target Ubuntu 24.04 and compatible distributions.
 
-**Start in Demo.** The app opens with two simulated A7Vs. Choose **Connection → Demo model → Use simulated monitors** to try any of the five models. A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting. Starting a new demo resets its temporary history.
+**Start in Demo.** The app opens with two simulated A7Vs. To [switch Demo profiles](docs/TESTING.md#switch-demo-profiles), click **Connect monitors** and use the bottom row of the dialog. Choose a **Demo model**, then click **Use simulated monitors**. Skip the network search and address fields. The heading shows the selected model and the **DEMO** badge stays visible. Starting a new demo resets its temporary history.
+
+A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 
 **Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Hardware validation for v1.1.0 remains pending.
 

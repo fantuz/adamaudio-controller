@@ -1,8 +1,29 @@
 # ADAM Controller verification guide
 
+## v1.1.0 Windows Demo results
+
+**Validated in Demo mode on 16 December 2026.** The user confirmed that the installed Windows app responded to clicks, switched between Demo profiles and showed no unexpected flicker. All seven offline and Demo cases passed. The [v1.1.0 results sheet](VALIDATION-v1.1.0.csv) separates the user's observations from the automated checks.
+
+Offscreen tests of the installed app's modules switched through A4V, A44H, A7V, A77H and A8H. All 480 control checks passed. Each of the 15 clicks during delayed replies triggered exactly one request to open the rear panel. Another 87 offline tests passed, including the read-only Sub PRO examples.
+
+Live monitor, subwoofer, microphone and playback tests remain deferred. Evidence filenames in the results sheet refer to the local run under `build/installed-110/`.
+
+### Switch Demo profiles
+
+1. With **DEMO** visible, click **Connect monitors** near the bottom of the main window.
+2. In **Monitor connection**, go to the bottom row. Skip the network search and address fields.
+3. Open **Demo model**, select **A4V** and click **Use simulated monitors**. Changing the dropdown alone leaves the current pair active.
+4. Check that the heading reads **A4V Controller** and the **DEMO** badge remains visible. Repeat for other models. Choose **A7V** to return to the default pair.
+
+![Monitor connection dialog with A4V selected beside Use simulated monitors in the bottom row](../assets/demo-model.png)
+
+Each new demo starts with fresh temporary history. To repeat the control checks, step down and back up by 0.5 dB, toggle Mute, change an LED value and restore the original from History before switching models.
+
+## Earlier validation
+
 The [Phase 1 report](VALIDATION-v1.0.0.md#phase-1-results) compares the [v1.0.0 baseline](VALIDATION-v1.0.0-baseline.csv) with the [patched Windows build](VALIDATION-v1.0.0.csv) that preceded v1.0.1. The sheets preserve the version and build identifiers actually tested. The release workflow reruns the offline suite on all six build targets.
 
-See the [earlier hardware results](A7V-HARDWARE.md) for tested values, LED observations, voicing changes and independent restoration checks. Live monitor, subwoofer, microphone and playback validation for v1.1.0 remains deferred.
+See the [earlier hardware results](A7V-HARDWARE.md) for tested values, LED observations, voicing changes and independent restoration checks.
 
 ## Multi-model LAN tests
 
@@ -16,14 +37,12 @@ python -m unittest discover -s tests -p test_demo_session.py -v
 python -m unittest discover -s tests -v
 ```
 
-For a manual repeat, choose **Connection → Demo model** and select each model in turn. Click **Use simulated monitors**. Confirm the model name and **DEMO** badge. Step down and back up by 0.5 dB, toggle Mute, change an LED value and restore the original from History. Repeat with the next model. Each demo starts with new temporary history.
-
 | Case | Expected result |
 | --- | --- |
 | [Discovery](../tests/test_discovery.py) and [retry](../tests/test_searchretry.py) | Explorer finds UDP and TCP advertisements in one timed search. Distinct transports can share the same host and port. Connection sees UDP only. No discovery result triggers a connection. |
 | [Active A Series UDP controls](../tests/test_series_wire.py) | An independent simulator receives real datagrams over loopback. Test A4V, A44H, A7V, A77H, A8H, A8H L and A8H R. Exercise gain in both directions, mute, wake, input, Identify, voicing, EQ, delay and LEDs. Restore the initial values and compare state. Verify A8H stereo offsets, Dim, per-channel mute and trim. |
 | [Incompatible or changing devices](../tests/test_series_wire.py) | Reject wrong classes, versions, roles, ranges and stale readback. Refuse both writes when one partner fails preflight, including A7V paired with A4V. Stop on same-serial model replacement. Subwoofers and unrecognized devices receive no control writes. |
-| [Model-specific Demo](../tests/test_demo_session.py) | Select each of the five models in the Connection dialog. Verify the heading, 0.5 dB steps, mute, brightness and both history entries for each monitor with network sockets disabled. |
+| [Model-specific Demo](../tests/test_demo_session.py) | [Switch Demo profiles](#switch-demo-profiles) for each of the five models. Verify the heading, 0.5 dB steps, mute, brightness and both history entries for each monitor with network sockets disabled. |
 | [A Series and Sub PRO inspection](../tests/test_explorer_wire.py) | A7V over UDP retains its application and panel reads. Other recognized models get standard queries in Explorer, even when their editable name is A7V. Unrecognized hardware stops after identity. |
 | [TCP framing](../tests/test_tcpreader.py) | A simulated Sub8 PRO replies with a mixture of fragmented and coalesced frames, a stale reply, a heartbeat and an unsupported method. An invalid size, disconnect or timeout ends the snapshot. |
 | [Model checks and firmware](../tests/test_models.py) | Compare the two recorded A7V build IDs with a temporary package index. Verify older, matching, newer and unavailable results. Test damaged indexes and reject unrecognized classes, bad ranges and manufacturer mismatches. No component or Sub PRO package is taken as proof of installed firmware. |
