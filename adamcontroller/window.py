@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from .art import GOLD, MINT, MUTED, Fader, Monitor, brand, db
+from .diagnostics import Diagnostics
 from .dialogs import Options, Setup, button, card, label, row
 from .platforms import Integrations
 from .session import Session
@@ -76,6 +77,7 @@ class Controller(QWidget):
         self.enabled = self.dimmed = self.live = False
         self.recovery = False
         self.pair = self.addresses = self.dialog = None
+        self.explorer = None
         self.ceiling = 0 if smoke else self.settings.value("ceiling", 0, int)
         self.ceiling = max(-40, min(12, self.ceiling))
         self.auto = self.keys = self.auto_slept = self.locked = False
@@ -114,8 +116,11 @@ class Controller(QWidget):
         logo.setPixmap(brand(64).scaled(32, 32, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         self.badge = label("DEMO", "pill")
         self.prefs = button("Settings", self.options, "bar")
+        self.explore = button("Explorer", self.open_explorer, "bar", "Read-only AES70 diagnostics")
         layout.addLayout(
-            row(logo, label("A7V Controller", "heading"), self.badge, None, self.prefs)
+            row(
+                logo, label("A7V Controller", "heading"), self.badge, None, self.explore, self.prefs
+            )
         )
         self.monitors = [
             MonitorCard(side, lambda i=i: self.control("identify", i))
@@ -255,6 +260,21 @@ class Controller(QWidget):
         self.dialog.exec()
         self.dialog = None
 
+    def open_explorer(self):
+        if self.busy or self.explorer:
+            return
+        self.pending = None
+        self.explorer = Diagnostics(self)
+        try:
+            if not self.live:
+                self.explorer.start()
+            self.explorer.exec()
+        finally:
+            self.explorer.deleteLater()
+            self.explorer = None
+            self.paint_controls()
+            self.poll()
+
     def connect_pair(self, values):
         if self.busy:
             return False
@@ -314,7 +334,10 @@ class Controller(QWidget):
     def dispatch(self, action, value=None):
         if self.closing or self.busy:
             return False
+        if self.explorer and action not in ("inspect", "discover"):
+            return False
         self.busy = action
+        self.explore.setEnabled(False)
         self.open_setup.setEnabled(False)
         self.enable.setEnabled(False)
         self.request.emit(action, value, self.ceiling)
@@ -330,7 +353,7 @@ class Controller(QWidget):
             self.dispatch("poll")
 
     def control(self, action, value):
-        if not self.enabled or not self.pair or self.closing:
+        if not self.enabled or not self.pair or self.closing or self.explorer:
             return
         if action in ("step", "set_level", "set_dim") and not self.fader.isEnabled():
             return
@@ -378,6 +401,8 @@ class Controller(QWidget):
 
     @Slot(bool)
     def on_lock(self, locked):
+        if self.explorer:
+            return
         self.locked = locked
         if not (self.auto and self.live and self.enabled and self.pair):
             return
@@ -417,6 +442,7 @@ class Controller(QWidget):
         self.enable.setText("Lock controls" if active else "Enable control")
         self.open_setup.setText("Monitor pair" if self.live else "Connect monitors")
         self.open_setup.setEnabled(not self.busy)
+        self.explore.setEnabled(not self.busy)
         self.max_label.setText("Limit   " + db(self.ceiling) + " dB")
         self.fader.floor = -40 + abs(pair[0].level - pair[1].level) if ready else -40
         self.fader.limit = self.ceiling
@@ -461,6 +487,13 @@ class Controller(QWidget):
     def result(self, result):
         self.busy = ""
         if self.closing:
+            return
+        if self.explorer and result.action in ("inspect", "discover"):
+            if self.live and result.action == "inspect":
+                self.enabled = self.auto_slept = False
+                self.note.setText("Read-only. Re-enable control to make changes.")
+            self.explorer.results(result)
+            self.paint_controls()
             return
         if result.action == "discover":
             if self.dialog:
@@ -533,6 +566,8 @@ class Controller(QWidget):
         if self.closing:
             return
         self.closing = True
+        if self.explorer:
+            self.explorer.cancel.set()
         self.timer.stop()
         if self.tray:
             self.tray.hide()
@@ -568,8 +603,16 @@ def main():
         def check():
             if window.busy:
                 QTimer.singleShot(30, check)
+            elif not window.pair or window.live or not window.fader.isEnabled():
+                app.exit(1)
+            elif window.explorer is None:
+                window.explorer = Diagnostics(window)
+                window.explorer.start()
+                QTimer.singleShot(30, check)
             else:
-                app.exit(0 if window.pair and not window.live and window.fader.isEnabled() else 1)
+                panel = window.explorer
+                ok = panel.report and panel.report.simulated and panel.sensors.rowCount() == 3
+                app.exit(0 if ok else 1)
 
         QTimer.singleShot(30, check)
         QTimer.singleShot(8000, lambda: app.exit(2))

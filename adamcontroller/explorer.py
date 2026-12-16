@@ -1,0 +1,360 @@
+"""A bounded, getter-only snapshot of one OCA endpoint. No generic method input."""
+
+import re
+from collections import deque
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from statistics import median
+from struct import Struct, unpack
+from time import monotonic
+
+from . import __version__
+from .oca import class_name, decode_class, decode_members, decode_model, decode_string
+from .protocol import ProtocolError, StatusError
+from .sensors import decode_reading, reading_method
+
+ROOT = 100
+MAX_REQUESTS = 180
+MAX_OBJECTS = 512
+MAX_SECONDS = 14.0
+
+# Fixed A-Series controls confirmed by PAControl and the Home Assistant component.
+# Values of the EQ switches are step indices, not dB.
+CONTROLS = {
+    0x01010002: ("Ext trim", 5, "b", None),
+    0x02010015: ("Mute", 4, "H", {1: "Off", 5: "On"}),
+    0x0303006C: ("Sleep", 4, "H", {0: "Awake", 1: "Asleep"}),
+    0x0101000B: ("Input", 4, "H", {0: "RCA", 1: "XLR"}),
+    0x03010069: ("Voicing", 4, "H", {0: "Pure", 1: "UNR", 2: "Ext"}),
+    0x03010065: ("Bass", 5, "b", None),
+    0x03010066: ("Desk", 5, "b", None),
+    0x03010067: ("Presence", 5, "b", None),
+    0x03010068: ("Treble", 5, "b", None),
+}
+DEVICE = {
+    "Name": (4, decode_string),
+    "Model": (6, decode_model),
+    "Serial": (3, decode_string),
+    "OCA version": (1, lambda data: str(unpack("!H", data)[0])),
+    "Device revision": (20, decode_string),
+}
+STATES = ("Unknown", "Valid", "Below range", "Above range", "Error")
+LAWS = ("Unknown", "VU", "Standard VU", "PPM1", "PPM2", "LKFS", "RMS", "Peak")
+PRIVATE = {"Name", "Serial", "Role"}
+STATUS = {
+    1: "Protocol version error",
+    2: "Device error",
+    3: "Locked",
+    4: "Bad format",
+    5: "Unknown object",
+    6: "Parameter error",
+    7: "Parameter out of range",
+    8: "Not implemented",
+    9: "Invalid request",
+    10: "Processing failed",
+    11: "Unknown method",
+    12: "Partial success",
+    13: "Timeout",
+    14: "Buffer overflow",
+    15: "Permission denied",
+    16: "Out of memory",
+    17: "Busy",
+}
+
+
+@dataclass
+class Request:
+    ono: int
+    method: str
+    getter: str
+    result: str
+    ms: float | None = None
+    detail: str = ""
+    response_hex: str = ""
+    bytes_received: int | None = None
+    parameter_count: int | None = None
+    status_code: int | None = None
+
+
+@dataclass
+class Node:
+    ono: int
+    parent: int
+    class_id: str
+    version: int
+    kind: str
+    role: str = ""
+    reading: str = ""
+    status: str = ""
+    law: str = ""
+
+
+@dataclass
+class Snapshot:
+    endpoint: str
+    simulated: bool = False
+    version: str = __version__
+    started: str = field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
+    )
+    fields: dict = field(default_factory=dict)
+    objects: list[Node] = field(default_factory=list)
+    requests: list[Request] = field(default_factory=list)
+    notices: list[str] = field(default_factory=list)
+    last_trim: dict | None = None
+    enumeration: str = "Unavailable"
+
+    @property
+    def latency(self):
+        times = [q.ms for q in self.requests if q.ms is not None and q.result == "OK"]
+        return round(median(times), 2) if times else None
+
+    def export(self, private=False):
+        """JSON-ready data. Full local reports may contain personal device names and roles."""
+        out = asdict(self)
+        out["median_ms"] = self.latency
+        out["redacted"] = not private
+        if not private:
+            out["endpoint"] = "[hidden]"
+            for key in ("Name", "Serial"):
+                if key in out["fields"]:
+                    out["fields"][key] = "[hidden]"
+            for obj in out["objects"]:
+                obj["role"] = ""
+            for req in out["requests"]:
+                if req["getter"] in PRIVATE or req["result"] in ("Network error", "Invalid"):
+                    req["detail"] = ""
+                req.pop("response_hex")
+        return out
+
+
+def control_value(ono, count, data):
+    label, _, fmt, names = CONTROLS[ono]
+    codec = Struct("!" + fmt)
+    if count not in (1, 3) or len(data) != count * codec.size:
+        raise ValueError("Unrecognized value width or count")
+    value = codec.unpack_from(data)[0]
+    if names:
+        if value not in names:
+            raise ValueError(f"Unknown {label} value {value}")
+        return names[value]
+    if label == "Ext trim":
+        if not -40 <= value <= 12:
+            raise ValueError(f"Unrecognized trim step {value}")
+        return f"{value / 2:.1f} dB"
+    return f"Step {value}"
+
+
+def firmware(data):
+    item = Struct("!IIIH")
+    if len(data) < 2 or len(data) != 2 + int.from_bytes(data[:2], "big") * item.size:
+        raise ValueError("Invalid firmware component list")
+    return (
+        ", ".join(
+            f"#{component}  {major}.{minor}.{build}"
+            for major, minor, build, component in item.iter_unpack(data[2:])
+        )
+        or "Empty list"
+    )
+
+
+def enum_value(data, options):
+    if len(data) != 1 or data[0] >= len(options):
+        raise ValueError("Unknown enumeration")
+    return options[data[0]]
+
+
+class _Limit(Exception):
+    pass
+
+
+class _Reader:
+    """Only this worker accesses the wire. Each method below is a fixed, argument-free GET."""
+
+    def __init__(self, speaker, report, cancel):
+        self.device = speaker
+        self.report = report
+        self.cancel = cancel
+        self.until = monotonic() + MAX_SECONDS
+
+    def _get(self, ono, method, name, decoder, multi=False):
+        from struct import error as StructError
+
+        if self.cancel and self.cancel.is_set():
+            raise _Limit("Read cancelled. Results are partial.")
+        if len(self.report.requests) >= MAX_REQUESTS or monotonic() >= self.until:
+            raise _Limit("Read budget reached. Results are partial.")
+        query = Request(ono, f"{method[0]}.{method[1]}", name, "OK")
+        self.report.requests.append(query)
+        start = monotonic()
+        try:
+            count, data = self.device._call(ono, *method)
+            query.status_code = 0
+            query.bytes_received = len(data)
+            query.parameter_count = count
+            if not self.report.simulated:
+                query.ms = round((monotonic() - start) * 1000, 2)
+            query.response_hex = data[:64].hex(" ") + (" …" if len(data) > 64 else "")
+            if not multi and count != 1:
+                raise ValueError(f"Expected one return value, received {count}")
+            value = decoder(count, data) if multi else decoder(data)
+            if isinstance(value, list):
+                query.detail = f"{len(value)} objects"
+            elif isinstance(value, tuple):
+                query.detail = " · ".join(str(part) for part in value)
+            else:
+                query.detail = str(value)
+            return value
+        except TimeoutError:
+            query.result, query.detail = "Timeout", "No reply before deadline"
+        except StatusError as exc:
+            if not self.report.simulated:
+                query.ms = round((monotonic() - start) * 1000, 2)
+            query.status_code = exc.status
+            query.result = "Unsupported" if exc.status in (5, 8, 11) else "Rejected"
+            query.detail = f"{STATUS.get(exc.status, 'Device error')} (OCA {exc.status})"
+        except ProtocolError as exc:
+            query.result, query.detail = "Invalid", str(exc)
+        except OSError as exc:
+            query.result, query.detail = "Network error", str(exc)
+        except (StructError, ValueError) as exc:
+            query.result, query.detail = "Undecoded", str(exc)
+        return None
+
+    def identity(self):
+        fields = self.report.fields
+        for name, (index, decoder) in DEVICE.items():
+            result = self._get(1, (3, index), name, decoder)
+            if result is not None:
+                if name == "Model":
+                    fields.update(dict(zip(("Manufacturer", "Model", "Model version"), result)))
+                else:
+                    fields[name] = result
+            if name == "Model" and not fields:
+                self.report.notices.append(
+                    "No readable device identity. Check the address and UDP port."
+                )
+                return False
+        if not re.search(
+            r"(?<![A-Z0-9])A7V(?![A-Z0-9])",
+            fields.get("Model") or fields.get("Name", ""),
+            re.IGNORECASE,
+        ):
+            self.report.notices.append(
+                "A7V identity unconfirmed. Stopped after device information."
+            )
+            return False
+        return True
+
+    def controls(self):
+        for ono, (label, level, _, _) in CONTROLS.items():
+            value = self._get(
+                ono, (level, 1), label, lambda count, data: control_value(ono, count, data), True
+            )
+            if value is not None:
+                self.report.fields[label] = value
+        value = self._get(3, (3, 1), "Firmware components", firmware)
+        if value is not None:
+            self.report.fields["Firmware components"] = value
+
+    def members(self):
+        report = self.report
+        root_class = self._get(ROOT, (1, 1), "Root class", decode_class)
+        if root_class and not (root_class[0] == "1.1.3" or root_class[0].startswith("1.1.3.")):
+            report.notices.append("Object 100 did not identify as an OCA block.")
+            return
+        rows = self._get(
+            ROOT, (3, 6), "Recursive members", lambda data: decode_members(data, True, ROOT)
+        )
+        queue = deque([ROOT])
+        seen = {ROOT}
+        cut = False
+        while queue:
+            parent = queue.popleft()
+            if rows is not None:
+                children = rows
+                report.enumeration = "Recursive"
+            else:
+                children = self._get(
+                    parent,
+                    (3, 5),
+                    "Block members",
+                    lambda data: decode_members(data, False, parent),
+                )
+                if children is None:
+                    if parent == ROOT:
+                        report.notices.append(
+                            "No readable root list. Direct A7V replies are still shown."
+                        )
+                    else:
+                        report.enumeration = "Partial"
+                    continue
+                if parent == ROOT:
+                    report.enumeration = "By block"
+            for m in children:
+                if m.ono in seen:
+                    continue
+                if len(report.objects) >= MAX_OBJECTS:
+                    cut = True
+                    break
+                seen.add(m.ono)
+                report.objects.append(
+                    Node(m.ono, m.parent, m.class_id, m.version, class_name(m.class_id))
+                )
+                if (
+                    rows is None
+                    and m.ono > ROOT
+                    and (m.class_id == "1.1.3" or m.class_id.startswith("1.1.3."))
+                ):
+                    queue.append(m.ono)
+            if cut or rows is not None:
+                break
+        if cut:
+            report.enumeration = "Partial"
+            report.notices.append(f"Object limit reached. Showing the first {MAX_OBJECTS} entries.")
+        # Read exact known sensors first so an extensive block cannot crowd them out.
+        for node in sorted(report.objects, key=lambda n: reading_method(n.class_id) is None):
+            # Preserve reserved members in the list without treating managers as sensors.
+            if node.ono <= ROOT:
+                continue
+            method = reading_method(node.class_id)
+            if method is not None:
+                node.status = (
+                    self._get(
+                        node.ono, (3, 1), "Reading state", lambda data: enum_value(data, STATES)
+                    )
+                    or "Unconfirmed"
+                )
+                value = self._get(
+                    node.ono,
+                    method,
+                    "Sensor reading",
+                    lambda count, data: decode_reading(node.class_id, count, data),
+                    True,
+                )
+                if node.status in ("Error", "Above range", "Below range"):
+                    node.reading = "Invalid reading"
+                else:
+                    node.reading = value or "Unavailable"
+                if node.class_id == "1.1.2.2.1":
+                    node.law = (
+                        self._get(
+                            node.ono, (5, 1), "Meter law", lambda data: enum_value(data, LAWS)
+                        )
+                        or ""
+                    )
+            node.role = self._get(node.ono, (1, 5), "Role", decode_string) or ""
+
+
+def inspect_monitor(speaker, cancel=None, *, simulated=False):
+    report = Snapshot("Simulation" if simulated else f"{speaker.ip}:{speaker.port}", simulated)
+    reader = _Reader(speaker, report, cancel)
+    try:
+        if reader.identity():
+            reader.controls()
+            reader.members()
+    except _Limit as e:
+        report.notices.append(str(e))
+        if report.objects:
+            report.enumeration = "Partial"
+    return report

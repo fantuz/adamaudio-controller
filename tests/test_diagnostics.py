@@ -1,0 +1,208 @@
+"""Exercise the real worker, snapshot, GUI and export paths without fetching LAN data."""
+
+import json
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from struct import pack
+from threading import Event
+from unittest.mock import patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtCore import QSettings
+from PySide6.QtWidgets import QApplication
+
+from adamcontroller.diagnostics import Diagnostics
+from adamcontroller.explorer import inspect_monitor
+from adamcontroller.protocol import StatusError
+from adamcontroller.sample import Sample, _class, _text
+from adamcontroller.session import Result, Session, VirtualSpeaker
+from adamcontroller.window import Controller
+
+
+class MockDevice(Sample):
+    ip = "192.0.2.30"
+    port = 49494
+
+    def __init__(self, *args):
+        super().__init__(VirtualSpeaker("ID-ONLY", -6))
+
+    def close(self):
+        pass
+
+
+class SnapshotTests(unittest.TestCase):
+    def test_last_trim_is_channel_specific(self):
+        session = Session()
+        session.execute("demo")
+        session.execute("step", -2)
+        a = session.execute("inspect", (0, None)).snapshot
+        b = session.execute("inspect", (1, None)).snapshot
+        self.assertEqual(a.last_trim["requested_db"], -10.0)
+        self.assertEqual(a.last_trim["readback_db"], -10.0)
+        self.assertEqual(b.last_trim["requested_db"], -9.5)
+        self.assertEqual(b.last_trim["status"], "Matched")
+        self.assertTrue(b.simulated)
+        self.assertIsNone(b.latency)
+        self.assertEqual(a.fields["Ext trim"], "-10.0 dB")
+
+    def test_independent_single_monitor(self):
+        session = Session()
+        session.execute("demo")
+        with patch("adamcontroller.session.Speaker", MockDevice):
+            report = session.execute("inspect", ("192.0.2.30", None)).snapshot
+        self.assertFalse(report.simulated)
+        self.assertIsNotNone(report.latency)
+        self.assertEqual(report.fields["Ext trim"], "-3.0 dB")
+        self.assertIsNone(report.last_trim)
+        self.assertFalse(session.live)
+
+    def test_timeout_and_unknown_wire_format(self):
+        class Odd(MockDevice):
+            def _call(self, ono, level, index):
+                if ono == 0x01010002:
+                    return 1, b"\x00\x01"
+                if ono == 0x02010015:
+                    raise TimeoutError("test")
+                return super()._call(ono, level, index)
+
+        data = inspect_monitor(Odd())
+        results = {q.getter: q for q in data.requests}
+        self.assertEqual(results["Ext trim"].result, "Undecoded")
+        self.assertEqual(results["Ext trim"].bytes_received, 2)
+        self.assertEqual(results["Mute"].result, "Timeout")
+        self.assertEqual(results["Firmware components"].status_code, 8)
+        self.assertEqual(results["Firmware components"].result, "Unsupported")
+        self.assertNotIn("Ext trim", data.fields)
+        self.assertNotIn("Mute", data.fields)
+        self.assertEqual(data.fields["Input"], "XLR")
+
+    def test_cancel_and_budget(self):
+        stop = Event()
+        stop.set()
+        device = MockDevice()
+        with patch.object(device, "_call") as read:
+            report = inspect_monitor(device, stop)
+            read.assert_not_called()
+            self.assertIn("cancelled", report.notices[0])
+        with patch("adamcontroller.explorer.MAX_REQUESTS", 5):
+            report = inspect_monitor(device)
+            self.assertEqual(len(report.requests), 5)
+            self.assertIn("budget", report.notices[0])
+
+    def test_redaction_hides_identifiers_and_trace_data(self):
+        report = inspect_monitor(MockDevice())
+        public = json.dumps(report.export())
+        for value in ("ID-ONLY", "192.0.2.30", "Demo Y", "Example input meter", "response_hex"):
+            self.assertNotIn(value, public)
+            self.assertIn(value, json.dumps(report.export(private=True)))
+        self.assertIn("OCA 8", public)
+        self.assertIn("RMS", public)
+        self.assertEqual(report.fields["Serial"], "ID-ONLY")
+
+    def test_recursive_fallback_tracks_parent_and_stops_cycles(self):
+        def block(ono):
+            return pack("!HI", 1, ono) + _class("1.1.3")
+
+        class Blocks(MockDevice):
+            def _call(self, ono, level, index):
+                if ono == 100 and (level, index) == (3, 6):
+                    raise StatusError(14)
+                if (level, index) == (3, 5):
+                    return 1, block({100: 201, 201: 202, 202: 201}[ono])
+                if (level, index) == (1, 5):
+                    return 1, _text("Sub")
+                return super()._call(ono, level, index)
+
+        report = inspect_monitor(Blocks())
+        self.assertEqual(report.enumeration, "By block")
+        self.assertEqual([(n.ono, n.parent) for n in report.objects], [(201, 100), (202, 201)])
+
+    def test_no_sensor_queries_for_reserved_object(self):
+        class WrongID(MockDevice):
+            def _call(self, ono, level, index):
+                if (ono, level, index) == (100, 3, 6):
+                    return 1, pack("!HI", 1, 2) + _class("1.1.2.2.1") + pack("!I", 100)
+                if ono == 2:
+                    raise AssertionError("Must not reinterpret a manager as a meter")
+                return super()._call(ono, level, index)
+
+        report = inspect_monitor(WrongID())
+        self.assertEqual(report.objects[0].ono, 2)
+        self.assertFalse(report.objects[0].reading)
+
+
+class DashboardTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "report.json"
+        self.w = Controller(
+            smoke=True, settings=QSettings(tmp.name + "/ui.ini", QSettings.IniFormat)
+        )
+        self.addCleanup(self.w.close)
+        self.wait()
+        self.d = self.w.explorer = Diagnostics(self.w)
+        self.addCleanup(self.d.close)
+
+    def wait(self):
+        deadline = time.monotonic() + 4
+        while self.w.busy and time.monotonic() < deadline:
+            self.app.processEvents()
+            time.sleep(0.003)
+        self.assertFalse(self.w.busy)
+
+    def test_demo_no_lan_and_export(self):
+        with patch("socket.socket", side_effect=AssertionError):
+            self.d.start()
+            self.wait()
+        self.assertTrue(self.d.report.simulated)
+        self.assertEqual(self.d.sensors.rowCount(), 3)
+        self.d.tabs.setCurrentIndex(1)
+        self.d.filter.setText("temperature")
+        rows = [i for i in range(self.d.objects.rowCount()) if not self.d.objects.isRowHidden(i)]
+        self.assertEqual(len(rows), 1)
+        self.d.tabs.setCurrentIndex(3)
+        self.d.log.setCurrentCell(0, 0)
+        self.assertIn("Name", self.d.detail.text())
+        with patch(
+            "adamcontroller.diagnostics.QFileDialog.getSaveFileName",
+            return_value=(str(self.path), ""),
+        ):
+            self.d.export()
+        self.assertTrue(json.loads(self.path.read_text(encoding="utf-8"))["redacted"])
+        self.d.target.setCurrentIndex(1)
+        self.assertIsNone(self.d.report)
+        self.assertFalse(self.d.save.isEnabled())
+
+    def test_controller_cannot_write_while_exploring(self):
+        self.assertFalse(self.w.dispatch("set_mute", True))
+        self.w.control("set_level", 0)
+        self.w.shortcut("sleep")
+        self.assertFalse(self.w.busy)
+        self.assertIsNone(self.w.pending)
+        self.assertFalse(self.w.pair[0].sleep)
+
+    def test_discovered_monitor_is_explicit(self):
+        self.d.results(Result("discover", found=[("speaker", "192.0.2.30", 49494)]))
+        self.assertIn("192.0.2.30", self.d.target.currentText())
+        self.assertIsNone(self.d.report)
+        with patch("adamcontroller.session.Speaker", MockDevice):
+            self.d.start()
+            self.wait()
+        self.assertEqual(self.d.report.fields["Serial"], "ID-ONLY")
+        self.assertIsNone(self.d.report.last_trim)
+        self.assertFalse(self.w.live)
+
+    def test_invalid_target_sends_nothing(self):
+        self.d.target.setCurrentText("224.0.0.251")
+        self.d.start()
+        self.assertFalse(self.w.busy)
+        self.assertIn("IPv4", self.d.notice.text())

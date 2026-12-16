@@ -16,6 +16,28 @@ The [build workflow](https://github.com/fantuz/adamaudio-controller/actions/work
 
 The app opens in **Demo** every time. Try dragging the fader, turning the mouse wheel over it or pressing Dim twice. The simulated left speaker starts 0.5 dB below the right one. Both move together and keep that difference.
 
+## Explore one monitor without enabling control
+
+Version 0.2.0 adds the **AES70 explorer**. Open **Explorer** from the main window. In Demo the example data is synthetic, including the example sensors. No hardware is needed to try the panel.
+
+![Read-only AES70 explorer with simulated objects](assets/explorer.png)
+
+1. Connect a powered A7V to the same LAN as the computer. Leave other control apps closed. You can inspect just one monitor without setting up a stereo pair.
+2. Select **Find monitors**. Choose a discovered endpoint, or replace the contents of the address field with the monitor's IPv4 address. Add a port if needed, for example `192.0.2.10:49494`.
+3. Select **Read monitor**. Check that the top right shows **LAN** and the intended address. A scan is a snapshot. Repeat the read to check for changes or select the other speaker to inspect it separately.
+4. Use **Export JSON** to save a local report. By default it omits the address, serial, name, object roles and raw reply bytes. The optional identifying-data checkbox includes those fields and the first 64 parameter bytes per response. Review the report before sharing. The app never uploads it.
+
+| Tab | What to look for |
+| --- | --- |
+| Overview | Identity, firmware components if supported, current Ext gain, input, sleep, mute, voicing and EQ switch positions. The last trim command and immediate readback are available only for the same connected channel and serial in this session. |
+| Objects | Reported object numbers, parent blocks, roles, class IDs and versions. Unknown vendor classes keep their numeric IDs. |
+| Sensors | Advertised sensors, reading status, metering method and decoded values when available. A meter in dB does not establish sound pressure at your seat. |
+| Requests | Each getter, OCA method ID, result and round-trip time. Select a row for more detail. A timeout means no reply arrived in time. Unsupported and undecoded replies are shown separately. |
+
+The explorer pauses normal polling and blocks controller actions while open. Reading a snapshot with a live pair connected leaves control locked until you explicitly enable it again. No change of voicing, wake command or test signal is needed. The median round-trip time covers successfully decoded queries. It excludes timeouts and is unrelated to audio latency.
+
+The reader checks the model before asking for A7V-specific controls. It requests the [root block](https://docs.deuso.de/AES70-OCC/Control%20Classes/OcaBlock.html) membership recursively and falls back to individual blocks. If the device does not return a usable list, direct replies are still useful. An empty sensor list cannot prove that a monitor lacks a particular internal sensor. The decoder recognizes 20 standard sensor classes and leaves unknown classes uninterpreted. Each snapshot is capped at 180 getter requests, 512 listed objects and a 14-second time budget plus any in-flight request. Cancel preserves partial results.
+
 ## Connect your pair
 
 1. Plug each A7V into a separate LAN port on a router or Ethernet switch. Your computer can connect to the same LAN by Ethernet or Wi-Fi. No Internet connection is needed. If you have one cable run to the desk, put a powered switch at the desk and run a short cable to each monitor. A passive RJ45 Y cable cannot turn one switch port into two.

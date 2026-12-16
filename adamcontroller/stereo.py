@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from .protocol import ProtocolError, Speaker
 
@@ -38,6 +39,8 @@ class Stereo:
         self._serials: tuple[str, str] | None = None
         self._dim: tuple[tuple[Channel, Channel], tuple[int, int]] | None = None
         self.ceiling = ceiling
+        # Only retain the latest actual trim command for each serial-bound channel.
+        self.last_trim = [None, None]
 
     @property
     def ceiling(self) -> int:
@@ -127,8 +130,19 @@ class Stereo:
 
     def _write(self, i: int, control: str, value: int | str | bool) -> None:
         speaker = self._speakers[i]
+        if control == "level":
+            self.last_trim[i] = {
+                "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "requested_db": value / 2,
+                "readback_db": None,
+                "status": "Unconfirmed",
+            }
         getattr(speaker, "set_" + control)(value)
         actual = getattr(speaker, control)()
+        if control == "level" and type(actual) is int:
+            self.last_trim[i].update(
+                readback_db=actual / 2, status="Matched" if actual == value else "Mismatch"
+            )
         if type(actual) is not type(value) or actual != value:
             raise StereoError(f"expected {value}, read back {actual}")
 

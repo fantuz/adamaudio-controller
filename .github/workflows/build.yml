@@ -2,6 +2,7 @@ name: Test and build desktop apps
 
 on:
   push:
+    branches: ['**']  # A version tag points at the same tested commit.
   pull_request:
   workflow_dispatch:
 

@@ -6,7 +6,9 @@ from ipaddress import IPv4Address
 from PySide6.QtCore import QObject, Signal, Slot
 
 from .discovery import discover
+from .explorer import Snapshot, inspect_monitor
 from .protocol import Speaker
+from .sample import Sample
 from .stereo import Stereo
 
 
@@ -79,6 +81,7 @@ class Result:
     enabled: bool = False
     found: list | None = None
     recovery: bool = False
+    snapshot: Snapshot | None = None
 
 
 class Session(QObject):
@@ -111,7 +114,44 @@ class Session(QObject):
         self.stereo = self.known_pair = None
         self.live = self.enabled = False
 
+    def inspect(self, target, cancel):
+        """Run on the socket owner thread, independently of stereo read success."""
+        if self.live:
+            self.enabled = False
+        side = None
+        owned = False
+        simulated = type(target) is int and target in (0, 1)
+        if simulated:
+            if not self.live and len(self.clients) == 2:
+                side = target
+                device = Sample(self.clients[side])
+            else:
+                device = Sample(VirtualSpeaker(("DEMO-L", "DEMO-R")[target], -18 + target))
+        else:
+            ip, port = endpoint(target)
+            if self.live:
+                side = next(
+                    (i for i, c in enumerate(self.clients) if (c.ip, c.port) == (ip, port)), None
+                )
+            owned = side is None
+            device = Speaker(ip, port) if owned else self.clients[side]
+        try:
+            snapshot = inspect_monitor(device, cancel, simulated=simulated)
+        finally:
+            if owned:
+                device.close()
+        if (
+            side is not None
+            and self.known_pair
+            and self.known_pair[side] == snapshot.fields.get("Serial")
+        ):
+            last = self.stereo.last_trim[side]
+            snapshot.last_trim = last.copy() if last else None
+        return Result("inspect", snapshot=snapshot)
+
     def execute(self, action, value=None, ceiling=0):
+        if action == "inspect":
+            return self.inspect(*value)
         if action == "discover":
             return Result(action, found=discover())
         if action in ("demo", "connect"):
@@ -164,10 +204,10 @@ class Session(QObject):
         try:
             result = self.execute(action, value, ceiling)
         except Exception as exc:
-            if action != "discover":
+            if action not in ("discover", "inspect"):
                 self.enabled = False
             recovery = False
-            if action != "discover" and self.live and self.stereo:
+            if action not in ("discover", "inspect") and self.live and self.stereo:
                 try:
                     serials = tuple(s for _, s in self.stereo.identities())
                     if self.known_pair in (None, serials):

@@ -1,0 +1,69 @@
+"""Synthetic OCA replies for previewing the explorer without network access."""
+
+from struct import pack
+
+from .explorer import CONTROLS, ROOT
+from .protocol import StatusError
+
+
+def _text(value):
+    return pack("!H", len(value)) + value.encode()
+
+
+def _class(identifier):
+    parts = [int(s) for s in identifier.split(".")]
+    return pack(f"!H{len(parts)}HH", len(parts), *parts, 1)
+
+
+class Sample:
+    """Illustrative data only. The sample deliberately includes some unsupported queries."""
+
+    def __init__(self, monitor):
+        self.monitor = monitor
+
+    def _call(self, ono, level, index):
+        v = self.monitor
+        members = {
+            401: ("1.1.3", "Example signal path", ROOT),
+            402: ("1.1.2.2.1", "Example input meter", 401),
+            403: ("1.1.2.5", "Example temperature", 401),
+            404: ("1.1.2.1.1", "Example activity flag", 401),
+            405: ("1.1.99", "Vendor extension", 401),
+            0x01010002: ("1.1.1.1.2", "Ext trim", 401),
+            0x0101000B: ("1.1.1.4", "Input", 401),
+        }
+        if ono == 1 and level == 3:
+            return 1, {
+                1: pack("!H", 1),
+                3: _text(v.serial),
+                4: _text("Demo " + v.serial[-1]),
+                6: _text("Simulation") + _text("A7V") + _text("Example"),
+                20: _text("Sample"),
+            }[index]
+        if ono == ROOT and (level, index) == (1, 1):
+            return 1, _class("1.1.3")
+        if ono == ROOT and (level, index) == (3, 6):
+            return 1, pack("!H", len(members)) + b"".join(
+                pack("!I", key) + _class(cid) + pack("!I", parent)
+                for key, (cid, _, parent) in members.items()
+            )
+        if ono in members and (level, index) == (1, 5):
+            return 1, _text(members[ono][1])
+        if ono in CONTROLS and index == 1:
+            readings = {
+                "Ext trim": v.level(),
+                "Mute": 5 if v.mute() else 1,
+                "Input": int(v.input() == "XLR"),
+                "Sleep": int(v.sleep()),
+                "Voicing": ("Pure", "UNR", "Ext").index(v.voicing()),
+            }
+            name, _, fmt, _ = CONTROLS[ono]
+            return 1, pack("!" + fmt, readings.get(name, 0))
+        if ono in (402, 403, 404) and index == 1:
+            if level == 3:
+                return 1, pack("!B", 1)
+            if level == 5:
+                return 1, pack("!B", 6 if ono == 402 else 0)
+            if level == 4:
+                return 3, pack("!fff", *(-24, -96, 0) if ono == 402 else (32, 0, 100))
+        raise StatusError(8)

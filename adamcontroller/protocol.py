@@ -32,6 +32,14 @@ class ProtocolError(OSError):
     """The speaker rejected a command or returned an invalid response."""
 
 
+class StatusError(ProtocolError):
+    """An explicit OCA failure reply, distinct from a malformed response."""
+
+    def __init__(self, status: int):
+        super().__init__(f"Monitor returned OCA status {status}")
+        self.status = status
+
+
 def _packet(kind: int, body: bytes) -> bytes:
     # OCP.1's size excludes the first (sync) byte.
     return _HEADER.pack(0x3B, 1, _HEADER.size - 1 + len(body), kind, 1) + body
@@ -56,7 +64,7 @@ def _response(data: bytes, wanted: int) -> tuple[int, bytes] | None:
             raise ProtocolError("Invalid OCA response length")
         if handle == wanted:
             if status:
-                raise ProtocolError(f"Monitor returned OCA status {status}")
+                raise StatusError(status)
             if match is not None:
                 raise ProtocolError("Duplicate OCA response handle")
             match = params, data[pos + _REPLY.size : pos + size]
