@@ -6,7 +6,7 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 from statistics import median
-from time import monotonic
+from time import perf_counter_ns
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QDialog, QFileDialog, QPlainTextEdit, QVBoxLayout
@@ -21,13 +21,19 @@ def stamp():
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
+def duration_text(ms):
+    if ms is None:
+        return "—"
+    return "<0.1 ms" if 0 < ms < 0.1 else f"{ms:.1f} ms"
+
+
 class MonitorLog:
     def __init__(self):
         self.reset()
 
     def reset(self):
         self.started = stamp()
-        self.start = self.begin_at = monotonic()
+        self.start_ns = self.begin_ns = perf_counter_ns()
         self.recent = deque(maxlen=120)
         self.changes = deque(maxlen=100)
         self.completed = self.errors = self.timeouts = self.retries = 0
@@ -40,20 +46,23 @@ class MonitorLog:
         self.stale = False
 
     def begin(self, action, value):
-        self.begin_at = monotonic()
+        self.begin_ns = perf_counter_ns()
         self.target = None
         if action.startswith("panel_"):
             self.target = value[0] if isinstance(value, tuple) and value else value
 
     def record(self, r):
+        # Stop before formatting the wall clock. A Windows clock tick can span
+        # several actions, so keep high-resolution samples until reporting.
+        duration_ns = perf_counter_ns() - self.begin_ns
         # Never retain endpoint strings, exception text, user labels or raw device replies.
-        when = stamp()
         self.retries = r.read_retries
         self.timeouts = r.timeouts
         if r.action in ("discover", "inspect"):
             return
+        when = stamp()
         self.completed += 1
-        self.recent.append(round(1000 * (monotonic() - self.begin_at), 2))
+        self.recent.append(duration_ns)
         if r.error:
             self.errors += 1
             self.stale = True
@@ -147,7 +156,7 @@ class MonitorLog:
             version=__version__,
             mode=mode,
             started=self.started,
-            elapsed_s=int(monotonic() - self.start),
+            elapsed_s=(perf_counter_ns() - self.start_ns) // 1_000_000_000,
             last_verified=self.last_read,
             stale=self.stale,
             updates=sync,
@@ -155,8 +164,8 @@ class MonitorLog:
             failed=self.errors,
             udp_timeouts=self.timeouts,
             identity_retries=self.retries,
-            last_ms=self.recent[-1] if self.recent else None,
-            median_ms=round(median(self.recent), 2) if self.recent else None,
+            last_ms=self.recent[-1] / 1_000_000 if self.recent else None,
+            median_ms=median(self.recent) / 1_000_000 if self.recent else None,
             channels=[
                 dict(c, firmware=self.firmware.get(i), panel=self.panel.get(i))
                 for i, c in enumerate(self.channels)
@@ -242,9 +251,7 @@ class Dashboard(QDialog):
             self.tiles, ("completed", "median_ms", "failed", "udp_timeouts", "identity_retries")
         ):
             value = info[k]
-            tile.setText(
-                "—" if value is None else (f"{value:.1f} ms" if k == "median_ms" else str(value))
-            )
+            tile.setText(duration_text(value) if k == "median_ms" else str(value))
         lines = []
         for c in info["channels"]:
             gain = c["trim_db"]

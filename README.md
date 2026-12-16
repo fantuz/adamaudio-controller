@@ -2,7 +2,7 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v1.2.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.2.0)** adds a customizable controller, paired presets, persistent room sessions, a placement planner, a virtual speaker lab and a session dashboard. See [what changed](docs/releases/v1.2.0.md), [model support](#network-device-support) and [offline test results](docs/TESTING.md#v120-offline-checks).
+**[v1.2.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.2.1)** fixes [Dashboard](#session-dashboard) readings that could show 0 ms for quick commands on Windows. See [what changed](docs/releases/v1.2.1.md), [model support](#network-device-support) and [offline test results](docs/TESTING.md#v121-offline-checks).
 
 ## Downloads
 
@@ -23,13 +23,13 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 
-**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.2.0 are deferred.
+**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.2.x are deferred.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
 ![ADAM Controller with the direct Demo model selector and Dashboard](assets/controller-120.png)
 
-## Try v1.2.0 without hardware
+## Try v1.2.1 without hardware
 
 | Goal | Start here |
 | --- | --- |
@@ -50,7 +50,9 @@ Labels belong to the left and right slots. They never rename speakers or change 
 
 **Dashboard** uses completed requests. Opening it adds no device queries. The elapsed time starts when you select a pair. **Last verified** refers to the latest channel readback. A failed request flags stale data. Open **Rear panel** or **Tools → Device & firmware info…** for additional time-stamped readings. Live device inspection locks control. Temperature appears only when a readable temperature sensor is reported. Check [firmware guidance](#check-for-a-firmware-update) for official update instructions.
 
-The median covers up to 120 recent controller operations, including worker time and verification. It does not measure audio latency. The counters track control-session UDP timeouts and identity retries. Discovery and standalone Explorer scans are excluded from the action count. The log retains the latest 100 changes in memory and clears on a new connection. JSON excludes addresses, serials, custom names and raw error text.
+**Median** covers the last 120 controller actions or all actions so far in a shorter session. Each interval runs from dispatch through the return of the result, including worker time and verification. Audio latency is outside this measurement. A dash means there are no samples yet. Positive medians below a tenth of a millisecond appear as `<0.1 ms`. The JSON export keeps the unrounded numeric durations in milliseconds as `last_ms` and `median_ms`.
+
+The counters track control-session UDP timeouts and identity retries. Discovery and standalone Explorer scans are excluded from the action count and timing. The log retains the latest 100 changes in memory and clears on a new connection. JSON excludes addresses, serials, custom names and raw error text.
 
 ## Plan EQ and check the result
 
@@ -143,7 +145,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v1.2.0 | Hardware evidence |
+| Hardware | Available in v1.2.1 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

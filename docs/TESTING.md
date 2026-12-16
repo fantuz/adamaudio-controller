@@ -1,5 +1,24 @@
 # ADAM Controller verification guide
 
+## v1.2.1 offline checks
+
+On 16 December 2026 the Windows x64 preflight passed **443 tests**, Ruff lint, offscreen startup and the packaged desktop smoke test. The [Demo stress test](../tests/stress_demo.py) completed 10,000 linked half-steps across 50 sessions. Offscreen idle frames and focus stayed stable for 60 seconds. Physical display, speaker, subwoofer, LAN discovery, microphone and playback checks were deferred.
+
+### Dashboard timing
+
+On this PC, quick commands could finish within one tick of the clock used by v1.2.0. We repeated the same 30 linked half-steps in the [loopback lab](LAB.md#try-a-stereo-pair) with each version. We compared each exported `last_ms` value with a separate high-resolution measurement around the start and completion callbacks. The table groups the samples by simulated delay. The on-screen tile combines up to 120 recent actions.
+
+| Version | Left reply delay | Steps | False zeros | Median of reported times | Reference median |
+| --- | --- | ---: | ---: | ---: | ---: |
+| v1.2.0 | None | 24 | 13 | 0.00 ms | 6.53 ms |
+| v1.2.1 | None | 24 | 0 | 6.29 ms | 6.29 ms |
+| v1.2.0 | 4 ms per reply | 6 | 0 | 101.50 ms | 98.65 ms |
+| v1.2.1 | 4 ms per reply | 6 | 0 | 103.16 ms | 103.16 ms |
+
+Each step includes multiple requests and readback. The times depend on the PC and its workload. This comparison checks the accuracy of the timer and gives no estimate of audio latency.
+
+To repeat the [regression tests](../tests/test_desktop.py), run `python -m unittest discover -s tests -p test_desktop.py -v`. They use a controlled clock to check quick and delayed replies, the 120-action window, exclusions, reset, the displayed median and numeric JSON values. A positive median smaller than 0.1 ms displays as `<0.1 ms`. An empty session displays a dash.
+
 ## v1.2.0 offline checks
 
 On 16 December 2026 the Windows x64 preflight passed 440 tests, Ruff lint, the offscreen startup check and a local Windows desktop package smoke test. These are software results. Live LAN discovery, monitor, subwoofer, microphone and playback tests remain deferred.

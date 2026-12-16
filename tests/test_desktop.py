@@ -22,6 +22,46 @@ from adamcontroller.window import Controller
 
 
 class LogTests(unittest.TestCase):
+    @patch("adamcontroller.dashboard.perf_counter_ns", return_value=10**18)
+    def test_fast_actions_and_delayed_reply(self, clock):
+        log = MonitorLog()
+        for action, duration_ns in (
+            ("step", 6_942_000),
+            ("step", 8_322_000),
+            ("poll", 103_500_000),
+        ):
+            log.begin(action, None)
+            clock.return_value += duration_ns
+            log.record(Result(action))
+            report = log.report("LAB", "Polling")
+            self.assertEqual(report["last_ms"], duration_ns / 1_000_000)
+            if report["completed"] == 2:
+                self.assertEqual(report["median_ms"], 7.632)
+        self.assertEqual(report["median_ms"], 8.322)
+        self.assertEqual(report["elapsed_s"], 0)
+
+    @patch("adamcontroller.dashboard.perf_counter_ns", return_value=0)
+    def test_timing_window_exclusions_and_reset(self, clock):
+        log = MonitorLog()
+        for ms in range(1, 122):
+            log.begin("poll", None)
+            clock.return_value += ms * 1_000_000
+            log.record(Result("poll"))
+        for action in ("discover", "inspect"):
+            log.begin(action, None)
+            clock.return_value += 1_000_000_000
+            log.record(Result(action))
+        report = log.report("LAB", "Polling")
+        self.assertEqual(report["completed"], 121)
+        self.assertEqual(report["elapsed_s"], 9)
+        self.assertEqual(report["last_ms"], 121)
+        self.assertEqual(report["median_ms"], 61.5)
+        log.reset()
+        report = log.report("DEMO", "Demo")
+        self.assertEqual(report["elapsed_s"], 0)
+        self.assertIsNone(report["last_ms"])
+        self.assertIsNone(report["median_ms"])
+
     def test_loopback_unique_ports_only(self):
         local = ("127.0.0.1", 10000)
         self.assertTrue(distinct_targets([local, ("127.0.0.1", 20000)]))
@@ -112,6 +152,32 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(self.w.demo_model, "A8H")
         self.assertFalse(self.w.live)
         self.assertEqual(self.s.value("endpoint0"), "192.0.2.10")
+
+    @patch("adamcontroller.dashboard.perf_counter_ns", return_value=0)
+    def test_dashboard_displays_small_durations_and_exports_full_precision(self, clock):
+        w = self.w
+        w.health.click()
+        dash = w.dashboard
+        for ns, expected in (
+            (None, "—"),
+            (0, "0.0 ms"),
+            (42_123, "<0.1 ms"),
+            (6_942_000, "6.9 ms"),
+        ):
+            with self.subTest(ns=ns):
+                w.monitor_log.reset()
+                if ns is not None:
+                    w.monitor_log.begin("step", None)
+                    clock.return_value += ns
+                    w.monitor_log.record(Result("step"))
+                dash.refresh()
+                self.assertEqual(dash.tiles[1].text(), expected)
+                out = Path(self.tmp) / "timing.json"
+                with patch.object(QFileDialog, "getSaveFileName", return_value=(str(out), "")):
+                    dash.export()
+                report = json.loads(out.read_text(encoding="utf-8"))
+                for key in ("last_ms", "median_ms"):
+                    self.assertEqual(report[key], None if ns is None else ns / 1_000_000)
 
     def test_view_keys_and_dashboard(self):
         w = self.w
