@@ -6,7 +6,9 @@ import os
 import tempfile
 import time
 import unittest
+from contextlib import redirect_stdout
 from dataclasses import replace
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -17,6 +19,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from adamcontroller.calibration import Calibration
+from adamcontroller.cli import main
+from adamcontroller.correction import apply_filters
 from adamcontroller.project import (
     COMPARE,
     CUSTOM,
@@ -28,7 +32,7 @@ from adamcontroller.project import (
     project_text,
     read_project,
 )
-from adamcontroller.response import Curve, load_curves
+from adamcontroller.response import Curve, load_curves, rew_text
 
 
 class ProjectTests(unittest.TestCase):
@@ -91,6 +95,20 @@ class ProjectTests(unittest.TestCase):
             analyze(self.curves, Settings(mode=COMPARE))
         with self.assertRaises(ValueError):
             analyze(self.curves, Settings(target=CUSTOM), replace(a, warnings=("Bad target",)))
+
+    def test_combined_target_is_rejected_by_planner_and_saved_project_reader(self):
+        a = self.curves[0]
+        s = Settings(target=CUSTOM)
+        with self.assertRaisesRegex(ValueError, "Both"):
+            analyze(self.curves, s, replace(a, side="Both"))
+        data = json.loads(project_text(self.curves, s, a))
+        data["custom"]["side"] = "Both"
+        self.path.write_text(json.dumps(data), encoding="utf8")
+        with self.assertRaisesRegex(ValueError, "Both"):
+            read_project(self.path)
+
+        # A combined take is still useful for comparison and can be stored as one.
+        self.assertTrue(project_text([replace(a, side="Both"), a], Settings(mode=COMPARE, after=1)))
 
     def test_raw_deltas_and_display_offset_survive_csv_export(self):
         a = self.curves[0]
@@ -188,6 +206,89 @@ class StudioTests(unittest.TestCase):
         self._wait(t)
         self.assertIsNotNone(t.result)
         self.assertEqual(t.result.filters, expected)
+
+    def test_rejected_target_preserves_prior_valid_selection(self):
+        t = self.t
+        t.example()
+        path = self.path / "target.txt"
+        single = replace(example()[0], name="Single", side="Right")
+        for curve, reason in (
+            (replace(single, side="Both"), "Both"),
+            (replace(single, warnings=("Clipped",)), "flagged"),
+        ):
+            with self.subTest(reason=reason):
+                path.write_text(rew_text(single), encoding="utf8")
+                t.read(path, "target")
+                self._wait(t)
+                self.assertEqual(t.settings().target, CUSTOM)
+                self.assertEqual(t.custom.side, "Right")
+                t.dirty = False
+                original, result = t.custom, t.result
+                path.write_text(rew_text(curve), encoding="utf8")
+                t.read(path, "target")
+                self._wait(t)
+                self.assertIn(reason, t.notice.text())
+                self.assertIs(t.custom, original)
+                self.assertIs(t.result, result)
+                self.assertFalse(t.dirty)
+
+    def test_e1_target_choices_match_cli_and_limited_cuts(self):
+        t = self.t
+        t.example()
+        source = Path(__file__).resolve().parents[1] / "examples" / "response.txt"
+        shape = self.path / "shape.txt"
+        shape.write_text("40 2\n100 1\n500 0\n")
+        for target in ("Flat", "Gentle tilt", "Bass lift", CUSTOM):
+            with self.subTest(target=target):
+                if target == CUSTOM:
+                    t.read(shape, "target")
+                    self._wait(t)
+                    args = ["--custom-target", str(shape)]
+                else:
+                    t.target.setCurrentText(target)
+                    args = ["--target", target]
+                self.assertEqual(t.settings().target, target)
+                with redirect_stdout(StringIO()) as output:
+                    self.assertEqual(main(["plan", str(source), "--json", *args]), 0)
+                cli = json.loads(output.getvalue())
+                plan = t.result
+                self.assertEqual(
+                    cli["filters"],
+                    [dict(frequency_hz=f.frequency, gain_db=f.gain, q=f.q) for f in plan.filters],
+                )
+                self.assertAlmostEqual(cli["rms_after_db"], plan.rms_after)
+                if target == "Flat":
+                    self.assertEqual(len(plan.filters), 3)
+                    self.assertAlmostEqual(plan.rms_before, 3.61, delta=0.01)
+                    self.assertAlmostEqual(plan.rms_after, 1.70, delta=0.01)
+        t.target.setCurrentText("Flat")
+        t.count.setValue(2)
+        t.cut.setValue(2.5)
+        self.assertTrue(0 < len(t.result.filters) <= 2)
+        gains = apply_filters(np.geomspace(20, 20000, 10001), t.result.filters)
+        self.assertLessEqual(gains.max(), 1e-10)
+        self.assertGreaterEqual(gains.min(), -2.5 - 1e-10)
+
+    def test_e2_bad_target_does_not_displace_accepted_curve(self):
+        t = self.t
+        t.example()
+        path = self.path / "target.txt"
+        path.write_text("20 1\n1000 0\n")
+        t.read(path, "target")
+        self._wait(t)
+        previous, result = t.custom, t.result
+        self.assertIsNotNone(previous)
+        for data in ("500 1\n40 0", "40 1\n40 2", "40 nan\n500 0", "80 0\n500 0"):
+            with self.subTest(data=data):
+                path.write_text(data)
+                t.read(path, "target")
+                self._wait(t)
+                self.assertIs(t.custom, previous)
+                self.assertIs(t.result, result)
+        t.high.setValue(1500)
+        self.assertIsNone(t.result)
+        self.assertFalse(t.export_actions["eq"].isEnabled())
+        self.assertIn("cover", t.notice.text())
 
     def test_read_only_snapshot_survives_room_reset(self):
         self.w.tabs.setCurrentIndex(1)

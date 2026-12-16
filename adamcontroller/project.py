@@ -52,6 +52,8 @@ def _check(settings, curves, custom):
         or not 20 <= s.low < s.high <= 20000
     ):
         raise ValueError("Check the project inputs, target and frequency range.")
+    if custom is not None:
+        custom.require_eq_input()
     check_size(curves, custom)
 
 
@@ -187,14 +189,9 @@ def analyze(curves, settings, custom=None):
         if a.simulated != b.simulated:
             raise ValueError("Choose two real responses or two simulations.")
         return compare(a.hz, a.db, b.hz, b.db, low=s.low, high=s.high, match=s.match)
-    if a.warnings:
-        raise ValueError("Retake this flagged response before planning EQ. " + a.warnings[0])
-    if a.side == "Both":
-        raise ValueError("Plan EQ from a single speaker. Use Both for comparison.")
+    a.require_eq_input()
     target = s.target
     if target == CUSTOM:
-        if custom.warnings:
-            raise ValueError("Choose an unflagged target file.")
         target = (custom.hz, custom.db)
     return plan(
         a.hz,

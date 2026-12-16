@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 
 from . import __version__
 from .art import GOLD, MINT
-from .correction import TARGETS, eq_text
+from .correction import TARGETS, check_target_range, eq_text
 from .dialogs import button, card, label, row
 from .project import (
     COMPARE,
@@ -557,10 +557,12 @@ class StudioTab(QWidget):
             self._set(*data)
             self.dirty = False
         elif job.kind == "target":
-            if len(data) != 1 or data[0].warnings:
+            if len(data) != 1:
                 self._message("Choose one unflagged target curve.", True)
                 return
             try:
+                data[0].require_eq_input()
+                check_target_range(data[0].hz, self.low.value(), self.high.value())
                 check_size(self.curves, data[0])
             except ValueError as exc:
                 self._message(str(exc), True)

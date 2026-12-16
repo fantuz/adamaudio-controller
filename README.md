@@ -2,7 +2,7 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A7V or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v1.0.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.0.0)** adds [REW exchange, EQ planning and before/after comparison](#plan-eq-and-check-the-result). Save your responses and target as a project, or use the same analysis from the command line. Try the complete workflow in silent simulation. Live acoustic validation is pending.
+**[v1.0.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.0.1)** rechecks speaker identity before stereo control commands, protects the current EQ plan when a target file is rejected and catches recording gaps before clock correction. Try [EQ planning and comparison](#plan-eq-and-check-the-result) in silent simulation. See the [offline test results](docs/VALIDATION-v1.0.0.md#phase-1-results) and [release notes](docs/releases/v1.0.1.md).
 
 ## Downloads
 
@@ -21,7 +21,7 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 **Start in Demo.** The app opens with two simulated A7Vs. Try a 0.5 dB step, then open **Rear panel** to save, change and restore a setting.
 
-**Tested on two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources.
+**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Live speaker, microphone and playback checks for v1.0.1 remain pending.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
@@ -170,7 +170,9 @@ The Windows ARM64 desktop package supports the keyboard route only. Other deskto
 
 ### How the white flash works
 
-The controller checks the gain acknowledgement and readback, then confirms the final connected state and serial numbers. Each successful 0.5 dB button, keyboard or wheel step triggers one Identify request per affected monitor. Moving the fader sends one change on release. An individual trim flashes only that channel. The on-screen indicators also pulse in Demo. The queue holds up to six pending steps. Opposite ticks can cancel and very fast pulses can appear merged.
+The controller checks the destination model and serial again before each channel write, including recovery attempts and Identify flashes. It checks the gain acknowledgement and readback, then confirms the final connected state and serial numbers. If a speaker changes, reconnect and verify the channel assignments before enabling control again. A stereo operation can still complete on just one side.
+
+Each successful 0.5 dB button, keyboard or wheel step triggers one Identify request per affected monitor. Moving the fader sends one change on release. An individual trim flashes only that channel. The on-screen indicators also pulse in Demo. The queue holds up to six pending steps. Opposite ticks can cancel and very fast pulses can appear merged.
 
 The monitor clears its one-byte Identify flag itself. No brightness toggle or scheduled reset is needed. Blocked steps, polls, Dim and failed gain checks produce no automatic flash. A lost LED acknowledgement shows a warning and never causes a gain retry. The flash confirms reported trim. Actual SPL depends on the source, room and listening position.
 

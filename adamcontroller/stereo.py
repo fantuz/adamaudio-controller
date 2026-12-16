@@ -128,8 +128,18 @@ class Stereo:
                     break
         return pair
 
-    def _write(self, i: int, control: str, value: int | str | bool) -> None:
-        speaker = self._speakers[i]
+    def _target(self, i: int) -> Speaker:
+        # A peer may have changed while reading status or waiting for its
+        # partner's acknowledgement. Recheck the actual destination, including
+        # during recovery when the other member of the pair may be offline.
+        if self._serials is None or self._identity(i)[1].casefold() != self._serials[i]:
+            raise StereoError("Speaker identity changed. Reconnect and check left and right.")
+        return self._speakers[i]
+
+    def _write(
+        self, i: int, control: str, value: int | str | bool, *, attempted: list[int] | None = None
+    ) -> None:
+        speaker = self._target(i)
         if control == "level":
             self.last_trim[i] = {
                 "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -137,6 +147,8 @@ class Stereo:
                 "readback_db": None,
                 "status": "Unconfirmed",
             }
+        if attempted is not None:
+            attempted.append(i)
         getattr(speaker, "set_" + control)(value)
         actual = getattr(speaker, control)()
         if control == "level" and type(actual) is int:
@@ -149,9 +161,10 @@ class Stereo:
     def _apply(self, control: str, values: tuple, rollback: tuple | None = None) -> None:
         """UDP writes are not atomic. Never roll back attenuation by raising gain."""
         failures = []
+        attempted = []
         for i, value in enumerate(values):
             try:
-                self._write(i, control, value)
+                self._write(i, control, value, attempted=attempted)
             except Exception as exc:
                 failures.append(f"{self.sides[i]} {control}: {exc}")
                 if rollback is None:
@@ -159,7 +172,7 @@ class Stereo:
                     continue
                 # An ACK can be lost after the setting changed. Recheck both
                 # attempted writes and only undo values we can still confirm.
-                for j in range(i + 1):
+                for j in attempted:
                     try:
                         if getattr(self._speakers[j], control)() == values[j]:
                             self._write(j, control, rollback[j])
@@ -305,6 +318,10 @@ class Stereo:
             raise StereoError("Select a connected monitor.")
         self._verify_pair()
         try:
-            self._speakers[index].identify()
+            self.flash_verified(index)
         except Exception as exc:
             raise StereoError(f"{self.sides[index]} identification light failed: {exc}") from exc
+
+    def flash_verified(self, index: int) -> None:
+        """Flash a known target. Distinguish a lost LED ACK from a changed serial."""
+        self._target(index).identify()

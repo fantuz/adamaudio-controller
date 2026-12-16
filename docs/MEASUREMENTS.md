@@ -39,6 +39,8 @@ Open **Tools → Analysis & calibration**. The controller starts with a simulati
 
 **Response** covers 20 Hz to 20 kHz relative to the digital stimulus. The mic, interface, routing, room and speakers all contribute. Compare sides at one position, overlay another voicing or use the power average of two or more unflagged positions per side and tag. A deep dip that moves with the microphone is a reason to investigate placement before applying EQ.
 
+**Dropout in sweep** means the controller detected a flat, near-silent stretch of at least 10 ms inside the sweep. It checks the original samples before correcting clock drift, including gaps that cross buffer boundaries. Check microphone processing and buffer settings, then repeat the take. Shorter gaps and interruptions that contain changing samples may escape this check.
+
 **Arrival** is relative to the left acoustic cue. Comparing separate Left and Right takes cancels shared device latency. The second cue estimates clock drift. The strongest arrival can include reflections. The result does not give absolute speaker distance. **Phase** removes the strongest arrival delay. **Impulse** shows its sign and nearby reflections. Polarity is a clue to investigate, especially when channels disagree. Combined measurements have no single channel timing or polarity.
 
 **Decay** shows remaining broadband energy. **Waterfall** shows how the spectrum decays over time. Short windows, room noise and the microphone limit resolution. These plots do not provide a certified reverberation time. Trim and delay suggestions are advisory. No automatic EQ, voicing, gain or delay is applied.

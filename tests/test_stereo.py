@@ -70,6 +70,44 @@ class StereoTests(unittest.TestCase):
             self.stereo.step(2)
         self.assertEqual(self.levels(), (-8, -12))
 
+    def test_second_speaker_replaced_during_master_step(self):
+        for delta in (1, -1):
+            with self.subTest(delta=delta):
+                left, right = monitor("L", -8), monitor("R", -12)
+                stereo = Stereo(left, right)
+
+                def switch(value):
+                    left.level.return_value = value
+                    right.identity.return_value = ("A7V", "replacement")
+
+                left.set_level.side_effect = switch
+                with self.assertRaisesRegex(StereoError, "identity changed"):
+                    stereo.step(delta)
+                right.set_level.assert_not_called()
+                self.assertIsNone(stereo.last_trim[1])
+                # Undo a verified increase, never raise after a partial decrease.
+                self.assertEqual(left.level(), -8 if delta > 0 else -9)
+
+    def test_replacement_never_receives_a_rollback(self):
+        def lose_ack(value):
+            self.left.identity.return_value = ("A7V", "replacement")
+            raise TimeoutError("No ACK")
+
+        self.right.set_level.side_effect = lose_ack
+        with self.assertRaisesRegex(StereoError, "recovery.*identity changed"):
+            self.stereo.step(1)
+        self.left.set_level.assert_called_once_with(-7)
+
+    def test_recheck_after_status_read_before_individual_trim(self):
+        def switch():
+            self.left.identity.return_value = ("A7V", "replacement")
+            return "Ext"
+
+        self.right.voicing.side_effect = switch
+        with self.assertRaisesRegex(StereoError, "identity changed"):
+            self.stereo.trim_channel((0, -1))
+        self.left.set_level.assert_not_called()
+
     def test_limits_preserve_offsets_with_either_side_louder(self):
         for left, right in ((self.left, self.right), (self.right, self.left)):
             stereo = Stereo(left, right)

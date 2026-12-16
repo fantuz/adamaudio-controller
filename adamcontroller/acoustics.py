@@ -106,29 +106,45 @@ def _find_cue(audio, cue, lo, hi):
     return lo + peak
 
 
+def _has_dropout(segment, rate, drift, dc):
+    # Check original ADC samples. Resampling can turn a silent gap into a
+    # nonconstant signal. Leave room for the fades and L/R arrival difference.
+    capture_rate = rate * (1 + drift)
+    start = _samples(_SWEEP_START + 0.04, capture_rate)
+    stop = _samples(_SWEEP_START + _SWEEP_LENGTH - 0.04, capture_rate)
+    sweep = segment[start:stop]
+    # Find constant runs of at least 10 ms regardless of buffer boundaries.
+    edges = np.r_[0, np.flatnonzero(np.diff(sweep)) + 1, len(sweep)]
+    held = sweep[edges[:-1][np.diff(edges) >= _samples(0.01, rate)]]
+    return np.any((abs(held) < 0.01) | (abs(held - dc) < 0.01))
+
+
 def _align(audio, rate, cue):
-    audio = audio - np.mean(audio[: _samples(0.08, rate)])
+    centered = audio - np.mean(audio[: _samples(0.08, rate)])
     gap = _samples(_CUE_GAP, rate)
     margin = _samples(0.012, rate)
     first = _find_cue(
-        audio,
+        centered,
         cue,
         _samples(0.1, rate),
         min(_samples(2.6, rate), len(audio) - gap - len(cue) + margin),
     )
-    last = _find_cue(audio, cue, first + gap - margin, first + gap + margin)
+    last = _find_cue(centered, cue, first + gap - margin, first + gap + margin)
     segment = audio[first:last]
     drift = len(segment) / gap - 1
     if abs(drift) > 0.002:
         raise ValueError("Reference timing is unstable. Check the input and output clocks.")
+    noise = audio[first - _samples(0.1, rate) : first - _samples(0.01, rate)]
+    dc = np.mean(noise)
+    dropout = _has_dropout(segment, rate, drift, dc)
     if len(segment) != gap:
         # Periodic resampling between identical chirps avoids high-frequency
         # attenuation from linear interpolation. The sweep is well inside.
         segment = np.fft.irfft(np.fft.rfft(segment), gap) * gap / len(segment)
-    noise = audio[first - _samples(0.1, rate) : first - _samples(0.01, rate)]
-    dc = np.mean(noise)
-    cue_change = _rms_db(audio[last : last + len(cue)]) - _rms_db(audio[first : first + len(cue)])
-    return segment - dc, _rms_db(noise - dc), drift * 1e6, cue_change
+    cue_change = _rms_db(centered[last : last + len(cue)]) - _rms_db(
+        centered[first : first + len(cue)]
+    )
+    return segment - dc, _rms_db(noise - dc), drift * 1e6, cue_change, dropout
 
 
 def _deconvolve(segment, sweep, rate):
@@ -243,18 +259,14 @@ def analyze(capture, rate=48000, side="Left", level_dbfs=-36.0, *, correction=No
     if not np.all(np.isfinite(audio)) or np.max(abs(audio)) > 1.001:
         raise ValueError("Expected finite normalized mic samples in the range −1 to 1.")
     peak_dbfs = float(_db(np.max(abs(audio))))
-    segment, noise_dbfs, clock_ppm, cue_change = _align(audio, rate, cue)
+    segment, noise_dbfs, clock_ppm, cue_change, dropout = _align(audio, rate, cue)
     start = _samples(_SWEEP_START, rate)
     recorded = segment[start : start + len(sweep)]
     level = _rms_db(recorded)
     snr = level - noise_dbfs
     if snr < 6 or level < -110:
         raise ValueError("Insufficient sweep signal above the noise floor. Check mic routing.")
-    # Detect muted or dropped buffers inside the sweep, excluding its fades
-    # and the possible difference in arrival time between the two channels.
-    block = _samples(0.01, rate)
-    blocks = recorded.reshape(-1, block)[4:-4]
-    if np.any((np.ptp(blocks, axis=1) == 0) & (abs(blocks[:, 0]) < 0.01)):
+    if dropout:
         raise ValueError("Dropout in sweep. Check mic processing and audio buffers.")
     ir, peak, offset, floor = _deconvolve(segment, sweep, rate)
     hz, response, phase, waterfall_ms, waterfall_db = _spectra(ir, peak, rate, correction)

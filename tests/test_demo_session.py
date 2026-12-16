@@ -1,0 +1,271 @@
+"""v1.0.0 D1 and D2. Exercise the Demo UI, its worker and temporary history together."""
+
+import json
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtCore import QPoint, QSettings, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+
+from adamcontroller.backplate import EQ_KEYS, SPECS, demo_defaults
+from adamcontroller.backup import load_backup
+from adamcontroller.historyui import HistoryDialog
+from adamcontroller.panelui import PanelEditor
+from adamcontroller.session import VirtualSpeaker
+from adamcontroller.window import Controller
+
+
+class DemoSessionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        settings = QSettings(str(self.root / "settings.ini"), QSettings.IniFormat)
+        self.enterContext(
+            patch("adamcontroller.history._default_path", return_value=self.root / "unused.sqlite")
+        )
+        for target in (
+            "socket.socket",
+            "adamcontroller.session.Speaker",
+            "adamcontroller.session.discover",
+            "PySide6.QtWidgets.QApplication.beep",
+        ):
+            guard = self.enterContext(patch(target, side_effect=AssertionError(target)))
+            self.addCleanup(guard.assert_not_called)
+        self.w = Controller(smoke=True, settings=settings)
+        self.addCleanup(self.w.close)
+        self.w.timer.stop()
+        self.w.show()
+        self.wait()
+        self.assertFalse(self.w.live)
+        self.assertEqual(self.w.badge.text(), "DEMO")
+        self.assertEqual([c.serial for c in self.w.pair], ["DEMO-L", "DEMO-R"])
+        self.assertTrue(all(isinstance(c, VirtualSpeaker) for c in self.w.session.clients))
+        self.writes = []
+        self.w.request.connect(self.record)
+
+    def record(self, action, value, ceiling, options):
+        if action in self.w.session.writes:
+            self.writes.append((action, value))
+
+    def wait(self):
+        deadline = time.monotonic() + 5
+        while self.w.busy and time.monotonic() < deadline:
+            QTest.qWait(5)
+        self.assertFalse(self.w.busy, self.w.note.text())
+        self.assertIsNone(self.w.pending)
+        self.app.processEvents()
+
+    def click(self, button):
+        self.assertTrue(button.isEnabled(), button.text())
+        QTest.mouseClick(button, Qt.LeftButton)
+        self.wait()
+
+    def dialog(self, button, kind, exercise):
+        """Show the real widgets without blocking on nested offscreen Qt event loops."""
+        outcomes = []
+
+        def interact(window):
+            window.show()
+            try:
+                if isinstance(window, PanelEditor):
+                    window.timer.stop()  # Issue explicit polls after each write.
+                self.wait()
+                exercise(window)
+                self.assertFalse(window.isVisible())
+                outcomes.append(None)
+            except Exception as exc:
+                # PySide routes uncaught slot exceptions to sys.excepthook.
+                outcomes.append(exc)
+                window.done(0)
+
+        with patch.object(kind, "exec", interact):
+            self.click(button)
+        self.assertEqual(len(outcomes), 1)
+        if outcomes[0]:
+            raise outcomes[0]
+
+    def levels(self, left, right):
+        # The controller stores integer half-dB steps.
+        self.assertEqual(tuple(c.level / 2 for c in self.w.pair), (left, right))
+        self.assertEqual(self.w.fader.value() / 2, max(left, right))
+
+    def test_d1_linked_steps_drag_limit_dim_and_mute(self):
+        w = self.w
+        self.levels(-9, -8.5)
+        w.monitors[0].lower.trigger()
+        self.wait()
+        self.levels(-9.5, -8.5)
+        self.click(w.down)
+        self.levels(-10, -9)
+        self.click(w.up)
+        self.levels(-9.5, -8.5)
+
+        fader = w.fader
+        start = QPoint(round(fader.position(fader.value())), 18)
+        end = QPoint(round(fader.position(fader.maximum())), 18)
+        QTest.mousePress(fader, Qt.LeftButton, pos=start)
+        QTest.mouseMove(fader, end)
+        self.assertTrue(fader.isSliderDown())
+        self.assertEqual(fader.value(), 0)
+        self.assertEqual(tuple(c.level for c in w.pair), (-19, -17))
+        self.assertEqual(self.writes, [("trim_channel", (0, -1)), ("step", -1), ("step", 1)])
+        QTest.mouseRelease(fader, Qt.LeftButton, pos=end)
+        self.wait()
+        self.levels(-1, 0)
+        self.assertFalse(w.up.isEnabled())
+        w.up.click()
+        self.assertEqual(self.writes[3:], [("set_level", 0)])
+
+        self.click(w.dim)
+        self.assertTrue(w.dimmed)
+        self.levels(-13, -12)
+        self.click(w.dim)
+        self.assertFalse(w.dimmed)
+        self.levels(-1, 0)
+        for muted in (True, False):
+            self.click(w.mute)
+            self.assertEqual([c.mute for c in w.pair], [muted, muted])
+            self.levels(-1, 0)
+        self.assertEqual(
+            self.writes[4:],
+            [("set_dim", True), ("set_dim", False), ("set_mute", True), ("set_mute", False)],
+        )
+
+    def test_d1_voicing_interlocks(self):
+        w = self.w
+        for mode in ("Pure", "UNR", "Ext"):
+            with self.subTest(mode=mode):
+                self.writes.clear()
+                self.click(w.groups["voicing"][mode])
+                self.assertEqual([c.voicing for c in w.pair], [mode, mode])
+                ext = mode == "Ext"
+                for control in (w.fader, w.down, w.up, w.dim, w.monitors[1].lower):
+                    self.assertEqual(control.isEnabled(), ext)
+
+                def check_fields(panel):
+                    self.assertEqual(panel.fields["delay"].isEnabled(), ext)
+                    for key in EQ_KEYS:
+                        self.assertEqual(panel.fields[key].isEnabled(), not ext)
+                    self.click(panel.done_button)
+
+                self.dialog(w.rear, PanelEditor, check_fields)
+                self.assertEqual(self.writes, [("set_voicing", mode)])
+
+    def backup(self, panel, name, expected):
+        self.assertEqual(
+            {key: value.text() for key, value in panel.values.items()},
+            {key: SPECS[key].display(raw) for key, raw in expected.items()},
+        )
+        path = self.root / name
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
+            self.click(panel.save)
+        saved = load_backup(path)
+        self.assertEqual(saved, expected)
+        self.assertEqual(saved.mode, "Ext")
+        return path
+
+    def restore_preview(self, panel, path):
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(path), "")):
+            self.click(panel.load)
+
+    def test_d2_three_leds_cancel_damage_and_history_restore(self):
+        original_pair = self.w.pair
+        self.dialog(self.w.rear, PanelEditor, self.exercise_restore)
+        self.assertEqual(self.w.pair, original_pair)
+        self.assertEqual([action for action, _ in self.writes], ["panel_apply", "panel_restore"])
+        self.assertEqual([args[0] for _, args in self.writes], [1, 1])
+
+    def exercise_restore(self, panel):
+        original = demo_defaults()
+        changes = dict(brightness=32, rear_leds=0, alternate=1)
+        temporary = original | changes
+        self.assertEqual(panel.reported, original)
+        QTest.keyClick(panel.target, Qt.Key_End)
+        self.wait()
+        self.assertEqual(panel.channel.serial, "DEMO-R")
+        first = self.backup(panel, "original.json", original)
+        panel.fields["brightness"].slider.setValue(32)
+        self.click(panel.fields["rear_leds"].choices[0])
+        self.click(panel.fields["alternate"].choices[1])
+        self.assertEqual(panel.changes(), changes)
+        self.assertEqual(panel.apply.text(), "Apply 3…")
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes) as confirm:
+            self.click(panel.apply)
+            confirm.assert_called_once()
+            prompt = confirm.call_args.args[2]
+            self.assertIn("Right A7V", prompt)
+            self.assertEqual(
+                {k for k, spec in SPECS.items() if spec.label in prompt}, changes.keys()
+            )
+        self.assertIn("Applied settings verified", panel.notice.text())
+        panel.poll()
+        self.wait()
+        self.assertEqual(panel.reported, temporary)
+        self.backup(panel, "temporary.json", temporary)
+
+        self.restore_preview(panel, first)
+        self.assertEqual(panel.preview.text(), "RESTORE PREVIEW")
+        self.assertEqual(panel.reported, temporary)
+        self.assertEqual(panel.draft, original)
+        self.assertEqual(panel.changes().keys(), changes.keys())
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Cancel) as confirm:
+            self.click(panel.apply)
+            confirm.assert_called_once()
+        self.assertEqual(panel.reported, temporary)
+        self.click(panel.revert)
+
+        damaged = self.root / "damaged.json"
+        payload = json.loads(first.read_bytes())
+        payload["settings"]["brightness"] = 64  # Valid value, invalid original checksum.
+        damaged.write_text(json.dumps(payload), encoding="utf-8")
+        self.restore_preview(panel, damaged)
+        self.assertIn("checksum mismatch", panel.notice.text())
+        self.assertFalse(panel.apply.isEnabled())
+        panel.poll()
+        self.wait()
+        self.assertEqual(panel.reported, temporary)
+        self.assertEqual(panel.draft, temporary)
+        self.assertEqual(self.writes, [("panel_apply", (1, original, changes))])
+
+        def restore(dialog):
+            self.assertEqual([e.reason for e in dialog.entries], ["Verified edit", "Before edit"])
+            self.assertEqual(dialog.timeline.currentRow(), 1)
+            self.assertEqual(dialog.entries[1].values, original)
+            self.assertEqual(
+                {k for k, arrow in dialog.arrows.items() if arrow.text()}, changes.keys()
+            )
+            self.click(dialog.restore)
+
+        self.dialog(panel.history_button, HistoryDialog, restore)
+        self.assertIn("Restored settings verified", panel.notice.text())
+        panel.poll()
+        self.wait()
+        self.assertEqual(panel.reported, original)
+        restored = self.backup(panel, "restored.json", original)
+        self.assertEqual(restored.read_bytes(), first.read_bytes())
+        history = self.w.session.history
+        self.assertEqual(
+            [(e.reason, e.values) for e in reversed(history.list("DEMO-R"))],
+            [
+                ("Before edit", original),
+                ("Verified edit", temporary),
+                ("Before restore", temporary),
+                ("Verified restore", original),
+            ],
+        )
+        QTest.keyClick(panel.target, Qt.Key_Home)
+        self.wait()
+        self.assertEqual(panel.channel.serial, "DEMO-L")
+        self.assertEqual(panel.reported, original)
+        self.assertEqual(history.list("DEMO-L"), [])
+        self.click(panel.done_button)

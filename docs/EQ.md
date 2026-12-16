@@ -28,7 +28,11 @@ Input files are limited to 32 MiB, 128 curves and 524,288 points in total. A pro
 | Flat | Constant level |
 | Gentle tilt | Falls by 0.5 dB per octave |
 | Bass lift | +3 dB through 80 Hz, tapering to zero by 250 Hz |
-| Load target… | One curve covering the chosen range. Two or more Hz and dB pairs suffice. |
+| Load target… | One unflagged curve covering the chosen range. Two or more Hz and dB pairs suffice. Combined Both takes are for comparison only. |
+
+If **Load target…** rejects a file, the previous target and plan remain selected. For example, a file starting at 80 Hz cannot cover a 40–500 Hz plan. Choose a file that covers the full range or narrow the range first. Editing the range to invalidate an active fit clears the prediction and disables filter export.
+
+The desktop, CLI and project reader reject flagged or **Both** curves as custom targets. If a v1.0.0 project contains such a target, keep the original file and rebuild the plan from the original responses with a valid target. You can still import combined measurements for **Before / after** comparisons.
 
 The planner aligns the target using the median difference across shared 500–2000 Hz data when at least half an octave is available. Otherwise it uses the selected overlap. It fits on a logarithmic frequency grid so densely sampled treble does not dominate. Bass lift changes the goal. All proposed filters are still cuts.
 

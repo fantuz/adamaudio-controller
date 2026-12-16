@@ -1,6 +1,8 @@
 # A7V verification guide
 
-See the [hardware test results](A7V-HARDWARE.md) for the tested values, LED observations, voicing changes and independent restoration checks on one A7V.
+The [Phase 1 report](VALIDATION-v1.0.0.md#phase-1-results) compares the [v1.0.0 baseline](VALIDATION-v1.0.0-baseline.csv) with the [patched Windows build](VALIDATION-v1.0.0.csv) that preceded v1.0.1. The sheets preserve the version and build identifiers actually tested. The release workflow reruns the offline suite on all six build targets.
+
+See the [earlier hardware results](A7V-HARDWARE.md) for tested values, LED observations, voicing changes and independent restoration checks. Live A7V, microphone and playback validation for v1.0.1 is pending.
 
 ## Start with Demo
 
@@ -19,7 +21,8 @@ The automated suite checks known gain, delay, clock drift, polarity, clipping, m
 1. Open **Tools → Analysis & calibration → EQ & compare** and click **Example**. The default 40–500 Hz fit should lower predicted RMS deviation, with negative gains only. Change the target or cut limit and confirm a fresh fit. Set the low end above the high end and verify that the preview and filter export are cleared.
 2. Choose **Before / after**. Toggle level matching. Save a project, clear the workspace and open it again. Check both selections, the displayed offset, the comparison CSV and the printable HTML report.
 3. Import a v0.9 or later room report. A flagged take or Both should be available for comparison but blocked for planning. Check that a simulation cannot be presented as a real before/after result.
-4. Follow the [file-only CLI examples](EQ.md#command-line). No command in that section needs a monitor. A separate live session is still needed to validate the microphone, physical acoustic results, external filter application and remeasurement.
+4. Load a valid target, then try the [combined target fixture](VALIDATION-v1.0.0.md#e4-regression-check) or a target starting at 80 Hz with the default 40–500 Hz range. Check that the previous target and prediction survive both failed imports. The CLI should reject each file with exit 2.
+5. Follow the [file-only CLI examples](EQ.md#command-line). No command in that section needs a monitor. A separate live session is still needed to validate the microphone, physical acoustic results, external filter application and remeasurement.
 
 ## Check a layout and delay preview
 

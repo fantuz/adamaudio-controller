@@ -87,6 +87,15 @@ class Curve:
         if self.hz[-1] > 1_000_000 or np.max(np.abs(self.db)) > 500:
             raise ValueError("Check units. Use Hz up to 1 MHz and levels within ±500 dB.")
 
+    def require_eq_input(self):
+        """Apply the same quality rule to measured baselines and custom targets."""
+        if self.warnings:
+            raise ValueError("A flagged curve cannot be used for EQ. Repeat the measurement.")
+        if self.side == "Both":
+            raise ValueError(
+                "Select one speaker for EQ. Combined Both curves are for comparison only."
+            )
+
 
 def _room_curve(side, position, tag, simulated, corrected, hz, db, phase=None, warnings=()):
     if side not in ("Left", "Right", "Both") or not _label(position) or not _label(tag):

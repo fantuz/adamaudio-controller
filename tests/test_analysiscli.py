@@ -137,6 +137,8 @@ class AnalysisCliTests(unittest.TestCase):
         self.invoke(*args, "--eq-text", expected=2)
         self.invoke(*args, "--eq-text", "--allow", expected=2)
         self.assertIn("SIMULATED", self.invoke(*args, "--eq-text", "--allow-simulation"))
+        target.write_text(data.replace(",Right,", ",Both,"), encoding="utf-8")
+        self.assertIn("Both", self.invoke(*args, "--json", expected=2))
         target.write_text(data.replace(",ok,", ",check,"), encoding="utf-8")
         self.invoke(*args, "--eq-text", "--allow-simulation", expected=2)
 

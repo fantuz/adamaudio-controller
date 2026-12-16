@@ -157,13 +157,6 @@ def _band(args):
         raise ValueError("Choose 20 <= low < high <= 20000 Hz.")
 
 
-def _check_fit(curve):
-    if curve.warnings:
-        raise ValueError("A flagged curve cannot be used for EQ. Repeat the measurement.")
-    if curve.side.casefold() == "both":
-        raise ValueError("Select one speaker for EQ. Combined Both curves are for comparison only.")
-
-
 def _plan(args):
     _band(args)
     if not 1 <= args.max_filters <= 6 or not 1 <= args.max_cut <= 6:
@@ -171,7 +164,7 @@ def _plan(args):
     if args.allow_simulation and not args.eq_text:
         raise ValueError("Use --allow-simulation only with --eq-text.")
     curve, info = _selected(args.file, args.index)
-    _check_fit(curve)
+    curve.require_eq_input()
     from .correction import TARGETS, eq_text, plan
 
     simulated = curve.simulated
@@ -180,7 +173,7 @@ def _plan(args):
         if len(targets) != 1:
             raise ValueError("Supply exactly one custom target curve.")
         custom = targets[0]
-        _check_fit(custom)
+        custom.require_eq_input()
         simulated |= custom.simulated
         name, target = "Custom", (custom.hz, custom.db)
     else:

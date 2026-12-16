@@ -135,6 +135,13 @@ def apply_filters(hz, filters):
     return delta
 
 
+def check_target_range(hz, low, high):
+    """Validate a sorted frequency axis before committing a target selection."""
+    _band(low, high)
+    if hz[0] > low or hz[-1] < high:
+        raise ValueError("The custom target must cover the selected correction range.")
+
+
 def _target(target, low, high):
     if isinstance(target, str):
         if target not in TARGETS:
@@ -148,8 +155,7 @@ def _target(target, low, high):
     if not isinstance(target, tuple) or len(target) != 2:
         raise ValueError("Use a named target or a frequency and dB pair.")
     custom = _curve(*target)
-    if custom[0][0] > low or custom[0][-1] < high:
-        raise ValueError("The custom target must cover the selected correction range.")
+    check_target_range(custom[0], low, high)
     return custom
 
 

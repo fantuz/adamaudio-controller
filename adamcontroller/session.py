@@ -441,7 +441,7 @@ class Session(QObject):
                 failed = []
                 for i in result.confirmed:
                     try:
-                        self.clients[i].identify()
+                        self.stereo.flash_verified(i)
                     except OSError:
                         failed.append(self.stereo.sides[i])
                 if failed:

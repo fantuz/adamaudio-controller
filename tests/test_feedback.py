@@ -93,6 +93,17 @@ class FeedbackTests(unittest.TestCase):
         self.a.identify.assert_called_once_with()
         self.b.identify.assert_called_once_with()
 
+    def test_replaced_speaker_cannot_receive_feedback_after_first_flash(self):
+        self.a.identify.side_effect = lambda: setattr(self.b, "serial", "replacement")
+        results = []
+        self.session.finished.connect(results.append)
+        self.session.run("step", -1, 0)
+        self.assertIn("identity changed", results[0].error)
+        self.assertFalse(self.session.enabled)
+        self.b.identify.assert_not_called()
+        self.a.set_level.assert_called_once_with(-19)
+        self.b.set_level.assert_called_once_with(-18)
+
     def test_individual_balance_only_signals_affected_channel(self):
         result = self.session.execute("trim_channel", (1, -1))
         self.assertEqual(result.confirmed, (1,))

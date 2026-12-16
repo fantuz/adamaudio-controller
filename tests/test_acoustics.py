@@ -71,6 +71,39 @@ class AcousticsTests(unittest.TestCase):
         self.assertAlmostEqual(result.delay_ms, 3, delta=0.03)
         np.testing.assert_allclose(result.response_db, 0, atol=0.05)
 
+    def test_dropouts_detected_before_clock_correction(self):
+        for rate in (44100, RATE):
+            y = stimulus(rate)[:, 0].astype(float)
+            for ppm in (100, -150):
+                with self.subTest(rate=rate, ppm=ppm):
+                    n = round(len(y) * (1 + ppm / 1e6))
+                    drifted = np.fft.irfft(np.fft.rfft(y), n) * n / len(y)
+                    clean = analyze(drifted, rate)
+                    self.assertFalse(clean.warnings)
+                    np.testing.assert_allclose(clean.response_db, 0, atol=0.05)
+                    drifted[rate : rate + 1500] = 0
+                    with self.assertRaisesRegex(ValueError, "Dropout"):
+                        analyze(drifted, rate)
+
+    def test_unaligned_dropout_and_short_quantized_plateaus(self):
+        for rate in (44100, RATE):
+            # A valid quantized capture can contain repeated samples. Only a
+            # continuous 10 ms run reaches the dropout threshold.
+            y = np.round(stimulus(rate)[:, 0].astype(float) * 32768) / 32768
+            self.assertFalse(analyze(y, rate).warnings)
+            first = rate + 101
+            stop = first + rate // 100
+            y[first : stop - 1] = 0
+            self.assertFalse(analyze(y, rate).warnings)
+            y[stop - 1] = 0
+            with self.assertRaisesRegex(ValueError, "Dropout"):
+                analyze(y, rate)
+            # A zero-filled buffer is still silent on a DC-biased input.
+            y += 0.03
+            y[first:stop] = 0
+            with self.assertRaisesRegex(ValueError, "Dropout"):
+                analyze(y, rate)
+
     def test_corrections_apply_only_to_magnitude(self):
         y = stimulus()[:, 0]
         raw = analyze(y)
