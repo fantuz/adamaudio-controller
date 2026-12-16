@@ -1,6 +1,7 @@
 """PyInstaller specification. build.py copies this into build/<product>.spec."""
 
 import sys
+from importlib.util import find_spec
 from pathlib import Path
 from runpy import run_path
 
@@ -16,6 +17,8 @@ icon = str(root / "assets" / "icon.png")
 # backend dynamically, and a headless builder may not have a display server.
 zeroconf_hidden = collect_submodules("zeroconf")
 hidden = list(zeroconf_hidden)
+if find_spec("rtmidi") is not None:
+    hidden.append("rtmidi._rtmidi")
 if sys.platform != "win32":
     backend = "darwin" if sys.platform == "darwin" else "xorg"
     hidden += [f"pynput.{part}._{backend}" for part in ("keyboard", "mouse")]

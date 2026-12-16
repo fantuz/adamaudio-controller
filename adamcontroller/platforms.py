@@ -7,6 +7,7 @@ from PySide6.QtCore import QAbstractNativeEventFilter, QObject, Signal
 from PySide6.QtWidgets import QApplication
 
 ACTIONS = ("down", "up", "mute", "dim")
+KEY_BANKS = (1, 5, 9)
 
 
 class Events(QObject):
@@ -52,17 +53,19 @@ class Integrations(QAbstractNativeEventFilter):
             self.wts.WTSUnRegisterSessionNotification(self.hwnd)
         self.watches_lock = enabled
 
-    def hotkeys(self, enabled):
+    def hotkeys(self, enabled, first=9):
         self.stop_keys()
         if not enabled:
             return
+        if type(first) is not int or first not in KEY_BANKS:
+            raise ValueError("Shortcut groups must start with F1, F5 or F9.")
         if self.hwnd is not None:
-            for i in range(4):
+            for i in range(len(ACTIONS)):
                 ident = 0x57A0 + i
-                # MOD_NOREPEAT | MOD_CONTROL | MOD_SHIFT, VK_F9 ... VK_F12
-                if not self.user.RegisterHotKey(self.hwnd, ident, 0x4006, 0x78 + i):
+                # MOD_NOREPEAT | MOD_CONTROL | MOD_SHIFT, VK_F1 starts at 0x70.
+                if not self.user.RegisterHotKey(self.hwnd, ident, 0x4006, 0x70 + first - 1 + i):
                     self.stop_keys()
-                    raise RuntimeError(f"Ctrl+Shift+F{9 + i} is already in use.")
+                    raise RuntimeError(f"Ctrl+Shift+F{first + i} is already in use.")
                 self.registered.append(ident)
         else:
             if os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland":
@@ -71,7 +74,7 @@ class Integrations(QAbstractNativeEventFilter):
 
             listener = GlobalHotKeys(
                 {
-                    f"<ctrl>+<shift>+<f{i + 9}>": lambda key=key: self.events.shortcut.emit(key)
+                    f"<ctrl>+<shift>+<f{first + i}>": lambda key=key: self.events.shortcut.emit(key)
                     for i, key in enumerate(ACTIONS)
                 }
             )

@@ -2,7 +2,7 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A7V or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**v0.4.0** adds live rear-panel readings, per-monitor EQ, delay and LED controls, JSON profiles with restore previews, and the read-only `adamctl panel` command.
+**v0.5.0** adds MIDI Learn, relative encoders and selectable keyboard shortcuts for programmable USB controls and Stream Deck. It includes [v0.4.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.4.0) live rear-panel readings, per-monitor EQ, delay and LED controls, JSON profiles with restore previews, and the read-only `adamctl panel` command.
 
 ## Downloads
 
@@ -89,9 +89,22 @@ The reader checks the model before asking for A7V-specific controls. It requests
 | Tray | Access common commands from the tray menu. Enable close-to-tray in Settings where supported. |
 | Windows session | Optionally sleep on lock and wake on unlock while the controller is running and enabled. |
 | In-app keys | Minus and plus adjust level, M toggles mute and D toggles Dim. |
-| Optional global keys | Ctrl+Shift+F9/F10 adjust level, F11 with the same modifiers toggles mute, F12 toggles Dim. Map a programmable USB dial to those keys. |
+| Optional global keys | Ctrl+Shift+F9/F10 adjust level, F11 with the same modifiers toggles mute, F12 toggles Dim. Select F1–F4 or F5–F8 in Settings if needed. |
 
 On Windows, hotkeys use RegisterHotKey. On macOS and Linux, optional global shortcuts use pynput. macOS may require Accessibility permission. Wayland users can use the in-app keys. Settings and the last pair of addresses are stored in local Qt preferences. The app includes no telemetry.
+
+### MIDI, USB encoders and Stream Deck
+
+![MIDI Learn with a simulated controller](assets/midi.png)
+
+1. In Demo, open **Tools → MIDI & controllers**. Scan for inputs, choose one and connect. Choose **Learn** for an action, then press a MIDI note or momentary CC button. CC values of 64–127 count as a press and 0–63 release it.
+2. For **Level dial**, select the relative CC format matching your controller, then learn one tick. Supported up/down pairs are 1/127, 65/63 and 1/65. Use a relative encoder with acceleration disabled. An absolute fader can send these same numbers and is unsuitable for this mode.
+3. Close the dialog to try the controls. Each accepted tick requests one 0.5 dB step with the normal level limit, verification and LED feedback. Check both directions in Demo. Level and Dim require Ext. **Mute the source before switching to Ext**, which bypasses the physical Level knob.
+4. The app stores mappings locally per input name. Switching monitors or leaving Demo disconnects MIDI. Reconnect explicitly for each new session. Use **Clear** to remove a mapping.
+
+For a keyboard-programmable knob or **Stream Deck**, enable global shortcuts in Settings. Pick a group and assign the four displayed keystrokes to counterclockwise, clockwise, press and a separate Dim button in your device software. Use single hotkey actions. This integration uses keyboard events and leaves system media-volume keys alone.
+
+The Windows ARM64 desktop package supports the keyboard route only. Other desktop packages include RtMidi. When running from source, install the optional backend with `python -m pip install python-rtmidi==1.5.8`. Physical MIDI hardware and Stream Deck mappings still need testing.
 
 ### How the white flash works
 

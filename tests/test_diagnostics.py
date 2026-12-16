@@ -35,6 +35,16 @@ class MockDevice(Sample):
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_demo_includes_live_panel_values(self):
+        monitor = MockDevice()
+        monitor.monitor.panel.update(delay=42, brightness=24, alternate=1, rear_leds=0, bass=-2)
+        fields = inspect_monitor(monitor).fields
+        self.assertEqual(fields["Bass"], "Step -2")
+        self.assertEqual(fields["Delay"], "42 (raw, 0 to 100)")
+        self.assertEqual(fields["Front brightness"], "24 (raw, 0 to 255)")
+        self.assertEqual(fields["Rear LEDs"], "0 (raw, 0 to 1)")
+        self.assertEqual(fields["Alternate colours"], "1 (raw, 0 to 1)")
+
     def test_confirmed_controls_only_and_raw_limits(self):
         class Controls(MockDevice):
             members = {

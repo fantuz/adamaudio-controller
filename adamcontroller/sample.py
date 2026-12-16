@@ -32,6 +32,7 @@ class Sample:
             405: ("1.1.99", "Vendor extension", 401),
             0x01010002: ("1.1.1.1.2", "Ext trim", 401),
             0x0101000B: ("1.1.1.4", "Input", 401),
+            **{spec.ono: (spec.class_id, spec.role, 401) for spec in SPECS.values()},
         }
         if ono == 1 and level == 3:
             return 1, {
@@ -50,10 +51,10 @@ class Sample:
             )
         if ono in members and (level, index) == (1, 5):
             return 1, _text(members[ono][1])
+        for key, spec in SPECS.items():
+            if (ono, level, index) == (spec.ono, spec.level, 1):
+                return 3, pack("!3" + spec.fmt, v.panel[key], spec.minimum, spec.maximum)
         if ono in CONTROLS and index == 1:
-            for key, spec in SPECS.items():
-                if ono == spec.ono:
-                    return 3, pack("!3" + spec.fmt, v.panel[key], spec.minimum, spec.maximum)
             readings = {
                 "Ext trim": v.level(),
                 "Mute": 5 if v.mute() else 1,

@@ -161,6 +161,50 @@ class FeedbackWindowTests(unittest.TestCase):
         self.assertFalse(self.w.busy)
         self.app.processEvents()
 
+    def test_midi_uses_verified_half_steps_and_locks(self):
+        self.assertTrue(self.w.enabled)
+        self.assertIsNone(self.w.midi.port)
+        with patch.object(self.w.monitors[1], "flash") as flashed:
+            self.w.midi.shortcut.emit("down")
+            self.wait()
+            flashed.assert_called_once()
+            self.assertEqual(self.w.pair[1].level, -18)
+            self.w.ceiling = -18
+            self.w.paint_controls()
+            self.w.midi.shortcut.emit("up")
+            self.assertFalse(self.w.busy)
+        for field, value in (("enabled", False), ("recovery", True), ("locked", True)):
+            with patch.object(self.w, field, value), patch.object(self.w, "shortcut") as shortcut:
+                self.w.midi.shortcut.emit("mute")
+                shortcut.assert_not_called()
+        with patch.object(self.w.midi, "editing", True):
+            self.w.midi.shortcut.emit("sleep")
+            self.assertFalse(self.w.busy)
+
+    def test_switching_targets_detaches_midi(self):
+        port = Mock()
+        port.get_ports.return_value = ["Demo knob"]
+        port.get_message.return_value = None
+        with patch("adamcontroller.midi._open_input", return_value=port):
+            self.w.midi.attach("Demo knob")
+        self.assertIn("Connected", self.w.mapping.text())
+        self.w.connect_pair(None)
+        self.wait()
+        port.close_port.assert_called_once()
+        self.assertIsNone(self.w.midi.port)
+        self.assertNotIn("Connected", self.w.mapping.text())
+
+    def test_rebind_enabled_keyboard_shortcuts(self):
+        mock = Mock()
+        with patch.object(self.w, "integrations", mock):
+            self.w.configure(True, False, False)
+            mock.hotkeys.assert_called_once_with(True, 9)
+            self.w.configure(True, False, False, 5)
+            mock.hotkeys.assert_called_with(True, 5)
+            self.assertEqual(self.w.first_key, 5)
+            self.w.configure(True, False, False, 5)
+            self.assertEqual(mock.hotkeys.call_count, 2)
+
     def test_single_real_ui_entry_locked_then_enabled_on_fake_device(self):
         monitor = VirtualSpeaker("test-right", -6)
         monitor.identify = Mock()

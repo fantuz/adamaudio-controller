@@ -1,3 +1,5 @@
 -r ../requirements.txt
+# No Python 3.12 RtMidi wheel on native Windows ARM64. Hotkeys still work.
+python-rtmidi==1.5.8; sys_platform != "win32" or (platform_machine != "ARM64" and platform_machine != "arm64" and platform_machine != "aarch64")
 pyinstaller>=6.14,<7
 pillow>=10; sys_platform == "win32" or sys_platform == "darwin"

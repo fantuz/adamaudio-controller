@@ -4,6 +4,13 @@
 
 The app opens in Demo. Press minus once and check that both readouts decrease by 0.5 dB. Open Rear panel, save a backup and change delay or an LED setting. Apply the simulated change. Load the file, check the preview, apply it and confirm the original values return. Select UNR in the main window to try the EQ controls. Select Ext to try delay. Compare the two channels independently.
 
+## Try a controller in Demo
+
+1. Select **Tools → MIDI & controllers**, scan, connect and learn one button and a relative dial. Check that learning changes only the mapping. Use the encoder's matching direction codes with acceleration disabled.
+2. Choose **Done**, wait a moment, then turn the dial one tick down and one tick up. Check for two separate 0.5 dB updates. Hold a mute button and check it toggles only once. Release and press to undo.
+3. Alternatively, enable global shortcuts in Settings. Map the four displayed key chords to a programmable USB device or Stream Deck. Test down, up, mute and Dim in Demo. Undo mute and Dim before continuing. Turn off shortcuts if your system reserves those keys.
+4. Change the monitor connection. MIDI should disconnect. Confirm read-only operation before reconnecting MIDI and enabling any physical controls.
+
 ## Read a physical A7V
 
 1. Close other controllers. Keep a physical source level control available. Mute the audio source upstream before selecting voicings or testing the rear knob. Ext ignores the rear level knob.

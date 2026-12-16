@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 from .art import GOLD, MINT, MUTED, Fader, Monitor, brand, db
 from .diagnostics import Diagnostics
 from .dialogs import Options, Setup, button, card, label, row
+from .midi import MidiController
 from .platforms import Integrations
 from .session import ControlOptions, Session
 
@@ -111,7 +112,12 @@ class Controller(QWidget):
         self.auto = self.keys = self.auto_slept = self.locked = False
         self.integrations = self.tray = None
         self.hide_on_close = False
+        first = self.settings.value("first_key", 9, int)
+        self.first_key = first if first in (1, 5, 9) else 9
+        self.midi = MidiController(self.settings, self)
+        self.midi.shortcut.connect(self.midi_shortcut)
         self.make_layout()
+        self.midi.changed.connect(self.midi_status)
         self.worker_thread = QThread(self)
         self.session = Session()
         self.session.moveToThread(self.worker_thread)
@@ -151,6 +157,7 @@ class Controller(QWidget):
         self.tools.setMenu(tools)
         tools.addAction("Compare snapshots…", self.compare)
         tools.addAction("Analysis && calibration…", self.calibrate)
+        self.mapping = tools.addAction("MIDI && controllers…", self.midi.configure)
         self.light = tools.addAction(
             "Front LED brightness…", lambda: self.dispatch("read_brightness")
         )
@@ -283,15 +290,39 @@ class Controller(QWidget):
         self.raise_()
         self.activateWindow()
 
-    def configure(self, keys, auto, hide):
+    @Slot(str)
+    def midi_status(self, _message):
+        self.mapping.setText(
+            "MIDI && controllers…  ·  Connected"
+            if self.midi.port is not None
+            else "MIDI && controllers…"
+        )
+
+    @Slot(str)
+    def midi_shortcut(self, key):
+        if (
+            self.enabled
+            and not self.recovery
+            and not self.locked
+            and not self.closing
+            and not self.fader.isSliderDown()
+            and not self.midi.editing
+            and self.busy not in ("lock", "enable")
+        ):
+            self.shortcut(key)
+
+    def configure(self, keys, auto, hide, first_key=None):
         self.hide_on_close = hide and bool(self.tray)
+        bank_changed = first_key in (1, 5, 9) and first_key != self.first_key
+        if bank_changed:
+            self.first_key = first_key
         if self.integrations is None:
             return
         for feature, value, switch in (
-            ("keys", keys, self.integrations.hotkeys),
+            ("keys", keys, lambda enabled: self.integrations.hotkeys(enabled, self.first_key)),
             ("auto", auto, self.integrations.watch_lock),
         ):
-            if value != getattr(self, feature):
+            if value != getattr(self, feature) or (feature == "keys" and value and bank_changed):
                 try:
                     switch(value)
                     setattr(self, feature, value)
@@ -365,9 +396,15 @@ class Controller(QWidget):
             self.dim_steps = round(dlg.dim.value() * 2)
             self.blink = dlg.blink.isChecked()
             self.beep = dlg.beep.isChecked()
-            self.configure(dlg.keys.isChecked(), dlg.auto.isChecked(), dlg.hide.isChecked())
+            self.configure(
+                dlg.keys.isChecked(),
+                dlg.auto.isChecked(),
+                dlg.hide.isChecked(),
+                dlg.key_bank.currentData(),
+            )
             for k, v in [
                 ("keys", self.keys),
+                ("first_key", self.first_key),
                 ("auto", self.auto),
                 ("hide", self.hide_on_close),
                 ("ceiling", self.ceiling),
@@ -421,6 +458,8 @@ class Controller(QWidget):
     def connect_pair(self, values):
         if self.busy:
             return False
+        # A mapping tested in Demo must never become active on a new physical target.
+        self.midi.close()
         self.addresses = values
         self.reference = None
         self.recovery = False
@@ -793,6 +832,7 @@ class Controller(QWidget):
         if self.closing:
             return
         self.closing = True
+        self.midi.close()
         if self.explorer:
             self.explorer.cancel.set()
         if self.panel:
@@ -812,6 +852,14 @@ def main():
     smoke = "--smoke-test" in sys.argv
     if smoke:
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        if getattr(sys, "frozen", False):
+            import platform
+
+            if sys.platform != "win32" or platform.machine().lower() not in ("arm64", "aarch64"):
+                import rtmidi
+
+                if not rtmidi.get_compiled_api():
+                    return 3
     app = QApplication(sys.argv)
     app.setApplicationName("ADAM Controller")
     app.setStyle("Fusion")

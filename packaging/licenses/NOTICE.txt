@@ -23,5 +23,9 @@ Source code is available at https://github.com/python-zeroconf/python-zeroconf .
 Where used, pynput is distributed under GNU LGPL version 3.
 Source code is available at https://github.com/moses-palmer/pynput .
 
+Desktop builds with MIDI support include python-rtmidi. See the
+python-rtmidi directory for its license and third-party notices.
+Source code is available at https://github.com/SpotlightKid/python-rtmidi .
+
 The executable uses the PyInstaller bootloader. Its license includes
 an exception for bundled applications. See PyInstaller/COPYING.txt.

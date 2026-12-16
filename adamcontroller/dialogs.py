@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from .platforms import KEY_BANKS
 from .session import endpoint
 
 
@@ -223,16 +224,22 @@ class Options(QDialog):
         )
         self.keys = QCheckBox("Enable global shortcuts")
         self.keys.setChecked(owner.keys)
-        layout.addWidget(self.keys)
+        self.key_bank = QComboBox()
+        self.key_bank.setAccessibleName("Global shortcut keys")
+        for first in KEY_BANKS:
+            self.key_bank.addItem(f"Ctrl + Shift + F{first}–F{first + 3}", first)
+        first = getattr(owner, "first_key", 9)
+        if type(first) is not int or first not in KEY_BANKS:
+            first = 9
+        self.key_bank.setCurrentIndex(self.key_bank.findData(first))
+        layout.addLayout(row(self.keys, None, self.key_bank))
+        self.key_map = label("", "", wrap=True)
+        self.key_bank.currentIndexChanged.connect(self.show_key_map)
+        self.show_key_map()
+        layout.addWidget(self.key_map)
         layout.addWidget(
             label(
-                "Ctrl + Shift + F9 / F10    Level down / up\nCtrl + Shift + F11            Mute / unmute\nCtrl + Shift + F12           Dim / restore",
-                "",
-            )
-        )
-        layout.addWidget(
-            label(
-                "You can map a programmable USB dial to these shortcuts. In the main window, use the fader or the − and + keys.",
+                "Assign these shortcuts to a USB dial or Stream Deck. The − and + keys work in the main window.",
                 wrap=True,
             )
         )
@@ -252,4 +259,11 @@ class Options(QDialog):
         layout.addWidget(self.hide)
         layout.addLayout(
             row(None, button("Cancel", self.reject), button("Save", self.accept, "primary"))
+        )
+
+    def show_key_map(self):
+        first = self.key_bank.currentData()
+        self.key_map.setText(
+            f"F{first} Level down    ·    F{first + 1} Level up    ·    "
+            f"F{first + 2} Mute    ·    F{first + 3} Dim"
         )
