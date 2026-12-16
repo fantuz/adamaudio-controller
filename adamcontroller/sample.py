@@ -4,6 +4,7 @@ from struct import pack
 
 from .backplate import SPECS
 from .explorer import CONTROLS, ROOT
+from .firmware import APPLICATION_METHOD, APPLICATION_OBJECT, APPLICATION_SELECTOR
 from .protocol import StatusError
 
 
@@ -22,7 +23,13 @@ class Sample:
     def __init__(self, monitor):
         self.monitor = monitor
 
-    def _call(self, ono, level, index):
+    def _call(self, ono, level, index, arg=b""):
+        if ono == APPLICATION_OBJECT and (level, index) == APPLICATION_METHOD:
+            if arg == APPLICATION_SELECTOR:
+                return 4, pack("!IIII", 0x80000000, 1, 0x15A49780, 4)
+            raise StatusError(6)
+        if arg:
+            raise StatusError(6)
         v = self.monitor
         members = {
             401: ("1.1.3", "Example signal path", ROOT),

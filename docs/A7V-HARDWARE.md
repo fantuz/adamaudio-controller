@@ -1,8 +1,26 @@
 # A7V hardware test results
 
-**16 December 2026 · One ADAM Audio A7V · Windows x64 · Direct Ethernet**
+**16 December 2026 · Two ADAM Audio A7Vs tested separately · Windows x64 · Direct Ethernet**
 
-All eight panel controls accepted a change, held it and returned to their saved values. After each test session, a separate read-only connection produced a profile identical to the original backup, byte for byte. These results cover one monitor and the values below.
+The right A7V passed all eight panel write and restore checks. The left A7V was tested for firmware and position reporting, event registration and read-only delay preview. The two speakers were never connected simultaneously during these tests.
+
+## Application firmware and speaker positions
+
+The owner updated the left monitor using ADAM Control 1.0.2. A private capture of that connection contained three pre-update and two post-update application replies from the same serial. The values matched the manufacturer's local state files. No capture, firmware image, personal system file or device identifier is distributed with the project.
+
+| Monitor and source | Application build | Firmware ID |
+| --- | --- | --- |
+| Left, before update in the manufacturer's connection | 2022-07-06 09:28:01 | `0x09CC9701` |
+| Left, after update in that connection and directly in v0.7.0 | 2024-10-31 12:27:00 | `0x12BEC6C0` |
+| Right, last saved ADAM Control record | 2024-10-31 12:27:00 | Matches the bundled image timestamp |
+
+The [decoder](../adamcontroller/firmware.py) validates the observed application response structure and calendar fields. There is no time zone in this build identifier. The bootloader remained a distinct component. The application build alone cannot establish a marketing release name or update availability.
+
+**Positions.** ADAM Control's selected system held both A7Vs in `devicesByPosition` with distinct serials. The assignment-time exchange repeated the initial 51 queries and added seven event subscriptions. No separate position-setting command was identified. The internal file reflected the new assignment earlier than the separate save file. Both agreed after ADAM Control was closed.
+
+**Read-only GUI verification.** With the manufacturer's utility closed, the Windows v0.7.0 Qt interface connected to the left A7V alone, matched it to Left, marked Right offline and read the new build over LAN. Flat delay preview matched the monitor at 0.0 ms. All eight reported EQ, delay and LED values matched the pre-update profile. Voicing was UNR before ADAM Control connected and Ext after the manufacturer's update. The open-source controller left the settings unchanged.
+
+**Event coverage.** The first GUI session registered four subscriptions within a short startup deadline. With a longer bounded deadline the GUI registered all seven. The tests used simulated events to verify an idle refresh with the normal polling timer stopped. A physical change triggering a live event, simultaneous stereo operation and nonzero imported delay writes still need hardware testing.
 
 ## One-click restore after the firmware update
 
@@ -74,7 +92,7 @@ Checked on **16 December 2026**. The controller, manufacturer software and speak
 | Open-source ADAM Controller | The device and history tests ran [v0.6.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.6.0) from source. The earlier file restore used [v0.5.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.5.0). Its Windows x64 portable archive matched GitHub's SHA-256 digest and all 241 extracted files matched the archive. |
 | ADAM Control from ADAM Audio | The device panel detected Windows app version 1.0.2, consistent with [ADAM's A7V downloads](https://downloads.adam-audio.com/adam-audio/series/a7v). |
 | A7V hardware and bootloader | The monitor reported hardware revision `HW v1.5` and a single component `#0 0.1.9999`. [AES70 assigns component 0 to the bootloader](https://docs.deuso.de/AES70-OCC/Data%20Types/Management%20Datatypes.html). |
-| Installed speaker firmware | **Unknown after the update.** The owner saw completion without a version. The component list still contained only the same bootloader and the device revision query returned OCA status 11 (unknown method). Discovery exposed protocol and TXT record versions. None identifies the installed A Series firmware release. |
+| Installed speaker firmware | The standard component list and device revision query did not reveal the application build in v0.6.0. A separate A7V query in v0.7.0 confirmed the left application build directly. See [the build comparison](#application-firmware-and-speaker-positions). |
 
 The latest A Series speaker firmware identified by name in [ADAM's change log](https://www.adam-audio.com/en/adam-control-version-change-log/) was **M4R2**, bundled with the earlier A Control 1.1.1. The 1.0.3 firmware entry concerns Sub8 PRO and Sub10 PRO. These entries cannot establish whether this A7V needs an update.
 

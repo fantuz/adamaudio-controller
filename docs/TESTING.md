@@ -6,6 +6,13 @@ See the [hardware test results](A7V-HARDWARE.md) for the tested values, LED obse
 
 The app opens in Demo. Press minus once and check that both readouts decrease by 0.5 dB. Open Rear panel, save a backup and change delay or an LED setting. Apply the simulated change. Load the file, check the preview, apply it and confirm the original values return. Select UNR in the main window to try the EQ controls. Select Ext to try delay. Compare the two channels independently.
 
+## Check a layout and delay preview
+
+1. In Demo choose **Tools → Speaker layout & calibration**. Change between Flat and Manual. Preview the Flat delay for Left. Only the delay should differ, at 1.2 ms. Revert without applying. Preview a Manual delay for Right, confirm it in Demo and check that Left did not change.
+2. For a live test, close ADAM Control, keep the source level low and connect one A7V read-only. Compare the serial with the selected system. The other speaker should remain offline. Verify the firmware date and ID in **Tools → Device & firmware info** against the manufacturer's saved build if available.
+3. Open the layout. Check the number of accepted subscriptions. If none are available, confirm the normal polling refresh still works. Preview only the matching delay. The preview must leave the current reading unchanged. Close without applying.
+4. With a verified pair, enter the addresses in reverse order with matching enabled. Check both serials before enabling control. When a serial is missing or different, the controller must preserve the entered order. Test a manual assignment and reconnect read-only to verify persistence. Clearing assignments restores automatic matching.
+
 ## Try a controller in Demo
 
 1. Select **Tools → MIDI & controllers**, scan, connect and learn one button and a relative dial. Check that learning changes only the mapping. Use the encoder's matching direction codes with acceleration disabled.
@@ -69,6 +76,6 @@ adamctl diff before.json after.json
 
 ## Coverage
 
-One physical A7V confirmed discovery, identity, the Identify flash, physical selector and EQ reporting, and remote switching between UNR and Ext. All eight panel settings passed individual write and restore checks. Separate read-only sessions reproduced the original backup byte for byte. The UNR knob sweep produced no change in raw gain.
+The right A7V confirmed discovery, identity, the Identify flash, physical selector and EQ reporting, and remote switching between UNR and Ext. All eight panel settings passed individual write and restore checks. Separate read-only sessions reproduced the original backup byte for byte. The UNR knob sweep produced no change in raw gain. The left A7V confirmed [application build, speaker matching and event registration](A7V-HARDWARE.md#application-firmware-and-speaker-positions).
 
 The regular test suite uses synthetic monitors, local UDP fixtures and offline Qt dialogs. Separate GUI tests verified three-setting LED restores from a JSON file in UNR and automatic history in Ext. Stereo writes and MIDI mappings have been exercised in simulation. An acoustic test is still needed to measure the EQ response, delay or SPL. See [version and update checks](A7V-HARDWARE.md#version-and-update-checks) for the limits of firmware reporting.

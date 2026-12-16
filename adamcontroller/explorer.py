@@ -9,6 +9,13 @@ from struct import Struct, unpack
 from time import monotonic, perf_counter
 
 from . import __version__
+from .firmware import (
+    APPLICATION_METHOD,
+    APPLICATION_OBJECT,
+    APPLICATION_SELECTOR,
+    FIRMWARE_FIELDS,
+    decode_application,
+)
 from .oca import class_name, decode_class, decode_members, decode_model, decode_string
 from .protocol import ProtocolError, StatusError
 from .sensors import decode_reading, reading_method
@@ -188,7 +195,7 @@ class _Limit(Exception):
 
 
 class _Reader:
-    """Only this worker accesses the wire. Each method below is a fixed, argument-free GET."""
+    """Fixed read-only requests, including one A7V application selector."""
 
     def __init__(self, speaker, report, cancel):
         self.device = speaker
@@ -207,7 +214,10 @@ class _Reader:
         self.report.requests.append(query)
         start = perf_counter()
         try:
-            count, data = self.device._call(ono, *method)
+            if ono == APPLICATION_OBJECT and method == APPLICATION_METHOD:
+                count, data = self.device._call(ono, *method, APPLICATION_SELECTOR)
+            else:
+                count, data = self.device._call(ono, *method)
             query.status_code = 0
             query.bytes_received = len(data)
             query.parameter_count = count
@@ -268,6 +278,21 @@ class _Reader:
         return True
 
     def controls(self):
+        fields = self.report.fields
+        # The editable device name alone must never enable the vendor query.
+        if fields.get("Model", "").strip().casefold() == "a7v" and (
+            self.report.simulated
+            or fields.get("Manufacturer", "").strip().casefold() == "adam audio"
+        ):
+            build = self._get(
+                APPLICATION_OBJECT,
+                APPLICATION_METHOD,
+                FIRMWARE_FIELDS[0],
+                decode_application,
+                multi=True,
+            )
+            if build is not None:
+                fields.update(zip(FIRMWARE_FIELDS, build))
         for ono, (label, level, _, _) in CONTROLS.items():
             value = self._get(
                 ono,

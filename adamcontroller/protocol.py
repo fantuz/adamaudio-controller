@@ -11,6 +11,7 @@ from ipaddress import IPv4Address
 from struct import Struct
 from time import monotonic
 
+from . import events
 from .oca import decode_class, decode_model, decode_string
 
 _HEADER = Struct("!BHIBH")
@@ -99,6 +100,8 @@ class Speaker:
         self._timeout = timeout
         self._handle = 0
         self._heartbeat_due = 0.0
+        self._subscriptions: set[int] = set()
+        self._pending_events: set[int] = set()
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             # The OS only forwards packets from this monitor's address/port.
@@ -108,19 +111,102 @@ class Speaker:
             raise
 
     def close(self) -> None:
-        self._sock.close()
+        try:
+            self.clear_events()
+        finally:
+            self._sock.close()
 
-    def _call(self, obj: int, level: int, method: int, arg: bytes = b"") -> tuple[int, bytes]:
-        self._sock.settimeout(self._timeout)
+    @property
+    def event_count(self) -> int:
+        return len(self._subscriptions)
+
+    def subscribe_events(self) -> int:
+        """Register on an already verified A7V session. Always retain fallback polling."""
+        # Several sequential acknowledgements can span more than 450 ms on
+        # the Windows desktop. Stop early on an unsupported or silent peer.
+        deadline = monotonic() + 1.5
+        for obj in events.EMITTERS:
+            if obj in self._subscriptions:
+                continue
+            timeout = min(0.35, self._timeout, deadline - monotonic())
+            if timeout <= 0:
+                break
+            try:
+                ack = self._call(
+                    events.MANAGER, 3, 1, events.subscription(obj), params=5, timeout=timeout
+                )
+            except StatusError as exc:
+                if exc.status in (8, 11):
+                    break
+                continue
+            except OSError:
+                break
+            if ack != (0, b""):
+                break
+            self._subscriptions.add(obj)
+        return self.event_count
+
+    def clear_events(self) -> None:
+        """Best-effort session cleanup using commands that request no response."""
+        self._pending_events.clear()
+        while self._subscriptions:
+            obj = self._subscriptions.pop()
+            args = events.subscription(obj, remove=True)
+            try:
+                self._sock.send(_packet(0, self._request(events.MANAGER, 3, 2, args, 2)))
+            except OSError:
+                # An unavailable monitor will expire this session on its own.
+                self._subscriptions.clear()
+
+    def _collect_events(self, data: bytes) -> None:
+        if self._subscriptions and data[7:8] == b"\x02":
+            self._pending_events.update(events.notification_sources(data) & self._subscriptions)
+
+    def take_events(self) -> frozenset[str]:
+        """Drain a bounded burst on the socket owner thread, between requests."""
+        if not self._subscriptions:
+            return frozenset()
+        timeout = self._sock.gettimeout()
+        try:
+            self._sock.setblocking(False)
+            for _ in range(32):
+                self._collect_events(self._sock.recv(65535))
+        except OSError:
+            # No more packets or an unavailable peer. The next regular read
+            # owns connection error handling and identity verification.
+            pass
+        finally:
+            self._sock.settimeout(timeout)
+        names = frozenset(events.EMITTERS[obj] for obj in self._pending_events)
+        self._pending_events.clear()
+        return names
+
+    def _request(self, obj: int, level: int, method: int, arg: bytes, params: int) -> bytes:
+        self._handle = self._handle % 0xFFFFFFFF + 1
+        return (
+            _REQUEST.pack(_REQUEST.size + len(arg), self._handle, obj, level, method, params) + arg
+        )
+
+    def _call(
+        self,
+        obj: int,
+        level: int,
+        method: int,
+        arg: bytes = b"",
+        *,
+        params: int | None = None,
+        timeout: float | None = None,
+    ) -> tuple[int, bytes]:
+        timeout = self._timeout if timeout is None else timeout
+        self._sock.settimeout(timeout)
         now = monotonic()
         if now >= self._heartbeat_due:
             # Refresh on active sessions. Re-open idle sessions on demand.
             self._sock.send(_packet(4, _UINT16.pack(30)))
             self._heartbeat_due = now + 15
-        self._handle = self._handle % 0xFFFFFFFF + 1
-        body = _REQUEST.pack(_REQUEST.size + len(arg), self._handle, obj, level, method, bool(arg))
-        self._sock.send(_packet(1, body + arg))
-        deadline = monotonic() + self._timeout
+        body = self._request(obj, level, method, arg, bool(arg) if params is None else params)
+        self._sock.send(_packet(1, body))
+        deadline = monotonic() + timeout
         # An absolute deadline bounds the wait even when stale packets arrive.
         while (remaining := deadline - monotonic()) > 0:
             self._sock.settimeout(remaining)
@@ -128,6 +214,7 @@ class Speaker:
                 data = self._sock.recv(65535)
             except TimeoutError:
                 break
+            self._collect_events(data)
             reply = _response(data, self._handle)
             if reply is not None:
                 return reply

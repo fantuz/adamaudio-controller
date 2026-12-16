@@ -9,6 +9,7 @@ from pathlib import Path
 from . import __version__
 from .discovery import discover
 from .explorer import CONTROLS, inspect_monitor
+from .firmware import FIRMWARE_FIELDS
 from .panel import watch
 from .protocol import Speaker, endpoint
 from .reports import compare_reports, identity_match, load_snapshot
@@ -50,6 +51,11 @@ def _inspect(args):
         for field, value in fields.items():
             if field not in ("Name", "Serial"):
                 print(f"{field:<22} {_text(value)}")
+        if FIRMWARE_FIELDS[0] not in fields:
+            for request in report["requests"]:
+                if request["getter"] == FIRMWARE_FIELDS[0]:
+                    print(f"{FIRMWARE_FIELDS[0]:<22} {_text(request['result'])}")
+                    break
         print(f"{'Objects':<22} {len(report['objects'])} ({report['enumeration']})")
         if report["median_ms"] is not None:
             print(f"{'Median reply time':<22} {report['median_ms']:.2f} ms")
@@ -122,7 +128,9 @@ def main(argv=None):
     find.add_argument(
         "--seconds", type=float, default=3, help="Discovery time (default 3, max 60)."
     )
-    read = commands.add_parser("inspect", help="Read one monitor and hide identifying data.")
+    read = commands.add_parser(
+        "inspect", help="Read firmware and diagnostics for one monitor and hide identifying data."
+    )
     read.add_argument(
         "address", metavar="IPv4[:port]", help="Single monitor, default UDP port 49494."
     )

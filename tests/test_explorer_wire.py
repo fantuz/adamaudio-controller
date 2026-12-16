@@ -28,6 +28,7 @@ def monitor(browse):
         (1, 3, 20): string("Rev A"),
         (3, 1, 1): class_id(1, 3, 3),
         (3, 3, 1): pack("!HIIIH", 1, 1, 2, 3, 1),
+        (0x03050023, 3, 4): bytes.fromhex("80000000 00000001 12bec6c0 00000004"),
         (100, 1, 1): class_id(1, 1, 3),
         (100, 1, 5): string("Root"),
         (100, 3, 5): None,
@@ -88,13 +89,20 @@ class ExplorerWireTests(unittest.TestCase):
                     if packet == bytes.fromhex("3b 0001 0000000b 04 0001 001e"):
                         peer.sendto(packet, addr)
                         continue
-                    self.assertEqual(unpack_from("!BHIBH", packet), (59, 1, 26, 1, 1))
                     size, handle, ono, level, method, args = unpack_from("!IIIHHB", packet, 10)
-                    self.assertEqual((size, args, len(packet)), (17, 0, 27))
                     key = (ono, level, method)
+                    firmware = key == (0x03050023, 3, 4)
+                    if firmware:
+                        self.assertEqual(unpack_from("!BHIBH", packet), (59, 1, 27, 1, 1))
+                        self.assertEqual((size, args, packet[27:]), (18, 1, b"\x04"))
+                    else:
+                        self.assertEqual(unpack_from("!BHIBH", packet), (59, 1, 26, 1, 1))
+                        self.assertEqual((size, args, len(packet)), (17, 0, 27))
                     seen.append(key)
                     payload = allowed.get(key)
                     count = 3 if key == (701, 4, 1) else int(payload is not None)
+                    if firmware and payload:
+                        count = 4
                     status = 8 if payload is None else 0  # OcaStatus.NotImplemented
                     data = payload or b""
                     body = pack("!IIBB", 10 + len(data), handle, status, count) + data
@@ -107,6 +115,10 @@ class ExplorerWireTests(unittest.TestCase):
                 )
                 self.assertTrue({(1, 3, 3), (1, 3, 4), (1, 3, 6)} <= set(seen))
                 if model == "A7V":
+                    self.assertEqual(seen.count((0x03050023, 3, 4)), 1)
+                    self.assertEqual(report.fields["Application firmware"], "2024-10-31 12:27:00")
+                    self.assertEqual(report.fields["Firmware ID"], "0x12BEC6C0")
+                    self.assertEqual(report.fields["Firmware components"], "#1  1.2.3")
                     self.assertIn((16842754, 5, 1), seen)
                     self.assertIn((100, 3, 6), seen)
                 return report

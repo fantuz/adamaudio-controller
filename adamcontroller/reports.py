@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from .explorer import CONTROLS, EXTRA_CONTROLS, MAX_OBJECTS, MAX_REQUESTS
+from .firmware import FIRMWARE_FIELDS
 from .oca import class_name
 
 _MAX_BYTES = 8 * 1024 * 1024
@@ -14,6 +15,7 @@ _DEVICE = (
     "Model version",
     "Device revision",
     "OCA version",
+    *FIRMWARE_FIELDS,
     "Firmware components",
 )
 _SETTINGS = tuple(value[0] for value in CONTROLS.values()) + tuple(

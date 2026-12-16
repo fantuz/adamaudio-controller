@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 from .art import GOLD, MINT, MUTED
 from .dialogs import button, card, label, row
 from .explorer import EXTRA_CONTROLS
+from .firmware import FIRMWARE_FIELDS
 from .session import endpoint
 
 STYLE = """
@@ -125,10 +126,10 @@ class Diagnostics(QDialog):
         self.target.setMinimumWidth(230)
         self.target.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         if owner.addresses:
+            sides = getattr(owner, "sides", None)
             for i, addr in enumerate(owner.addresses):
-                self.add_target(
-                    addr, "Monitor" if len(owner.addresses) == 1 else ("Left", "Right")[i]
-                )
+                side = "Monitor" if len(owner.addresses) == 1 else ("Left", "Right")[i]
+                self.add_target(addr, sides[i] if sides and i < len(sides) else side)
         for i, side in enumerate(("Left", "Right")):
             text = f"Demo  ·  {side} monitor"
             self.targets[text] = i
@@ -370,6 +371,7 @@ class Diagnostics(QDialog):
                 "Serial",
                 "Model version",
                 "Device revision",
+                *FIRMWARE_FIELDS,
                 "Firmware components",
                 "OCA version",
             )

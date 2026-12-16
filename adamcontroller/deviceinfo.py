@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from . import __version__
 from .dialogs import button, card, label, row
+from .firmware import FIRMWARE_FIELDS
 
 DOWNLOADS = "https://downloads.adam-audio.com/adam-audio/series/a7v"
 CHANGE_LOG = "https://www.adam-audio.com/en/adam-control-version-change-log/"
@@ -35,7 +36,7 @@ IDENTITY = (
     "OCA version",
 )
 STATE = ("Voicing", "Input", "Power", "Mute", "Ext trim", "Controller build", "ADAM Control app")
-COMPONENTS = ("Bootloader #0", "Other components")
+COMPONENTS = (*FIRMWARE_FIELDS, "Bootloader #0", "Other components")
 MISSING = "Not reported"
 
 
@@ -91,6 +92,7 @@ def _summary(snapshot):
             "Model version",
             "Device revision",
             "OCA version",
+            *FIRMWARE_FIELDS,
             "Voicing",
             "Input",
             "Mute",
@@ -122,7 +124,8 @@ def redacted_text(snapshot, vendor_version=None):
     title = "Demo monitor" if snapshot.simulated else "LAN monitor"
     lines = [f"{title}  ·  {snapshot.started}"]
     lines.extend(f"{key}  {info[key]}" for key in IDENTITY + STATE + COMPONENTS if key in info)
-    lines.append("Installed speaker firmware is unconfirmed.")
+    if info["Application firmware"] == MISSING:
+        lines.append("Installed speaker firmware is unconfirmed.")
     return "\n".join(lines)
 
 
@@ -156,8 +159,10 @@ class DeviceInfo(QDialog):
             flag.setStyleSheet("background:#203a35;color:#6be6bc;")
         self.target = QComboBox()
         self.target.setAccessibleName("Select monitor")
+        sides = getattr(owner, "sides", None)
         for i in range(len(self.serials)):
-            self.target.addItem("Monitor" if len(self.serials) == 1 else ("Left", "Right")[i])
+            side = "Monitor" if len(self.serials) == 1 else ("Left", "Right")[i]
+            self.target.addItem(sides[i] if sides and i < len(sides) else side)
         self.target.currentIndexChanged.connect(self.start)
         self.refresh = button("Refresh", self.start)
         layout.addLayout(
@@ -181,13 +186,13 @@ class DeviceInfo(QDialog):
 
         frame, box = card()
         box.addWidget(label("SPEAKER FIRMWARE", "kicker"))
-        box.addLayout(self._grid(COMPONENTS))
-        box.addWidget(
-            label(
-                "The installed firmware is unconfirmed. Bootloader and revision numbers cannot establish whether an update is available.",
-                wrap=True,
-            )
-        )
+        versions = QHBoxLayout()
+        versions.setSpacing(20)
+        versions.addLayout(self._grid(("Application firmware", "Bootloader #0")), 3)
+        versions.addLayout(self._grid(("Firmware ID", "Other components")), 2)
+        box.addLayout(versions)
+        self.firmware_status = label("", wrap=True)
+        box.addWidget(self.firmware_status)
         self.note = label("", "", wrap=True)
         box.addWidget(self.note)
         self.entry = QLineEdit()
@@ -236,6 +241,7 @@ class DeviceInfo(QDialog):
 
     def _reset(self):
         self.report = None
+        self.firmware_status.setText("Use ADAM Control to check for firmware updates.")
         self.note_key = ""
         self.entry.clear()
         self.note.setText("A local note requires a verified monitor serial.")
@@ -278,6 +284,16 @@ class DeviceInfo(QDialog):
         for key, value in _summary(s).items():
             self.fields[key].setText(value)
             self.fields[key].setCursorPosition(0)
+        if s.simulated:
+            self.firmware_status.setText("Demo shows a simulated build date and firmware ID.")
+        elif s.fields.get("Application firmware"):
+            self.firmware_status.setText(
+                "Build date and ID read over LAN. Use ADAM Control to check for updates."
+            )
+        else:
+            self.firmware_status.setText(
+                "Application build unavailable. The bootloader and local notes are separate records."
+            )
         self.copy.setEnabled(True)
         self.reveal.setEnabled(True)
         self._identifiers()

@@ -80,6 +80,12 @@ class Setup(QDialog):
         layout.addWidget(self.search)
         self.single = QCheckBox("Control one monitor only")
         layout.addWidget(self.single)
+        self.positions = QCheckBox("Match saved or ADAM Control positions by serial")
+        self.positions.setChecked(True)
+        self.positions.setToolTip(
+            "A verified pair can be reordered. Uncheck to keep the entered order."
+        )
+        layout.addWidget(self.positions)
         self.captions = []
         for i, side in enumerate(("LEFT", "RIGHT")):
             self.captions.append(label(side + "   /   IPv4 ADDRESS", "kicker"))
@@ -114,6 +120,7 @@ class Setup(QDialog):
             widget.setVisible(not checked)
 
     def swap(self):
+        self.positions.setChecked(False)
         a, b = self.fields
         x, y = a.currentText(), b.currentText()
         a.setEditText(y)
@@ -155,7 +162,7 @@ class Setup(QDialog):
         except ValueError as exc:
             self.help.setText(str(exc))
             return
-        if self.owner.connect_pair(values):
+        if self.owner.connect_pair(values, use_positions=self.positions.isChecked()):
             self.accept()
 
     def use_demo(self):

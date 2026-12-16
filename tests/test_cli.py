@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from adamcontroller.cli import main
 from adamcontroller.explorer import Snapshot, inspect_monitor
-from adamcontroller.sample import Sample
+from adamcontroller.sample import Sample, _text
 from adamcontroller.session import VirtualSpeaker
 
 
@@ -91,6 +91,30 @@ class CliTests(unittest.TestCase):
             read.side_effect = OSError("Unavailable")
             self.invoke("inspect", Monitor.ip, expected=2)
             self.assertEqual(factory.return_value.close.call_count, 2)
+
+    def test_inspect_firmware_text_json_and_undecoded_reply(self):
+        class Device(Monitor):
+            malformed = False
+
+            def _call(self, ono, level, index, arg=b""):
+                if (ono, level, index) == (1, 3, 6):
+                    return 1, _text("ADAM Audio") + _text("A7V") + _text("Example")
+                if self.malformed and ono == 0x03050023:
+                    return 4, b""
+                return super()._call(ono, level, index, arg)
+
+        device = Device()
+        with patch("adamcontroller.cli.Speaker", return_value=device):
+            text = self.invoke("inspect", Monitor.ip)
+            self.assertIn("2025-06-18 09:30:00", text)
+            self.assertIn("0x15A49780", text)
+            fields = json.loads(self.invoke("inspect", Monitor.ip, "--json"))["fields"]
+            self.assertEqual(fields["Application firmware"], "2025-06-18 09:30:00")
+            self.assertEqual(fields["Firmware ID"], "0x15A49780")
+            device.malformed = True
+            self.assertRegex(
+                self.invoke("inspect", Monitor.ip), r"Application firmware\s+Undecoded"
+            )
 
     def test_offline_diff(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -90,7 +90,7 @@ def _allowed(mode, key):
 class PanelEditor(QDialog):
     """All wire access runs through the main window's existing serial worker."""
 
-    def __init__(self, owner):
+    def __init__(self, owner, delay_preview=None):
         super().__init__(owner)
         self.owner = owner
         self.setWindowTitle("A7V rear panel  ·  ADAM Controller")
@@ -98,8 +98,11 @@ class PanelEditor(QDialog):
         self.setStyleSheet(STYLE)
         self.setMinimumWidth(650)
         self.resize(755, 585)
-        self.targets = ("Monitor",) if len(owner.pair) == 1 else ("Left", "Right")
+        self.targets = getattr(owner, "sides", None) or (
+            ("Monitor",) if len(owner.pair) == 1 else ("Left", "Right")
+        )
         self.serials = tuple(ch.serial for ch in owner.pair)
+        self.delay_preview = delay_preview
         self.enabled = owner.enabled
         self.channel = None
         self.busy = ""
@@ -120,6 +123,8 @@ class PanelEditor(QDialog):
         self.target.addItems([f"{name}  ·  A7V" for name in self.targets])
         self.target.setAccessibleName("Selected monitor")
         self.target.setMinimumWidth(140)
+        if delay_preview:
+            self.target.setCurrentIndex(self.serials.index(delay_preview.serial))
         self.target.currentIndexChanged.connect(self.select)
         self.updated = label("")
         layout.addLayout(
@@ -261,6 +266,15 @@ class PanelEditor(QDialog):
         self.reported = result.panel.copy()
         self.channel = channel
         self.enabled = result.enabled
+        if self.delay_preview:
+            draft, self.delay_preview = self.delay_preview, None
+            if draft.serial != channel.serial:
+                self.message = "Speaker changed. No delay imported."
+            elif draft.delay == self.reported["delay"]:
+                self.message = f"{draft.title} matches the reported delay. Nothing to apply."
+            else:
+                self.draft["delay"] = draft.delay
+                self.loaded = f"{draft.title}   ·   "
         self.updated.setText("Updated " + datetime.now().strftime("%H:%M:%S"))
         self.render()
 
@@ -330,7 +344,13 @@ class PanelEditor(QDialog):
             value = self.values[key]
             value.setText(spec.display(self.reported[key]) if ready else "—")
             value.setStyleSheet(f"color:{GOLD if key in changes else MINT};font-weight:600;")
-        self.preview.setText("RESTORE PREVIEW" if self.loaded and changes else "PREVIEW")
+        self.preview.setText(
+            "IMPORT PREVIEW"
+            if self.loaded.startswith("ADAM Control") and changes
+            else "RESTORE PREVIEW"
+            if self.loaded and changes
+            else "PREVIEW"
+        )
         warning = False
         if self.busy == "panel_restore":
             message = "Restoring saved settings and checking the monitor reply…"

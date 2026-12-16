@@ -2,7 +2,7 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A7V or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v0.6.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.6.0)** adds [device and firmware information](#device-and-firmware-information), automatic backups before panel changes and [one-click restore from history](#configuration-history). Compare a saved configuration with the current readings and verify the result directly on the monitor.
+**[v0.7.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.7.0)** reads [application firmware over LAN](#device-and-firmware-information), remembers speakers by serial number and [imports ADAM Control positions and compatible delays](#speaker-layout-and-calibration). A7V change notifications now trigger fresh readings alongside regular polling.
 
 ## Downloads
 
@@ -21,7 +21,7 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 **Start in Demo.** The app opens with two simulated A7Vs. Try a 0.5 dB step, then open **Rear panel** to save, change and restore a setting.
 
-**Verified on one A7V.** All eight panel controls passed write, readback and individual restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal.
+**Tested on two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
@@ -33,7 +33,23 @@ Open **Tools → Device & firmware info…** and select the monitor. Check its h
 
 ![Device information for a simulated A7V](assets/device-info.png)
 
-The controller build, installed ADAM Control app version (detected on Windows) and speaker firmware are separate. A speaker may report only its bootloader. If ADAM Control shows a speaker firmware version, you can record it as a dated local note for that monitor. A note is never treated as a LAN reading. Use the manufacturer's app for firmware updates. [What the tested A7V reported](docs/A7V-HARDWARE.md#version-and-update-checks).
+**Application firmware** is the build date and time reported by the A7V. **Firmware ID** is the corresponding hexadecimal identifier. Explorer and `adamctl inspect` include both fields. The device supplies no time zone. An unavailable reading stays unknown, even if a cached version or a manual note exists.
+
+The open-source controller version, installed ADAM Control app version (detected on Windows), application firmware and bootloader are separate. The app never flashes firmware. Use ADAM Control to check for updates. [What the monitors reported](docs/A7V-HARDWARE.md#application-firmware-and-speaker-positions).
+
+## Speaker layout and calibration
+
+Open **Tools → Speaker layout & calibration**. Demo includes simulated profiles. With a live connection the controller looks for the selected system in ADAM Control's local `system-state-internal.json`. On Windows this is under `%APPDATA%\com.adam-audio.adam-control\system-configuration`. **Open JSON…** lets you choose a schema 2 file on any platform. Files are read locally. The app never edits the manufacturer's configuration or connects to an address from it.
+
+![Left and Right with two simulated ADAM Control profiles](assets/layout.png)
+
+- **Positions.** At connection, local assignments take priority over the active ADAM Control system. The controller compares live serials. It labels a single matched monitor and reorders a pair only when both match. Otherwise it keeps the entered order. Check the serials before enabling control. To bypass matching, clear the matching checkbox in **Connection**. **Swap L / R** also clears it.
+- **Remember a layout.** Select the imported positions, the connected pair's order, the reversed order or a side for a single monitor. **Save and reconnect** stores serial hashes in local preferences and reconnects read-only. To follow the active ADAM Control system again, clear the saved assignments here. Loading a file alone never saves a mapping.
+- **Preview a delay.** Select Flat or Manual, then **Preview delay…** on a matching speaker. Compare the draft with a fresh reading in **Rear panel**. Only values from 0 to 10 ms in exact 0.1 ms steps are supported. **Apply…** requires Ext, enabled control and confirmation. [Automatic backups](#configuration-history) and verified readback apply. Gain is shown for reference. The manual filter bank, SoundID and bass management remain in ADAM Control.
+
+![Demo preview of a 1.2 ms delay on Left](assets/import-delay.png)
+
+The layout panel shows how many [AES70 subscriptions](https://docs.deuso.de/AES70-OCC/Control%20Classes/OcaSubscriptionManager.html) each connection accepted. The desktop app listens for voicing, input, filter, mute, gain, delay and sleep changes. Each event prompts a fresh read when the relevant view is idle. Regular polling covers lost or unsupported events and other settings such as LEDs. A notification never issues a setting change.
 
 ## Rear panel and profiles
 
@@ -78,7 +94,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 | Tab | What to look for |
 | --- | --- |
-| Overview | Identity, firmware components if supported, current Ext gain, input, sleep, mute, voicing and EQ switch positions. The last trim command and immediate readback are available only for the same connected channel and serial in this session. |
+| Overview | Identity, application firmware, build ID, firmware components if supported, current Ext gain, input, sleep, mute, voicing and EQ switch positions. The last trim command and immediate readback are available only for the same connected channel and serial in this session. |
 | Objects | Reported object numbers, parent blocks, roles, class IDs and versions. Unknown vendor classes keep their numeric IDs. |
 | Sensors | Advertised sensors, reading status, metering method and decoded values when available. A meter in dB does not establish sound pressure at your seat. |
 | Requests | Each getter, OCA method ID, result and round-trip time. Select a row for more detail. A timeout means no reply arrived in time. Unsupported and undecoded replies are shown separately. |

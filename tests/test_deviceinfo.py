@@ -174,6 +174,34 @@ class DeviceInfoTests(unittest.TestCase):
         self.assertIn("Bootloader #0  0.1.9999", text)
         self.assertIn("ADAM Control app  1.0.2", text)
 
+    def test_application_lan_reading_is_separate_from_note_and_clears_on_refresh(self):
+        self.owner.pair = self.owner.pair[:1]
+        self.owner.sides = ("Right",)
+        panel = self.read()
+        self.assertEqual(panel.target.currentText(), "Right")
+        self.assertIn("unavailable", panel.firmware_status.text())
+        report = reading()
+        report.fields["Application firmware"] = "2024-10-31 12:27:00"
+        report.fields["Firmware ID"] = "0x12BEC6C0"
+        panel.refresh.click()
+        panel.results(Result("device_info", snapshot=report))
+        panel.entry.setText("Personal note")
+        panel.save.click()
+        self.assertIn("LAN", panel.firmware_status.text())
+        self.assertEqual(panel.fields["Application firmware"].text(), "2024-10-31 12:27:00")
+        self.assertEqual(panel.fields["Firmware ID"].text(), "0x12BEC6C0")
+        text = redacted_text(report)
+        self.assertIn("Application firmware  2024-10-31 12:27:00", text)
+        self.assertIn("Firmware ID  0x12BEC6C0", text)
+        self.assertIn("Bootloader #0  0.1.9999", text)
+        for value in ("unconfirmed", "Personal note", "0088", "192.0.2"):
+            self.assertNotIn(value, text)
+        panel.refresh.click()
+        self.assertEqual(panel.fields["Application firmware"].text(), "—")
+        panel.results(Result("device_info", snapshot=reading()))
+        self.assertEqual(panel.fields["Firmware ID"].text(), "Not reported")
+        self.assertIn("Personal note", panel.note.text())
+
     def test_note_is_local_dated_and_bound_to_verified_serial(self):
         panel = self.read()
         panel.entry.setText(" M4R2 ")
@@ -220,6 +248,9 @@ class DeviceInfoTests(unittest.TestCase):
             panel.start()
             panel.results(session.execute("device_info", (0, panel.cancel)))
             self.assertIn("Synthetic demo", panel.status.text())
+            self.assertIn("simulated", panel.firmware_status.text())
+            self.assertEqual(panel.fields["Application firmware"].text(), "2025-06-18 09:30:00")
+            self.assertEqual(panel.fields["Firmware ID"].text(), "0x15A49780")
             self.assertFalse(panel.entry.isEnabled())
             self.assertEqual(panel.fields["Bootloader #0"].text(), "Not reported")
             launch.assert_not_called()

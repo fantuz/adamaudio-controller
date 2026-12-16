@@ -3,12 +3,13 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTemporaryDir, Signal, Slot
+from PySide6.QtCore import QObject, QTemporaryDir, QTimer, Signal, Slot
 
 from . import backplate
 from .discovery import discover
 from .explorer import Snapshot, inspect_monitor
 from .history import History
+from .positions import Positions
 from .protocol import Speaker, endpoint
 from .sample import Sample
 from .stereo import Stereo
@@ -85,16 +86,20 @@ class Result:
     brightness: tuple = ()
     panel: dict | None = None
     history_warning: str = ""
+    order: tuple = ()
+    subscriptions: tuple = ()
 
 
 @dataclass(frozen=True)
 class ControlOptions:
     blink: bool = True
     dim_steps: int = 24
+    positions: Positions = Positions()
 
 
 class Session(QObject):
     finished = Signal(object)
+    changed = Signal(object, object)
     writes = frozenset(
         (
             "set_level",
@@ -124,9 +129,39 @@ class Session(QObject):
         self.live = self.enabled = False
         self.known_pair = None
         self._panel_state = {}
+        self._events = None
+
+    @Slot()
+    def drain_events(self):
+        """Coalesce device hints on the socket thread. Values require a fresh read."""
+        if not self.live or not self.known_pair:
+            return
+        changed = set()
+        for client in self.clients:
+            reader = getattr(client, "take_events", None)
+            if reader:
+                try:
+                    changed.update(reader())
+                except (OSError, RuntimeError, ValueError):
+                    # A lost hint is harmless. The normal poll still checks identity.
+                    continue
+        if changed:
+            self.changed.emit(self.known_pair, frozenset(changed))
+
+    def subscribe(self):
+        counts = []
+        for client in self.clients:
+            register = getattr(client, "subscribe_events", None)
+            try:
+                counts.append(register() if register else 0)
+            except (OSError, RuntimeError, ValueError):
+                counts.append(0)
+        return tuple(counts)
 
     @Slot()
     def close(self):
+        if self._events:
+            self._events.stop()
         for client in self.clients:
             client.close()
         self.clients.clear()
@@ -358,6 +393,25 @@ class Session(QObject):
             raise ValueError("Unknown operation.")
         channels = self.stereo.read()
         serials = tuple(c.serial for c in channels)
+        order = subscriptions = ()
+        if action in ("connect", "connect_single"):
+            order = options.positions.order(serials)
+            if order == (1, 0):
+                self.clients.reverse()
+                self.stereo = Stereo(*self.clients, ceiling=ceiling)
+                try:
+                    channels = self.stereo.read()
+                    if tuple(c.serial for c in channels) != serials[::-1]:
+                        raise RuntimeError("Monitor changed while matching positions. Reconnect.")
+                except Exception:
+                    # A failed reorder must not expose recovery writes to a replacement.
+                    self.close()
+                    self.live = True
+                    raise
+                serials = serials[::-1]
+            if len(serials) == 1:
+                self.stereo.sides = (options.positions.side(serials[0]),)
+            subscriptions = self.subscribe()
         if self.known_pair and serials != self.known_pair:
             raise RuntimeError("The monitor pair changed. Reconnect to check the new pair.")
         self.known_pair = serials
@@ -368,6 +422,8 @@ class Session(QObject):
             live=self.live,
             enabled=self.enabled,
             history_warning=history_warning,
+            order=order,
+            subscriptions=subscriptions,
         )
         if action == "identify":
             result.confirmed = (value,)
@@ -399,6 +455,11 @@ class Session(QObject):
     def run(self, action, value, ceiling, options=ControlOptions()):
         try:
             result = self.execute(action, value, ceiling, options)
+            if any(result.subscriptions):
+                if self._events is None:
+                    self._events = QTimer(self)
+                    self._events.timeout.connect(self.drain_events)
+                self._events.start(125)
         except Exception as exc:
             self._panel_state.clear()
             if action not in ("discover", "inspect"):

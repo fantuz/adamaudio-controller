@@ -17,11 +17,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from . import vendor
 from .art import GOLD, MINT, MUTED, Fader, Monitor, brand, db
 from .diagnostics import Diagnostics
 from .dialogs import Options, Setup, button, card, label, row
 from .midi import MidiController
 from .platforms import Integrations
+from .positions import SIDES, Positions
 from .session import ControlOptions, Session
 
 
@@ -91,7 +93,7 @@ class Controller(QWidget):
         super().__init__()
         self.setObjectName("main")
         self.setWindowTitle("ADAM Controller  ·  A7V")
-        self.setMinimumWidth(650)
+        self.setMinimumWidth(685)
         self.setMaximumWidth(720)
         self.settings = settings or QSettings("fantuz", "ADAM Controller")
         self.smoke = smoke
@@ -101,6 +103,12 @@ class Controller(QWidget):
         self.enabled = self.dimmed = self.live = False
         self.recovery = False
         self.pair = self.addresses = self.dialog = None
+        self.positions = Positions()
+        self.sides = SIDES
+        self.position_source = ""
+        self.subscriptions = ()
+        self.last_event = ""
+        self.layout_open = False
         self.explorer = None
         self.panel = None
         self.device_info = None
@@ -124,6 +132,7 @@ class Controller(QWidget):
         self.session.moveToThread(self.worker_thread)
         self.request.connect(self.session.run)
         self.session.finished.connect(self.result)
+        self.session.changed.connect(self.monitor_event)
         self.worker_thread.finished.connect(self.session.close)
         self.worker_thread.finished.connect(self.session.deleteLater)
         self.worker_thread.start()
@@ -150,6 +159,7 @@ class Controller(QWidget):
         logo = QLabel()
         logo.setPixmap(brand(64).scaled(32, 32, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         self.badge = label("DEMO", "pill")
+        self.badge.setMinimumWidth(99)
         self.prefs = button("Settings", self.options, "bar")
         self.explore = button("Explorer", self.open_explorer, "bar", "Read-only AES70 diagnostics")
         self.rear = button("Rear panel", self.open_panel, "bar", "Live EQ, delay, LEDs and backups")
@@ -157,6 +167,7 @@ class Controller(QWidget):
         tools = QMenu(self.tools)
         self.tools.setMenu(tools)
         self.info_action = tools.addAction("Device && firmware info…", self.open_device_info)
+        self.layout_action = tools.addAction("Speaker layout && calibration…", self.open_layout)
         tools.addSeparator()
         tools.addAction("Compare snapshots…", self.compare)
         tools.addAction("Analysis && calibration…", self.calibrate)
@@ -427,13 +438,34 @@ class Controller(QWidget):
         self.dialog.deleteLater()
         self.dialog = None
 
-    def open_panel(self):
+    def open_layout(self):
+        from .layoutui import LayoutDialog
+
+        if self.busy or self.layout_open or not self.pair:
+            return
+        self.pending = None
+        self.layout_open = True
+        try:
+            dialog = LayoutDialog(self)
+            dialog.exec()
+            preview, reconnect = dialog.preview, dialog.reconnect
+            dialog.deleteLater()
+        finally:
+            self.layout_open = False
+        if reconnect:
+            self.connect_pair(self.addresses)
+        elif preview:
+            self.open_panel(preview)
+        else:
+            self.poll()
+
+    def open_panel(self, preview=None):
         from .panelui import PanelEditor
 
         if self.busy or self.panel or self.explorer or self.device_info or not self.pair:
             return
         self.pending = None
-        self.panel = PanelEditor(self)
+        self.panel = PanelEditor(self, preview)
         try:
             self.panel.exec()
         finally:
@@ -475,12 +507,27 @@ class Controller(QWidget):
             self.paint_controls()
             self.poll()
 
-    def connect_pair(self, values):
+    def connect_pair(self, values, use_positions=True):
         if self.busy:
             return False
         # A mapping tested in Demo must never become active on a new physical target.
         self.midi.close()
         self.addresses = values
+        self.positions = Positions()
+        self.position_source = "Entered order"
+        self.sides = ("Monitor",) if values and len(values) == 1 else SIDES
+        self.subscriptions = ()
+        self.last_event = ""
+        if values and use_positions:
+            self.positions = Positions.load(self.settings)
+            if self.positions != Positions():
+                self.position_source = "Saved positions"
+            else:
+                try:
+                    self.positions = Positions.from_layout(vendor.load())
+                    self.position_source = "ADAM Control"
+                except (OSError, ValueError):
+                    pass
         self.reference = None
         self.recovery = False
         self.pair = self.pending = None
@@ -498,8 +545,7 @@ class Controller(QWidget):
             self.dispatch("lock")
         elif self.pair:
             names = "\n".join(
-                f"{side}   {ch.model}   {ch.serial}"
-                for side, ch in zip(("Monitor",) if len(self.pair) == 1 else ("L", "R"), self.pair)
+                f"{side}   {ch.model}   {ch.serial}" for side, ch in zip(self.sides, self.pair)
             )
             if (
                 QMessageBox.question(
@@ -557,8 +603,34 @@ class Controller(QWidget):
         self.rear.setEnabled(False)
         self.open_setup.setEnabled(False)
         self.enable.setEnabled(False)
-        self.request.emit(action, value, self.ceiling, ControlOptions(self.blink, self.dim_steps))
+        self.request.emit(
+            action, value, self.ceiling, ControlOptions(self.blink, self.dim_steps, self.positions)
+        )
         return True
+
+    @Slot(object, object)
+    def monitor_event(self, serials, fields):
+        if (
+            self.closing
+            or not self.live
+            or not self.pair
+            or serials != tuple(ch.serial for ch in self.pair)
+        ):
+            return
+        self.last_event = ", ".join(sorted(fields))
+        if self.busy or self.layout_open or self.explorer or self.device_info:
+            return
+        if self.panel:
+            self.panel.poll()
+        else:
+            self.poll()
+
+    def sync_text(self):
+        if not self.live:
+            return "Demo"
+        if not self.subscriptions or not any(self.subscriptions):
+            return "Polling only"
+        return f"{sum(self.subscriptions)}/{7 * len(self.subscriptions)} subscriptions + polling"
 
     def poll(self):
         if (
@@ -579,6 +651,7 @@ class Controller(QWidget):
             or self.explorer
             or self.panel
             or self.device_info
+            or self.layout_open
         ):
             return
         if action in ("step", "set_level", "set_dim") and not self.fader.isEnabled():
@@ -629,7 +702,7 @@ class Controller(QWidget):
 
     @Slot(bool)
     def on_lock(self, locked):
-        if self.explorer or self.panel or self.device_info:
+        if self.explorer or self.panel or self.device_info or self.layout_open:
             return
         self.locked = locked
         if not (self.auto and self.live and self.enabled and self.pair):
@@ -657,7 +730,7 @@ class Controller(QWidget):
             ch = pair[i] if pair and i < len(pair) else None
             m.frame.setVisible(not single or i == 0)
             m.more.setVisible(not single)
-            m.side.setText("MONITOR" if single else ("LEFT", "RIGHT")[i])
+            m.side.setText(self.sides[0].upper() if single else ("LEFT", "RIGHT")[i])
             m.blink.setAccessibleName(f"Identify {m.side.text().lower()} speaker")
             m.paint(ch, active)
             m.more.setEnabled(active and not self.busy)
@@ -687,6 +760,8 @@ class Controller(QWidget):
         self.rear.setEnabled(bool(pair) and not self.busy)
         self.tools.setEnabled(not self.busy)
         self.info_action.setEnabled(bool(pair))
+        self.layout_action.setEnabled(bool(pair))
+        self.badge.setToolTip(self.sync_text())
         self.light.setEnabled(active and awake)
         self.max_label.setText("Limit   " + db(self.ceiling) + " dB")
         self.fader.floor = -40 + value - min(c.level for c in pair) if ready else -40
@@ -795,6 +870,14 @@ class Controller(QWidget):
             ):
                 self.tray.showMessage("A7V control locked", result.error)
         else:
+            if result.order:
+                self.addresses = [self.addresses[i] for i in result.order]
+                serials = tuple(ch.serial for ch in self.pair)
+                self.subscriptions = result.subscriptions
+                if len(serials) == 1:
+                    self.sides = (self.positions.side(serials[0]),)
+                if not self.positions.matches(serials):
+                    self.position_source = "Entered order" if len(serials) == 2 else "Unassigned"
             if self.live and result.action == "connect":
                 for i, addr in enumerate(self.addresses):
                     self.settings.setValue(f"endpoint{i}", addr)
@@ -804,6 +887,7 @@ class Controller(QWidget):
                 self.note.setStyleSheet(f"color:{GOLD};")
             elif not self.enabled:
                 message = (
+                    f"{self.position_source}  ·  {self.sync_text()}\n"
                     "Read-only. Check the serial number of each monitor before enabling control."
                 )
             elif result.action == "identify":
@@ -931,14 +1015,22 @@ def main():
                 app.exit(1)
             elif not getattr(window, "panel_checked", False):
                 if not window.panel:
+                    from .layoutui import LayoutDialog
                     from .panelui import PanelEditor
 
-                    window.panel = PanelEditor(window)
-                    window.panel.show()
-                else:
-                    if len(window.panel.reported) != 8:
+                    layout = LayoutDialog(window)
+                    layout.stage("Left")
+                    if layout.preview is None:
                         app.exit(1)
                         return
+                    window.panel = PanelEditor(window, layout.preview)
+                    layout.deleteLater()
+                    window.panel.show()
+                else:
+                    if len(window.panel.reported) != 8 or window.panel.changes() != {"delay": 12}:
+                        app.exit(1)
+                        return
+                    window.panel.reset()
                     # Exercise the bundled SQLite driver and UI using only
                     # the temporary Demo store, even on a configured machine.
                     from .historyui import HistoryDialog
@@ -965,7 +1057,11 @@ def main():
                     window.device_info.start()
                 else:
                     report = window.device_info.report
-                    if report is None or not report.simulated:
+                    if (
+                        report is None
+                        or not report.simulated
+                        or not report.fields.get("Firmware ID")
+                    ):
                         app.exit(1)
                         return
                     window.device_info.deleteLater()
