@@ -103,6 +103,7 @@ class Controller(QWidget):
         self.pair = self.addresses = self.dialog = None
         self.explorer = None
         self.panel = None
+        self.device_info = None
         self.ceiling = 0 if smoke else self.settings.value("ceiling", 0, int)
         self.ceiling = max(-40, min(12, self.ceiling))
         self.dim_steps = max(1, min(40, self.settings.value("dim_steps", 24, int)))
@@ -155,6 +156,8 @@ class Controller(QWidget):
         self.tools = button("Tools", lambda: None, "bar")
         tools = QMenu(self.tools)
         self.tools.setMenu(tools)
+        self.info_action = tools.addAction("Device && firmware info…", self.open_device_info)
+        tools.addSeparator()
         tools.addAction("Compare snapshots…", self.compare)
         tools.addAction("Analysis && calibration…", self.calibrate)
         self.mapping = tools.addAction("MIDI && controllers…", self.midi.configure)
@@ -427,7 +430,7 @@ class Controller(QWidget):
     def open_panel(self):
         from .panelui import PanelEditor
 
-        if self.busy or self.panel or self.explorer or not self.pair:
+        if self.busy or self.panel or self.explorer or self.device_info or not self.pair:
             return
         self.pending = None
         self.panel = PanelEditor(self)
@@ -440,8 +443,25 @@ class Controller(QWidget):
             self.paint_controls()
             self.poll()
 
+    def open_device_info(self):
+        from .deviceinfo import DeviceInfo
+
+        if self.busy or self.explorer or self.panel or self.device_info or not self.pair:
+            return
+        self.pending = None
+        self.device_info = DeviceInfo(self)
+        try:
+            self.device_info.start()
+            self.device_info.exec()
+        finally:
+            self.device_info.cancel.set()
+            self.device_info.deleteLater()
+            self.device_info = None
+            self.paint_controls()
+            self.poll()
+
     def open_explorer(self):
-        if self.busy or self.explorer or self.panel:
+        if self.busy or self.explorer or self.panel or self.device_info:
             return
         self.pending = None
         self.explorer = Diagnostics(self)
@@ -522,7 +542,15 @@ class Controller(QWidget):
             return False
         if self.explorer and action not in ("inspect", "discover"):
             return False
-        if self.panel and action not in ("panel_read", "panel_apply"):
+        if self.device_info:
+            if action != "device_info":
+                return False
+            value = (value, self.device_info.cancel)
+            if self.live:
+                self.enabled = self.auto_slept = False
+                self.pending = None
+                self.paint_controls()
+        if self.panel and action not in ("panel_read", "panel_apply", "panel_restore"):
             return False
         self.busy = action
         self.explore.setEnabled(False)
@@ -536,6 +564,7 @@ class Controller(QWidget):
         if (
             self.live
             and not self.panel
+            and not self.device_info
             and not self.busy
             and not QApplication.activeModalWidget()
             and not self.fader.isSliderDown()
@@ -543,7 +572,14 @@ class Controller(QWidget):
             self.dispatch("poll")
 
     def control(self, action, value):
-        if not self.enabled or not self.pair or self.closing or self.explorer or self.panel:
+        if (
+            not self.enabled
+            or not self.pair
+            or self.closing
+            or self.explorer
+            or self.panel
+            or self.device_info
+        ):
             return
         if action in ("step", "set_level", "set_dim") and not self.fader.isEnabled():
             return
@@ -560,7 +596,7 @@ class Controller(QWidget):
 
     @Slot(str)
     def shortcut(self, key):
-        if QApplication.activeModalWidget() or self.panel:
+        if QApplication.activeModalWidget() or self.panel or self.device_info:
             return
         if self.recovery and key in ("sleep", "mute") and not self.busy:
             name = "Wake" if key == "sleep" else "Mute"
@@ -593,7 +629,7 @@ class Controller(QWidget):
 
     @Slot(bool)
     def on_lock(self, locked):
-        if self.explorer or self.panel:
+        if self.explorer or self.panel or self.device_info:
             return
         self.locked = locked
         if not (self.auto and self.live and self.enabled and self.pair):
@@ -650,6 +686,7 @@ class Controller(QWidget):
         self.explore.setEnabled(not self.busy)
         self.rear.setEnabled(bool(pair) and not self.busy)
         self.tools.setEnabled(not self.busy)
+        self.info_action.setEnabled(bool(pair))
         self.light.setEnabled(active and awake)
         self.max_label.setText("Limit   " + db(self.ceiling) + " dB")
         self.fader.floor = -40 + value - min(c.level for c in pair) if ready else -40
@@ -704,15 +741,23 @@ class Controller(QWidget):
         self.busy = ""
         if self.closing:
             return
-        if self.panel and result.action in ("panel_read", "panel_apply"):
+        if result.action == "device_info":
+            if self.live:
+                self.enabled = self.auto_slept = False
+                self.note.setText("Read-only. Re-enable control to make changes.")
+            if self.device_info:
+                self.device_info.results(result)
+            self.paint_controls()
+            return
+        if self.panel and result.action in ("panel_read", "panel_apply", "panel_restore"):
             self.enabled = result.enabled
             self.recovery = result.recovery
             self.pair, self.dimmed = result.channels, result.dimmed
             if result.error:
                 self.auto_slept = False
                 self.note.setText(result.error + "  ·  Control locked.")
-            elif result.action == "panel_apply":
-                self.note.setText("Rear panel changes verified.")
+            elif result.action in ("panel_apply", "panel_restore"):
+                self.note.setText(result.history_warning or "Rear panel changes verified.")
             self.panel.results(result)
             self.paint_controls()
             return
@@ -754,8 +799,8 @@ class Controller(QWidget):
                 for i, addr in enumerate(self.addresses):
                     self.settings.setValue(f"endpoint{i}", addr)
             self.note.setStyleSheet("")
-            if result.feedback_warning:
-                message = result.feedback_warning
+            if result.feedback_warning or result.history_warning:
+                message = result.feedback_warning or result.history_warning
                 self.note.setStyleSheet(f"color:{GOLD};")
             elif not self.enabled:
                 message = (
@@ -835,6 +880,8 @@ class Controller(QWidget):
         self.midi.close()
         if self.explorer:
             self.explorer.cancel.set()
+        if self.device_info:
+            self.device_info.cancel.set()
         if self.panel:
             self.panel.timer.stop()
         self.timer.stop()
@@ -892,10 +939,38 @@ def main():
                     if len(window.panel.reported) != 8:
                         app.exit(1)
                         return
+                    # Exercise the bundled SQLite driver and UI using only
+                    # the temporary Demo store, even on a configured machine.
+                    from .historyui import HistoryDialog
+
+                    history = HistoryDialog(window.panel)
+                    history.capture()
+                    if (
+                        len(history.entries) != 1
+                        or history.entries[0].values != window.panel.reported
+                    ):
+                        app.exit(1)
+                        return
+                    history.deleteLater()
                     window.panel.reject()
                     window.panel.deleteLater()
                     window.panel = None
                     window.panel_checked = True
+                QTimer.singleShot(30, check)
+            elif not getattr(window, "info_checked", False):
+                if window.device_info is None:
+                    from .deviceinfo import DeviceInfo
+
+                    window.device_info = DeviceInfo(window)
+                    window.device_info.start()
+                else:
+                    report = window.device_info.report
+                    if report is None or not report.simulated:
+                        app.exit(1)
+                        return
+                    window.device_info.deleteLater()
+                    window.device_info = None
+                    window.info_checked = True
                 QTimer.singleShot(30, check)
             elif window.explorer is None:
                 window.explorer = Diagnostics(window)

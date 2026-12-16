@@ -138,7 +138,12 @@ def read(speaker: Speaker, *, validate: bool = True) -> dict[str, int]:
 
 
 def apply(
-    speaker: Speaker, serial: str, before: dict[str, int], changes: dict[str, int]
+    speaker: Speaker,
+    serial: str,
+    before: dict[str, int],
+    changes: dict[str, int],
+    *,
+    expected_mode: str | None = None,
 ) -> dict[str, int]:
     """Preflight all fields before the first write and stop on any uncertainty.
 
@@ -158,6 +163,8 @@ def apply(
     if not pending:
         return expected
     mode = speaker.voicing()
+    if expected_mode is not None and mode != expected_mode:
+        raise ProtocolError("Voicing changed after the preview. Read the monitor again.")
     validate_mode(mode, pending)
     attempted = []
     try:

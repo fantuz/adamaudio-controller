@@ -43,6 +43,18 @@ Try this in Demo first. The example uses brightness 128, rear LEDs on and altern
 
 The screenshot shows Demo. The [physical GUI test](A7V-HARDWARE.md#multi-setting-restore-through-the-gui) used a single A7V in UNR.
 
+## Verify history and one-click restore
+
+Start in Demo. For a physical run, use a single verified A7V and leave its current voicing unchanged. Keep an independent JSON backup.
+
+1. Open **Tools → Device & firmware info…**. Compare the controller build and hardware fields. Check that **Copy redacted summary** omits the serial, address and any personal note. A live read leaves control locked. Record the voicing, input, mute, power and trim.
+2. Open **Rear panel → History…**. Save a snapshot of the last reading and export it. With a read-only connection you can review the list but cannot restore. Close both panels before enabling control.
+3. Repeat steps 1 and 2 of [the three-LED check](#restore-three-led-settings-together). Open **History…** and select **Before edit**. Confirm that only the three LEDs differ. Check that **Verified edit** contains the temporary values.
+4. **Restore selected** sends the changes immediately. Click once, wait for verified readback and another refresh. Confirm the original eight readings. Check that **Before restore** contains the temporary values and **Verified restore** matches the original.
+5. Lock controls, reconnect read-only and compare a fresh export with the original. Check the other state fields separately. Reopen History on the same physical monitor after restarting the app to verify persistence. Demo history resets on reconnection.
+
+If a reading changed while History was open, refresh and review again. On a timeout check all eight values before deciding what remains to be restored. [Results on one A7V in Ext](A7V-HARDWARE.md#one-click-restore-after-the-firmware-update).
+
 ## Read-only command line
 
 Run the executable from its extracted directory, using `./adamctl` or `.\adamctl.exe` as appropriate. Replace the sample IP with the discovered address.
@@ -59,4 +71,4 @@ adamctl diff before.json after.json
 
 One physical A7V confirmed discovery, identity, the Identify flash, physical selector and EQ reporting, and remote switching between UNR and Ext. All eight panel settings passed individual write and restore checks. Separate read-only sessions reproduced the original backup byte for byte. The UNR knob sweep produced no change in raw gain.
 
-The regular test suite uses synthetic monitors, local UDP fixtures and offline Qt dialogs. A separate GUI test verified a three-setting LED restore on a physical A7V. Stereo writes and MIDI mappings have been exercised in simulation. An acoustic test is still needed to measure the EQ response, delay or SPL. See [version and update checks](A7V-HARDWARE.md#version-and-update-checks) for the limits of firmware reporting.
+The regular test suite uses synthetic monitors, local UDP fixtures and offline Qt dialogs. Separate GUI tests verified three-setting LED restores from a JSON file in UNR and automatic history in Ext. Stereo writes and MIDI mappings have been exercised in simulation. An acoustic test is still needed to measure the EQ response, delay or SPL. See [version and update checks](A7V-HARDWARE.md#version-and-update-checks) for the limits of firmware reporting.

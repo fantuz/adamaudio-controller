@@ -1,0 +1,145 @@
+"""Local, per-monitor A7V history. Checksums detect damage, not forged files."""
+
+import hashlib
+import json
+import sqlite3
+from contextlib import closing, contextmanager
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .backplate import validate_mode, validate_values
+
+
+@dataclass(frozen=True)
+class Entry:
+    id: int
+    created: str
+    reason: str
+    mode: str
+    values: dict[str, int]
+
+
+def _default_path() -> Path:
+    fallback = Path.home() / ".adamaudio-controller" / "history.sqlite3"
+    try:
+        from PySide6.QtCore import QCoreApplication, QStandardPaths
+    except ImportError:
+        return fallback
+
+    if QCoreApplication.instance() is not None:
+        base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
+        if Path(base).is_absolute():
+            return Path(base) / "history.sqlite3"
+    return fallback
+
+
+def _monitor_key(serial: str) -> str:
+    if not isinstance(serial, str) or not serial.strip() or not serial.isprintable():
+        raise ValueError("A monitor serial number is required for history.")
+    return hashlib.sha256(serial.encode()).hexdigest()
+
+
+def _positive(value: int) -> bool:
+    return type(value) is int and 0 < value < 2**63
+
+
+def _validate(mode, values, reason):
+    validate_mode(mode, {})
+    validate_values(values)
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError("A history reason is required.")
+
+
+def _checksum(key, fields):
+    # Bind the complete row to the selected device and id, including the raw JSON.
+    return hashlib.sha256(json.dumps([key, *fields]).encode()).hexdigest()
+
+
+def _entry(key, row) -> Entry:
+    try:
+        identifier, created, reason, mode, settings, checksum = row
+        if not _positive(identifier) or checksum != _checksum(key, row[:-1]):
+            raise ValueError
+        if datetime.fromisoformat(created).tzinfo != timezone.utc:
+            raise ValueError
+        values = json.loads(settings)
+        _validate(mode, values, reason)
+    except (ValueError, TypeError, RecursionError) as exc:
+        raise ValueError("Damaged monitor history entry. Restore was blocked.") from exc
+    return Entry(identifier, created, reason, mode, values)
+
+
+class History:
+    """Each operation owns and closes its connection, including on a failed commit."""
+
+    def __init__(self, path: Path | None = None):
+        self.path = Path(path) if path is not None else _default_path()
+        if str(self.path) == ":memory:":
+            raise ValueError("Use a temporary database file for demo history.")
+
+    @contextmanager
+    def _database(self):
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        try:
+            with closing(sqlite3.connect(self.path)) as db, db:
+                db.execute("PRAGMA synchronous = FULL")
+                db.execute("PRAGMA fullfsync = ON")
+                db.execute(
+                    """CREATE TABLE IF NOT EXISTS history (
+                        id INTEGER PRIMARY KEY, monitor TEXT NOT NULL, created TEXT NOT NULL,
+                        reason TEXT NOT NULL, mode TEXT NOT NULL, settings TEXT NOT NULL,
+                        checksum TEXT NOT NULL
+                    )"""
+                )
+                db.execute("CREATE INDEX IF NOT EXISTS by_monitor ON history(monitor, id)")
+                yield db
+        except sqlite3.Error as exc:
+            raise OSError(f"Could not access monitor history. {exc}") from exc
+
+    def record(self, serial: str, mode: str, values: dict[str, int], reason: str) -> Entry:
+        """Save a full snapshot with an app-supplied label free of device identifiers."""
+        key = _monitor_key(serial)
+        _validate(mode, values, reason)
+        settings = json.dumps(values, sort_keys=True)
+        with self._database() as db:
+            # Reserve the next id under the write lock so it is part of the checksum.
+            db.execute("BEGIN IMMEDIATE")
+            identifier = db.execute("SELECT coalesce(max(id), 0) FROM history").fetchone()[0] + 1
+            fields = (identifier, datetime.now(timezone.utc).isoformat(), reason, mode, settings)
+            row = (*fields, _checksum(key, fields))
+            entry = _entry(key, row)
+            result = db.execute(
+                "INSERT INTO history(id, created, reason, mode, settings, checksum, monitor) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (*row, key),
+            )
+            if result.rowcount != 1:
+                raise OSError("Monitor history entry was not saved.")
+        return entry
+
+    def list(self, serial: str, limit: int = 100) -> list[Entry]:
+        key = _monitor_key(serial)
+        if not _positive(limit):
+            raise ValueError("History limit must be a positive integer.")
+        with self._database() as db:
+            rows = db.execute(
+                "SELECT id, created, reason, mode, settings, checksum FROM history "
+                "WHERE monitor = ? ORDER BY id DESC LIMIT ?",
+                (key, limit),
+            )
+            return [_entry(key, row) for row in rows]
+
+    def get(self, serial: str, id: int) -> Entry:
+        key = _monitor_key(serial)
+        if not _positive(id):
+            raise ValueError("Invalid monitor history id.")
+        with self._database() as db:
+            row = db.execute(
+                "SELECT id, created, reason, mode, settings, checksum FROM history "
+                "WHERE monitor = ? AND id = ?",
+                (key, id),
+            ).fetchone()
+        if row is None:
+            raise ValueError("History entry unavailable for this monitor.")
+        return _entry(key, row)

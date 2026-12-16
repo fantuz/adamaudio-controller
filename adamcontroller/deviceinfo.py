@@ -1,0 +1,351 @@
+"""Read-only monitor information and optional user-recorded firmware notes."""
+
+import re
+import sys
+from contextlib import suppress
+from datetime import date
+from hashlib import sha256
+from threading import Event
+
+from PySide6.QtCore import QSettings, QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QGridLayout,
+    QHBoxLayout,
+    QLineEdit,
+    QVBoxLayout,
+)
+
+from . import __version__
+from .dialogs import button, card, label, row
+
+DOWNLOADS = "https://downloads.adam-audio.com/adam-audio/series/a7v"
+CHANGE_LOG = "https://www.adam-audio.com/en/adam-control-version-change-log/"
+IDENTITY = (
+    "Model",
+    "Manufacturer",
+    "Serial",
+    "Endpoint",
+    "Model version",
+    "Device revision",
+    "OCA version",
+)
+STATE = ("Voicing", "Input", "Power", "Mute", "Ext trim", "Controller build", "ADAM Control app")
+COMPONENTS = ("Bootloader #0", "Other components")
+MISSING = "Not reported"
+
+
+def adam_control_version():
+    """Read only Windows uninstall metadata. Never start the vendor software."""
+    if sys.platform != "win32":
+        return "Not checked"
+    import winreg
+
+    path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+    versions = set()
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+            access = winreg.KEY_READ | view
+            with suppress(OSError), winreg.OpenKey(root, path, 0, access) as apps:
+                for index in range(winreg.QueryInfoKey(apps)[0]):
+                    with suppress(OSError):
+                        key = winreg.EnumKey(apps, index)
+                        with winreg.OpenKey(apps, key, 0, access) as app:
+                            if winreg.QueryValueEx(app, "DisplayName")[0] != "ADAM Control":
+                                continue
+                            value = winreg.QueryValueEx(app, "DisplayVersion")[0]
+                            if isinstance(value, str) and re.fullmatch(
+                                r"\d+(\.\d+){1,3}", value.strip()
+                            ):
+                                versions.add(value.strip())
+    return ", ".join(sorted(versions)) or "Not detected"
+
+
+def _components(raw):
+    # Only AES70 component zero identifies the bootloader. Preserve all other IDs.
+    boot, other = [], []
+    for item in raw.split(","):
+        match = re.fullmatch(r"\s*#(\d+)\s+(\d+\.\d+\.\d+)\s*", item)
+        if match:
+            number, version = match.groups()
+            if number == "0":
+                boot.append(version)
+            else:
+                other.append(f"#{number} {version}")
+    return ", ".join(boot) or MISSING, ", ".join(other) or MISSING
+
+
+def _summary(snapshot):
+    """Explicit display fields. Exclude names, addresses, serials, notes and request details."""
+    f = snapshot.fields
+    boot, other = _components(f.get("Firmware components", ""))
+    values = {
+        key: f.get(key) or MISSING
+        for key in (
+            "Model",
+            "Manufacturer",
+            "Model version",
+            "Device revision",
+            "OCA version",
+            "Voicing",
+            "Input",
+            "Mute",
+        )
+    }
+    values["Power"] = f.get("Sleep") or MISSING
+    trim = f.get("Ext trim")
+    if trim and f.get("Voicing") in ("Pure", "UNR"):
+        trim += " (stored)"
+    values["Ext trim"] = trim or MISSING
+    values["Controller build"] = __version__
+    values["Bootloader #0"] = boot
+    values["Other components"] = other
+    # Some revision strings can contain additional device-specific text.
+    for key in ("Model", "Manufacturer", "Model version", "Device revision"):
+        value = " ".join(values[key].split())
+        host = None if snapshot.simulated else snapshot.endpoint.partition(":")[0]
+        for private in (f.get("Serial"), f.get("Name"), host):
+            if private and private.casefold() != "a7v":
+                value = re.sub(re.escape(private), "[hidden]", value, flags=re.I)
+        values[key] = value
+    return values
+
+
+def redacted_text(snapshot, vendor_version=None):
+    info = _summary(snapshot)
+    if vendor_version:
+        info["ADAM Control app"] = vendor_version
+    title = "Demo monitor" if snapshot.simulated else "LAN monitor"
+    lines = [f"{title}  ·  {snapshot.started}"]
+    lines.extend(f"{key}  {info[key]}" for key in IDENTITY + STATE + COMPONENTS if key in info)
+    lines.append("Installed speaker firmware is unconfirmed.")
+    return "\n".join(lines)
+
+
+class DeviceInfo(QDialog):
+    def __init__(self, owner):
+        super().__init__(owner)
+        self.owner = owner
+        self.cancel = Event()
+        self.finished.connect(lambda: self.cancel.set())
+        self.report = None
+        self.reading = False
+        self.note_key = ""
+        self.live = owner.live
+        self.vendor_version = adam_control_version()
+        self.serials = tuple(ch.serial.strip() for ch in owner.pair or ())
+        self.setModal(True)
+        self.setWindowTitle("Device information  ·  ADAM Controller")
+        self.resize(735, 590)
+        self.setStyleSheet("""
+            QLineEdit { color:#edf2f9; background:#11151c; padding:6px 9px;
+                border:1px solid #39424f; border-radius:6px; }
+            QLineEdit:focus { border-color:#6be6bc; }
+            QLineEdit:read-only { padding:0; border:0; background:transparent; }
+            QLineEdit:disabled { color:#9caabe; }
+        """)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 16)
+        layout.setSpacing(10)
+        flag = label("LAN  ·  READ ONLY" if self.live else "DEMO", "pill")
+        if self.live:
+            flag.setStyleSheet("background:#203a35;color:#6be6bc;")
+        self.target = QComboBox()
+        self.target.setAccessibleName("Select monitor")
+        for i in range(len(self.serials)):
+            self.target.addItem("Monitor" if len(self.serials) == 1 else ("Left", "Right")[i])
+        self.target.currentIndexChanged.connect(self.start)
+        self.refresh = button("Refresh", self.start)
+        layout.addLayout(
+            row(label("Device information", "heading"), flag, None, self.target, self.refresh)
+        )
+        self.status = label("", wrap=True)
+        layout.addWidget(self.status)
+
+        self.fields = {}
+        details = QHBoxLayout()
+        for title, keys in (("MONITOR", IDENTITY), ("SETTINGS AND SOFTWARE", STATE)):
+            frame, box = card()
+            box.addWidget(label(title, "kicker"))
+            box.addLayout(self._grid(keys))
+            details.addWidget(frame, 1)
+        layout.addLayout(details)
+        self.fields["ADAM Control app"].setToolTip(
+            "Vendor software version from the Windows installed apps list. "
+            "Detection is only available on Windows."
+        )
+
+        frame, box = card()
+        box.addWidget(label("SPEAKER FIRMWARE", "kicker"))
+        box.addLayout(self._grid(COMPONENTS))
+        box.addWidget(
+            label(
+                "The installed firmware is unconfirmed. Bootloader and revision numbers cannot establish whether an update is available.",
+                wrap=True,
+            )
+        )
+        self.note = label("", "", wrap=True)
+        box.addWidget(self.note)
+        self.entry = QLineEdit()
+        self.entry.setPlaceholderText("Version shown by ADAM Control")
+        self.entry.setAccessibleName("User-recorded speaker firmware version")
+        self.entry.setMaxLength(48)
+        self.entry.textChanged.connect(self._check_entry)
+        self.save = button("Save local note", self._record)
+        self.remove = button("Remove", lambda: self._record(clear=True))
+        box.addLayout(row(self.entry, self.save, self.remove))
+        layout.addWidget(frame)
+        warning = label(
+            "Mute the audio source and close this controller before connecting ADAM Control. "
+            "It may switch to Ext and bypass the rear Level knob. Check voicing before playback.",
+            wrap=True,
+        )
+        warning.setStyleSheet("color:#ffcb74")
+        layout.addWidget(warning)
+        self.downloads = button(
+            "Open A7V downloads", lambda: self._open(DOWNLOADS), "chip", DOWNLOADS
+        )
+        self.changes = button(
+            "Open ADAM Control change log", lambda: self._open(CHANGE_LOG), "chip", CHANGE_LOG
+        )
+        layout.addLayout(row(self.downloads, self.changes, None))
+        layout.addStretch()
+        self.reveal = QCheckBox("Show serial and endpoint")
+        self.reveal.toggled.connect(self._identifiers)
+        self.copy = button("Copy redacted summary", self._copy)
+        layout.addLayout(row(self.reveal, None, self.copy, button("Close", self.reject)))
+        self._reset()
+
+    def _grid(self, keys):
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(6)
+        grid.setColumnStretch(1, 1)
+        for i, key in enumerate(keys):
+            grid.addWidget(label(key), i, 0)
+            view = QLineEdit()
+            view.setReadOnly(True)
+            view.setAccessibleName(key)
+            self.fields[key] = view
+            grid.addWidget(view, i, 1)
+        return grid
+
+    def _reset(self):
+        self.report = None
+        self.note_key = ""
+        self.entry.clear()
+        self.note.setText("A local note requires a verified monitor serial.")
+        self.reveal.setChecked(False)
+        for field in self.fields.values():
+            field.setText("—")
+        self.fields["Controller build"].setText(__version__)
+        self.fields["ADAM Control app"].setText(self.vendor_version)
+        for widget in (self.copy, self.reveal, self.entry, self.save, self.remove):
+            widget.setEnabled(False)
+
+    def _working(self, busy):
+        self.reading = busy
+        self.target.setEnabled(not busy)
+        self.refresh.setEnabled(not busy)
+
+    def start(self):
+        if self.reading or self.cancel.is_set():
+            return
+        self._reset()
+        index = self.target.currentIndex()
+        if index < 0:
+            self.status.setText("Connect a monitor or start the demo to see device information.")
+            return
+        self._working(True)
+        self.status.setText("Reading monitor information…")
+        if not self.owner.dispatch("device_info", index):
+            self._working(False)
+            self.status.setText("Controller busy. Select Refresh to try again.")
+
+    def results(self, result):
+        if self.cancel.is_set() or not self.reading:
+            return
+        self._working(False)
+        s = result.snapshot
+        if result.error or not s or not s.fields or s.simulated == self.live:
+            self.status.setText("No valid snapshot. Check the connection and select Refresh.")
+            return
+        self.report = s
+        for key, value in _summary(s).items():
+            self.fields[key].setText(value)
+            self.fields[key].setCursorPosition(0)
+        self.copy.setEnabled(True)
+        self.reveal.setEnabled(True)
+        self._identifiers()
+        kind = "Synthetic demo" if s.simulated else "LAN snapshot"
+        if s.notices:
+            kind += "  ·  Partial results"
+        timestamp = s.started.replace("T", " ").replace("+00:00", " UTC")
+        latency = f"  ·  Median reply {s.latency:.2f} ms" if s.latency is not None else ""
+        self.status.setText(f"{kind}  ·  {timestamp}{latency}")
+        serial = s.fields.get("Serial", "").strip()
+        index = self.target.currentIndex()
+        if s.simulated:
+            self.note.setText("Local firmware notes are disabled for demo monitors.")
+        elif serial and serial.casefold() == self.serials[index].casefold():
+            digest = sha256(serial.casefold().encode()).hexdigest()
+            self.note_key = f"firmware_notes/{digest}"
+            self._load_note()
+        elif serial:
+            self.status.setText("The monitor serial changed. Reconnect before recording firmware.")
+
+    def _identifiers(self):
+        if not self.report:
+            return
+        serial = self.report.fields.get("Serial", "").strip()
+        endpoint = self.report.endpoint
+        if not endpoint and self.live and self.owner.addresses:
+            endpoint = self.owner.addresses[self.target.currentIndex()]
+        if not self.reveal.isChecked():
+            if serial:
+                serial = "••••" + (serial[-4:] if len(serial) > 4 else "")
+            endpoint = "Simulation" if self.report.simulated else "Hidden"
+        self.fields["Serial"].setText(serial or MISSING)
+        self.fields["Endpoint"].setText(endpoint)
+
+    def _load_note(self):
+        value = self.owner.settings.value(self.note_key, "", str)
+        self.note.setText(
+            f"User recorded  ·  {value}" if value else "No local record for this monitor."
+        )
+        self.entry.clear()
+        self.entry.setEnabled(True)
+        self.remove.setEnabled(bool(value))
+
+    def _check_entry(self):
+        self.save.setEnabled(bool(self.note_key and self.entry.text().strip()))
+
+    def _record(self, clear=False):
+        version = self.entry.text().strip()
+        if not self.note_key or not (clear or version):
+            return
+        settings = self.owner.settings
+        if clear:
+            settings.remove(self.note_key)
+        else:
+            settings.setValue(self.note_key, f"{date.today().isoformat()}  ·  {version}")
+        settings.sync()
+        if settings.status() != QSettings.NoError:
+            self.status.setText(
+                "Could not save local firmware notes. Check app settings permissions."
+            )
+            return
+        self._load_note()
+
+    def _copy(self):
+        if self.report:
+            QApplication.clipboard().setText(redacted_text(self.report, self.vendor_version))
+            self.status.setText("Copied without serial, endpoint, monitor name or local notes.")
+
+    def _open(self, url):
+        if not QDesktopServices.openUrl(QUrl(url)):
+            self.status.setText("Could not open your browser. The link is shown on hover.")

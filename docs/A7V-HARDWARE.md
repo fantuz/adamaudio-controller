@@ -4,6 +4,17 @@
 
 All eight panel controls accepted a change, held it and returned to their saved values. After each test session, a separate read-only connection produced a profile identical to the original backup, byte for byte. These results cover one monitor and the values below.
 
+## One-click restore after the firmware update
+
+**Passed on one physical A7V in Ext.** The owner reported a completed update in ADAM Control. On the next read the same A7V was in Ext. The earlier tests ended in UNR. The v0.6.0 test used a new Ext backup as its baseline and left the voicing alone.
+
+1. Qt Test drove the v0.6.0 Windows GUI offscreen with isolated preferences, a live Ethernet connection and the regular local history database. The device panel identified the expected monitor, showed the separate version fields below and kept the redacted summary free of the serial, address and local note.
+2. The GUI saved a read-only profile. After enabling control, a single edit changed front brightness from 128 to 96, rear LEDs from on to off and alternate colours from off to on. The monitor reported all three changes on readback and again on refresh.
+3. **Rear panel → History** showed exactly three differences against the automatic **Before edit** backup. One click on **Restore selected** returned brightness to 128, rear LEDs to on and alternate colours to off. All eight settings passed readback. The test refreshed again, exported the result and locked controls.
+4. A fresh read-only connection checked the monitor twice. The baseline, original GUI backup, restored GUI backup and independent export matched byte for byte. A separate process reopened the database and verified **Before edit**, **Verified edit**, **Before restore** and **Verified restore** in order. The backup immediately before restore contained the temporary LED settings.
+
+The monitor stayed in Ext on XLR, awake, unmuted, with raw gain zero. Bass stayed at −2 dB, Desk at 0 dB, Presence at +1 dB, Treble at 0 dB and delay at 0.0 ms. This run checked LAN readings. The visual observations below came from the earlier tests. No firmware or audio setting was written by v0.6.0. See [how to repeat the history check](TESTING.md#verify-history-and-one-click-restore).
+
 ## Multi-setting restore through the GUI
 
 **Passed on one physical A7V in UNR.** The test ran the [v0.5.0 Qt interface](https://github.com/fantuz/adamaudio-controller/tree/v0.5.0/adamcontroller) from source on Windows x64. Qt Test drove the widgets offscreen, including Qt file pickers, the restore preview and both confirmation dialogs. The controller used its normal LAN worker with the real speaker. The test used isolated preferences and left the user's desktop settings alone.
@@ -60,19 +71,19 @@ Checked on **16 December 2026**. The controller, manufacturer software and speak
 
 | Item | Finding |
 | --- | --- |
-| Open-source ADAM Controller | [v0.5.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.5.0) was the [latest stable release](https://github.com/fantuz/adamaudio-controller/releases/latest). The tested GUI source matched the tag. The Windows x64 portable archive matched GitHub's SHA-256 digest, and all 241 extracted files matched the archive. |
-| ADAM Control from ADAM Audio | [ADAM's A7V downloads](https://downloads.adam-audio.com/adam-audio/series/a7v) listed 1.0.2 for Windows and macOS. |
+| Open-source ADAM Controller | The device and history tests ran [v0.6.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.6.0) from source. The earlier file restore used [v0.5.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.5.0). Its Windows x64 portable archive matched GitHub's SHA-256 digest and all 241 extracted files matched the archive. |
+| ADAM Control from ADAM Audio | The device panel detected Windows app version 1.0.2, consistent with [ADAM's A7V downloads](https://downloads.adam-audio.com/adam-audio/series/a7v). |
 | A7V hardware and bootloader | The monitor reported hardware revision `HW v1.5` and a single component `#0 0.1.9999`. [AES70 assigns component 0 to the bootloader](https://docs.deuso.de/AES70-OCC/Data%20Types/Management%20Datatypes.html). |
-| Installed speaker firmware | **Unknown.** The device revision query returned OCA status 11 (unknown method). The OCA discovery record exposed only protocol and TXT record versions. Neither identified an A Series firmware release. |
+| Installed speaker firmware | **Unknown after the update.** The owner saw completion without a version. The component list still contained only the same bootloader and the device revision query returned OCA status 11 (unknown method). Discovery exposed protocol and TXT record versions. None identifies the installed A Series firmware release. |
 
 The latest A Series speaker firmware identified by name in [ADAM's change log](https://www.adam-audio.com/en/adam-control-version-change-log/) was **M4R2**, bundled with the earlier A Control 1.1.1. The 1.0.3 firmware entry concerns Sub8 PRO and Sub10 PRO. These entries cannot establish whether this A7V needs an update.
 
-For a device-specific check, mute the source upstream and close other controllers before connecting ADAM Control. ADAM's change log warns that connection can select Ext, which bypasses the rear Level knob. Check [Global Settings in ADAM Control](https://www.adam-audio.com/content/uploads/2026/10/adam-audio-sub8-pro-sub10-pro-subwoofer-user-manual-english.pdf#page=7) for a firmware offer. Verify the original voicing and settings before resuming playback. No firmware update was performed in this test.
+For a device-specific check, mute the source upstream and close other controllers before connecting ADAM Control. ADAM's change log warns that connection can select Ext, which bypasses the rear Level knob. Check [Global Settings in ADAM Control](https://www.adam-audio.com/content/uploads/2026/10/adam-audio-sub8-pro-sub10-pro-subwoofer-user-manual-english.pdf#page=7) for a firmware offer. Verify the voicing and settings before resuming playback.
 
 ## Final state and limits
 
-After the EQ and delay session and after both LED sessions, the monitor reported UNR, XLR, awake, mute off and raw gain zero. All eight profile values matched the original file. No gain command was sent during these tests. Keep the audio source muted upstream when changing voicing because Ext bypasses the rear Level knob.
+The earlier v0.5.0 sessions ended in UNR. The v0.6.0 session began and ended in Ext. Each session finished with XLR, awake, mute off and raw gain zero. All eight profile values matched the corresponding original file. No gain command was sent during these tests. Keep the audio source muted upstream when changing voicing because Ext bypasses the rear Level knob.
 
-The GUI test covered three LED settings in one voicing. Windows native file pickers, mixed EQ and delay restores across voicings, EQ writes in Pure, stereo operation, physical MIDI and Stream Deck input, and persistence across power cycles remain unverified on hardware. Measuring the actual frequency response, delay or listening level requires an acoustic test.
+Both GUI tests covered three LED settings. Windows native file pickers, mixed EQ and delay restores across voicings, EQ writes in Pure, stereo operation, physical MIDI and Stream Deck input, and persistence across power cycles remain unverified on hardware. Measuring the actual frequency response, delay or listening level requires an acoustic test.
 
 See the [verification guide](TESTING.md) to repeat a check on another monitor. Keep private diagnostic exports and device identifiers out of public reports.

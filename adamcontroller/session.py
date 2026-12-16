@@ -1,12 +1,14 @@
 """A serial worker owns the UDP sockets. Simulation never opens a socket."""
 
 from dataclasses import dataclass
+from pathlib import Path
 
-from PySide6.QtCore import QObject, Signal, Slot
+from PySide6.QtCore import QObject, QTemporaryDir, Signal, Slot
 
 from . import backplate
 from .discovery import discover
 from .explorer import Snapshot, inspect_monitor
+from .history import History
 from .protocol import Speaker, endpoint
 from .sample import Sample
 from .stereo import Stereo
@@ -82,6 +84,7 @@ class Result:
     feedback_warning: str = ""
     brightness: tuple = ()
     panel: dict | None = None
+    history_warning: str = ""
 
 
 @dataclass(frozen=True)
@@ -107,11 +110,15 @@ class Session(QObject):
             "trim_channel",
             "set_brightness",
             "panel_apply",
+            "panel_restore",
         )
     )
 
-    def __init__(self):
+    def __init__(self, history=None):
         super().__init__()
+        self._persistent = history if history is not None else History()
+        self.history = self._persistent
+        self._demo_dir = None
         self.clients = []
         self.stereo = None
         self.live = self.enabled = False
@@ -124,6 +131,8 @@ class Session(QObject):
             client.close()
         self.clients.clear()
         self._panel_state.clear()
+        self.history = self._persistent
+        self._demo_dir = None  # QTemporaryDir owns and removes the isolated demo database.
         self.stereo = self.known_pair = None
         self.live = self.enabled = False
 
@@ -162,10 +171,63 @@ class Session(QObject):
             snapshot.last_trim = last.copy() if last else None
         return Result("inspect", snapshot=snapshot)
 
-    def _panel(self, action, value, *, retry=True):
+    def _device_info(self, index, cancel=None):
+        if type(index) is not int or index not in range(len(self.clients)) or not self.known_pair:
+            raise ValueError("Choose a connected A7V.")
+        if self.live:
+            self.enabled = False
+        device = self.clients[index]
+        expected = ("A7V", self.known_pair[index])
+        if device.identity() != expected:
+            raise RuntimeError("Monitor identity changed. Reconnect before reading device info.")
+        report = inspect_monitor(
+            device if self.live else Sample(device), cancel, simulated=not self.live
+        )
+        if device.identity() != expected or report.fields.get("Serial") != expected[1]:
+            raise RuntimeError("Could not verify the monitor identity after reading device info.")
+        return Result("device_info", live=self.live, enabled=self.enabled, snapshot=report)
+
+    def _record(self, channel, values, reason, *, verified=False):
+        try:
+            self.history.record(channel.serial, channel.voicing, values, reason)
+        except (OSError, ValueError) as exc:
+            if verified:
+                # The prior backup is durable. Never replay a completed write on a disk error.
+                return f"Readback verified. Could not save the new history entry. {exc}"
+            raise RuntimeError(
+                f"Could not save the automatic backup. No change sent. {exc}"
+            ) from exc
+        return ""
+
+    def _brightness(self, value):
+        if not self.enabled:
+            raise RuntimeError("Control is locked. No command sent.")
+        if type(value) is not int or not 1 <= value <= 255:
+            raise RuntimeError("Choose brightness from 1 to 255.")
+        # Shared brightness is also a profile edit. Back up *all* affected
+        # monitors before issuing the first command, then verify each full panel.
+        plan = []
+        for i in range(len(self.clients)):
+            snapshot = self._panel("panel_read", i)
+            if snapshot.panel["brightness"] == value:
+                continue
+            channel = snapshot.channels[i]
+            if channel.sleep:
+                raise RuntimeError("Wake the monitor before adjusting brightness.")
+            self._record(channel, snapshot.panel, "Before brightness")
+            plan.append((i, snapshot.panel, {"brightness": value}))
+        warnings = []
+        for change in plan:
+            result = self._panel("panel_apply", change, backed_up=True)
+            if result.history_warning:
+                warnings.append(result.history_warning)
+        return " ".join(warnings)
+
+    def _panel(self, action, value, *, retry=True, backed_up=False):
         if not self.known_pair:
             raise RuntimeError("Connect a verified monitor first.")
-        writing = action == "panel_apply"
+        writing = action in ("panel_apply", "panel_restore")
+        warning = ""
         if writing and not self.enabled:
             raise RuntimeError("Control is locked. No command sent.")
         index, before, changes = value if writing else (value, None, None)
@@ -179,13 +241,27 @@ class Session(QObject):
         previous = self._panel_state.get(index)
         if writing:
             backplate.validate_values(before)
-            backplate.validate_values(changes, partial=True)
             if previous != (channel.serial, channel.voicing, before) or channel.sleep:
                 raise ValueError("Monitor or voicing changed. Refresh the panel before applying.")
+            if action == "panel_restore":
+                # The UI sends only the selected row id. Never trust a caller's
+                # copy of the saved target or allow cross-monitor restores.
+                changes = self.history.get(channel.serial, changes).values
+            backplate.validate_values(changes, partial=True)
             delta = {k: v for k, v in changes.items() if before[k] != v}
             backplate.validate_mode(channel.voicing, delta)
+            fresh = backplate.read(device) if self.live else device.panel.copy()
+            if fresh != before:
+                raise ValueError("Settings changed. Refresh the panel before applying.")
+            label = (
+                "brightness" if backed_up else "restore" if action == "panel_restore" else "edit"
+            )
+            if delta and not backed_up:
+                self._record(channel, fresh, "Before " + label)
             if self.live:
-                values = backplate.apply(device, channel.serial, before, delta)
+                values = backplate.apply(
+                    device, channel.serial, before, delta, expected_mode=channel.voicing
+                )
             else:
                 if device.panel != before:
                     raise ValueError("Settings changed. Refresh the panel before applying.")
@@ -203,6 +279,13 @@ class Session(QObject):
                     # A physical button press can split a sample across two modes.
                     return self._panel(action, value, retry=False)
                 raise RuntimeError("Voicing changed during refresh. Read again.")
+        if writing:
+            if values != before | delta:
+                raise RuntimeError(
+                    "Full panel verification failed. Read the monitor before retrying."
+                )
+            if delta:
+                warning = self._record(channel, values, "Verified " + label, verified=True)
         self._panel_state[index] = (channel.serial, channel.voicing, values.copy())
         return Result(
             action,
@@ -211,6 +294,7 @@ class Session(QObject):
             live=self.live,
             enabled=self.enabled,
             panel=values,
+            history_warning=warning,
         )
 
     def execute(self, action, value=None, ceiling=0, options=ControlOptions()):
@@ -222,6 +306,10 @@ class Session(QObject):
         if action in ("demo", "connect", "connect_single"):
             self.close()
             if action == "demo":
+                self._demo_dir = QTemporaryDir()
+                if not self._demo_dir.isValid():
+                    raise OSError("Unable to create the temporary Demo history.")
+                self.history = History(Path(self._demo_dir.path()) / "history.sqlite3")
                 self.clients = [VirtualSpeaker("DEMO-L", -18), VirtualSpeaker("DEMO-R", -17)]
                 self.enabled = True
             else:
@@ -236,8 +324,13 @@ class Session(QObject):
         if self.stereo is None:
             raise RuntimeError("Select a monitor or pair first.")
         self.stereo.ceiling = ceiling
-        if action in ("panel_read", "panel_apply"):
+        if action == "device_info":
+            return (
+                self._device_info(*value) if isinstance(value, tuple) else self._device_info(value)
+            )
+        if action in ("panel_read", "panel_apply", "panel_restore"):
             return self._panel(action, value)
+        history_warning = ""
         if action in ("wake_verified", "mute_verified"):
             if not self.live or not self.known_pair:
                 raise RuntimeError("Verify the connected monitors first.")
@@ -252,6 +345,8 @@ class Session(QObject):
             if not self.known_pair:
                 raise RuntimeError("Read all connected monitors before enabling control.")
             self.enabled = True
+        elif action == "set_brightness":
+            history_warning = self._brightness(value)
         elif action in self.writes:
             if not self.enabled:
                 raise RuntimeError("Control is locked. No command sent.")
@@ -267,7 +362,12 @@ class Session(QObject):
             raise RuntimeError("The monitor pair changed. Reconnect to check the new pair.")
         self.known_pair = serials
         result = Result(
-            action, channels, dimmed=self.stereo.dimmed, live=self.live, enabled=self.enabled
+            action,
+            channels,
+            dimmed=self.stereo.dimmed,
+            live=self.live,
+            enabled=self.enabled,
+            history_warning=history_warning,
         )
         if action == "identify":
             result.confirmed = (value,)

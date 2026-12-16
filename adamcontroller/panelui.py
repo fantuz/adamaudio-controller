@@ -20,6 +20,9 @@ from .art import GOLD, MINT
 from .backplate import SPECS, validate_mode, validate_values
 from .backup import load_backup, save_backup
 from .dialogs import button, card, label, row
+from .historyui import HistoryDialog
+
+WRITES = ("panel_apply", "panel_restore")
 
 STYLE = """
 QPushButton#choice { padding:4px 5px; min-height:19px; font-size:13px; }
@@ -163,12 +166,27 @@ class PanelEditor(QDialog):
         self.load = button(
             "Restore…", self.load_preview, help_text="Preview a backup before applying"
         )
+        self.history_button = button(
+            "History…",
+            self.open_history,
+            help_text="Compare or restore this monitor’s saved settings",
+        )
         self.revert = button(
             "Revert", self.reset, help_text="Discard the preview and show the latest readings"
         )
         self.apply = button("Apply…", self.confirm, "primary")
         self.done_button = button("Close", self.reject)
-        layout.addLayout(row(self.save, self.load, None, self.revert, self.apply, self.done_button))
+        layout.addLayout(
+            row(
+                self.save,
+                self.load,
+                self.history_button,
+                None,
+                self.revert,
+                self.apply,
+                self.done_button,
+            )
+        )
         self.render()
 
     def showEvent(self, event):
@@ -198,7 +216,9 @@ class PanelEditor(QDialog):
         self.render()
 
     def results(self, result):
-        applying = self.busy == "panel_apply"
+        applying = self.busy in WRITES
+        restoring = self.busy == "panel_restore"
+        history_warning = getattr(result, "history_warning", "")
         self.busy = ""
         try:
             if result.error:
@@ -218,16 +238,21 @@ class PanelEditor(QDialog):
             self.conflict = False
             self.loaded = ""
             self.message = f"{exc} Close the panel and check the connection."
+            if history_warning:
+                self.message += " " + history_warning
             self.render()
             return
         channel = result.channels[self.target.currentIndex()]
         if applying or self.draft == self.reported:
             if applying:
-                self.message = "Applied settings verified by monitor readback."
+                verb = "Restored" if restoring else "Applied"
+                self.message = f"{verb} settings verified by monitor readback."
                 if self.compatible().keys() != self.changes().keys():
                     self.message += (
                         " Load the backup in the other mode to restore skipped settings."
                     )
+                if history_warning:
+                    self.message += " " + history_warning
             self.loaded = ""
             self.draft = result.panel.copy()
         elif self.reported != result.panel or channel != self.channel:
@@ -271,8 +296,9 @@ class PanelEditor(QDialog):
         self.target.setEnabled(idle and ready and len(self.targets) > 1 and clean)
         self.save.setEnabled(idle and ready)
         self.load.setEnabled(idle and ready and clean)
+        self.history_button.setEnabled(idle and ready and clean)
         self.done_button.setEnabled(idle)
-        editing = self.busy != "panel_apply"
+        editing = self.busy not in WRITES
         allowed = self.compatible()
         self.apply.setEnabled(bool(write and idle and allowed))
         self.apply.setText(f"Apply {len(allowed)}…" if allowed else "Apply…")
@@ -306,7 +332,9 @@ class PanelEditor(QDialog):
             value.setStyleSheet(f"color:{GOLD if key in changes else MINT};font-weight:600;")
         self.preview.setText("RESTORE PREVIEW" if self.loaded and changes else "PREVIEW")
         warning = False
-        if self.busy == "panel_apply":
+        if self.busy == "panel_restore":
+            message = "Restoring saved settings and checking the monitor reply…"
+        elif self.busy == "panel_apply":
             message = "Applying selected settings and checking the monitor reply…"
         elif self.conflict:
             message = "The monitor changed during editing. Revert to the latest values before making changes."
@@ -335,9 +363,20 @@ class PanelEditor(QDialog):
         elif self.channel.sleep:
             message = "Monitor asleep. Wake it in the main window to edit settings."
         else:
-            message = "Backups save reported EQ, delay and LED settings for this monitor. Restore opens a preview."
+            message = "History saves an automatic backup before each change. Restore opens a file preview."
         self.notice.setText(message)
         self.notice.setStyleSheet(f"color:{GOLD};" if warning else "")
+
+    def open_history(self):
+        if not self.history_button.isEnabled():
+            return
+        self.dialog_open = True
+        try:
+            dialog = HistoryDialog(self)
+            dialog.exec()
+            dialog.deleteLater()
+        finally:
+            self.dialog_open = False
 
     def backup(self):
         self.dialog_open = True

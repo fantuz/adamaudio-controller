@@ -1,11 +1,16 @@
 """Independent wire fixtures for A7V backplate preflight, readback and failures."""
 
+import tempfile
 import unittest
+from pathlib import Path
 from struct import pack, unpack
+from unittest.mock import patch
 
 from adamcontroller import backplate
+from adamcontroller.history import History
 from adamcontroller.protocol import ProtocolError, StatusError
 from adamcontroller.sample import _class, _text
+from adamcontroller.session import Session, VirtualSpeaker
 
 # Numbers and bounds are specified independently from the production profile.
 OBJECTS = {
@@ -212,3 +217,147 @@ class BackplateTests(unittest.TestCase):
         with self.assertRaisesRegex(ProtocolError, "Final monitor state"):
             self.apply(treble=1)
         self.assertEqual(self.device.writes, [(50397288, b"\x01")])
+
+
+class FixtureMonitor(SimulatedDevice, VirtualSpeaker):
+    def __init__(self, serial):
+        SimulatedDevice.__init__(self)
+        VirtualSpeaker.__init__(self, serial, -6)
+
+
+class SessionHistoryTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.store = History(Path(tmp.name) / "history.sqlite3")
+        self.session = Session(self.store)
+        self.addCleanup(self.session.close)
+        self.left, self.right = FixtureMonitor("Left"), FixtureMonitor("Right")
+        self.run_action = self.session.execute
+        with patch("adamcontroller.session.Speaker", side_effect=[self.left, self.right]):
+            self.run_action("connect", ["192.0.2.10", "192.0.2.11"])
+        self.run_action("enable")
+        self.old = self.run_action("panel_read", 1).panel
+
+    def edit(self, **values):
+        return self.run_action("panel_apply", (1, self.old, values))
+
+    def test_before_write_is_durable_and_restore_is_reversible(self):
+        records = []
+
+        def observe(device):
+            independent = History(self.store.path)
+            records.append(independent.list(device.serial)[0].reason)
+
+        self.right.after_write = observe
+        result = self.edit(brightness=66, alternate=1)
+        self.assertEqual(records, ["Before edit"] * 2)
+        changed, before = self.store.list("Right")
+        self.assertEqual(before.values, self.old)
+        self.assertEqual(changed.reason, "Verified edit")
+        self.assertEqual(changed.values, result.panel)
+        restored = self.run_action("panel_restore", (1, result.panel, before.id))
+        self.assertEqual(restored.panel, self.old)
+        self.assertEqual(records[2:], ["Before restore"] * 2)
+        latest, undo, *_ = self.store.list("Right")
+        self.assertEqual(latest.reason, "Verified restore")
+        self.assertEqual(undo.values, result.panel)
+        self.assertEqual(self.store.list("Left"), [])
+        self.assertFalse(self.left.writes)
+        self.assertEqual(self.right.level(), -6)
+        self.assertEqual(self.right.voicing(), "UNR")
+
+    def test_no_backups_for_identical_values_or_reads(self):
+        self.edit(brightness=self.old["brightness"])
+        self.run_action("panel_read", 1)
+        self.assertFalse(self.store.list("Right"))
+        self.assertFalse(self.right.writes)
+
+    def test_no_write_if_prechange_snapshot_cannot_be_committed(self):
+        with patch.object(self.store, "record", side_effect=OSError("Full")):
+            with self.assertRaisesRegex(RuntimeError, "No change sent"):
+                self.edit(desk=-1)
+        self.assertFalse(self.right.writes)
+
+    def test_after_write_storage_warning_never_replays_command(self):
+        record = self.store.record
+
+        def save(*args):
+            if args[-1].startswith("Verified"):
+                raise OSError("Full")
+            return record(*args)
+
+        with patch.object(self.store, "record", side_effect=save):
+            result = self.edit(desk=-1)
+        self.assertIn("Readback verified", result.history_warning)
+        self.assertEqual(len(self.right.writes), 1)
+        self.assertEqual(self.store.list("Right")[0].values, self.old)
+
+    def test_partial_write_preserves_prechange_backup_and_locks(self):
+        self.right.after_write = lambda d: d.values.update(brightness=99)
+        self.session.run("panel_apply", (1, self.old, {"desk": -1}), 0)
+        self.assertFalse(self.session.enabled)
+        self.assertEqual(len(self.right.writes), 1)
+        self.assertEqual([x.values for x in self.store.list("Right")], [self.old])
+
+    def test_restore_checks_serial_mode_sleep_and_lock(self):
+        target = dict(self.old, delay=42, alternate=1)
+        wrong = self.store.record("Left", "Ext", target, "Manual snapshot")
+        own = self.store.record("Right", "Ext", target, "Manual snapshot")
+        with self.assertRaises(ValueError):
+            self.run_action("panel_restore", (1, self.old, wrong.id))
+        with self.assertRaisesRegex(ValueError, "Ext"):
+            self.run_action("panel_restore", (1, self.old, own.id))
+        self.right.set_sleep(True)
+        with self.assertRaisesRegex(ValueError, "Refresh"):
+            self.run_action("panel_restore", (1, self.old, own.id))
+        self.run_action("lock")
+        with self.assertRaisesRegex(RuntimeError, "locked"):
+            self.run_action("panel_restore", (1, self.old, own.id))
+        self.assertFalse(self.right.writes)
+
+    def test_stale_live_baseline_and_mode_switch_after_backup(self):
+        entry = self.store.record("Right", "UNR", dict(self.old, alternate=1), "Manual snapshot")
+        self.right.values.update(desk=-1)
+        with self.assertRaisesRegex(ValueError, "Settings changed"):
+            self.run_action("panel_restore", (1, self.old, entry.id))
+        self.right.values.update(self.old)
+        record = self.store.record
+
+        def switch_mode(*args):
+            self.right.mode = "Ext"
+            return record(*args)
+
+        with patch.object(self.store, "record", side_effect=switch_mode):
+            with self.assertRaisesRegex(ProtocolError, "Voicing changed"):
+                self.run_action("panel_restore", (1, self.old, entry.id))
+        self.assertFalse(self.right.writes)
+
+    def test_shared_brightness_requires_both_backups(self):
+        record = self.store.record
+
+        def save(*args):
+            if args[0] == "Right":
+                raise OSError("Full")
+            return record(*args)
+
+        with patch.object(self.store, "record", side_effect=save):
+            with self.assertRaisesRegex(RuntimeError, "No change sent"):
+                self.run_action("set_brightness", 80)
+        self.assertFalse(self.left.writes or self.right.writes)
+        self.run_action("set_brightness", 80)
+        for side in ("Left", "Right"):
+            new, prior, *_ = self.store.list(side)
+            self.assertEqual(new.values["brightness"], 80)
+            self.assertEqual(prior.values["brightness"], 128)
+
+    def test_demo_uses_isolated_temporary_history(self):
+        self.run_action("demo")
+        demo = self.session.history
+        before = self.run_action("panel_read", 0).panel
+        self.run_action("panel_apply", (0, before, {"delay": 1}))
+        self.assertEqual(len(demo.list("DEMO-L")), 2)
+        self.assertFalse(self.store.path.exists())
+        self.session.close()
+        self.assertFalse(demo.path.exists())
+        self.assertIs(self.session.history, self.store)

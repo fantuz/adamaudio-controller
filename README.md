@@ -2,7 +2,7 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A7V or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**v0.5.0** adds MIDI Learn, relative encoders and selectable keyboard shortcuts for programmable USB controls and Stream Deck. It includes [v0.4.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.4.0) live rear-panel readings, per-monitor EQ, delay and LED controls, JSON profiles with restore previews, and the read-only `adamctl panel` command.
+**[v0.6.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.6.0)** adds [device and firmware information](#device-and-firmware-information), automatic backups before panel changes and [one-click restore from history](#configuration-history). Compare a saved configuration with the current readings and verify the result directly on the monitor.
 
 ## Downloads
 
@@ -23,9 +23,17 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 **Verified on one A7V.** All eight panel controls passed write, readback and individual restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal.
 
-The tests covered EQ and LEDs in UNR and delay in Ext. The [live desktop restore test](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) changed three LED settings together and restored them from a fresh backup. A separate connection confirmed that all eight values matched the original. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
+The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
 ![ADAM Controller in demo mode](assets/preview.png)
+
+## Device and firmware information
+
+Open **Tools → Device & firmware info…** and select the monitor. Check its hardware and OCA revisions, voicing, input, power, mute and Ext trim. Serial numbers are masked and addresses hidden by default. **Copy redacted summary** omits identifiers and local notes. A live read locks control until you enable it again.
+
+![Device information for a simulated A7V](assets/device-info.png)
+
+The controller build, installed ADAM Control app version (detected on Windows) and speaker firmware are separate. A speaker may report only its bootloader. If ADAM Control shows a speaker firmware version, you can record it as a dated local note for that monitor. A note is never treated as a LAN reading. Use the manufacturer's app for firmware updates. [What the tested A7V reported](docs/A7V-HARDWARE.md#version-and-update-checks).
 
 ## Rear panel and profiles
 
@@ -44,6 +52,18 @@ Open **Rear panel** and select a monitor. **Reported** refreshes every 1.25 seco
 3. To restore skipped controls, mute the source, choose the appropriate voicing separately and reopen the profile. **Ext bypasses the rear level knob.** Profiles leave voicing, input, level, mute, sleep and proprietary calibration filters untouched.
 
 For a worked example, see [Restore three LED settings together](docs/TESTING.md#restore-three-led-settings-together). The preview shows how many values will change. Loading a file alone never writes to the monitor.
+
+## Configuration history
+
+**Rear panel → History…** lists the selected monitor's latest 100 snapshots. The app saves the eight panel readings before each edit, file restore, history restore or shared brightness change. It backs up all affected monitors before changing shared brightness. If the backup fails, the write is blocked. Successful readback adds a verified entry.
+
+![Demo history comparing three changed LED settings with a backup](assets/history.png)
+
+1. Finish or revert pending edits. Open **History…** and compare **Reported** with **Selected**. Polling pauses during review. In read-only mode you can use **Save snapshot** to keep the last reading and **Export profile…** to save a portable JSON file.
+2. With control enabled, check the monitor and highlighted differences. Lower the source level first. **Restore selected writes immediately in one click.** The app checks identity, voicing and the current settings again, saves a backup, writes only changed values and checks all eight readings. Incompatible changes block the entire history restore.
+3. If interrupted, refresh before retrying. A sequence of network commands can stop partway through. The **Before restore** entry preserves the previous settings. History excludes level, mute, input, power and proprietary filters. Voicing is saved for reference only.
+
+History stays on this computer in the app's local data folder (`%LOCALAPPDATA%\ADAM Controller\history.sqlite3` on Windows). The database uses a hash of each serial number. It is unencrypted and entries do not expire automatically. Export important profiles separately. Demo uses a temporary database.
 
 ## Explore one monitor without enabling control
 
