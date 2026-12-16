@@ -19,6 +19,15 @@ Each step includes multiple requests and readback. The times depend on the PC an
 
 To repeat the [regression tests](../tests/test_desktop.py), run `python -m unittest discover -s tests -p test_desktop.py -v`. They use a controlled clock to check quick and delayed replies, the 120-action window, exclusions, reset, the displayed median and numeric JSON values. A positive median smaller than 0.1 ms displays as `<0.1 ms`. An empty session displays a dash.
 
+The Windows offscreen display check covered six labels from an empty session through 103.2 ms at 100%, 125%, 150% and 200% scaling. All 24 combinations fit. The median tile stayed identical across four refreshes per combination.
+
+### Repeat the timing check without speakers
+
+1. Start in Demo, open **Dashboard** and connect a [virtual pair](LAB.md#try-a-stereo-pair) with A7V on Left and A8H on Right. Verify **LAB · READ**, select **Enable control** and check for **LAB**.
+2. Alternate **−** and **+** in 0.5 dB steps. Let each action finish. Export the Dashboard JSON immediately after a step and check `last_ms`. A later background poll can replace that value.
+3. In the left lab card, set **Reply behaviour → Delay** to 4 ms and repeat. Expect the operations to take longer since several replies contribute to one step. The rolling median can still reflect the earlier, faster actions.
+4. Choose **Clear faults**, then **Stop lab**. Check that the controller returns to **DEMO** and starts a fresh session.
+
 ## v1.2.0 offline checks
 
 On 16 December 2026 the Windows x64 preflight passed 440 tests, Ruff lint, the offscreen startup check and a local Windows desktop package smoke test. These are software results. Live LAN discovery, monitor, subwoofer, microphone and playback tests remain deferred.
