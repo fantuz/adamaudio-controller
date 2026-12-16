@@ -28,6 +28,9 @@ from .session import ControlOptions, Session
 
 # These reads leave the previous validated state on screen while the worker runs.
 BACKGROUND_READS = ("poll", "panel_read")
+# Keep navigation available while ordinary monitor commands finish. Panel writes
+# and recovery operations have their own modal and safety rules.
+NAVIGABLE_WRITES = Session.writes - {"panel_apply", "panel_restore"}
 
 
 def _style(widget, value):
@@ -365,7 +368,7 @@ class Controller(QWidget):
     def calibrate(self):
         from .calibration import Calibration
 
-        if self._wait_for_poll(self.calibrate) or self.layout_open:
+        if self._wait_for_poll(self.calibrate, navigation=True) or self.layout_open:
             return
         dlg = Calibration(self)
         self.layout_open = True
@@ -380,9 +383,10 @@ class Controller(QWidget):
         if self.pair and len(self.pair) == 2:
             self.control("channel_mute", (i, not self.pair[i].mute))
 
-    def _wait_for_poll(self, callback):
-        """Keep a click during a refresh. Never displace a queued monitor command."""
-        if self.busy == "poll" and self.pending is None:
+    def _wait_for_poll(self, callback, *, navigation=False):
+        """Defer a dialog until the current command succeeds. Never queue a new write here."""
+        can_wait = self.busy == "poll" or (navigation and self.busy in NAVIGABLE_WRITES)
+        if can_wait and self.pending is None:
             self.pending = ("dialog", callback)
         return bool(self.busy)
 
@@ -466,7 +470,7 @@ class Controller(QWidget):
         dlg.deleteLater()
 
     def setup(self):
-        if self._wait_for_poll(self.setup):
+        if self._wait_for_poll(self.setup, navigation=True):
             return
         self.dialog = Setup(self)
         self.dialog.exec()
@@ -476,7 +480,7 @@ class Controller(QWidget):
     def open_layout(self):
         from .layoutui import LayoutDialog
 
-        if self._wait_for_poll(self.open_layout) or self.layout_open or not self.pair:
+        if self._wait_for_poll(self.open_layout, navigation=True) or self.layout_open or not self.pair:
             return
         self.pending = None
         self.layout_open = True
@@ -498,7 +502,7 @@ class Controller(QWidget):
         from .panelui import PanelEditor
 
         if (
-            self._wait_for_poll(lambda: self.open_panel(preview))
+            self._wait_for_poll(lambda: self.open_panel(preview), navigation=True)
             or self.panel
             or self.explorer
             or self.device_info
@@ -520,7 +524,7 @@ class Controller(QWidget):
         from .deviceinfo import DeviceInfo
 
         if (
-            self._wait_for_poll(self.open_device_info)
+            self._wait_for_poll(self.open_device_info, navigation=True)
             or self.explorer
             or self.panel
             or self.device_info
@@ -541,7 +545,7 @@ class Controller(QWidget):
 
     def open_explorer(self):
         if (
-            self._wait_for_poll(self.open_explorer)
+            self._wait_for_poll(self.open_explorer, navigation=True)
             or self.explorer
             or self.panel
             or self.device_info
@@ -593,7 +597,7 @@ class Controller(QWidget):
 
     def toggle_enabled(self):
         if self.enabled:
-            if self.busy == "poll":
+            if self.busy == "poll" or self.busy in NAVIGABLE_WRITES:
                 # Cancel queued edits. Do not turn this into an enable on a failed read.
                 self.pending = ("lock", None)
                 return
@@ -655,7 +659,7 @@ class Controller(QWidget):
         if self.panel and action not in ("panel_read", "panel_apply", "panel_restore"):
             return False
         self.busy = action
-        if action not in BACKGROUND_READS:
+        if action not in BACKGROUND_READS and action not in NAVIGABLE_WRITES:
             self.explore.setEnabled(False)
             self.rear.setEnabled(False)
             self.open_setup.setEnabled(False)
@@ -779,6 +783,7 @@ class Controller(QWidget):
     def paint_controls(self):
         pair = self.pair
         interactive = not self.busy or self.busy in BACKGROUND_READS
+        navigating = interactive or self.busy in NAVIGABLE_WRITES
         active = bool(pair and self.enabled)
         ready = bool(pair and all(ch.level is not None and ch.voicing == "Ext" for ch in pair))
         awake = bool(pair and not any(ch.sleep for ch in pair))
@@ -809,13 +814,13 @@ class Controller(QWidget):
         )
         _style(self.badge, "background:#203a35;color:#6be6bc;" if self.live and active else "")
         self.enable.setVisible(self.live)
-        self.enable.setEnabled(bool(pair) and interactive)
+        self.enable.setEnabled(bool(pair) and (interactive or (active and navigating)))
         self.enable.setText("Lock controls" if active else "Enable control")
         self.open_setup.setText("Connection" if self.live else "Connect monitors")
-        self.open_setup.setEnabled(interactive)
-        self.explore.setEnabled(interactive)
-        self.rear.setEnabled(bool(pair) and interactive)
-        self.tools.setEnabled(interactive)
+        self.open_setup.setEnabled(navigating)
+        self.explore.setEnabled(navigating)
+        self.rear.setEnabled(bool(pair) and navigating)
+        self.tools.setEnabled(navigating)
         self.info_action.setEnabled(bool(pair))
         self.layout_action.setEnabled(bool(pair))
         self.badge.setToolTip(self.sync_text())

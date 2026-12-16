@@ -8,6 +8,7 @@ from PySide6.QtCore import QObject, QTemporaryDir, QTimer, Signal, Slot
 from . import backplate
 from .discovery import discover
 from .explorer import Snapshot, inspect_monitor
+from .firewall import discovery_hint
 from .history import History
 from .positions import Positions
 from .protocol import Speaker, endpoint
@@ -88,6 +89,7 @@ class Result:
     history_warning: str = ""
     order: tuple = ()
     subscriptions: tuple = ()
+    firewall_hint: str = ""
 
 
 @dataclass(frozen=True)
@@ -99,6 +101,7 @@ class ControlOptions:
 
 class Session(QObject):
     finished = Signal(object)
+    access_checked = Signal(object, str)
     changed = Signal(object, object)
     writes = frozenset(
         (
@@ -332,12 +335,19 @@ class Session(QObject):
             history_warning=warning,
         )
 
+    @Slot(object)
+    def check_discovery_access(self, token):
+        self.access_checked.emit(token, discovery_hint())
+
     def execute(self, action, value=None, ceiling=0, options=ControlOptions()):
         targets = None
         if action == "inspect":
             return self.inspect(*value)
         if action == "discover":
-            return Result(action, found=discover())
+            # Get the baseline before Zeroconf opens its first socket. Only the
+            # Windows GUI requests a watch. Do not monitor a retry or CLI scan.
+            hint = discovery_hint() if value == "first" else ""
+            return Result(action, found=discover(), firewall_hint=hint)
         if action in ("demo", "connect", "connect_single"):
             self.close()
             if action == "demo":

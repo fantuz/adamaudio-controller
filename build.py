@@ -37,7 +37,9 @@ def collect_licenses() -> None:
         "PyInstaller",
         "python-rtmidi",
     ]
-    if sys.platform != "win32":
+    if sys.platform == "win32":
+        packages.append("comtypes")
+    else:
         packages += ["pynput", "six"]
         if sys.platform == "darwin":
             packages += ["pyobjc-core", "pyobjc-framework-Cocoa", "pyobjc-framework-Quartz"]

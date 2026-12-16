@@ -64,6 +64,64 @@ class RefreshTests(unittest.TestCase):
         self.wait()
         self.assertTrue(self.w.enabled)
 
+    def test_open_rear_during_mute_waits_without_repainting_navigation(self):
+        self.enable()
+        w = self.w
+        seen = WidgetEvents((w.open_setup, w.explore, w.rear, w.tools, w.enable))
+        with patch("adamcontroller.panelui.PanelEditor") as dialog:
+            w.mute.click()
+            self.assertEqual(w.busy, "set_mute")
+            w.rear.click()
+            dialog.assert_not_called()
+            self.wait()
+            dialog.return_value.exec.assert_called_once()
+        self.assertTrue(self.speaker.mute())
+        self.assertEqual(seen.events, [])
+
+    def test_lock_during_write_cancels_navigation_and_rejects_more_steps(self):
+        self.enable()
+        w = self.w
+        self.reads.clear()
+        with patch("adamcontroller.window.Setup") as setup:
+            w.down.click()
+            w.open_setup.click()
+            self.assertEqual(w.pending[0], "dialog")
+            w.enable.click()
+            w.down.click()
+            self.wait()
+            setup.assert_not_called()
+        self.assertEqual(self.reads, ["step", "lock"])
+        self.assertFalse(w.enabled)
+        self.assertIsNone(w.pending)
+
+    def test_failed_write_discards_deferred_dialog(self):
+        self.enable()
+        w = self.w
+        with (
+            patch.object(self.speaker, "identity", side_effect=TimeoutError),
+            patch("adamcontroller.window.Setup") as setup,
+        ):
+            w.down.click()
+            w.open_setup.click()
+            self.assertEqual(w.pending[0], "dialog")
+            self.wait()
+            setup.assert_not_called()
+        self.assertFalse(w.enabled)
+        self.assertIsNone(w.pending)
+
+    def test_deferred_dialog_does_not_displace_queued_mute(self):
+        self.enable()
+        w = self.w
+        self.reads.clear()
+        with patch("adamcontroller.window.Setup") as setup:
+            w.down.click()
+            w.shortcut("mute")
+            w.open_setup.click()
+            self.wait()
+            setup.assert_not_called()
+        self.assertEqual(self.reads, ["step", "set_mute"])
+        self.assertTrue(self.speaker.mute())
+
     def test_identical_timer_and_event_reads_preserve_controls_and_focus(self):
         w = self.w
         for enabled in (False, True):

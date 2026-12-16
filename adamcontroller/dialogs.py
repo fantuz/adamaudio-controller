@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from .platforms import KEY_BANKS
+from .searchretry import SearchRetry
 from .session import endpoint
 
 
@@ -103,6 +104,10 @@ class Setup(QDialog):
             wrap=True,
         )
         self.help.setMinimumHeight(53)
+        self._search_fields = None
+        self.retry = SearchRetry(self, self.scan, self.help)
+        for field in self.fields:
+            field.currentTextChanged.connect(self.retry.edited)
         layout.addWidget(self.help)
         self.flip = button("Swap L / R", self.swap)
         self.link = button("Connect read-only", self.connect_pair, "primary")
@@ -120,14 +125,17 @@ class Setup(QDialog):
             widget.setVisible(not checked)
 
     def swap(self):
+        self.retry.edited()
         self.positions.setChecked(False)
         a, b = self.fields
         x, y = a.currentText(), b.currentText()
         a.setEditText(y)
         b.setEditText(x)
 
-    def scan(self):
-        if self.owner.dispatch("discover"):
+    def scan(self, retry=False):
+        if self.owner.dispatch("discover", "retry" if retry else "first"):
+            self.retry.begin(retry)
+            self._search_fields = tuple(f.currentText() for f in self.fields)
             self.search.setText("Searching…")
             for b in [self.link, self.search, self.flip]:
                 b.setEnabled(False)
@@ -136,11 +144,15 @@ class Setup(QDialog):
         for b in [self.link, self.search, self.flip]:
             b.setEnabled(True)
         self.search.setText("Search again")
-        if not result.found:
-            self.help.setText(
-                result.error
-                or "No OCA devices found. Check cables and the local network, or enter both IP addresses above."
-            )
+        original, self._search_fields = self._search_fields, None
+        if original is not None and original != tuple(f.currentText() for f in self.fields):
+            self.retry.cancel()
+            self.help.setText("Search finished. Kept the addresses you edited.")
+            return
+        self.retry.finish(
+            result, "No OCA devices found. Check the LAN or enter an IPv4 address."
+        )
+        if result.error or not result.found:
             return
         for i, field in enumerate(self.fields):
             field.clear()
@@ -152,6 +164,7 @@ class Setup(QDialog):
         )
 
     def connect_pair(self):
+        self.retry.cancel()
         values = [f.currentText().split("  ·  ")[0].strip() for f in self.fields]
         try:
             if self.single.isChecked():

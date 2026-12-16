@@ -2,7 +2,7 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A7V or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v1.0.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.0.1)** rechecks speaker identity before stereo control commands, protects the current EQ plan when a target file is rejected and catches recording gaps before clock correction. Try [EQ planning and comparison](#plan-eq-and-check-the-result) in silent simulation. See the [offline test results](docs/VALIDATION-v1.0.0.md#phase-1-results) and [release notes](docs/releases/v1.0.1.md).
+**[v1.0.2](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.0.2)** keeps navigation steady during monitor commands and retries [Windows discovery](#windows-first-search) once if a new firewall rule appears after an empty search. See the [release notes](docs/releases/v1.0.2.md) and [verification guide](docs/TESTING.md#navigation-and-discovery).
 
 ## Downloads
 
@@ -19,9 +19,9 @@ Choose a native build from the [latest GitHub release](https://github.com/fantuz
 
 On Windows, run the installer. On macOS, extract the app and move it to Applications. The app is unnotarized. If blocked, [run from source](#run-from-source). On Linux, extract the archive and run `./"ADAM Controller"` inside the extracted folder. Linux builds target Ubuntu 24.04 and compatible distributions.
 
-**Start in Demo.** The app opens with two simulated A7Vs. Try a 0.5 dB step, then open **Rear panel** to save, change and restore a setting.
+**Start in Demo.** The app opens with two simulated A7Vs. A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting. To return to Demo from a live session, choose **Connection → Use simulated monitors**.
 
-**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Live speaker, microphone and playback checks for v1.0.1 remain pending.
+**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. The live Windows permission prompt, speaker, microphone and playback checks for v1.0.2 remain pending.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
@@ -135,7 +135,17 @@ The reader checks the model before asking for A7V-specific controls. It requests
 
 [ADAM's networking instructions](https://support.adam-audio.com/hc/en-gb/articles/9189460690962-How-many-A-Series-speakers-can-I-connect-and-control-at-the-same-time-and-is-a-Dolby-Atmos-or-other-immersive-setup-possible) and [rear knob behavior](https://support.adam-audio.com/hc/en-gb/articles/9190225289490-Why-do-my-A-Series-loudspeakers-have-a-different-level-in-Backplate-mode-compared-to-Manual-or-Sonarworks-mode).
 
+### Windows first search
+
+Choose **Find monitors** in Connection or Explorer. Windows may ask about network access during the three-second search. Choose according to your network and local policy. Only allow access on a network you trust. The app and installer leave firewall rules unchanged.
+
+If the search finds nothing and the app initially saw no matching rule, you can leave the dialog open for up to 30 seconds. A new matching inbound UDP allow rule triggers **one fresh search**. The app checks the executable path, active profiles and mDNS port. Other network restrictions can still prevent discovery.
+
+You can start another search manually. Editing an address or closing the dialog cancels the wait. If there is a matching block rule or policy information is unavailable, the app skips automatic retry. Review access with your network administrator or try entering the IPv4 address directly. An installed copy, a moved portable copy and the standalone CLI can have separate [Windows application rules](https://learn.microsoft.com/en-us/windows/security/operating-system-security/windows-firewall/rules#applications-rules). The CLI keeps its requested search duration.
+
 ## Controls
+
+Connection, Rear panel, Explorer and Tools stay visually steady during ordinary monitor commands. If a command is still running, the app can hold one navigation request and open the panel when the command succeeds. Mute and Lock take priority, and a failed command cancels the request. The brief white [ID pulse](#how-the-white-flash-works) is intentional.
 
 | Control | Behavior |
 | --- | --- |
@@ -207,7 +217,7 @@ Discovery lists network addresses and ports. Inspection redacts names, addresses
 - The fader is monitor trim. It cannot fade to silence. Use Mute or your interface for that. The level limit cannot protect against a loud input, other controllers, state changes or firmware behavior.
 - UDP changes to two independent devices cannot be atomic. The app checks acknowledgements and reads back settings. After a partial gain failure it attempts to undo confirmed increases. Panel changes have no automatic rollback. If interrupted, read the monitor again and compare with the saved profile before restoring any differences. Check both channels before resuming playback. Loss of communication locks control. A verified pair with incomplete status may offer a one-time Wake or Mute.
 - The app never automatically restores levels on quit or reconnect. Moving the fader, changing input or voicing, sleeping, disconnecting, losing contact or an external level change can discard Dim's restore point. Note your original calibration before trying this build.
-- If discovery fails, allow local network access, check for isolated Wi-Fi clients and try manual addresses. The service is `_oca._udp.local.` over mDNS. The control protocol is AES70/OCA over unicast UDP. Use a trusted LAN.
+- If discovery fails, check for isolated Wi-Fi clients and try manual addresses. The service is `_oca._udp.local.` over mDNS. The control protocol is AES70/OCA over unicast UDP. Use a trusted LAN.
 - Use the official [ADAM Control](https://downloads.adam-audio.com/adam-audio/series/a7v) app for full calibration, SoundID profiles and firmware updates. The Explorer's component 0 identifies the bootloader. See [version and update checks](docs/A7V-HARDWARE.md#version-and-update-checks) before interpreting it as a speaker firmware revision.
 
 ## Run from source

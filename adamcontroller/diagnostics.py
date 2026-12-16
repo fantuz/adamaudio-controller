@@ -28,6 +28,7 @@ from .art import GOLD, MINT, MUTED
 from .dialogs import button, card, label, row
 from .explorer import EXTRA_CONTROLS
 from .firmware import FIRMWARE_FIELDS
+from .searchretry import SearchRetry
 from .session import endpoint
 
 STYLE = """
@@ -210,6 +211,8 @@ class Diagnostics(QDialog):
         self.compare = button("Compare…", self.compare_snapshot)
         layout.addLayout(row(self.full, None, self.compare, self.save, self.done_button))
         self.tabs.currentChanged.connect(self.tab_changed)
+        self.retry = SearchRetry(self, self.search, self.notice)
+        self.target.currentTextChanged.connect(self.retry.cancel)
         self.target.currentTextChanged.connect(self.reset)
         self.reset()
         self.tab_changed()
@@ -294,13 +297,14 @@ class Diagnostics(QDialog):
         self.save.setEnabled(not action and self.report is not None)
         self.compare.setEnabled(not action and self.report is not None)
 
-    def search(self):
-        if self.owner.dispatch("discover"):
+    def search(self, retry=False):
+        if self.owner.dispatch("discover", "retry" if retry else "first"):
             self.reset()
             self.working("discover")
-            self.notice.setText("Looking for OCA monitors on the local network…")
+            self.retry.begin(retry)
 
     def start(self):
+        self.retry.cancel()
         text = self.target.currentText().strip()
         value = self.targets.get(text, text)
         if isinstance(value, str):
@@ -319,6 +323,8 @@ class Diagnostics(QDialog):
 
     def results(self, result):
         self.working("")
+        if result.action == "discover":
+            self.retry.finish(result, "No OCA monitors found. Check the LAN or type an IPv4 address.")
         if result.error:
             self.notice.setText(result.error)
         elif result.action == "discover":
@@ -332,8 +338,6 @@ class Diagnostics(QDialog):
                 self.notice.setText(
                     f"Found {len(result.found)} OCA endpoint(s). Choose a monitor and select Read monitor."
                 )
-            else:
-                self.notice.setText("No OCA monitors found. Check the LAN or type an IPv4 address.")
         elif result.snapshot:
             self.show_snapshot(result.snapshot)
 

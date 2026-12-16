@@ -2,7 +2,25 @@
 
 The [Phase 1 report](VALIDATION-v1.0.0.md#phase-1-results) compares the [v1.0.0 baseline](VALIDATION-v1.0.0-baseline.csv) with the [patched Windows build](VALIDATION-v1.0.0.csv) that preceded v1.0.1. The sheets preserve the version and build identifiers actually tested. The release workflow reruns the offline suite on all six build targets.
 
-See the [earlier hardware results](A7V-HARDWARE.md) for tested values, LED observations, voicing changes and independent restoration checks. Live A7V, microphone and playback validation for v1.0.1 is pending.
+See the [earlier hardware results](A7V-HARDWARE.md) for tested values, LED observations, voicing changes and independent restoration checks. Live A7V, microphone and playback validation for v1.0.2 is pending.
+
+## Navigation and discovery
+
+The v1.0.2 tests use virtual speakers, simulated policy changes and synthetic discovery replies. Run the two suites from the repository root without a LAN connection.
+
+```sh
+python -m unittest discover -s tests -p test_refresh.py -v
+python -m unittest discover -s tests -p test_searchretry.py -v
+```
+
+| Case | Expected result |
+| --- | --- |
+| [Navigation during a command](../tests/test_refresh.py) | Rear panel opens once after a successful Mute. Connection, Rear panel, Explorer, Tools and Lock retain their enabled state. A pending mute or lock takes priority. A failed write discards the panel request. |
+| [First search in either dialog](../tests/test_searchretry.py) | An empty result and a change from missing to matching allow trigger one retry. A status read in progress delays the retry within the original deadline. Discovery never connects a monitor or enables control. |
+| Rule matching and fallback | Check executable, active profile, direction, enabled state, UDP and port 5353. Existing allow, matching block, unavailable policy, successful results, errors and non-Windows searches do not trigger an automatic retry. |
+| Cancellation and typing | A stale response, a closed dialog or a timeout cannot start another search. Changing an address cancels the wait. A late result in Connection preserves the edited address. |
+
+**Deferred Windows check.** On a trusted test LAN, use a copy that naturally gets a first-run prompt. Leave the search window open while deciding how to respond. If you grant access after the initial search finishes, look for one new search and verify its results. An existing rule can mean no prompt appears. Record that case separately. Do not remove rules to force a prompt. No speaker writes are needed.
 
 ## Start with Demo
 
