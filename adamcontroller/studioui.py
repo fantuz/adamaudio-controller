@@ -33,6 +33,7 @@ from . import __version__
 from .art import GOLD, MINT
 from .correction import TARGETS, check_target_range, eq_text
 from .dialogs import button, card, label, row
+from .meter import curve_summary, microphone_curve
 from .project import (
     COMPARE,
     CUSTOM,
@@ -46,7 +47,8 @@ from .project import (
     project_text,
     read_project,
 )
-from .response import Curve, from_takes, load_curves, rew_text
+from .response import Curve, comparison_warnings, corrected_copy, from_takes, load_curves, rew_text
+from .roominsights import confidence
 from .studioplot import LILAC, ResponsePlot
 
 FORMATS = "Responses (*.txt *.frd *.dat *.csv *.json *.tsv);;All files (*)"
@@ -136,6 +138,12 @@ class StudioTab(QWidget):
         )
         self.import_file = button("Import…", lambda: self._open("response"), "primary")
         self.example_button = button("Example", self.example)
+        self.mic_file, mic_menu = _menu("Mic file")
+        self.mic_file.setToolTip(
+            "Create a corrected copy of Before. Check the file sign and microphone orientation."
+        )
+        mic_menu.addAction("Mic response · subtract dB…", lambda: self._correct(True))
+        mic_menu.addAction("Correction · add dB…", lambda: self._correct(False))
         self.projects, project_menu = _menu("Project")
         project_menu.addAction("Open project…", lambda: self._open("project"))
         self.save_project = project_menu.addAction("Save project…", lambda: self._save("project"))
@@ -200,7 +208,16 @@ class StudioTab(QWidget):
                 fields.append(cell)
             self.fields.append(fields)
         stats.addLayout(table)
+        self.single_cut = button(
+            "Preview one cut",
+            lambda: self.count.setValue(1),
+            "chip",
+            "Recalculate with at most one filter. Raise Cuts to see more options.",
+        )
+        stats.addWidget(self.single_cut)
         stats.addStretch()
+        self.confidence = label("", wrap=True)
+        stats.addWidget(self.confidence)
         self.side_note = label("", wrap=True)
         stats.addWidget(self.side_note)
         chart, content = card()
@@ -224,6 +241,7 @@ class StudioTab(QWidget):
                 self.import_file,
                 self.use_room,
                 self.example_button,
+                self.mic_file,
                 None,
                 self.badge,
                 self.projects,
@@ -249,7 +267,80 @@ class StudioTab(QWidget):
         self.use_room.setEnabled(bool(self.room.takes))
 
     def room_ready_to_add(self):
-        self.add_curves(from_takes(self.room.takes.values(), self.room.source[2]))
+        self.add_curves(
+            from_takes(self.room.takes.values(), self.room.source[2], history=self.room.history)
+        )
+
+    def plan_take(self, take):
+        """Start conservatively, preserving the user's settings in existing projects."""
+        if self.job is not None or self.room.takes.get(take.key) is not take:
+            return
+        try:
+            curve = from_takes([take], self.room.source[2], history=self.room.history)[0]
+            curve.require_eq_input()
+            check_size([*self.curves, curve], self.custom)
+        except ValueError as exc:
+            self._message(str(exc), True)
+            return
+        s = self.settings() if self.curves else Settings(max_filters=1, max_cut=3)
+        self._append_source(curve, replace(s, mode=PLAN))
+
+    def _append_source(self, curve, settings):
+        self.dirty = True
+        self._set(
+            [*self.curves, curve],
+            replace(
+                settings,
+                source=len(self.curves),
+                after=settings.after if settings.mode == COMPARE else settings.source,
+            ),
+            self.custom,
+        )
+
+    def _correct(self, response):
+        if self.job is not None or not self.curves:
+            return
+        s = self.settings()
+        original = self.curves[s.source]
+        if original.corrected:
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select microphone calibration",
+            "",
+            "Mic files (*.txt *.cal *.csv *.tsv *.dat);;All files (*)",
+            options=QFileDialog.DontUseNativeDialog,
+        )
+        if not path:
+            return
+        try:
+            mic = microphone_curve(path, response=response)
+            copy = corrected_copy(original, mic)
+            check_size([*self.curves, copy], self.custom)
+        except (OSError, ValueError) as exc:
+            self._message(str(exc), True)
+            return
+        direction = (
+            "Subtract the measured mic response from"
+            if response
+            else "Add the supplied correction to"
+        )
+        size = (
+            f"{len(copy.hz):,} of {len(original.hz):,} points · {copy.hz[0]:g}–{copy.hz[-1]:g} Hz"
+        )
+        if (
+            QMessageBox.question(
+                self,
+                "Preview microphone correction",
+                f"{direction} the selected Before curve?\n{curve_summary(mic)}\n\n"
+                f"Corrected copy keeps {size}. The original stays in the project. "
+                "Confirm the file sign, mic and orientation. This cannot calibrate absolute SPL.",
+                QMessageBox.Yes | QMessageBox.Cancel,
+                QMessageBox.Cancel,
+            )
+            == QMessageBox.Yes
+        ):
+            self._append_source(copy, replace(s, match=False))
 
     def example(self):
         self.add_curves(example())
@@ -381,6 +472,10 @@ class StudioTab(QWidget):
         self.summary.setText("BEFORE / AFTER" if comparing else "SUGGESTED FILTERS")
         self.metric_value.setText("—")
         self.details.clear()
+        self.confidence.clear()
+        self.confidence.setToolTip("")
+        self.single_cut.hide()
+        self.mic_file.setEnabled(has_data and not self.curves[self.source.currentIndex()].corrected)
         self.side_note.setText("No changes are sent to your speakers.")
         self.tip.setText("The shaded range marks the analysis band.")
         self.plot.render_result(None, comparing, (self.low.value(), self.high.value()))
@@ -393,6 +488,15 @@ class StudioTab(QWidget):
             return
         s = self.settings()
         self.badge.setText("SIMULATION" if self.is_simulated() else "OFFLINE")
+        source = self.curves[s.source]
+        title, detail = confidence(
+            source.simulated, bool(source.warnings), source.corrected, source.clear_takes
+        )
+        self.confidence.setText(
+            f"Before confidence · {title}\nMic correction "
+            + ("on" if source.corrected else "unverified")
+        )
+        self.confidence.setToolTip(detail)
         try:
             result = analyze(self.curves, s, self.custom)
         except (ValueError, ArithmeticError) as exc:
@@ -411,18 +515,38 @@ class StudioTab(QWidget):
         self.report_note = self.notice.text()
 
     def _show_plan(self, s, result):
-        self.metric_value.setText(f"{result.rms_before:.2f} → {result.rms_after:.2f} dB")
+        improvement = result.rms_before - result.rms_after
+        small = bool(result.filters) and improvement < 0.1
+        digits = 3 if small else 2
+        self.metric_value.setText(
+            f"{result.rms_before:.{digits}f} → {result.rms_after:.{digits}f} dB"
+        )
         self.details.setText("RMS deviation from target\nBefore → predicted")
         rows = [("Hz", "Gain", "Q")] if result.filters else []
         rows.extend((f"{f.frequency:g}", f"{f.gain:+g} dB", f"{f.q:g}") for f in result.filters)
         for line, values in zip(self.fields, rows):
             for cell, value in zip(line, values):
                 cell.setText(value)
-        self.side_note.setText(
-            "Generic 48 kHz peaking EQ. Review in your external DSP."
-            if rows
-            else "No suitable cuts found. No filters to export."
-        )
+        self.single_cut.setVisible(len(result.filters) > 1)
+        if rows:
+            source = self.curves[s.source]
+            if small:
+                next_step = "Minimal change. Skip EQ." + (
+                    " Simulation only." if self.is_simulated() else " Check placement first."
+                )
+            elif self.is_simulated():
+                next_step = "Simulation only."
+            elif source.clear_takes == 1:
+                next_step = "Repeat the sweep to confirm the peak first."
+            elif not source.corrected:
+                next_step = "Verify microphone correction before trying EQ."
+            else:
+                next_step = "Review in an external 48 kHz DSP, then remeasure."
+            self.side_note.setText(
+                f"Predicted reduction · {improvement:.{digits}f} dB RMS. {next_step}"
+            )
+        else:
+            self.side_note.setText("No suitable cuts found. No filters to export.")
         self.export_actions["eq"].setEnabled(bool(result.filters))
         self.export_actions["target"].setEnabled(True)
         target = self.custom.name if s.target == CUSTOM else s.target
@@ -458,11 +582,7 @@ class StudioTab(QWidget):
                 else "Raw levels. No matching offset."
             )
         )
-        notes = []
-        if a.warnings or b.warnings:
-            notes.append("Flagged recording. Check the original take before drawing conclusions.")
-        if a.side != b.side or a.position != b.position or a.corrected != b.corrected:
-            notes.append("Different speakers, positions or mic correction. Check the setup.")
+        notes = comparison_warnings(a, b)
         self._message(
             " ".join(notes)
             or "For a before/after check, keep the same position, microphone, gain and routing.",
@@ -586,6 +706,8 @@ class StudioTab(QWidget):
             self.tip.text(),
             self.metric_value.text(),
             self.details.text(),
+            self.confidence.text(),
+            self.confidence.toolTip(),
         ]
         if s.mode == COMPARE:
             lines.insert(1, self.curves[s.after].name)
@@ -619,7 +741,7 @@ p{{white-space:pre-line;margin:9px 0}} img{{width:100%}}</style>
         if self.result is None:
             raise ValueError("Resolve the analysis warning before exporting.")
         if kind == "csv":
-            return csv_text(self.result, s, self.is_simulated())
+            return csv_text(self.result, s, self.is_simulated(), self.curves)
         if kind == "report":
             return self._report()
         if kind == "eq" and s.mode == PLAN and self.result.filters:

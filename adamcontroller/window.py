@@ -145,6 +145,7 @@ class Controller(QWidget):
         self.panel = None
         self.device_info = None
         self.presets = self.lab = self.dashboard = None
+        self.recorder_dialog = None
         self.monitor_log = MonitorLog()
         self.compact = self.loopback = False
         self.demo_model = active_model(self.settings.value("demoModel", "A7V")) or "A7V"
@@ -212,11 +213,13 @@ class Controller(QWidget):
         self.dashboard_action = tools.addAction("Session dashboard…", self.open_dashboard)
         self.presets_action = tools.addAction("Stereo presets…", self.open_presets)
         self.lab_action = tools.addAction("Virtual speaker lab…", self.open_lab)
+        self.record_action = tools.addAction("Record and replay…", self.open_recorder)
         self.desktop_action = tools.addAction("Appearance && keys…", self.desktop_options)
         self.compact_action = tools.addAction("Compact view", self.toggle_view)
         tools.addSeparator()
         self.info_action = tools.addAction("Device && firmware info…", self.open_device_info)
         self.layout_action = tools.addAction("Speaker layout && calibration…", self.open_layout)
+        self.audit_action = tools.addAction("Profiles and firmware audit…", self.open_audit)
         tools.addSeparator()
         tools.addAction("Compare snapshots…", self.compare)
         tools.addAction("Analysis && calibration…", self.calibrate)
@@ -391,6 +394,20 @@ class Controller(QWidget):
         self.dashboard.show()
         self.dashboard.raise_()
         self.dashboard.activateWindow()
+
+    def open_audit(self):
+        from .auditui import AuditDialog
+
+        AuditDialog(self).exec()
+
+    def open_recorder(self):
+        from .replayui import ReplayDialog
+
+        if self.recorder_dialog is None:
+            self.recorder_dialog = ReplayDialog(self)
+        self.recorder_dialog.show()
+        self.recorder_dialog.raise_()
+        self.recorder_dialog.activateWindow()
 
     def open_lab(self):
         from .labui import LabDialog
@@ -1283,6 +1300,8 @@ class Controller(QWidget):
         self.closing = True
         if self.dashboard:
             self.dashboard.close()
+        if self.recorder_dialog:
+            self.recorder_dialog.close()
         if self.lab:
             self.lab.stop()
         self.midi.close()
@@ -1431,7 +1450,7 @@ def main():
                     ok
                     and panel.target.currentIndex() == 2
                     and panel.metrics[0].text() == "Sub8 PRO"
-                    and panel.controls.rowCount() == 4
+                    and panel.controls.rowCount() == 9
                     and not panel.report.firmware_check
                 )
                 app.exit(0 if ok else 1)

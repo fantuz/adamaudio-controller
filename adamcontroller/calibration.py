@@ -134,6 +134,17 @@ class Calibration(QDialog):
             self.tabs.addTab(scroll, title)
         layout.addWidget(self.tabs, 1)
         self.tabs.currentChanged.connect(self._page)
+        self.room.eq_requested.connect(self._review_eq)
+
+    def _review_eq(self, take):
+        if (
+            self.audio.analyzing
+            or self.audio.stream.sink is not None
+            or self.studio.job is not None
+        ):
+            return
+        self.tabs.setCurrentIndex(2)
+        self.studio.plan_take(take)
 
     def _page(self, index):
         if index >= 2 or (index == 1 and self.audio.simulated):

@@ -63,15 +63,37 @@ class Faults:
             raise ValueError("Unknown firmware scenario.")
 
 
+def _check_value(key, value):
+    spec = CONTROLS[key]
+    if (
+        type(value) is not int
+        or not spec.minimum <= value <= spec.maximum
+        or (key in CHOICES and value not in CHOICES[key])
+    ):
+        raise ValueError("Invalid lab value.")
+
+
+def validate_frame(values):
+    if (
+        not isinstance(values, dict)
+        or not {"input", "voicing", "sleep", "mute"} <= values.keys()
+        or values.keys() - (CONTROLS.keys() - {"identify"})
+        or ("level" in values and values["voicing"] != 2)
+    ):
+        raise ValueError("Invalid recorded controls.")
+    for key, value in values.items():
+        _check_value(key, value)
+
+
 class LabServer:
     """One local peer. Instantiate on Start and close on Stop or context exit."""
 
-    def __init__(self, model="A7V", faults=None):
+    def __init__(self, model="A7V", faults=None, *, replay_values=None):
         if model not in MODELS:
             raise ValueError("Choose a lab model from " + ", ".join(MODELS))
         self.model = model
         self.tcp = not active_model(model)
-        self._sub = SubSample() if self.tcp else None
+        self._sub = SubSample(model) if self.tcp else None
         self._lock = Lock()
         self._stop = Event()
         self._faults = faults or Faults()
@@ -81,6 +103,9 @@ class LabServer:
         self._values = dict(
             level=-18, mute=1, sleep=0, input=1, voicing=2, identify=0, **demo_defaults()
         )
+        self._replay = replay_values is not None
+        if self._replay:
+            self.load_frame(replay_values)
         self._subscriptions = {}
         self._sock = socket.socket(
             socket.AF_INET, socket.SOCK_STREAM if self.tcp else socket.SOCK_DGRAM
@@ -125,6 +150,14 @@ class LabServer:
         with self._lock:
             self._faults = replace(self._faults, **changes)
 
+    def load_frame(self, values):
+        """Replace an isolated replay peer's visible controls without issuing commands."""
+        if not self._replay or self.tcp:
+            raise ValueError("Replay requires a dedicated A Series peer.")
+        validate_frame(values)
+        with self._lock:
+            self._values = values.copy()
+
     def replace_identity(self):
         with self._lock:
             self._serial = "LAB-" + token_hex(4).upper()
@@ -133,7 +166,7 @@ class LabServer:
 
     def external(self, key, value):
         """Simulate a local change and invalidate the subscribed A7V reading."""
-        if self.tcp or key not in CONTROLS or key == "identify":
+        if self.tcp or self._replay or key not in CONTROLS or key == "identify":
             raise ValueError("Choose an adjustable A Series setting.")
         with self._lock:
             self._set(key, value)
@@ -148,13 +181,7 @@ class LabServer:
                     self._sock.sendto(event, destination)
 
     def _set(self, key, value):
-        spec = CONTROLS[key]
-        if (
-            type(value) is not int
-            or not spec.minimum <= value <= spec.maximum
-            or (key in CHOICES and value not in CHOICES[key])
-        ):
-            raise ValueError("Invalid lab value.")
+        _check_value(key, value)
         self._values[key] = 0 if key == "identify" else value
 
     def _serve(self):
@@ -246,7 +273,7 @@ class LabServer:
             return 0, b""
         if argc != int(bool(arg)):
             raise StatusError(6)
-        firmware = self._faults.firmware
+        firmware = "missing" if self._replay else self._faults.firmware
         if obj == 1 and level == 3 and not arg:
             return 1, {
                 1: pack("!H", 1),
@@ -277,12 +304,14 @@ class LabServer:
                 records = [
                     pack("!I", spec.ono) + _class(spec.class_id) + pack("!I", 100)
                     for key, spec in CONTROLS.items()
-                    if key != self._faults.unsupported
+                    if key != self._faults.unsupported and key in self._values
                 ]
                 return 1, pack("!H", len(records)) + b"".join(records)
         key = _KEYS.get(obj)
-        if not key or key == self._faults.unsupported:
+        if key not in self._values or key == self._faults.unsupported:
             raise StatusError(5)
+        if self._replay and method == 2:
+            raise StatusError(15)
         spec = CONTROLS[key]
         if (level, method) == (1, 1) and not arg:
             return 1, _class(spec.class_id)

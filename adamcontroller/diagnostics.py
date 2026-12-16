@@ -132,7 +132,9 @@ class Diagnostics(QDialog):
             for i, addr in enumerate(owner.addresses):
                 side = "Monitor" if len(owner.addresses) == 1 else ("Left", "Right")[i]
                 self.add_target(addr, sides[i] if sides and i < len(sides) else side)
-        for i, name in enumerate(("Left monitor", "Right monitor", "Sub8 PRO example")):
+        for i, name in enumerate(
+            ("Left monitor", "Right monitor", "Sub8 PRO example", "Sub10 PRO example")
+        ):
             text = f"Demo  ·  {name}"
             self.targets[text] = i
             self.target.addItem(text)
@@ -211,10 +213,14 @@ class Diagnostics(QDialog):
         guide.addLayout(row(self.downloads, self.changes, None))
         guide.addStretch()
         self.tabs.addTab(firmware, "Firmware")
+        self.bass = table(
+            ["Object", "Property", "Role", "Reported value", "Result", "Getter"],
+            [104, 120, 152, 0, 116, 64],
+        )
+        self.bass_tab = self.tabs.addTab(self.bass, "Bass management")
         self.filter = QLineEdit()
         self.filter.setObjectName("filter")
         self.filter.setClearButtonEnabled(True)
-        self.filter.setPlaceholderText("Filter by role, class, object number or result")
         self.filter.textChanged.connect(self.apply_filter)
         layout.addWidget(self.filter)
         self.detail = QLineEdit()
@@ -270,9 +276,13 @@ class Diagnostics(QDialog):
         self.comparison.setText("Read a device to check its reported firmware.")
         self.reported.clear()
         self.tabs.setTabText(4, "Firmware")
+        if self.tabs.currentIndex() == self.bass_tab:
+            self.tabs.setCurrentIndex(0)
+        self.tabs.setTabVisible(self.bass_tab, False)
+        self.bass_hint = ""
         for w in self.metrics:
             w.setText("—")
-        for view in (self.info, self.controls, self.objects, self.sensors, self.log):
+        for view in (self.info, self.controls, self.objects, self.sensors, self.log, self.bass):
             fill(view, [])
         for i, name in enumerate(("Objects", "Sensors", "Requests"), 1):
             self.tabs.setTabText(i, name)
@@ -296,7 +306,12 @@ class Diagnostics(QDialog):
 
     def tab_changed(self):
         index = self.tabs.currentIndex()
-        self.filter.setVisible(index in (1, 2, 3))
+        self.filter.setVisible(index in (1, 2, 3, self.bass_tab))
+        self.filter.setPlaceholderText(
+            "Filter by property, role, object number, value, result or getter"
+            if index == self.bass_tab
+            else "Filter by role, class, object number or result"
+        )
         self.detail.setVisible(index == 3)
         self.hint.setText(
             (
@@ -307,6 +322,7 @@ class Diagnostics(QDialog):
                 "Only advertised sensors appear here. A dB reading has no assumed reference. An empty list cannot rule out internal sensors.",
                 "Each row is one getter. RTT is the reply time. Select a row for details. Missing values are never treated as zero.",
                 "This check is offline. Only ADAM Control can confirm an available update.",
+                self.bass_hint,
             )[index]
         )
         self.filter.clear()
@@ -314,7 +330,7 @@ class Diagnostics(QDialog):
 
     def apply_filter(self):
         view = self.tabs.currentWidget()
-        if view not in (self.objects, self.sensors, self.log):
+        if view not in (self.objects, self.sensors, self.log, self.bass):
             return
         search = self.filter.text().strip().casefold()
         for i in range(view.rowCount()):
@@ -486,6 +502,35 @@ class Diagnostics(QDialog):
         def number(n):
             return f"0x{n:08X}"
 
+        sub = s.subwoofer
+        self.tabs.setTabVisible(self.bass_tab, bool(sub))
+        if sub:
+            roles = {n.ono: n.role or n.kind for n in s.objects}
+            rows = sub["rows"]
+            fill(
+                self.bass,
+                [
+                    (
+                        number(r["ono"]),
+                        r["property"],
+                        roles[r["ono"]],
+                        r["value"],
+                        r["result"],
+                        r["method"],
+                    )
+                    for r in rows
+                ],
+            )
+            self.bass_hint = (
+                f"{sub['decoded']} of {len(rows)} entries decoded · "
+                f"{sub['classical_filters']} classical filters. "
+                "Routing and crossover pairing are unverified. Raw indices have no assigned units."
+                if rows
+                else "No actuator data in this snapshot. This does not rule out filters inside the subwoofer."
+            )
+            self.notice.setText(
+                self.notice.text() + " See Bass management for the read-only inventory."
+            )
         fill(
             self.objects,
             [

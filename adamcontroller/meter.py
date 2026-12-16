@@ -1,11 +1,26 @@
 """Streaming mono level and spectrum analysis. No audio device access or playback."""
 
+import csv
 import math
-import re
 from collections import deque
 from pathlib import Path
 
 import numpy as np
+
+
+def _mic_row(line):
+    """Read one row without collapsing missing fields or dropping quoted data."""
+    if ";" in line:
+        split = ";"
+    elif "\t" in line:
+        split = "\t"
+    elif "," in line:
+        split = ","
+    else:
+        return line.split()
+    fields = next(csv.reader([line], delimiter=split, skipinitialspace=True, strict=True))
+    # Decimal commas are unambiguous with semicolons or tabs.
+    return [x if split == "," else x.replace(",", ".") for x in fields]
 
 
 def microphone_curve(path, *, response=True):
@@ -14,34 +29,61 @@ def microphone_curve(path, *, response=True):
     Sensitivity headers cannot establish SPL for an arbitrary input gain.
     Accept common text headers but never silently drop malformed data rows.
     """
-    with Path(path).open("rb") as stream:
+    path = Path(path)
+    if not path.is_file():
+        raise ValueError("Choose a regular microphone calibration file.")
+    with path.open("rb") as stream:
         data = stream.read(1_048_577)
     if len(data) > 1_048_576:
         raise ValueError("Microphone file exceeds 1 MiB.")
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise ValueError("Use UTF-8 or ASCII microphone calibration text.") from None
+    if "\0" in text or "* ADAM Controller:" in text:
+        raise ValueError("Choose a microphone calibration text file.")
     points = []
-    for number, raw in enumerate(data.decode("utf-8-sig").splitlines(), 1):
-        line = raw.partition("#")[0].strip()
-        if not line or line.startswith(("*", '"', "//", ";", "!")):
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.partition("#")[0].strip(" ")
+        if not line.strip() or line.lstrip().startswith(("*", "//", "!")):
             continue
-        if not points and line.lower().startswith(("freq", "hz", "sens", "mic", "serial")):
+        if line.startswith(";") and len(line.split(";")) == 2:
+            continue  # Single leading semicolon comments.
+        header = line.lstrip('"').lower()
+        if not points and header.startswith(("freq", "hz", "sens", "mic", "serial")):
+            if header.startswith(("freq", "hz")) and any(
+                item in header for item in ("ohm", "spl", "khz", "thd")
+            ):
+                raise ValueError("Expected microphone calibration in Hz and relative dB.")
             continue
         try:
-            fields = re.split(r"[\s,;]+", line)
-            if len(fields) not in (2, 3):
+            fields = _mic_row(line)
+            if len(fields) not in (2, 3) or any("_" in f for f in fields):
                 raise ValueError
             hz, db, *phase = map(float, fields)
             if not (0 < hz <= 500_000 and abs(db) <= 60 and all(map(math.isfinite, phase))):
                 raise ValueError
             if points and hz <= points[-1][0]:
                 raise ValueError
-        except ValueError:
+        except (ValueError, csv.Error):
             raise ValueError(f"Check line {number}. Use ascending Hz and dB within ±60.") from None
         points.append((hz, -db if response else db))
     if len(points) < 2:
         raise ValueError("Provide at least two rows of Hz and dB.")
+    if points[-1][0] <= 20 or points[0][0] >= 20000:
+        raise ValueError("The microphone curve must overlap 20 Hz to 20 kHz.")
     curve = np.asarray(points, dtype=float).T
     curve.setflags(write=False)
     return tuple(curve)
+
+
+def curve_summary(curve):
+    """Show the actual additive compensation after interpreting the file sign."""
+    hz, gain = curve
+    return (
+        f"{len(hz):,} points · {hz[0]:g}–{hz[-1]:g} Hz · "
+        f"correction {gain.min():+.2f} to {gain.max():+.2f} dB"
+    )
 
 
 def weighting(frequencies, kind):

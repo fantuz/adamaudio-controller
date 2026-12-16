@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from .dialogs import button, card, label, row
-from .meter import Meter, microphone_curve
+from .meter import Meter, curve_summary, microphone_curve
 
 MINT = "#6be6bc"
 MUTED = "#a8b5c6"
@@ -284,7 +284,9 @@ class MeterTab(QWidget):
         self.file.setText(
             self.file.fontMetrics().elidedText(self.file_name or "No file", Qt.ElideMiddle, 144)
         )
-        self.file.setToolTip(self.file_name)
+        self.file.setToolTip(
+            self.file_name + ("\n" + curve_summary(self._correction) if self._correction else "")
+        )
         simulated = self.source and self.source[2]
         self.instructions.setText(
             "Save A, toggle −0.5 dB above, wait a full second, then save B. "
@@ -302,6 +304,16 @@ class MeterTab(QWidget):
             self.guidance.setText(
                 f"SPL estimate · reference offset {self._offset:+.1f} dB. "
                 "Recalibrate after changing mic, analog gain or processing."
+            )
+        elif self._correction is not None:
+            hz, _ = self._correction
+            coverage = (
+                " Outside this range the end values are held."
+                if hz[0] > 20 or hz[-1] < 20000
+                else ""
+            )
+            self.guidance.setText(
+                curve_summary(self._correction) + ". Relative level only." + coverage
             )
         else:
             self.guidance.setText(
@@ -386,6 +398,8 @@ class MeterTab(QWidget):
 
     def _import(self, response):
         source = self.source
+        if not source or source[2] or not self.isEnabled():
+            return
         path, _ = QFileDialog.getOpenFileName(
             self,
             "Microphone response" if response else "Microphone correction",
@@ -400,6 +414,17 @@ class MeterTab(QWidget):
         except (OSError, ValueError) as error:
             QMessageBox.warning(self, "Cannot load microphone file", str(error))
             return
+        if max(abs(curve[1])) > 12:
+            choice = QMessageBox.question(
+                self,
+                "Check microphone units",
+                curve_summary(curve)
+                + ". This is a large correction. Check the file, orientation and sign. Use it for relative measurements?",
+                QMessageBox.Yes | QMessageBox.Cancel,
+                QMessageBox.Cancel,
+            )
+            if choice != QMessageBox.Yes or self.source != source or not self.isEnabled():
+                return
         self.file_name = ("− " if response else "+ ") + Path(path).name
         self._correction = curve
         self._offset = None

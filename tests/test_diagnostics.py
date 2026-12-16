@@ -13,7 +13,7 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QSettings
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QFileDialog
 
 from adamcontroller.diagnostics import Diagnostics
 from adamcontroller.explorer import inspect_monitor
@@ -265,7 +265,7 @@ class DashboardTests(unittest.TestCase):
             self.wait()
             self.assertTrue(self.d.report.simulated)
             self.assertEqual(self.d.metrics[0].text(), "Sub8 PRO")
-            self.assertEqual(self.d.controls.rowCount(), 4)
+            self.assertEqual(self.d.controls.rowCount(), 9)
             self.assertEqual(self.d.controls.item(1, 1).text(), "Non-inverted")
             self.d.tabs.setCurrentIndex(4)
             self.assertIn("synthetic", self.d.comparison.text())
@@ -275,6 +275,41 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(launch.call_count, 2)
             self.d.target.setCurrentIndex(0)
             self.assertIn("Read a device", self.d.comparison.text())
+
+    def test_subwoofer_inventory_filter_and_reset(self):
+        d = self.d
+        d.show()
+        with patch("socket.socket", side_effect=AssertionError("Unexpected LAN access")) as net:
+            for index, model, decoded in ((2, "Sub8 PRO", 16), (3, "Sub10 PRO", 15)):
+                d.target.setCurrentIndex(index)
+                self.assertFalse(d.tabs.isTabVisible(d.bass_tab))
+                self.assertEqual(d.bass.rowCount(), 0)
+                d.read.click()
+                self.wait()
+                self.assertEqual(d.report.fields["Model"], model)
+                self.assertTrue(d.tabs.isTabVisible(d.bass_tab))
+                d.tabs.setCurrentWidget(d.bass)
+                self.assertIn(f"{decoded} of 17", d.hint.text())
+                self.assertTrue(d.filter.isVisible())
+                self.assertFalse(d.bass.editTriggers())
+                d.filter.setText("high-pass")
+                shown = [i for i in range(d.bass.rowCount()) if not d.bass.isRowHidden(i)]
+                self.assertEqual(len(shown), 1)
+                self.assertEqual(d.bass.item(shown[0], 1).text(), "Passband")
+                self.assertEqual(d.bass.item(shown[0], 5).text(), "4.3")
+                with patch.object(
+                    QFileDialog, "getSaveFileName", return_value=(str(self.path), "")
+                ):
+                    d.export()
+                data = json.loads(self.path.read_text(encoding="utf-8"))
+                self.assertEqual(data["subwoofer"]["decoded"], decoded)
+                self.assertNotIn("Example sub filter", str(data))
+            d.target.setCurrentIndex(0)
+            d.read.click()
+            self.wait()
+            self.assertNotIn("subwoofer", d.report.export())
+            self.assertFalse(d.tabs.isTabVisible(d.bass_tab))
+            net.assert_not_called()
 
     def test_tcp_discovery_and_explicit_read_uses_only_tcp(self):
         class Device(MockDevice):

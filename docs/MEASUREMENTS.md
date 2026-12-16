@@ -9,6 +9,9 @@ Open **Tools → Analysis & calibration**. The controller starts with a simulati
 3. In **Room measurements**, leave **Seat** selected. Click **Simulate** separately for **Left**, **Right** and **Both**. Compare the traces and select **Impulse** or **Waterfall**. Move to another position in the menu and simulate again for the same side. Look for a dashed position average in **Response**.
 4. Repeat Left and Right at the seat. Select **Previous take** in Overlay, then use the **Latest** menu to inspect earlier repeats. Open **Analysis…** for the repeatability and stereo tables. The simulation is deterministic, so repeatability here only demonstrates the calculation. Voicing tags do not change the simulated room.
 5. Select **Session → Save full session…**. Reopen the file with **Open session or room JSON…** and inspect a previous take in **Waterfall**. **Return to session** restores your current workspace without starting audio.
+6. Select **Left → Latest** and choose **Review EQ…**. A fresh project previews at most one cut between 40 and 500 Hz with a 3 dB limit. The **Demo** label stays with the result. Try **Mic file** in the EQ tab to practice correcting a copy without changing your room session.
+
+![Two consistent simulated sweeps with the Demo confidence label and Review EQ button](../assets/room-130.png)
 
 ## Start with the microphone alone
 
@@ -17,7 +20,7 @@ Open **Tools → Analysis & calibration**. The controller starts with a simulati
 1. Click **Find devices**, choose the microphone and select **In 1** or **In 2**. The second channel requires stereo capture. Live input runs at 48 kHz. If the system asks for access, allow microphone use and click **Start mic** again. A playback device is optional for metering.
 2. Watch the peak and headroom indicators before collecting readings. A persistent zero, clipped peaks or a noise floor that moves with signal level can indicate bad routing, excessive gain or processing.
 3. Click **Save Noise** in quiet conditions. With the same steady signal playing from an independent source, save **A**, make a known level change, let it settle for at least one second, then save **B**. Each button captures the most recent second. Compare B − A to the target. A changing music passage is unsuitable for checking a 0.5 dB step.
-4. **Stop** ends input and clears live readings. The microphone is never monitored through the output. Switching between Live meter and Room measurements keeps the mic active. Opening Listening position or Stereo WAV, closing the dialog or losing an audio route stops it.
+4. **Stop** ends input and clears live readings. The microphone is never monitored through the output. Switching between Live meter and Room measurements keeps the mic active. Opening any analysis tab beyond those two, closing the dialog or losing an audio route stops it.
 
 ### What the numbers mean
 
@@ -25,6 +28,12 @@ Open **Tools → Analysis & calibration**. The controller starts with a simulati
 - **Mic file** accepts UTF-8 text with at least two rows of ascending Hz and dB. With a real input selected, **Room measurements → Session → Microphone file** opens the same options. Pick the measured response option to subtract a microphone response, or the correction option to add compensation values. Use a file for your exact mic and orientation. A third phase column and sensitivity headers do not establish phase or SPL calibration. Save your session first, since changing calibration starts a fresh set of measurements.
 - For an **SPL estimate**, choose Z, hold a steady unclipped reference for a second and enter the actual known level from a calibrator or a matching Z-weighted meter at the mic. Click **Set SPL**. Changing devices or input channels clears calibration. After changing analog gain or processing, clear and repeat the reference. The app cannot detect all such changes. This is not a certified sound level meter.
 - The room graphs use relative response and raw capture levels. Mic correction affects response magnitude. A known SPL offset is used only on the live meter. An uncharacterized mic can colour the bass and treble substantially.
+
+### Check a microphone file
+
+Use a manufacturer file matching the microphone serial number and angle. The importer accepts up to 1 MiB of ASCII or UTF-8 text, with whitespace, CSV, tab or semicolon separators. Quoted CSV fields and decimal commas in tab- or semicolon-separated files are supported. Enter positive, strictly increasing frequencies and relative levels within ±60 dB. The file must overlap 20 Hz–20 kHz. The app ignores sensitivity headers and checks an optional third column for finite phase values.
+
+For example, a microphone reading 2 dB high at 100 Hz needs −2 dB of compensation. Choose **Mic response** if the file lists +2 and **Correction** if it already lists −2. Verify the point count, range and signed compensation in the meter. Corrections exceeding 12 dB in either direction require confirmation. Live measurement holds the first and last values outside the file range, so prefer a file covering the entire band. For an existing sweep use [offline mic correction](EQ.md#correct-a-copy-after-measuring) to keep only the covered frequencies.
 
 ## Run a live sweep when ready
 
@@ -47,6 +56,10 @@ Open **Tools → Analysis & calibration**. The controller starts with a simulati
 **Decay** shows remaining broadband energy. **Waterfall** shows how the spectrum decays over time. Short windows, room noise and the microphone limit resolution. These plots do not provide a certified reverberation time. Trim and delay suggestions are advisory. No automatic EQ, voicing, gain or delay is applied.
 
 ## Check repeatability and channel matching
+
+**Confidence** describes the evidence behind the displayed take. Hover over it for the next check and the measured range across clean repeats. **Single** means only one clear take is available. **Limited** means consistent repeats with no recorded mic correction. **Repeatable** means the repeats agree and a mic correction was applied. This cannot verify that the file or microphone orientation was correct. **Demo** identifies simulations. **Unknown** in EQ means the response has no repeat evidence, as with a plain text import or a position average.
+
+**Check** means the latest sweep failed quality screening or the clear repeats disagree. Save the session, check routing and input gain, then measure again. Start a new session after fixing a setup error so old mismatched repeats stay separate. The app keeps the original takes in the full session. EQ snapshots, room CSV and JSON mark unstable slots for review and exclude them from spatial averages. Only an eligible latest Left or Right take can open **Review EQ…**.
 
 Open **Analysis…** for a report covering every take. Save the standalone HTML to see frequency plots for each position and print it from a browser. The report uses the following screening rules. These are working tolerances for checking setup stability, not manufacturer specifications or statistical confidence intervals.
 

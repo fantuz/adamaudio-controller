@@ -12,13 +12,18 @@ def _text(value):
     return pack("!H", len(value)) + value.encode()
 
 
-def _class(identifier):
+def _class(identifier, version=1):
     parts = [int(s) for s in identifier.split(".")]
-    return pack(f"!H{len(parts)}HH", len(parts), *parts, 1)
+    return pack(f"!H{len(parts)}HH", len(parts), *parts, version)
 
 
 class SubSample:
     """Illustrative standard classes only. No assumptions about real subwoofer mappings."""
+
+    def __init__(self, model="Sub8 PRO"):
+        if model not in ("Sub8 PRO", "Sub10 PRO"):
+            raise ValueError("Choose a Sub PRO example")
+        self.model = model
 
     def _call(self, ono, level, index):
         members = {
@@ -27,26 +32,57 @@ class SubSample:
             503: ("1.1.1.7", "Example delay", pack("!fff", 0.003, 0, 0.02)),
             504: ("1.1.1.2", "Example mute", b"\x02"),
         }
+        # Deliberately different examples, not specifications or saved ADAM presets.
+        second = self.model == "Sub10 PRO"
+        if self.model in ("Sub8 PRO", "Sub10 PRO"):
+            members.update(
+                {
+                    505: (
+                        "1.1.1.9",
+                        "Example sub filter",
+                        pack("!fff", 90 if second else 80, 40, 160),
+                    ),
+                    506: (
+                        "1.1.1.9",
+                        "Example output filter",
+                        pack("!fff", 100 if second else 80, 40, 160),
+                    ),
+                    507: ("1.1.1.8", "Example frequency", pack("!fff", 55, 30, 120)),
+                    508: ("1.1.1.4", "Example routing", pack("!HHH", 2, 1, 3)),
+                    509: ("1.1.1.9.99", "Example custom filter", None),
+                }
+            )
         if ono == 1 and level == 3:
             return 1, {
                 1: pack("!H", 1),
                 3: _text("DEMO-SUB"),
                 4: _text("Demo subwoofer"),
-                6: _text("Simulation") + _text("Sub8 PRO") + _text("Example"),
+                6: _text("Simulation") + _text(self.model) + _text("Example"),
                 20: _text("Sample"),
             }[index]
         if (ono, level, index) == (ROOT, 1, 1):
             return 1, _class("1.1.3")
         if (ono, level, index) == (ROOT, 3, 6):
             return 1, pack("!H", len(members)) + b"".join(
-                pack("!I", key) + _class(cid) + pack("!I", ROOT)
+                pack("!I", key)
+                + _class(cid, 3 if cid in ("1.1.1.8", "1.1.1.9") else 1)
+                + pack("!I", ROOT)
                 for key, (cid, _, _) in members.items()
             )
         if ono in members:
             _, role, value = members[ono]
             if (level, index) == (1, 5):
                 return 1, _text(role)
-            if (level, index) == (4, 1):
+            if ono in (505, 506):
+                if (level, index) == (2, 1):
+                    return 1, bytes([int(not second or ono == 505)])
+                if (level, index) == (4, 3):
+                    return 1, b"\x02" if ono == 505 else b"\x01"
+                if (level, index) == (4, 5) and not (second and ono == 506):
+                    return 1, b"\x01" if second else b"\x04"
+                if (level, index) == (4, 7):
+                    return 3, pack("!HHH", 2 if second else 4, 1, 8)
+            if (level, index) == (4, 1) and value is not None:
                 return (1 if len(value) == 1 else 3), value
         raise StatusError(8)
 

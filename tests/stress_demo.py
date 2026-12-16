@@ -52,8 +52,14 @@ def stress():
         window.show()
         window.activateWindow()
         window.rear.setFocus()
-        QTest.qWait(800)
+        # Let the worker run before checking readiness, even on a busy build host.
+        deadline = time.monotonic() + 5
+        while window.busy and time.monotonic() < deadline:
+            app.processEvents()
+            time.sleep(0.005)
+        app.processEvents()
         assert not window.busy and not window.live and window.pair
+        QTest.qWait(100)
         current = window.grab().toImage()
         focus = window.focusWidget()
         count = window.monitor_log.completed

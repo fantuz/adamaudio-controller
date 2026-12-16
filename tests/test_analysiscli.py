@@ -197,6 +197,19 @@ class AnalysisCliTests(unittest.TestCase):
         self.assertIn("Check clipping", view)
         self.assertIn("SIMULATED", view)
 
+    def test_compare_shows_mic_correction_warnings(self):
+        for a, b in ((self.file, self.rew), (self.rew, self.file)):
+            args = ("compare-response", a, b)
+            self.assertIn("Mixed mic correction", self.invoke(*args))
+            self.assertIn(
+                "Mixed mic correction", json.loads(self.invoke(*args, "--json"))["warnings"][0]
+            )
+        self.assertIn("Both corrected", self.invoke("compare-response", self.file, self.file))
+        self.assertEqual(
+            json.loads(self.invoke("compare-response", self.rew, self.rew, "--json"))["warnings"],
+            [],
+        )
+
     def test_compare_requires_consistent_simulation_flags(self):
         self.room(simulated=True)
         for before, after in ((self.file, self.rew), (self.rew, self.file)):

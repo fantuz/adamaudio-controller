@@ -9,12 +9,13 @@ import io
 import json
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from numbers import Real
 from pathlib import Path
 
 import numpy as np
 
+from .roominsights import screened
 from .roomreport import averages
 
 _MAX_BYTES = 32 * 1024 * 1024
@@ -62,6 +63,7 @@ class Curve:
     simulated: bool = False
     warnings: tuple[str, ...] = ()
     corrected: bool = False
+    clear_takes: int = 0
 
     def __post_init__(self):
         for value in (self.name, self.side, self.position, self.tag):
@@ -72,6 +74,8 @@ class Curve:
             raise ValueError("Choose Left, Right, Both or no speaker label.")
         if type(self.simulated) is not bool or type(self.corrected) is not bool:
             raise ValueError("Invalid simulation or correction flag.")
+        if type(self.clear_takes) is not int or not 0 <= self.clear_takes <= 120:
+            raise ValueError("Invalid number of clear room takes.")
         if not isinstance(self.warnings, (list, tuple)) or len(self.warnings) > 16:
             raise ValueError("Invalid measurement warnings.")
         object.__setattr__(self, "warnings", tuple(_label(w) for w in self.warnings))
@@ -97,7 +101,46 @@ class Curve:
             )
 
 
-def _room_curve(side, position, tag, simulated, corrected, hz, db, phase=None, warnings=()):
+def comparison_warnings(a: Curve, b: Curve) -> list[str]:
+    """Describe source differences even when the curves can be compared numerically."""
+    notes = []
+    if a.corrected != b.corrected:
+        notes.append(
+            "Mixed mic correction. Only one curve records a correction. Check both files before interpreting changes."
+        )
+    elif a.corrected:
+        notes.append("Both corrected. Verify the same mic file and orientation.")
+    if a.warnings or b.warnings:
+        notes.append("Flagged recording. Check the original take before drawing conclusions.")
+    if a.side != b.side or a.position != b.position:
+        notes.append("Different speakers or positions. Check the setup.")
+    return notes
+
+
+def corrected_copy(curve: Curve, correction) -> Curve:
+    """Create a magnitude-only copy on shared coverage, preserving source provenance."""
+    if curve.corrected:
+        raise ValueError("This response already has microphone correction. Select the original.")
+    hz, db = map(_vector, correction)
+    if len(hz) != len(db) or hz[0] <= 0 or np.any(np.diff(hz) <= 0) or abs(db).max() > 60:
+        raise ValueError("Use an ascending microphone file with additive dB corrections.")
+    use = (curve.hz >= hz[0]) & (curve.hz <= hz[-1])
+    if np.count_nonzero(use) < 2:
+        raise ValueError("The mic file must cover at least two measured frequencies.")
+    gain = np.interp(np.log(curve.hz[use]), np.log(hz), db)
+    return replace(
+        curve,
+        name=curve.name[:235] + " · Mic corrected",
+        hz=curve.hz[use],
+        db=curve.db[use] + gain,
+        phase=curve.phase[use] if curve.phase is not None else None,
+        corrected=True,
+    )
+
+
+def _room_curve(
+    side, position, tag, simulated, corrected, hz, db, phase=None, warnings=(), clear_takes=0
+):
     if side not in ("Left", "Right", "Both") or not _label(position) or not _label(tag):
         raise ValueError("Check the speaker, position and voicing in the room report.")
     return Curve(
@@ -111,6 +154,7 @@ def _room_curve(side, position, tag, simulated, corrected, hz, db, phase=None, w
         simulated,
         warnings,
         corrected,
+        clear_takes,
     )
 
 
@@ -126,11 +170,18 @@ def _average(item, simulated):
     )
 
 
-def from_takes(takes, simulated: bool) -> list[Curve]:
+def from_takes(takes, simulated: bool, *, history=None) -> list[Curve]:
     """Copy current room responses, followed by each unflagged spatial power mean."""
-    takes = list(takes)
+    if history is not None:
+        history = list(history)
+    screened_takes = []
     curves = []
     for take in takes:
+        count = 0
+        if history is not None:
+            take, check = screened(take, history)
+            count = check.clean
+        screened_takes.append(take)
         m = take.reading
         curves.append(
             _room_curve(
@@ -143,9 +194,10 @@ def from_takes(takes, simulated: bool) -> list[Curve]:
                 m.response_db,
                 m.phase_deg,
                 m.warnings,
+                count,
             )
         )
-    curves.extend(_average(item, simulated) for item in averages(takes))
+    curves.extend(_average(item, simulated) for item in averages(screened_takes))
     return curves
 
 

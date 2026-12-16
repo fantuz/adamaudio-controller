@@ -6,7 +6,7 @@ Use **Demo** to try the interface with in-memory values. Use **Virtual speaker l
 
 ## Try a stereo pair
 
-![Two local monitor profiles with independent reply and fault controls](../assets/lab-120.png)
+![Two local monitor profiles with independent reply and fault controls](../assets/lab-130.png)
 
 1. Start in Demo and open **Tools → Virtual speaker lab…**.
 2. Leave the default A7Vs or choose **A4V**, **A44H**, **A7V**, **A77H** or **A8H** independently on each side. Choose **Off** on one side for a single monitor.
@@ -17,9 +17,24 @@ Use **Demo** to try the interface with in-memory values. Use **Virtual speaker l
 
 Lab sessions use temporary configuration history and leave saved LAN addresses alone. Restarting assigns fresh serial numbers and ports. **Start only** runs the simulators without switching the main controller's connection.
 
+## Record and replay
+
+1. In Demo, choose **Tools → Record and replay…** or **Dashboard → Record…**. Select **Start recording**. The window stays open while you use the controller.
+2. Try **−**, **Mute**, a step in the other direction and **Unmute**. Open **Rear panel** for a verified panel reading. Return to the recorder, select **Stop recording** and **Save…**. Saving is optional. Closing the dialog stops recording and keeps the take in memory until you replace it or quit.
+3. Drag the timeline or choose **Previous** and **Next** to inspect a frame without opening sockets. **Open…** loads a saved recording for preview. Dashboard session summaries have a different format.
+4. Choose a speed from 0.5× to 4× and press **Play in lab**. Pause to inspect a frame. Copy one of the displayed local addresses into **Explorer** and select **Read device**. The read-only peers remain available at the last frame until you stop replay or close the window.
+
+![Recorded A7V settings at a selected Demo frame](../assets/replay-130.png)
+
+Recordings store relative times, model order, action names and reported states. The first frame uses the last verified readings. Later frames follow channel readbacks, including changes observed by polling. Unchanged consecutive polls are skipped. Failed actions hold the previous frame. Unread panel settings and unavailable Ext trims stay absent. Panel and preset reads refresh panel values. Closing a connection or changing monitor identity stops capture. The limit is 600 frames or 30 minutes, whichever comes first.
+
+The recorder omits serials, endpoint addresses, labels, audio, command arguments and raw replies. A saved file still reveals settings and timing. Replay accepts only the supported A Series models, known controls and validated values in a recording of at most 1 MiB. Files cannot supply a destination.
+
+Playback reproduces the state timeline on fresh read-only lab peers, separate from the main connection. It never reissues the original commands. It cannot reproduce audible output, physical LED flashes, packet loss or exact network delays. Use the fault controls below for transport tests.
+
 ## Inspect a subwoofer
 
-Choose **Sub8 PRO** or **Sub10 PRO** and select **Start only**. On its card select **Copy**, open **Explorer**, paste the entire `tcp://127.0.0.1:port` address and select **Read device**. Inspect the sample gain, polarity, delay and mute. For a mixed setup, **Connect lab** attaches the A Series monitor and leaves the subwoofer available to Explorer. A subwoofer cannot receive control writes.
+Choose **Sub8 PRO** or **Sub10 PRO** and select **Start only**. On its card select **Copy**, open **Explorer**, paste the entire `tcp://127.0.0.1:port` address and select **Read device**. Open [Bass management](SUBWOOFERS.md) to inspect the sample filters, gain, polarity, delay and mute. For a mixed setup, **Connect lab** attaches the A Series monitor and leaves the subwoofer available to Explorer. A subwoofer cannot receive control writes.
 
 A lab snapshot follows the same network path as a hardware reading. Look for **Synthetic lab** under Model version. The numeric readings are examples. Use the address on the card directly, since **Find devices** searches for actual network advertisements.
 

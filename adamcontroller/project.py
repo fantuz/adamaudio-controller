@@ -109,7 +109,7 @@ def _record(c):
     )
 
 
-def _unpack(record):
+def _unpack(record, clear_takes=0):
     if not isinstance(record, dict):
         raise ValueError("Expected a response in the project.")
     data = dict(record)
@@ -133,7 +133,7 @@ def _unpack(record):
         if not isinstance(data[k], list) or any(type(v) not in (float, int) for v in data[k]):
             raise ValueError("Expected numeric measurement points.")
         data[k] = np.asarray(data[k], dtype=float)
-    return Curve(**data)
+    return Curve(**data, clear_takes=clear_takes)
 
 
 def project_text(curves, settings, custom=None):
@@ -146,6 +146,9 @@ def project_text(curves, settings, custom=None):
         curves=[_record(c) for c in curves],
         custom=_record(custom) if custom else None,
     )
+    # Older project readers can ignore this optional parallel list.
+    if any(c.clear_takes for c in curves):
+        data["clear_takes"] = [c.clear_takes for c in curves]
     raw = json.dumps(data, allow_nan=False, separators=(",", ":")) + "\n"
     if len(raw) > MAX_BYTES:
         raise ValueError("Project exceeds 48 MiB. Remove unused curves.")
@@ -168,7 +171,10 @@ def read_project(path):
             raise ValueError("Open a controller project here. Use Import for measurements.")
         if not isinstance(data["curves"], list) or not 1 <= len(data["curves"]) <= MAX_CURVES:
             raise ValueError("Expected 1–128 response curves.")
-        curves = [_unpack(c) for c in data["curves"]]
+        counts = data.get("clear_takes", [0] * len(data["curves"]))
+        if not isinstance(counts, list) or len(counts) != len(data["curves"]):
+            raise ValueError("Invalid room evidence in project.")
+        curves = [_unpack(c, n) for c, n in zip(data["curves"], counts)]
         custom = None if data["custom"] is None else _unpack(data["custom"])
         settings = Settings(**data["settings"])
         _check(settings, curves, custom)
@@ -204,7 +210,7 @@ def analyze(curves, settings, custom=None):
     )
 
 
-def csv_text(result, settings, simulated):
+def csv_text(result, settings, simulated, curves=None):
     buf = io.StringIO(newline="")
     writer = csv.writer(buf, lineterminator="\n")
     if settings.mode == PLAN:
@@ -213,9 +219,14 @@ def csv_text(result, settings, simulated):
     else:
         columns = ("after_display_db", "after_minus_before_db", "offset_added_db")
         series = result.after, result.delta, np.full_like(result.hz, result.offset, dtype=float)
-    writer.writerow(("simulated", "frequency_hz", "before_db", *columns))
+    flags = {}
+    if curves is not None:
+        flags["before_mic_corrected"] = curves[settings.source].corrected
+        if settings.mode == COMPARE:
+            flags["after_mic_corrected"] = curves[settings.after].corrected
+    writer.writerow(("simulated", "frequency_hz", "before_db", *columns, *flags))
     for values in zip(result.hz, result.before, *series, strict=True):
-        writer.writerow((simulated, *(f"{v:.8g}" for v in values)))
+        writer.writerow((simulated, *(f"{v:.8g}" for v in values), *flags.values()))
     return buf.getvalue()
 
 

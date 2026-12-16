@@ -245,8 +245,10 @@ def _compare(args):
     if a.simulated != b.simulated:
         raise ValueError("Compare two simulated curves or two measured curves.")
     from .correction import compare
+    from .response import comparison_warnings
 
     result = compare(a.hz, a.db, b.hz, b.db, low=args.low, high=args.high, match=args.match)
+    notes = comparison_warnings(a, b)
     if args.json:
         _json(
             {
@@ -254,6 +256,7 @@ def _compare(args):
                 "after": after,
                 "simulated": a.simulated,
                 "matched": args.match,
+                "warnings": notes,
                 "offset_db": result.offset,
                 "rms_db": result.rms,
                 "peak_db": result.peak,
@@ -271,4 +274,6 @@ def _compare(args):
             + (f"After offset {result.offset:+.2f} dB" if args.match else "Raw levels")
         )
         print(f"After minus before | RMS {result.rms:.2f} dB | Peak {result.peak:.2f} dB")
+        for note in notes:
+            print("Note |", args.text(note))
     return 0

@@ -2,7 +2,7 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v1.2.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.2.1)** fixes [Dashboard](#session-dashboard) readings that could show 0 ms for quick commands on Windows. See [what changed](docs/releases/v1.2.1.md), [model support](#network-device-support) and [offline test results](docs/TESTING.md#v121-offline-checks).
+**[v1.3.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.3.0)** adds ADAM Control profile comparison, firmware audits, command timing graphs, microphone correction and EQ review, session replay and a read-only Sub PRO bass management view. See [release notes](docs/releases/v1.3.0.md), [model support](#network-device-support) and [offline test results](docs/TESTING.md#v130-offline-checks).
 
 ## Downloads
 
@@ -23,16 +23,22 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 
-**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.2.x are deferred.
+**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.3.0 are deferred.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
 ![ADAM Controller with the direct Demo model selector and Dashboard](assets/controller-120.png)
 
-## Try v1.2.1 without hardware
+## Try v1.3.0 without hardware
 
 | Goal | Start here |
 | --- | --- |
+| Compare saved configurations | **Tools → [Profiles and firmware audit…](docs/AUDIT.md) → ADAM Control profiles**. Switch between Flat and Manual. Check left and right delay differences in the example. |
+| See what changed across an update | In the same window, open **Firmware before / after**. Review the example settings, firmware components and capabilities. **Export report…** saves a redacted comparison. |
+| Investigate slow commands | **Dashboard → Timing…**. Try several half-steps, filter by **Step** and lower the warning threshold. |
+| Review a suggested EQ cut | **Tools → Analysis & calibration → [Room measurements](docs/MEASUREMENTS.md)**. Simulate Left twice and choose **Review EQ…**. **[EQ & compare](docs/EQ.md) → Mic file** applies a calibration file to a separate curve. |
+| Record a controller session | **Tools → [Record and replay…](docs/LAB.md#record-and-replay)**. Record a few Demo actions, stop and use **Play in lab** to reproduce the settings on read-only virtual monitors. |
+| Inspect simulated subwoofer filters | **Explorer → Demo · Sub10 PRO example → Read device → [Bass management](docs/SUBWOOFERS.md)**. Compare the high-pass and low-pass settings and see which reads failed. |
 | Keep level and mute within reach | **Tools → Compact view**. Choose **Full view** to return. **Tools → Appearance & keys** controls window pinning, light or dark controller surface, larger controls, local stereo labels, colours and four in-app shortcuts. |
 | Compare a mixing and listening setup | **Tools → [Stereo presets…](docs/PRESETS.md)**. Save the pair, duplicate the draft, edit each side and rehearse an interrupted recall. Live pairs allow read-only capture and comparison. Recall is limited to Demo. |
 | Review multiple measurements | **Tools → Analysis & calibration → Room measurements**. Use **Session** for full archives, recovery and printable reports. Use **Analysis…** to check [repeatability, stereo balance and A7V EQ estimates](docs/MEASUREMENTS.md). |
@@ -46,13 +52,19 @@ Labels belong to the left and right slots. They never rename speakers or change 
 
 ### Session dashboard
 
-![Session activity, latency and verified changes](assets/dashboard-120.png)
+![Session activity and verified changes in Demo](assets/dash-130.png)
 
 **Dashboard** uses completed requests. Opening it adds no device queries. The elapsed time starts when you select a pair. **Last verified** refers to the latest channel readback. A failed request flags stale data. Open **Rear panel** or **Tools → Device & firmware info…** for additional time-stamped readings. Live device inspection locks control. Temperature appears only when a readable temperature sensor is reported. Check [firmware guidance](#check-for-a-firmware-update) for official update instructions.
 
 **Median** covers the last 120 controller actions or all actions so far in a shorter session. Each interval runs from dispatch through the return of the result, including worker time and verification. Audio latency is outside this measurement. A dash means there are no samples yet. Positive medians below a tenth of a millisecond appear as `<0.1 ms`. The JSON export keeps the unrounded numeric durations in milliseconds as `last_ms` and `median_ms`.
 
 The counters track control-session UDP timeouts and identity retries. Discovery and standalone Explorer scans are excluded from the action count and timing. The log retains the latest 100 changes in memory and clears on a new connection. JSON excludes addresses, serials, custom names and raw error text.
+
+**Timing…** plots the last 120 actions in order. Filter by action to keep frequent polls separate from button presses. Hover over a point to see the command and duration. P95 and P99 use nearest rank. Jitter is the average absolute difference between neighboring durations in the selected group. Failed operations count toward the statistics. **Warn at** starts at 250 ms and changes the warning in both windows. The plot below uses synthetic samples and an 80 ms threshold.
+
+![Step timings with slow responses and one failed action](assets/timing-130.png)
+
+**Export JSON…** includes the trace, threshold and per-action statistics under `timing`. For a playable timeline of settings, choose **[Record…](docs/LAB.md#record-and-replay)** before starting the exercise.
 
 ## Plan EQ and check the result
 
@@ -145,7 +157,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v1.2.1 | Hardware evidence |
+| Hardware | Available in v1.3.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |
@@ -158,9 +170,9 @@ ADAM documents the [A Series](https://www.adam-audio.com/en/a-series/) and speci
 
 **Synthetic coverage has limits.** Simulated devices reproduce expected replies. Real firmware may use different roles, ranges, step sizes or meanings. Keep the source muted for initial checks. If a setting is refused, inspect the role and class in Explorer and follow the [new model verification guide](docs/TESTING.md#optional-hardware-validation-for-a-new-model).
 
-**Subwoofers and TCP.** Try **Explorer → Demo · Sub8 PRO example → Read device** without hardware. Explorer uses advertised object numbers and exact [AES70 classes](https://docs.deuso.de/AES70-OCC/Control%20Classes.html). Gain, delay, mute, polarity, switches and basic numeric or Boolean controls appear when readable. Raw switch values and steps retain their reported scale. Sub PRO and all TCP sessions are read-only. There are no crossover or bass management writes.
+**Subwoofers and TCP.** Select either Sub PRO example in **Explorer**, choose **Read device** and open [Bass management](docs/SUBWOOFERS.md). Explorer uses advertised object numbers and exact [AES70 classes](https://docs.deuso.de/AES70-OCC/Control%20Classes.html). Supported filter objects can report frequency, passband, shape, order and enabled state alongside gain, delay, mute and polarity. A matching frequency does not establish crossover routing. Raw switch values retain their reported scale. All Sub PRO and TCP sessions are read-only.
 
-![Explorer showing simulated Sub8 PRO settings in the LAN preview](assets/sub-pro-preview.png)
+![Read-only bass management in the simulated Sub10 PRO](assets/bass-130.png)
 
 1. Connect the device to the same LAN as the computer. Leave other control apps closed. You can inspect one device directly from Demo.
 2. Select **Find devices**. Choose the advertised endpoint. For manual entry use `192.0.2.10:49494` for UDP or `tcp://192.0.2.20:40001` for TCP. These are examples. Use the device's actual advertised port. TCP requires an explicit port.

@@ -1,5 +1,29 @@
 # ADAM Controller verification guide
 
+## v1.3.0 offline checks
+
+On 16 December 2026 the Windows x64 preflight passed **483 automated tests**, Ruff, the source startup check and the packaged desktop smoke test. The checks used Demo, simulated measurements, offscreen Qt and peers bound to 127.0.0.1. Physical monitors and subwoofers, LAN discovery, microphones, playback and the official firmware updater were excluded.
+
+| Feature | Exercise and evidence |
+| --- | --- |
+| [ADAM Control comparison](AUDIT.md) | Compared Flat and Manual delays with controller presets and single-panel backups. Checked missing positions, mismatched models and damaged files. Gain and Ext trim remain separate. |
+| [Firmware audit](../tests/test_audit.py) | Compared two exports, checked dates, build IDs, component versions, settings, object changes, rejected serial mismatches and inspected the redacted output. [GUI tests](../tests/test_auditui.py) exercise the Tools menu and both examples. |
+| [Timing](../tests/test_activity.py) | Confirmed nearest-rank P95 and P99, average absolute successive changes, threshold boundaries, filtering, failed actions, rollover, redaction and stable repeated plot frames. |
+| [Calibration and EQ](../tests/test_calibration_workflow.py) | Repeated simulated Left sweeps, reviewed one limited cut and tested both microphone file conventions. Checked confidence labels, unstable repeats, double correction, mixed correction warnings and project reopening. |
+| [Lab replay](LAB.md#record-and-replay) | Captured settings, panel and preset readings, a failure and recovery. Saved, reopened, stepped and replayed a pair. Checked invalid files, bounds, cleanup and refusal of a control write over loopback. |
+| [Sub PRO](SUBWOOFERS.md) | Exercised both models in Demo and over TCP. Checked the read-only methods, unknown revisions, malformed replies, unsupported properties and an independent [TCP fixture](../tests/test_tcpreader.py). |
+
+The extra [stress run](../tests/stress_demo.py) exercised 10,000 linked half-steps over 50 Demo sessions. The startup check now waits for worker readiness with a deadline. Offscreen frames and keyboard focus stayed stable for 60 seconds. These checks cannot establish physical display or monitor behaviour.
+
+Run the following from the repository root with the development dependencies installed.
+
+```sh
+python -m ruff check .
+python -m unittest discover -s tests -v
+python run.py --smoke-test
+python -m tests.stress_demo
+```
+
 ## v1.2.1 offline checks
 
 On 16 December 2026 the Windows x64 preflight passed **443 tests**, Ruff lint, offscreen startup and the packaged desktop smoke test. The [Demo stress test](../tests/stress_demo.py) completed 10,000 linked half-steps across 50 sessions. Offscreen idle frames and focus stayed stable for 60 seconds. Physical display, speaker, subwoofer, LAN discovery, microphone and playback checks were deferred.

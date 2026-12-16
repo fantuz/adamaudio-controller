@@ -89,6 +89,45 @@ class StreamTests(unittest.TestCase):
         self.assertEqual([q.result for q in report.requests], ["Invalid"])
         self.assertIn("interrupted", report.notices[0])
 
+    def test_classical_filter_is_read_only_on_the_wire(self):
+        # An unrelated object number and a misleading role must not influence the decoder.
+        future = self.worker.submit(inspect_monitor, self.reader)
+        block = bytes.fromhex("0003 0001 0001 0003 0001")
+        classical = bytes.fromhex("0004 0001 0001 0001 0009 0003")
+        frequency = bytes.fromhex("0004 0001 0001 0001 0008 0003")
+        members = (
+            pack("!HI", 2, 880) + classical + pack("!II", 100, 881) + frequency + pack("!I", 100)
+        )
+        queries = [
+            (1, 3, 4, 1, string("Test device")),
+            (1, 3, 6, 1, string("ADAM Audio") + string("Sub10 PRO") + string("v1")),
+            (1, 3, 3, 1, string("PRIVATE")),
+            (1, 3, 1, 1, pack("!H", 1)),
+            (1, 3, 20, 0, b""),
+            (3, 3, 1, 0, b""),
+            (100, 1, 1, 1, block),
+            (100, 3, 6, 1, members),
+            (880, 1, 5, 1, string("High-pass")),
+            (880, 4, 1, 3, pack("!fff", 72.5, 35, 160)),
+            (880, 4, 3, 1, b"\x02"),
+            (880, 4, 5, 1, b"\x04"),
+            (880, 4, 7, 3, pack("!HHH", 4, 1, 6)),
+            (880, 2, 1, 1, b"\x01"),
+            (881, 1, 5, 1, string("Frequency")),
+            (881, 4, 1, 3, pack("!fff", 95, 20, 180)),
+        ]
+        for handle, (obj, level, method, count, payload) in enumerate(queries, 1):
+            self.request(handle, obj, level, method)
+            self.peer.sendall(response(handle, count, payload, 0 if count else 8))
+        snapshot = future.result(timeout=2)
+        self.assertEqual(len(snapshot.requests), len(queries))
+        self.assertEqual(snapshot.subwoofer["decoded"], 6)
+        settings = snapshot.objects[0].setting
+        for part in ("72.5 Hz", "Low-pass", "Linkwitz-Riley", "Order 4", "Enabled"):
+            self.assertIn(part, settings)
+        self.assertNotIn("High-pass", str(snapshot.export()))
+        self.assertIn("95 Hz", snapshot.objects[1].setting)
+
     def test_truncated_reply_and_closed_stream(self):
         future = self.worker.submit(self.reader._call, 1, 3, 4)
         self.request(1, 1, 3, 4)

@@ -16,10 +16,11 @@ from .firmware import (
     FIRMWARE_FIELDS,
     decode_application,
 )
-from .models import profile_for
+from .models import SUB_PRO, profile_for
 from .oca import class_name, decode_class, decode_members, decode_model, decode_string
 from .protocol import ProtocolError, StatusError
 from .sensors import decode_reading, reading_method
+from .subwoofer import capabilities, properties
 from .updates import firmware_check
 
 ROOT = 100
@@ -131,6 +132,10 @@ class Snapshot:
         return profile_for(self.fields, simulated=self.simulated)
 
     @property
+    def subwoofer(self):
+        return capabilities(self)
+
+    @property
     def a7v_controls(self):
         profile = self.profile
         return self.transport in ("udp", "demo") and bool(profile and profile.a7v)
@@ -154,6 +159,8 @@ class Snapshot:
         out["support"] = self.support
         out["median_ms"] = self.latency
         out["redacted"] = not private
+        if subwoofer := self.subwoofer:
+            out["subwoofer"] = subwoofer
         if not private:
             out["endpoint"] = "[hidden]"
             for key in ("Name", "Serial"):
@@ -349,6 +356,7 @@ class _Reader:
 
     def members(self):
         report = self.report
+        sub = bool(report.profile and report.profile.family == SUB_PRO)
         root_class = self._get(ROOT, (1, 1), "Root class", decode_class)
         if root_class and not (root_class[0] == "1.1.3" or root_class[0].startswith("1.1.3.")):
             report.notices.append("Object 100 did not identify as an OCA block.")
@@ -436,6 +444,14 @@ class _Reader:
             node.role = self._get(node.ono, (1, 5), "Role", decode_string) or ""
             if report.a7v_controls:
                 self.extra_control(node)
+            elif sub and (props := properties(node.class_id, node.version)):
+                for prop in props:
+                    value = self._get(node.ono, prop.method, prop.name, prop.decode, True)
+                    if value is not None:
+                        # Preserve earlier replies if the next getter is cancelled.
+                        if prop.name == "Order":
+                            value = "Order " + value
+                        node.setting = " · ".join(filter(None, (node.setting, value)))
             elif method := setting_method(node.class_id):
                 node.setting = (
                     self._get(

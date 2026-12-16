@@ -46,8 +46,8 @@ class _Slot:
         self.simulate_heading = label("SIMULATE A LOCAL CHANGE", "kicker")
         layout.addWidget(self.simulate_heading)
         self.sub_hint = label(
-            "Sub PRO exposes synthetic gain, polarity, delay and mute readings in Explorer. "
-            "TCP inspection cannot change them.",
+            "Explore synthetic Sub PRO levels, timing and bass management in Explorer. "
+            "TCP inspection is read-only.",
             wrap=True,
         )
         layout.addWidget(self.sub_hint)
@@ -226,7 +226,12 @@ class LabDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 16, 18, 16)
         layout.addLayout(
-            row(label("Virtual speaker lab", "heading"), None, label("LOOPBACK ONLY", "pill"))
+            row(
+                label("Virtual speaker lab", "heading"),
+                None,
+                button("Record and replay…", owner.open_recorder, "chip"),
+                label("LOOPBACK ONLY", "pill"),
+            )
         )
         layout.addWidget(
             label(

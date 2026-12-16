@@ -13,6 +13,7 @@ Open **Tools → Analysis & calibration → EQ & compare**. This tab works offli
 
 ## Bring your own measurements
 
+- **Room measurements → Review EQ…** copies the latest selected Left or Right take and opens a plan. An empty project starts with a 40–500 Hz flat target and at most one 3 dB cut. An existing project keeps its current target, range and cut limits. The original room session stays intact.
 - **Add room takes** copies all current takes and qualifying spatial averages into the project. It creates a snapshot. Later changes to your audio devices or room session do not change that copy. Rename important snapshots before adding more.
 - **Import…** reads the controller’s room JSON or CSV reports from v0.9.0 onward. CSV carries a quality flag. JSON also carries the original warning text. Choose the numbered curve in **Before**. Use one speaker at a time. Both and flagged takes are available for comparison only.
 - For Room EQ Wizard, export a **single frequency response as text**. Use ascending positive frequencies in Hz, magnitude in dB and optional phase in degrees. Supported extensions include TXT, FRD, DAT, CSV and TSV. Native REW MDAT projects and ZMA impedance data are outside this importer. Use UTF-8 or ASCII. A labeled header is optional. Use one consistent delimiter.
@@ -20,6 +21,17 @@ Open **Tools → Analysis & calibration → EQ & compare**. This tab works offli
 - Imported text has no independent quality or SPL verification. Check the labels, routing and signal processing yourself. Plain text shared through third-party apps can lose simulation or warning comments.
 
 Input files are limited to 32 MiB, 128 curves and 524,288 points in total. A project can hold 128 curves and up to 650,000 points including a custom target, within 48 MiB. The planner needs several measured points around a peak even if a two-point file is valid as a target.
+
+![One simulated filter with a negligible predicted reduction and advice to skip EQ](../assets/eq-130.png)
+
+## Correct a copy after measuring
+
+1. Select the original **Before** curve. If a third-party tool already applied a mic file, skip this step. The controller cannot detect correction missing from the file metadata.
+2. Choose **Mic file → Mic response** to subtract the measured microphone response, or **Correction** to add compensation values. Check the [supported file format and sign](MEASUREMENTS.md#check-a-microphone-file).
+3. Review the compensation range and number of points kept. Confirm only if the microphone, sign and orientation match. The new copy retains only measured points inside the file range. Correction uses interpolation along log frequency and changes magnitude only. Phase, recording warnings and simulation status carry over. This establishes no absolute SPL reference.
+4. The corrected copy becomes **Before**. The original stays in the project. To try another file, select the original again. A recorded correction disables another application to that copy. Save the project to preserve the corrected levels and number of clear room repeats. The app stores no mic file path.
+
+Check the **Before confidence** label and its tooltip before using a prediction. Read [how confidence is screened](MEASUREMENTS.md#check-repeatability-and-channel-matching). An unstable set of repeats remains available for comparison, with EQ disabled.
 
 ## Choose a target
 
@@ -38,6 +50,8 @@ The planner aligns the target using the median difference across shared 500–20
 
 **Cuts** sets the maximum count from 1 to 6. **Limit** bounds the combined attenuation from 1 to 6 dB. The defaults are four filters and 6 dB. The planner looks for broad, supported peaks and checks the predicted RMS deviation from target. It may return fewer cuts or none. A deep null is a reason to check the listening position and room before reaching for EQ. Repeat measurements with fixed input gain and processing, especially with a built-in microphone.
 
+When the planner suggests several filters, **Preview one cut** recalculates with **Cuts** set to one. Raise it to explore more filters. The side panel shows the predicted reduction in RMS deviation over the analysis band. For a reduction under 0.1 dB, it shows three decimals to make the arithmetic clear and suggests skipping EQ. This extra digit describes the model calculation. It does not imply that the microphone can resolve such a small change.
+
 **Generic EQ filters…** exports peaking filter lines with frequency, gain and Q in [Equalizer APO text syntax](https://sourceforge.net/p/equalizerapo/wiki/Configuration%20reference/). Prediction uses [digital peaking filters](https://www.w3.org/TR/audio-eq-cookbook/) at 48 kHz. Check your processor, sample rate and channel mapping. File export has no automatic routing, gain compensation or installation. A simulated filter export needs confirmation.
 
 The [A7V’s four rear EQ controls](https://www.adam-audio.com/en/a-series/a7v/) use discrete steps. A generic parametric plan cannot be copied into those controls directly. The planner never installs filters, edits ADAM Control profiles or sends monitor commands.
@@ -49,6 +63,8 @@ Use a new measurement after applying a change independently. Keep the same chann
 The change is **After minus Before**. Raw mode preserves level differences. **Match levels** adds one constant offset to After, using the same midrange or overlap rule as target alignment. It helps compare shape. Leave it off to check gain changes. The offset is shown and included in CSV. RMS difference describes the size of a change. It does not establish an improvement. Compare the new measurement with the same target to judge that.
 
 Comparison uses the common part of the selected frequency range at about 96 samples per octave. The table shows the signed mean and peak absolute change in each populated band. Very narrow spikes may fall between analysis points. Use the original data to investigate fine detail.
+
+**Mixed mic correction** warns that only one curve has a recorded correction. A difference could come from the microphone file alone. Even when both are corrected, verify the same file and orientation. Desktop comparisons, printable reports and the `compare-response` command show these notes. CLI JSON includes a `warnings` list. Desktop analysis CSV includes `before_mic_corrected` and, for comparisons, `after_mic_corrected`.
 
 ## Save and share
 

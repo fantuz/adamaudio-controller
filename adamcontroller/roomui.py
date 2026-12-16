@@ -22,7 +22,7 @@ from .acoustics import analyze, simulate
 from .art import GOLD, INK, MINT, MUTED
 from .dialogs import button, card, label, row
 from .roomfiles import RoomFiles, write_file
-from .roominsights import alignment_summary, repeatability
+from .roominsights import alignment_summary, confidence, screened
 from .roomreport import Take, averages, csv_report, json_report, placement_advice
 from .roomsession import MAX_TAKES, POSITIONS, TAGS, Session
 
@@ -232,6 +232,7 @@ def _combo(name, items, tip=""):
 
 class RoomTab(QWidget):
     requested = Signal(str)
+    eq_requested = Signal(object)
     measurement_done = Signal()
     busy_changed = Signal(bool)
     review_changed = Signal(bool)
@@ -242,6 +243,7 @@ class RoomTab(QWidget):
         self.job = None
         self.busy = False
         self.takes = {}
+        self._eq_take = None
         self.history = []
         self._current = None
         self._repeat_key = None
@@ -332,6 +334,10 @@ class RoomTab(QWidget):
         values.addLayout(table, 1)
         self.quality = label("", wrap=True)
         values.addWidget(self.quality)
+        self.confidence = label("", wrap=True)
+        self.review_eq = button("Review EQ…", self._review_eq, "chip")
+        values.addWidget(self.confidence)
+        values.addWidget(self.review_eq)
         charts = row(graph, stats)
         charts.setStretch(0, 1)
         layout.addLayout(charts, 1)
@@ -425,6 +431,7 @@ class RoomTab(QWidget):
             control.setEnabled(free)
         self.measure.setEnabled(free and (self.reviewing or len(self.history) < MAX_TAKES))
         self.repeat.setEnabled(free and self.repeat.count() > 1)
+        self.review_eq.setEnabled(free and self._eq_take is not None)
         for action in (self.csv, self.json, self.insights):
             action.setEnabled(free and bool(self.takes))
 
@@ -454,6 +461,10 @@ class RoomTab(QWidget):
             self._start(None, self.side.currentText(), -36.0, None)
         else:
             self.requested.emit(self.side.currentText())
+
+    def _review_eq(self):
+        if self._eq_take is not None and self.job is None and not self.busy:
+            self.eq_requested.emit(self._eq_take)
 
     def accept_capture(self, recording, side, level_dbfs, correction=None):
         if (
@@ -565,13 +576,7 @@ class RoomTab(QWidget):
             )
         self._chart(selected, focus)
         self._details(focus)
-        if side in selected and self.repeat.count() > 1:
-            check = repeatability(t for t in self.history if t.key == key)
-            self.quality.setText(
-                self.quality.text().split("\n")[0]
-                + f"\n{check.status} · {check.clean}/{check.count}"
-            )
-            self.quality.setStyleSheet(f"color:{MINT if check.status == 'Consistent' else GOLD}")
+        self._confidence(focus, side)
         if focus is None:
             text = (
                 "Place the mic at ear height. Start with Left and keep the mic still for Right. "
@@ -597,6 +602,40 @@ class RoomTab(QWidget):
             )
         self.guidance.setText(("Example   ·   " if simulated and focus else "") + text)
 
+    def _confidence(self, focus, side):
+        self._eq_take = None
+        reason = "Choose the latest Left or Right measurement for an offline preview."
+        self.confidence.clear()
+        self.confidence.setToolTip("")
+        if focus is not None:
+            if self.repeat.currentIndex() > 0:
+                self.confidence.setText("Earlier take · review only")
+            else:
+                checked, stats = screened(focus, self.history)
+                flagged = bool(checked.reading.warnings)
+                title, detail = confidence(self.source[2], flagged, focus.corrected, stats.clean)
+                if stats.count > 1:
+                    arrival = "—" if stats.arrival_span is None else f"{stats.arrival_span:.2f} ms"
+                    detail += f" Range across clear takes · {stats.level_span:.2f} dB level, {arrival} arrival, {stats.response_span:.2f} dB curve RMS."
+                    self.quality.setText(
+                        self.quality.text().split("\n")[0]
+                        + f"\n{stats.status} · {stats.clean}/{stats.count}"
+                    )
+                self.confidence.setText(f"Confidence · {title}")
+                self.confidence.setToolTip(detail)
+                self.confidence.setStyleSheet(
+                    f"color:{GOLD if flagged or title in ('Single', 'Limited') else MINT}"
+                )
+                if flagged:
+                    self.focus_title.setText(focus.reading.side.upper() + "   /   CHECK")
+                    self.quality.setStyleSheet(f"color:{GOLD}")
+                    reason = " ".join(checked.reading.warnings)
+                elif side != "Both" and focus.reading.side == side:
+                    self._eq_take = focus
+                    reason = "Open a copy in EQ & compare. Audio stops. No monitor settings change."
+        self.review_eq.setToolTip(reason)
+        self._enable()
+
     def _chart(self, selected, focus):
         view = self.view.currentText()
         overlay = self.overlay.currentText()
@@ -615,7 +654,7 @@ class RoomTab(QWidget):
             for side, t in selected.items():
                 if overlay == "Position avg":
                     matches = [
-                        s
+                        screened(s, self.history)[0]
                         for s in self.takes.values()
                         if s.setup == t.setup and s.reading.side == side
                     ]
@@ -693,7 +732,8 @@ class RoomTab(QWidget):
             return
         try:
             report = csv_report if kind == "csv" else json_report
-            data = report(self.takes.values(), self.source[2]).encode("utf-8")
+            checked = (screened(t, self.history)[0] for t in self.takes.values())
+            data = report(checked, self.source[2]).encode("utf-8")
             write_file(path, data)
         except (OSError, ValueError, TypeError) as exc:
             self.set_error(f"Export failed. {exc}")

@@ -1,6 +1,6 @@
 """Descriptive room statistics and a printable standalone report. No device controls."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html import escape
 from itertools import combinations, groupby
 
@@ -74,6 +74,37 @@ def repeatability(takes):
     else:
         status = "Consistent"
     return Repeatability(len(group), len(valid), level, arrival, span, status)
+
+
+def screened(take, history):
+    """Attach repeat failures to exported copies without editing original session data."""
+    check = repeatability(t for t in history if t.key == take.key and t.setup == take.setup)
+    if check.status in ("Unstable", "Check latest") and not take.reading.warnings:
+        reason = (
+            "Unstable repeats. Check mic position, gain and routing before trying EQ."
+            if check.status == "Unstable"
+            else "Check signal quality and repeat the sweep before trying EQ."
+        )
+        take = replace(take, reading=replace(take.reading, warnings=(reason,)))
+    return take, check
+
+
+def confidence(simulated, flagged, corrected, clear_takes):
+    """Descriptive evidence for a response, never a probability of accuracy."""
+    if flagged:
+        return "Check", "Inspect the warnings and repeat before planning EQ."
+    if simulated:
+        return "Demo", "Simulation cannot establish measurement confidence."
+    if not clear_takes:
+        return "Unknown", "Repeatability is unavailable. Check the source and mic file."
+    if clear_takes < 2:
+        return "Single", "Repeat at the same mic position and gain to verify the response."
+    if not corrected:
+        return "Limited", f"{clear_takes} consistent takes. Check microphone coloration."
+    return (
+        "Repeatable",
+        f"{clear_takes} consistent takes with microphone correction. Verify the file and orientation.",
+    )
 
 
 def difference(left, right):
@@ -234,7 +265,7 @@ def _chart(pair):
     return "".join(svg) + "</svg>"
 
 
-def _analysis(group, charts):
+def _analysis(group, charts, simulated):
     latest = {t.key: t for t in group}
     checks = {key: repeatability(t for t in group if t.key == key) for key in latest}
     rows = []
@@ -245,6 +276,9 @@ def _analysis(group, charts):
                 side,
                 f"{s.clean}/{s.count}",
                 s.status,
+                confidence(
+                    simulated, s.status in ("Unstable", "Check latest"), group[0].corrected, s.clean
+                )[0],
                 f"{s.level_span:.2f}" if s.clean >= 2 else "—",
                 _ms(s.arrival_span) if s.clean >= 2 else "—",
                 f"{s.response_span:.2f}" if s.clean >= 2 else "—",
@@ -253,7 +287,17 @@ def _analysis(group, charts):
     out = [
         "<h3>Repeatability</h3>",
         _table(
-            ("Position", "Side", "Clear", "Check", "Level Δ dB", "Time Δ ms", "Curve Δ dB"), rows
+            (
+                "Position",
+                "Side",
+                "Clear",
+                "Check",
+                "Confidence",
+                "Level Δ dB",
+                "Time Δ ms",
+                "Curve Δ dB",
+            ),
+            rows,
         ),
     ]
     for side in ("Left", "Right", "Both"):
@@ -334,7 +378,7 @@ def html_report(history, simulated, *, charts=True):
     ):
         mic = "corrected" if corrected else "uncorrected"
         sections.append(f"<h2>{escape(tag)} · {rate} Hz · {level:g} dBFS · {mic} mic</h2>")
-        sections.append(_analysis(list(group), charts))
+        sections.append(_analysis(list(group), charts, simulated))
     sections.append(
         "<h2>All takes · oldest first</h2><p>Levels are raw mic RMS in dBFS. Arrival is relative to the left cue. Echo is the strongest secondary peak. Drift is measured between reference chirps.</p>"
     )

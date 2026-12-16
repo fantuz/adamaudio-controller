@@ -103,6 +103,7 @@ class Result:
     preset: object | None = None
     timeouts: int = 0
     read_retries: int = 0
+    panels: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -199,9 +200,9 @@ class Session(QObject):
             self.enabled = False
         side = None
         owned = False
-        simulated = type(target) is int and target in (0, 1, 2)
-        if simulated and target == 2:
-            device = SubSample()
+        simulated = type(target) is int and target in (0, 1, 2, 3)
+        if simulated and target >= 2:
+            device = SubSample("Sub8 PRO" if target == 2 else "Sub10 PRO")
         elif simulated:
             if not self.live and len(self.clients) == 2:
                 side = target
@@ -500,6 +501,9 @@ class Session(QObject):
             result.confirmed = (value,)
         if action == "read_brightness":
             result.brightness = self.stereo.brightness()
+        if action == "set_brightness":
+            # _brightness has already verified the complete panel on each side.
+            result.panels = tuple(self._panel_state[i][2].copy() for i in range(len(channels)))
         if targets is not None:
             # Each setter already checked the direct reply. Confirm again on the
             # complete serial-bound status read before emitting any feedback.

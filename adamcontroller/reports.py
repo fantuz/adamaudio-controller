@@ -7,6 +7,7 @@ from pathlib import Path
 from .explorer import CONTROLS, EXTRA_CONTROLS, MAX_OBJECTS, MAX_REQUESTS
 from .firmware import FIRMWARE_FIELDS
 from .oca import class_name
+from .subwoofer import properties
 
 _MAX_BYTES = 8 * 1024 * 1024
 _DEVICE = (
@@ -99,6 +100,8 @@ def _values(report):
             ):
                 raise ValueError(_INVALID)
             rows["Raw limits", key] = f"{pair[0]} to {pair[1]}"
+    filter_fields = {}
+    filter_values = {}
     for obj in objects:
         if not isinstance(obj, dict):
             raise ValueError(_INVALID)
@@ -110,7 +113,11 @@ def _values(report):
             raise ValueError(_INVALID)
         rows["Object", ono] = f"{class_name(cid)} · {cid} v{version} · parent 0x{parent:08X}"
         if cid.startswith("1.1.1.") and (setting := _text(obj.get("setting", ""))):
-            rows["Setting", f"{ono} {class_name(cid)}"] = setting
+            name = f"{ono} {class_name(cid)}"
+            rows["Setting", name] = setting
+            for prop in properties(cid, version):
+                code = ".".join(map(str, prop.method))
+                filter_fields[obj["ono"], prop.name, code] = (name, setting)
         if cid == "1.1.2" or cid.startswith("1.1.2."):
             for key in ("reading", "status", "law"):
                 if value := _text(obj.get(key, "")):
@@ -134,7 +141,8 @@ def _values(report):
         method = _text(query.get("method"))
         if not re.fullmatch(r"[0-9]+\.[0-9]+", method):
             raise ValueError(_INVALID)
-        field = f"{_text(query.get('getter'))} · 0x{ono:08X} · {method}"
+        getter = _text(query.get("getter"))
+        field = f"{getter} · 0x{ono:08X} · {method}"
         key = "Request", field
         reply = _text(query.get("result"))
         status = query.get("status_code")
@@ -142,7 +150,22 @@ def _values(report):
             raise ValueError(_INVALID)
         if status:
             reply += f" (OCA {status})"
+        # Split a filter into comparable properties only when the existing public
+        # setting contains the same value. Never compare roles or private payloads.
+        if reply == "OK" and (match := filter_fields.get((ono, getter, method))):
+            name, setting = match
+            value = _text(query.get("detail", ""))
+            display = f"Order {value}" if getter == "Order" else value
+            if value and display in setting.split(" · "):
+                filter_values.setdefault(name, {})[display] = (getter, value)
         rows[key] = f"{rows[key]} → {reply}" if key in rows else reply
+    for name, parts in filter_values.items():
+        # Keep the complete original setting if a partial log cannot explain it.
+        setting = rows["Setting", name].split(" · ")
+        if len(parts) == len(setting) and set(parts) == set(setting):
+            del rows["Setting", name]
+            for getter, value in parts.values():
+                rows["Setting", f"{name} · {getter}"] = value
     return rows
 
 
