@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from statistics import median
 from struct import Struct, unpack
-from time import monotonic
+from time import monotonic, perf_counter
 
 from . import __version__
 from .oca import class_name, decode_class, decode_members, decode_model, decode_string
@@ -41,6 +41,15 @@ DEVICE = {
 STATES = ("Unknown", "Valid", "Below range", "Above range", "Error")
 LAWS = ("Unknown", "VU", "Standard VU", "PPM1", "PPM2", "LKFS", "RMS", "Peak")
 PRIVATE = {"Name", "Serial", "Role"}
+# Only read these additional settings if the monitor advertises the matching
+# role and class. Their numeric values have no inferred scaling or units.
+EXTRA_CONTROLS = {
+    0x03010063: ("Delay", "1.1.1.1.6", "Delay"),
+    0x03030079: ("Front LED Brightness", "1.1.1.4", "Front brightness"),
+    0x0303007A: ("Enable Rear Panel LEDs", "1.1.1.4", "Rear LEDs"),
+    0x0303007B: ("Front LED alternative colours", "1.1.1.4", "Alternate colours"),
+    0x0304006B: ("Speaker Group", "1.1.1.1.6", "Speaker group"),
+}
 STATUS = {
     1: "Protocol version error",
     2: "Device error",
@@ -103,6 +112,7 @@ class Snapshot:
     notices: list[str] = field(default_factory=list)
     last_trim: dict | None = None
     enumeration: str = "Unavailable"
+    raw_limits: dict = field(default_factory=dict)
 
     @property
     def latency(self):
@@ -128,12 +138,21 @@ class Snapshot:
         return out
 
 
-def control_value(ono, count, data):
-    label, _, fmt, names = CONTROLS[ono]
+def _raw_control(fmt, count, data):
     codec = Struct("!" + fmt)
     if count not in (1, 3) or len(data) != count * codec.size:
         raise ValueError("Unrecognized value width or count")
-    value = codec.unpack_from(data)[0]
+    value, *limits = unpack(f"!{count}{fmt}", data)
+    if limits and not limits[0] <= value <= limits[1]:
+        raise ValueError("Value outside reported limits")
+    return value, limits
+
+
+def control_value(ono, count, data, raw_limits=None):
+    label, _, fmt, names = CONTROLS[ono]
+    value, limits = _raw_control(fmt, count, data)
+    if limits and raw_limits is not None:
+        raw_limits[label] = limits
     if names:
         if value not in names:
             raise ValueError(f"Unknown {label} value {value}")
@@ -186,14 +205,14 @@ class _Reader:
             raise _Limit("Read budget reached. Results are partial.")
         query = Request(ono, f"{method[0]}.{method[1]}", name, "OK")
         self.report.requests.append(query)
-        start = monotonic()
+        start = perf_counter()
         try:
             count, data = self.device._call(ono, *method)
             query.status_code = 0
             query.bytes_received = len(data)
             query.parameter_count = count
             if not self.report.simulated:
-                query.ms = round((monotonic() - start) * 1000, 2)
+                query.ms = round((perf_counter() - start) * 1000, 2)
             query.response_hex = data[:64].hex(" ") + (" …" if len(data) > 64 else "")
             if not multi and count != 1:
                 raise ValueError(f"Expected one return value, received {count}")
@@ -209,7 +228,7 @@ class _Reader:
             query.result, query.detail = "Timeout", "No reply before deadline"
         except StatusError as exc:
             if not self.report.simulated:
-                query.ms = round((monotonic() - start) * 1000, 2)
+                query.ms = round((perf_counter() - start) * 1000, 2)
             query.status_code = exc.status
             query.result = "Unsupported" if exc.status in (5, 8, 11) else "Rejected"
             query.detail = f"{STATUS.get(exc.status, 'Device error')} (OCA {exc.status})"
@@ -225,6 +244,8 @@ class _Reader:
         fields = self.report.fields
         for name, (index, decoder) in DEVICE.items():
             result = self._get(1, (3, index), name, decoder)
+            if name == "Name" and self.report.requests[-1].result == "Timeout":
+                result = self._get(1, (3, index), name, decoder)
             if result is not None:
                 if name == "Model":
                     fields.update(dict(zip(("Manufacturer", "Model", "Model version"), result)))
@@ -249,13 +270,35 @@ class _Reader:
     def controls(self):
         for ono, (label, level, _, _) in CONTROLS.items():
             value = self._get(
-                ono, (level, 1), label, lambda count, data: control_value(ono, count, data), True
+                ono,
+                (level, 1),
+                label,
+                lambda count, data: control_value(ono, count, data, self.report.raw_limits),
+                True,
             )
             if value is not None:
                 self.report.fields[label] = value
         value = self._get(3, (3, 1), "Firmware components", firmware)
         if value is not None:
             self.report.fields["Firmware components"] = value
+
+    def extra_control(self, node):
+        spec = EXTRA_CONTROLS.get(node.ono)
+        if not spec or (node.role.strip(), node.class_id) != spec[:2]:
+            return
+        label = spec[2]
+        level, fmt = (4, "H") if node.class_id == "1.1.1.4" else (5, "B")
+
+        def decode(count, data):
+            value, limits = _raw_control(fmt, count, data)
+            if limits:
+                self.report.raw_limits[label] = limits
+                return f"{value} (raw, {limits[0]} to {limits[1]})"
+            return f"{value} (raw)"
+
+        result = self._get(node.ono, (level, 1), label, decode, True)
+        if result is not None:
+            self.report.fields[label] = result
 
     def members(self):
         report = self.report
@@ -344,6 +387,7 @@ class _Reader:
                         or ""
                     )
             node.role = self._get(node.ono, (1, 5), "Role", decode_string) or ""
+            self.extra_control(node)
 
 
 def inspect_monitor(speaker, cancel=None, *, simulated=False):

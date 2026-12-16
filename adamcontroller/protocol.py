@@ -11,6 +11,8 @@ from ipaddress import IPv4Address
 from struct import Struct
 from time import monotonic
 
+from .oca import decode_class, decode_model, decode_string
+
 _HEADER = Struct("!BHIBH")
 _REQUEST = Struct("!IIIHHB")
 _REPLY = Struct("!IIBB")
@@ -24,6 +26,7 @@ _MUTE = 0x02010015
 _VOICING = 0x03010069
 _SLEEP = 0x0303006C
 _LED = 0x0304000C
+_BRIGHTNESS = 0x03030079
 _INPUTS = ("RCA", "XLR")
 _VOICINGS = ("Pure", "UNR", "Ext")
 
@@ -134,8 +137,26 @@ class Speaker:
         return value.rstrip("\x00").strip()
 
     def identity(self) -> tuple[str, str]:
-        """Return the model name and serial number from OcaDeviceManager."""
-        return self._text(4), self._text(3)
+        """GetModelDescription identifies the hardware. GetDeviceName is user-editable."""
+        try:
+            try:
+                count, data = self._call(_MANAGER, 3, 6)
+            except TimeoutError:
+                # A fresh session can miss its first read. Never replay writes.
+                count, data = self._call(_MANAGER, 3, 6)
+        except StatusError as exc:
+            if exc.status not in (8, 11):
+                raise
+            return self._text(4), self._text(3)
+        if count != 1:
+            raise ProtocolError("Invalid monitor model description")
+        try:
+            manufacturer, model, _ = decode_model(data)
+        except ValueError as exc:
+            raise ProtocolError("Malformed monitor model description") from exc
+        if manufacturer.strip().casefold() != "adam audio" or not model.strip():
+            raise ProtocolError("Expected an ADAM Audio monitor with a model name")
+        return model.strip(), self._text(3)
 
     def _read(self, obj: int, level: int = 4, codec: Struct = _UINT16) -> int:
         count, data = self._call(obj, level, 1)
@@ -203,5 +224,24 @@ class Speaker:
         self._write(_VOICING, _VOICINGS.index(value))
 
     def identify(self) -> None:
-        """Blink this monitor's LED."""
-        self._write(_LED, 0x0101, 5)
+        """Pulse Identify. The signed byte resets to zero on the monitor."""
+        self._write(_LED, 1, 5, _INT8)
+
+    def brightness(self) -> int:
+        """Accept the A7V front LED switch only when its metadata and range agree."""
+        n, data = self._call(_BRIGHTNESS, 1, 1)
+        if n != 1 or decode_class(data)[0] != "1.1.1.4":
+            raise ProtocolError("Unexpected front LED class.")
+        n, data = self._call(_BRIGHTNESS, 1, 5)
+        if n != 1 or decode_string(data).strip() != "Front LED Brightness":
+            raise ProtocolError("Unexpected front LED role.")
+        n, data = self._call(_BRIGHTNESS, 4, 1)
+        if n != 3 or len(data) != 6 or data[2:] != b"\x00\x00\x00\xff" or data[0]:
+            raise ProtocolError("Unexpected front LED range.")
+        return data[1]
+
+    def set_brightness(self, value: int) -> None:
+        if type(value) is not int or not 1 <= value <= 255:
+            raise ValueError("Choose front LED brightness from 1 to 255.")
+        if self.brightness() != value:
+            self._write(_BRIGHTNESS, value, 4)

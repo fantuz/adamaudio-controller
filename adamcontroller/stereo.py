@@ -1,4 +1,4 @@
-"""Paired A7V controls. All levels are signed half-dB units.
+"""Controls for one A7V or a stereo pair. Levels are signed half-dB units.
 
 Use one worker thread per pair. Creating a pair and reading it never change
 the speakers. The UI should only invoke a setter after the user opts in.
@@ -34,13 +34,14 @@ class Channel:
 
 
 class Stereo:
-    def __init__(self, left: Speaker, right: Speaker, ceiling: int = 0):
-        self._speakers = (left, right)
-        self._serials: tuple[str, str] | None = None
-        self._dim: tuple[tuple[Channel, Channel], tuple[int, int]] | None = None
+    def __init__(self, left: Speaker, right: Speaker | None = None, ceiling: int = 0):
+        self._speakers = (left,) if right is None else (left, right)
+        self.sides = ("Monitor",) if right is None else _SIDES
+        self._serials: tuple[str, ...] | None = None
+        self._dim: tuple[tuple[Channel, ...], tuple[int, ...]] | None = None
         self.ceiling = ceiling
         # Only retain the latest actual trim command for each serial-bound channel.
-        self.last_trim = [None, None]
+        self.last_trim = [None] * len(self._speakers)
 
     @property
     def ceiling(self) -> int:
@@ -61,23 +62,23 @@ class Stereo:
             model, serial = self._speakers[i].identity()
             model, serial = model.strip(), serial.strip()
         except Exception as exc:
-            raise StereoError(f"{_SIDES[i]} speaker identification failed: {exc}") from exc
+            raise StereoError(f"{self.sides[i]} identification failed: {exc}") from exc
         if not re.search(r"(?<![A-Z0-9])A7V(?![A-Z0-9])", model, re.I) or not serial:
-            raise StereoError(f"{_SIDES[i]} speaker must be an A7V with a serial number.")
+            raise StereoError(f"{self.sides[i]} must be an A7V with a serial number.")
         return model, serial
 
-    def _verify_pair(self) -> tuple[tuple[str, str], tuple[str, str]]:
+    def _verify_pair(self) -> tuple[tuple[str, str], ...]:
         # Check on each operation. DHCP can reassign an address between polls.
-        left, right = self._identity(0), self._identity(1)
-        serials = (left[1].casefold(), right[1].casefold())
-        if serials[0] == serials[1]:
+        identities = tuple(self._identity(i) for i in range(len(self._speakers)))
+        serials = tuple(serial.casefold() for _, serial in identities)
+        if len(set(serials)) != len(serials):
             raise StereoError("Select two different speakers. The serial numbers match.")
         if self._serials is not None and self._serials != serials:
             raise StereoError("Speaker identity changed. Reconnect and check left and right.")
         self._serials = serials
-        return left, right
+        return identities
 
-    def identities(self) -> tuple[tuple[str, str], tuple[str, str]]:
+    def identities(self) -> tuple[tuple[str, str], ...]:
         """Validate the connected pair without querying levels or other settings."""
         return self._verify_pair()
 
@@ -98,20 +99,19 @@ class Stereo:
         try:
             state = Channel(*identity, self._level(s), s.mute(), s.sleep(), s.input(), s.voicing())
         except Exception as exc:
-            raise StereoError(f"{_SIDES[i]} speaker status unavailable: {exc}") from exc
+            raise StereoError(f"{self.sides[i]} status unavailable: {exc}") from exc
         if (
             type(state.mute) is not bool
             or type(state.sleep) is not bool
             or state.input not in _INPUTS
             or state.voicing not in _VOICINGS
         ):
-            raise StereoError(f"{_SIDES[i]} speaker reported an unexpected setting.")
+            raise StereoError(f"{self.sides[i]} reported an unexpected setting.")
         return state
 
-    def read(self) -> tuple[Channel, Channel]:
+    def read(self) -> tuple[Channel, ...]:
         try:
-            left, right = self._verify_pair()
-            pair = self._channel(0, left), self._channel(1, right)
+            pair = tuple(self._channel(i, item) for i, item in enumerate(self._verify_pair()))
         except StereoError:
             self._dim = None
             raise
@@ -153,7 +153,7 @@ class Stereo:
             try:
                 self._write(i, control, value)
             except Exception as exc:
-                failures.append(f"{_SIDES[i]} {control}: {exc}")
+                failures.append(f"{self.sides[i]} {control}: {exc}")
                 if rollback is None:
                     # Even if one monitor is offline, try to mute/lower the other.
                     continue
@@ -164,70 +164,120 @@ class Stereo:
                         if getattr(self._speakers[j], control)() == values[j]:
                             self._write(j, control, rollback[j])
                     except Exception as undo_error:
-                        failures.append(f"{_SIDES[j]} recovery: {undo_error}")
+                        failures.append(f"{self.sides[j]} recovery: {undo_error}")
                 break
         if failures:
             self._dim = None
-            raise StereoError(". ".join(failures) + ". Check both speakers.")
+            raise StereoError(". ".join(failures) + ". Check monitor settings.")
 
     @staticmethod
-    def _levels(pair: tuple[Channel, Channel]) -> tuple[int, int]:
+    def levels(pair: tuple[Channel, ...]) -> tuple[int, ...]:
         if any(s.voicing != "Ext" or s.sleep for s in pair):
-            raise StereoError("Both speakers must be awake in Ext mode to change level.")
-        left, right = pair[0].level, pair[1].level
-        if left is None or right is None:
-            raise StereoError("Both speakers must report a supported level to use volume or DIM.")
-        return left, right
+            raise StereoError("All connected monitors must be awake in Ext mode to change level.")
+        if any(s.level is None for s in pair):
+            raise StereoError("Each monitor must report a supported level to use volume or DIM.")
+        return tuple(s.level for s in pair)
 
-    def _move(self, levels: tuple[int, int], value: int) -> tuple[int, int]:
+    def _move(self, levels: tuple[int, ...], value: int) -> tuple[int, ...]:
         if type(value) is not int:
             raise StereoError("Use integer half-dB steps.")
         master = max(levels)
         # Shift by a common delta, including at either limit. Never clip a
         # single speaker independently or the acoustic balance would drift.
-        floor = MIN_LEVEL + abs(levels[0] - levels[1])
+        floor = MIN_LEVEL + master - min(levels)
         if floor > self.ceiling:
             raise StereoError("The ceiling is too low to preserve the left/right offset.")
         delta = max(floor, min(value, self.ceiling)) - master
         if not delta:
             return levels
-        targets = levels[0] + delta, levels[1] + delta
+        targets = tuple(level + delta for level in levels)
         self._apply("level", targets, rollback=levels if delta > 0 else None)
         return targets
 
-    def set_level(self, value: int) -> None:
-        levels = self._levels(self.read())
+    def set_level(self, value: int) -> tuple[int, ...] | None:
+        levels = self.levels(self.read())
         self._dim = None
-        self._move(levels, value)
+        targets = self._move(levels, value)
+        return targets if targets != levels else None
 
-    def step(self, delta: int) -> None:
+    def step(self, delta: int) -> tuple[int, ...] | None:
         if type(delta) is not int:
             raise StereoError("Use integer half-dB steps.")
-        levels = self._levels(self.read())
+        levels = self.levels(self.read())
         self._dim = None
-        self._move(levels, max(levels) + delta)
+        if not delta:
+            return None
+        targets = self._move(levels, max(levels) + delta)
+        return targets if targets != levels else None
 
-    def set_dim(self, enabled: bool) -> None:
-        if type(enabled) is not bool:
-            raise StereoError("DIM requires a boolean.")
+    def set_dim(self, enabled: bool, amount: int = 24) -> None:
+        if type(enabled) is not bool or type(amount) is not int or not 1 <= amount <= 40:
+            raise StereoError("DIM requires a boolean and 0.5 to 20 dB of attenuation.")
         pair = self.read()  # Discard a stale restore point before any increase.
-        levels = self._levels(pair)
+        levels = self.levels(pair)
         if enabled and self._dim is None:
-            targets = self._move(levels, max(levels) - 24)
+            targets = self._move(levels, max(levels) - amount)
             if targets == levels:
                 raise StereoError("No further attenuation available at this balance.")
             self._dim = pair, targets
         elif not enabled and self._dim is not None:
             original, _ = self._dim
             self._dim = None
-            self._move(levels, max(self._levels(original)))
+            self._move(levels, max(self.levels(original)))
+
+    def _side(self, index):
+        if len(self._speakers) != 2 or type(index) is not int or index not in (0, 1):
+            raise StereoError("Choose a side of a connected stereo pair.")
+
+    def trim_channel(self, request):
+        """Adjust a single channel by exactly one step for balance calibration."""
+        index, delta = request
+        self._side(index)
+        if type(delta) is not int or delta not in (-1, 1):
+            raise StereoError("Balance adjustments are one half-dB step.")
+        levels = self.levels(self.read())
+        if self.dimmed:
+            raise StereoError("Restore Dim before adjusting the balance.")
+        target = levels[index] + delta
+        if target < MIN_LEVEL or target > self.ceiling:
+            raise StereoError("This adjustment is outside the configured level range.")
+        self._write(index, "level", target)
+        return tuple(target if i == index else x for i, x in enumerate(levels))
+
+    def channel_mute(self, request):
+        index, enabled = request
+        self._side(index)
+        if type(enabled) is not bool:
+            raise StereoError("Mute requires a boolean.")
+        self._verify_pair()
+        self._write(index, "mute", enabled)
+
+    def solo(self, index):
+        """Mute only the opposite channel. Never unmute a monitor implicitly."""
+        self._side(index)
+        pair = self.read()
+        if pair[index].mute or pair[index].sleep:
+            raise StereoError("The selected monitor must already be awake and unmuted.")
+        self._write(1 - index, "mute", True)
+
+    def brightness(self):
+        self._verify_pair()
+        return tuple(s.brightness() for s in self._speakers)
+
+    def set_brightness(self, value):
+        if type(value) is not int or not 1 <= value <= 255:
+            raise StereoError("Choose brightness from 1 to 255.")
+        # Require the expected front LED control on every monitor before writing.
+        current = self.brightness()
+        self._apply("brightness", (value,) * len(current))
 
     def _switch(self, control: str, value: bool) -> None:
         if type(value) is not bool:
             raise StereoError(f"{control} requires a boolean.")
         # Wake and mute should not depend on level or EQ queries when asleep.
         self._verify_pair()
-        self._apply(control, (value, value), rollback=None if value else (True, True))
+        size = len(self._speakers)
+        self._apply(control, (value,) * size, rollback=None if value else (True,) * size)
 
     def set_mute(self, enabled: bool) -> None:
         self._switch("mute", enabled)
@@ -241,20 +291,20 @@ class Stereo:
             raise StereoError("Choose XLR or RCA.")
         self._verify_pair()
         self._dim = None
-        self._apply("input", (value, value))
+        self._apply("input", (value,) * len(self._speakers))
 
     def set_voicing(self, value: str) -> None:
         if value not in _VOICINGS:
             raise StereoError("Choose Pure, UNR or Ext.")
         self._verify_pair()
         self._dim = None
-        self._apply("voicing", (value, value))
+        self._apply("voicing", (value,) * len(self._speakers))
 
     def identify(self, index: int) -> None:
-        if type(index) is not int or index not in (0, 1):
-            raise StereoError("Choose speaker 0 (left) or 1 (right).")
+        if type(index) is not int or index not in range(len(self._speakers)):
+            raise StereoError("Select a connected monitor.")
         self._verify_pair()
         try:
             self._speakers[index].identify()
         except Exception as exc:
-            raise StereoError(f"{_SIDES[index]} identification light failed: {exc}") from exc
+            raise StereoError(f"{self.sides[index]} identification light failed: {exc}") from exc

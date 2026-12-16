@@ -87,6 +87,11 @@ def build(smoke_test: bool) -> Path:
             check=True,
             timeout=60,
         )
+        if system in ("windows", "linux"):
+            cli = folder / ("adamctl.exe" if system == "windows" else "adamctl")
+            help_text = subprocess.check_output([str(cli), "--help"], cwd=DIST, timeout=60)
+            if not all(name in help_text for name in (b"discover", b"inspect", b"diff")):
+                raise RuntimeError("The bundled CLI did not list all read-only commands.")
 
     if system == "macos":
         # Preserve framework symlinks, signatures and Unix permissions.
@@ -103,6 +108,8 @@ def build(smoke_test: bool) -> Path:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--smoke-test", action="store_true", help="Run the frozen app offline before archiving."
+        "--smoke-test",
+        action="store_true",
+        help="Run packaged entry points offline before archiving.",
     )
     print(build(parser.parse_args().smoke_test))

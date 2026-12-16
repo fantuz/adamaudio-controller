@@ -48,13 +48,32 @@ class SpeakerTests(unittest.TestCase):
 
     def test_identity_and_late_replies(self):
         result = self.worker.submit(self.speaker.identity)
-        self.command(1, 3, 4)
+        self.command(1, 3, 6)
         self.peer.sendto(b"noise", self.addr)
         self.peer.sendto(frame(response(650, status=5)), self.addr)
-        self.reply(b"\x00\x03A7V")
+        self.reply(b"\x00\x0aADAM Audio\x00\x03A7V\x00\x03v1a")
         self.command(1, 3, 3)
         self.peer.sendto(frame(response(1, status=3), response(2, b"\x00\x05SN01\x00")), self.addr)
         self.assertEqual(result.result(), ("A7V", "SN01"))
+
+    def test_identity_fallback_requires_unsupported_method(self):
+        for code in (8, 11):
+            result = self.worker.submit(self.speaker.identity)
+            self.command(1, 3, 6)
+            self.reply(status=code)
+            self.command(1, 3, 4)
+            self.reply(b"\x00\x03A7V")
+            self.command(1, 3, 3)
+            self.reply(b"\x00\x04SN01")
+            self.assertEqual(result.result(), ("A7V", "SN01"))
+
+    def test_bad_model_has_no_friendly_name_fallback(self):
+        for payload in (b"\x00\x03A7V", b"\x00\x05Other\x00\x03A7V\x00\x00"):
+            result = self.worker.submit(self.speaker.identity)
+            self.command(1, 3, 6)
+            self.reply(payload)
+            with self.assertRaises(ProtocolError):
+                result.result()
 
     def test_reads(self):
         for name, obj, level, data, expected in (
@@ -95,7 +114,7 @@ class SpeakerTests(unittest.TestCase):
             ("set_voicing", ("Pure",), 50397289, 4, b"\x00\x00"),
             ("set_voicing", ("UNR",), 50397289, 4, b"\x00\x01"),
             ("set_voicing", ("Ext",), 50397289, 4, b"\x00\x02"),
-            ("identify", (), 50593804, 5, b"\x01\x01"),
+            ("identify", (), 50593804, 5, b"\x01"),
         ):
             with self.subTest(name=name, args=args):
                 result = self.worker.submit(getattr(self.speaker, name), *args)

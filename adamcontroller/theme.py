@@ -26,6 +26,7 @@ QPushButton#mute:checked { color: #33111b; background: #ff8a97; border-color: #f
 QPushButton#dim:checked { color: #332516; background: #f6bf5d; border-color: #f6bf5d; }
 QPushButton#bar { padding: 7px 9px; }
 QMenu::item { padding: 7px 18px; }
+QMenu::item:disabled { color: #788493; }
 QMenu::item:selected { background: #33404c; }
 QComboBox QAbstractItemView, QToolTip { background: #232a34; color: #edf2f9; }
 QComboBox QLineEdit, QDoubleSpinBox QLineEdit { background: transparent; }

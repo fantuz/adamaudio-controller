@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from .art import GOLD, MINT, MUTED
 from .dialogs import button, card, label, row
+from .explorer import EXTRA_CONTROLS
 from .session import endpoint
 
 STYLE = """
@@ -125,7 +126,9 @@ class Diagnostics(QDialog):
         self.target.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         if owner.addresses:
             for i, addr in enumerate(owner.addresses):
-                self.add_target(addr, ("Left", "Right")[i])
+                self.add_target(
+                    addr, "Monitor" if len(owner.addresses) == 1 else ("Left", "Right")[i]
+                )
         for i, side in enumerate(("Left", "Right")):
             text = f"Demo  ·  {side} monitor"
             self.targets[text] = i
@@ -203,11 +206,19 @@ class Diagnostics(QDialog):
         )
         self.save = button("Export JSON…", self.export)
         self.done_button = button("Close", self.reject)
-        layout.addLayout(row(self.full, None, self.save, self.done_button))
+        self.compare = button("Compare…", self.compare_snapshot)
+        layout.addLayout(row(self.full, None, self.compare, self.save, self.done_button))
         self.tabs.currentChanged.connect(self.tab_changed)
         self.target.currentTextChanged.connect(self.reset)
         self.reset()
         self.tab_changed()
+
+    def compare_snapshot(self):
+        from .comparison import Comparison
+
+        dialog = Comparison(self, self.report)
+        dialog.exec()
+        dialog.deleteLater()
 
     def add_target(self, addr, name):
         text = f"{addr}  ·  {name}"
@@ -219,6 +230,7 @@ class Diagnostics(QDialog):
     def reset(self):
         self.report = None
         self.save.setEnabled(False)
+        self.compare.setEnabled(False)
         self.detail.clear()
         self.full.setChecked(False)
         self.mode.setText("")
@@ -279,6 +291,7 @@ class Diagnostics(QDialog):
             b.setEnabled(not action)
         self.stop.setVisible(action == "inspect")
         self.save.setEnabled(not action and self.report is not None)
+        self.compare.setEnabled(not action and self.report is not None)
 
     def search(self):
         if self.owner.dispatch("discover"):
@@ -326,6 +339,7 @@ class Diagnostics(QDialog):
     def show_snapshot(self, s):
         self.report = s
         self.save.setEnabled(True)
+        self.compare.setEnabled(True)
         f = s.fields
         valid = sum(r.result == "OK" for r in s.requests)
         self.mode.setText(
@@ -386,6 +400,7 @@ class Diagnostics(QDialog):
             ]
         else:
             controls.append(("Last trim request", "None in this session"))
+        controls.extend((k, f[k]) for _, _, k in EXTRA_CONTROLS.values() if k in f)
         fill(self.info, info)
         fill(self.controls, controls)
 

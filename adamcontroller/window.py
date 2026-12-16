@@ -8,6 +8,7 @@ from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QMenu,
     QMessageBox,
@@ -20,7 +21,7 @@ from .art import GOLD, MINT, MUTED, Fader, Monitor, brand, db
 from .diagnostics import Diagnostics
 from .dialogs import Options, Setup, button, card, label, row
 from .platforms import Integrations
-from .session import Session
+from .session import ControlOptions, Session
 
 
 class MonitorCard:
@@ -39,7 +40,28 @@ class MonitorCard:
         layout.addLayout(column, 1)
         self.blink = button("ID", identify, "chip", "Flash the monitor LED")
         self.blink.setAccessibleName(f"Identify {name.lower()} speaker")
-        layout.addWidget(self.blink, 0, Qt.AlignTop)
+        actions = QVBoxLayout()
+        actions.addWidget(self.blink)
+        self.more = button("•••", lambda: None, "chip", "Channel trim, mute and solo")
+        self.more.setAccessibleName(f"{name.lower()} channel controls")
+        self.menu = QMenu(self.more)
+        self.more.setMenu(self.menu)
+        actions.addWidget(self.more)
+        layout.addLayout(actions)
+        self.flash_timer = QTimer(self.frame)
+        self.flash_timer.setSingleShot(True)
+        self.flash_timer.timeout.connect(self.end_flash)
+
+    def flash(self):
+        self.picture.led = "#ffffff"
+        self.blink.setStyleSheet("background:white;color:#101318;")
+        self.picture.update()
+        self.flash_timer.start(185)
+
+    def end_flash(self):
+        self.blink.setStyleSheet("")
+        self.picture.led = self.base_color
+        self.picture.update()
 
     def paint(self, ch, enabled):
         self.blink.setEnabled(enabled and ch is not None)
@@ -53,7 +75,8 @@ class MonitorCard:
                 "Sleeping" if ch.sleep else "Muted" if ch.mute else ch.input + "  ·  " + ch.voicing
             )
             color = GOLD if ch.sleep else "#ff8a97" if ch.mute else MINT
-        self.picture.led = color
+        self.base_color = color
+        self.picture.led = "#ffffff" if self.flash_timer.isActive() else color
         self.picture.update()
         self.state.setStyleSheet(f"color:{color};")
         self.state.setText(state)
@@ -61,13 +84,13 @@ class MonitorCard:
 
 
 class Controller(QWidget):
-    request = Signal(str, object, int)
+    request = Signal(str, object, int, object)
 
     def __init__(self, smoke=False, settings=None):
         super().__init__()
         self.setObjectName("main")
         self.setWindowTitle("ADAM Controller  ·  A7V")
-        self.setMinimumWidth(480)
+        self.setMinimumWidth(555)
         self.setMaximumWidth(720)
         self.settings = settings or QSettings("fantuz", "ADAM Controller")
         self.smoke = smoke
@@ -80,6 +103,10 @@ class Controller(QWidget):
         self.explorer = None
         self.ceiling = 0 if smoke else self.settings.value("ceiling", 0, int)
         self.ceiling = max(-40, min(12, self.ceiling))
+        self.dim_steps = max(1, min(40, self.settings.value("dim_steps", 24, int)))
+        self.blink = self.settings.value("blink", True, bool)
+        self.beep = self.settings.value("beep", False, bool)
+        self.reference = None
         self.auto = self.keys = self.auto_slept = self.locked = False
         self.integrations = self.tray = None
         self.hide_on_close = False
@@ -117,19 +144,51 @@ class Controller(QWidget):
         self.badge = label("DEMO", "pill")
         self.prefs = button("Settings", self.options, "bar")
         self.explore = button("Explorer", self.open_explorer, "bar", "Read-only AES70 diagnostics")
+        self.tools = button("Tools", lambda: None, "bar")
+        tools = QMenu(self.tools)
+        self.tools.setMenu(tools)
+        tools.addAction("Compare snapshots…", self.compare)
+        tools.addAction("Analysis && calibration…", self.calibrate)
+        self.light = tools.addAction(
+            "Front LED brightness…", lambda: self.dispatch("read_brightness")
+        )
+        tools.addSeparator()
+        self.store_ref = tools.addAction("Remember current level", self.save_reference)
+        self.recall_ref = tools.addAction("Recall reference", self.restore_reference)
         layout.addLayout(
             row(
-                logo, label("A7V Controller", "heading"), self.badge, None, self.explore, self.prefs
+                logo,
+                label("A7V Controller", "heading"),
+                self.badge,
+                None,
+                self.explore,
+                self.tools,
+                self.prefs,
             )
         )
         self.monitors = [
             MonitorCard(side, lambda i=i: self.control("identify", i))
             for i, side in enumerate(("LEFT", "RIGHT"))
         ]
+        for i, m in enumerate(self.monitors):
+            m.lower = m.menu.addAction(
+                "Trim −0.5 dB", lambda checked=False, k=i: self.control("trim_channel", (k, -1))
+            )
+            m.raise_trim = m.menu.addAction(
+                "Trim +0.5 dB", lambda checked=False, k=i: self.control("trim_channel", (k, 1))
+            )
+            m.menu.addSeparator()
+            m.mute = m.menu.addAction(
+                "Mute channel", lambda checked=False, k=i: self.toggle_channel(k)
+            )
+            m.solo = m.menu.addAction(
+                "Solo (mute other channel)", lambda checked=False, k=i: self.control("solo", k)
+            )
         layout.addLayout(row(*(m.frame for m in self.monitors)))
         control, box = card()
         self.max_label = label("")
-        box.addLayout(row(label("LINKED LEVEL", "kicker"), None, self.max_label))
+        self.level_title = label("LINKED LEVEL", "kicker")
+        box.addLayout(row(self.level_title, None, self.max_label))
         self.display = label("—", "big")
         self.down = button("−", lambda: self.shortcut("down"), "minus", "Down 0.5 dB")
         self.up = button("+", lambda: self.shortcut("up"), "minus", "Up 0.5 dB")
@@ -148,7 +207,7 @@ class Controller(QWidget):
             "Dim",
             lambda: self.shortcut("dim"),
             "dim",
-            "Lower up to 12 dB, then restore. Moving the fader cancels restore.",
+            "Lower by the configured amount, then restore. Moving the fader cancels restore.",
         )
         self.sleep = button("Sleep", lambda: self.shortcut("sleep"))
         for b in (self.mute, self.dim, self.sleep):
@@ -239,25 +298,90 @@ class Controller(QWidget):
         if not self.auto:
             self.auto_slept = self.locked = False
 
+    def compare(self):
+        from .comparison import Comparison
+
+        dlg = Comparison(self)
+        dlg.exec()
+        dlg.deleteLater()
+
+    def calibrate(self):
+        from .calibration import Calibration
+
+        dlg = Calibration(self)
+        dlg.exec()
+        dlg.deleteLater()
+
+    def toggle_channel(self, i):
+        if self.pair and len(self.pair) == 2:
+            self.control("channel_mute", (i, not self.pair[i].mute))
+
+    def choose_brightness(self, readings):
+        levels = " / ".join(str(n) for n in readings)
+        value, ok = QInputDialog.getInt(
+            self,
+            "Front LED brightness",
+            f"Current brightness   {levels}\n\nApply to all connected monitors (1–255).\nThis changes the normal status LED brightness.",
+            max(1, readings[0]),
+            1,
+            255,
+        )
+        if ok and any(n != value for n in readings):
+            self.control("set_brightness", value)
+
+    def save_reference(self):
+        if self.fader.isEnabled() and not self.busy and not self.dimmed:
+            self.reference = max(ch.level for ch in self.pair)
+            self.note.setText(f"Reference saved for this connection at {db(self.reference)} dB.")
+            self.paint_controls()
+
+    def restore_reference(self):
+        if self.reference is None or self.busy or not self.fader.isEnabled() or self.dimmed:
+            return
+        if not self.fader.floor <= self.reference <= self.ceiling:
+            self.note.setText("Reference is outside the current balance or level limit.")
+            return
+        if (
+            self.live
+            and QMessageBox.question(
+                self,
+                "Recall level?",
+                f"Set the level to {db(self.reference)} dB and keep the current channel balance?",
+                QMessageBox.Yes | QMessageBox.Cancel,
+                QMessageBox.Cancel,
+            )
+            != QMessageBox.Yes
+        ):
+            return
+        self.control("set_level", self.reference)
+
     def options(self):
         dlg = Options(self)
         if dlg.exec():
             self.ceiling = round(dlg.ceiling.value() * 2)
+            self.dim_steps = round(dlg.dim.value() * 2)
+            self.blink = dlg.blink.isChecked()
+            self.beep = dlg.beep.isChecked()
             self.configure(dlg.keys.isChecked(), dlg.auto.isChecked(), dlg.hide.isChecked())
             for k, v in [
                 ("keys", self.keys),
                 ("auto", self.auto),
                 ("hide", self.hide_on_close),
                 ("ceiling", self.ceiling),
+                ("dim_steps", self.dim_steps),
+                ("blink", self.blink),
+                ("beep", self.beep),
             ]:
                 self.settings.setValue(k, v)
             self.paint_controls()
+        dlg.deleteLater()
 
     def setup(self):
         if self.busy:
             return
         self.dialog = Setup(self)
         self.dialog.exec()
+        self.dialog.deleteLater()
         self.dialog = None
 
     def open_explorer(self):
@@ -279,13 +403,16 @@ class Controller(QWidget):
         if self.busy:
             return False
         self.addresses = values
+        self.reference = None
         self.recovery = False
         self.pair = self.pending = None
         self.live = bool(values)
         self.enabled = self.dimmed = self.auto_slept = False
-        self.note.setText("Reading both monitors…" if values else "Starting demo…")
+        self.note.setText("Reading monitor settings…" if values else "Starting demo…")
         self.paint_controls()
-        return self.dispatch("connect" if values else "demo")
+        if not values:
+            return self.dispatch("demo")
+        return self.dispatch("connect_single" if len(values) == 1 else "connect", values)
 
     def toggle_enabled(self):
         if self.enabled:
@@ -293,14 +420,15 @@ class Controller(QWidget):
             self.dispatch("lock")
         elif self.pair:
             names = "\n".join(
-                f"{side}   {ch.model}   {ch.serial}" for side, ch in zip(("L", "R"), self.pair)
+                f"{side}   {ch.model}   {ch.serial}"
+                for side, ch in zip(("Monitor",) if len(self.pair) == 1 else ("L", "R"), self.pair)
             )
             if (
                 QMessageBox.question(
                     self,
                     "Enable control?",
                     f"{names}\n\nTurn down your audio source first. In Ext mode the rear level knobs are bypassed. "
-                    "The limit only applies to level changes made here. Enable control of this pair?",
+                    "The limit only applies to level changes made here. Enable control?",
                     QMessageBox.Yes | QMessageBox.Cancel,
                     QMessageBox.Cancel,
                 )
@@ -321,8 +449,8 @@ class Controller(QWidget):
             if (
                 QMessageBox.question(
                     self,
-                    "Change both monitors?",
-                    f"Turn down your source first. {caution}\n\nSwitch both monitors to {value}?",
+                    "Change monitor settings?",
+                    f"Turn down your source first. {caution}\n\nSwitch all connected monitors to {value}?",
                     QMessageBox.Yes | QMessageBox.Cancel,
                     QMessageBox.Cancel,
                 )
@@ -340,7 +468,7 @@ class Controller(QWidget):
         self.explore.setEnabled(False)
         self.open_setup.setEnabled(False)
         self.enable.setEnabled(False)
-        self.request.emit(action, value, self.ceiling)
+        self.request.emit(action, value, self.ceiling, ControlOptions(self.blink, self.dim_steps))
         return True
 
     def poll(self):
@@ -357,7 +485,9 @@ class Controller(QWidget):
             return
         if action in ("step", "set_level", "set_dim") and not self.fader.isEnabled():
             return
-        if self.busy in ("poll", "set_level", "step"):
+        if self.busy and (action, value) == ("set_mute", True):
+            self.pending = (action, value)
+        elif self.busy in ("poll", "set_level", "step"):
             if action == "step" and self.pending and self.pending[0] == "step":
                 value = min(6, max(-6, value + self.pending[1]))
             if self.pending != ("set_mute", True):
@@ -376,8 +506,8 @@ class Controller(QWidget):
                 QMessageBox.question(
                     self,
                     "Limited control",
-                    f"Both A7V identities are verified, but some settings are unavailable. "
-                    f"Turn down your source first. {name} this pair once?",
+                    f"Monitor identity verified, but some settings are unavailable. "
+                    f"Turn down your source first. {name} connected monitors once?",
                     QMessageBox.Yes | QMessageBox.Cancel,
                     QMessageBox.Cancel,
                 )
@@ -423,8 +553,21 @@ class Controller(QWidget):
         ready = bool(pair and all(ch.level is not None and ch.voicing == "Ext" for ch in pair))
         awake = bool(pair and not any(ch.sleep for ch in pair))
         value = max(ch.level for ch in pair) if ready else None
+        single = bool(self.addresses and len(self.addresses) == 1)
+        self.level_title.setText("MONITOR LEVEL" if single else "LINKED LEVEL")
         for i, m in enumerate(self.monitors):
-            m.paint(pair[i] if pair else None, active)
+            ch = pair[i] if pair and i < len(pair) else None
+            m.frame.setVisible(not single or i == 0)
+            m.more.setVisible(not single)
+            m.side.setText("MONITOR" if single else ("LEFT", "RIGHT")[i])
+            m.blink.setAccessibleName(f"Identify {m.side.text().lower()} speaker")
+            m.paint(ch, active)
+            m.more.setEnabled(active and not self.busy)
+            can_trim = active and awake and ready and not self.dimmed and ch is not None
+            m.lower.setEnabled(bool(can_trim and ch.level > -40 and ch.level - 1 <= self.ceiling))
+            m.raise_trim.setEnabled(bool(can_trim and ch.level < self.ceiling))
+            m.mute.setText("Unmute channel" if ch and ch.mute else "Mute channel")
+            m.solo.setEnabled(bool(ch and not ch.mute and awake))
         self.badge.setText(
             "DEMO"
             if not self.live
@@ -440,14 +583,21 @@ class Controller(QWidget):
         self.enable.setVisible(self.live)
         self.enable.setEnabled(bool(pair) and not self.busy)
         self.enable.setText("Lock controls" if active else "Enable control")
-        self.open_setup.setText("Monitor pair" if self.live else "Connect monitors")
+        self.open_setup.setText("Connection" if self.live else "Connect monitors")
         self.open_setup.setEnabled(not self.busy)
         self.explore.setEnabled(not self.busy)
+        self.tools.setEnabled(not self.busy)
+        self.light.setEnabled(active and awake)
         self.max_label.setText("Limit   " + db(self.ceiling) + " dB")
-        self.fader.floor = -40 + abs(pair[0].level - pair[1].level) if ready else -40
+        self.fader.floor = -40 + value - min(c.level for c in pair) if ready else -40
         self.fader.limit = self.ceiling
         movable = active and awake and ready and self.fader.floor <= self.ceiling
         self.fader.setEnabled(movable)
+        self.store_ref.setEnabled(movable and not self.dimmed and value <= self.ceiling)
+        self.recall_ref.setEnabled(movable and not self.dimmed and self.reference is not None)
+        self.recall_ref.setText(
+            "Recall reference" if self.reference is None else f"Recall {db(self.reference)} dB"
+        )
         self.fader.dimmed = self.dimmed
         if not self.fader.isSliderDown():
             self.display.setText(db(value))
@@ -458,6 +608,9 @@ class Controller(QWidget):
         self.dim.setEnabled(movable and (self.dimmed or value > self.fader.floor))
         self.dim.setChecked(self.dimmed)
         self.dim.setText("Restore" if self.dimmed else "Dim")
+        self.dim.setToolTip(
+            f"Reduce level by up to {self.dim_steps / 2:.1f} dB. Moving the fader cancels restore."
+        )
         is_muted = bool(pair and all(ch.mute for ch in pair))
         self.mute.setEnabled(active or self.recovery)
         self.mute.setChecked(is_muted)
@@ -515,33 +668,53 @@ class Controller(QWidget):
                 )
             )
             self.note.setStyleSheet("color:#ff97a1;")
-            if result.action not in ("poll", "connect") and self.tray and self.isHidden():
+            if (
+                result.action not in ("poll", "connect", "connect_single")
+                and self.tray
+                and self.isHidden()
+            ):
                 self.tray.showMessage("A7V control locked", result.error)
         else:
             if self.live and result.action == "connect":
                 for i, addr in enumerate(self.addresses):
                     self.settings.setValue(f"endpoint{i}", addr)
             self.note.setStyleSheet("")
-            if not self.enabled:
-                message = "Read-only. Check both serial numbers before enabling control."
-            elif any(c.sleep for c in self.pair):
-                message = "Wake the monitors to adjust level and source."
-            elif any(c.voicing != "Ext" for c in self.pair):
+            if result.feedback_warning:
+                message = result.feedback_warning
+                self.note.setStyleSheet(f"color:{GOLD};")
+            elif not self.enabled:
                 message = (
-                    "Volume and Dim require Ext on both monitors. Pure and UNR use the rear knobs."
+                    "Read-only. Check the serial number of each monitor before enabling control."
                 )
-            elif any(c.level is None for c in self.pair):
-                message = "Unsupported level data. Volume and Dim are disabled."
-            elif abs(self.pair[0].level - self.pair[1].level) > self.ceiling + 40:
-                message = "The current balance cannot fit under the chosen limit."
-            elif self.dimmed:
-                message = "Dimmed. Moving the fader cancels the saved restore level."
             elif result.action == "identify":
                 message = (
                     "Monitor identification light triggered."
                     if self.live
                     else "Simulated LED flash. No commands sent to hardware."
                 )
+            elif result.action == "set_brightness":
+                message = "Front LED brightness verified."
+            elif any(c.sleep for c in self.pair):
+                message = "Wake the monitors to adjust level and source."
+            elif any(c.voicing != "Ext" for c in self.pair):
+                message = (
+                    "Volume and Dim require Ext on every monitor. Pure and UNR use the rear knobs."
+                )
+            elif any(c.level is None for c in self.pair):
+                message = "Unsupported level data. Volume and Dim are disabled."
+            elif (
+                max(c.level for c in self.pair) - min(c.level for c in self.pair)
+                > self.ceiling + 40
+            ):
+                message = "The current balance cannot fit under the chosen limit."
+            elif self.dimmed:
+                message = "Dimmed. Moving the fader cancels the saved restore level."
+            elif result.confirmed:
+                message = "Level verified  ·  " + "   /   ".join(
+                    f"{db(ch.level)} dB" for ch in self.pair
+                )
+            elif len(self.pair) == 1:
+                message = "Single monitor  ·  Level follows the verified Ext gain."
             elif not self.live:
                 message = (
                     "Demo pair  ·  Explore the controls without sending anything to your monitors."
@@ -550,9 +723,27 @@ class Controller(QWidget):
                 message = "Linked  ·  Level follows the louder channel and keeps the stereo offset."
             self.note.setText(message)
         self.paint_controls()
+        if result.brightness and self.enabled and not self.pending:
+            self.choose_brightness(result.brightness)
+        if result.confirmed:
+            for i in result.confirmed:
+                self.monitors[i].flash()
+            if self.beep and result.action != "identify":
+                QApplication.beep()
         pending, self.pending = self.pending, None
         if pending and self.enabled:
-            self.control(*pending)
+            action, value = pending
+            if action == "step" and not self.fader.isEnabled():
+                # A poll can reveal sleep or a voicing change during a gesture.
+                # Do not replay the rest of that gesture after a later wake.
+                return
+            if action == "step" and abs(value) > 1:
+                # Keep each distinct tick a separately verified half-step.
+                step = 1 if value > 0 else -1
+                self.pending = ("step", value - step)
+                self.control("step", step)
+            elif action != "step" or value:
+                self.control(action, value)
 
     def closeEvent(self, event):
         if self.hide_on_close and self.tray and not self.closing:

@@ -30,6 +30,7 @@ class VirtualSpeaker:
         self._mute = self._sleep = False
         self._input = "XLR"
         self._voicing = "Ext"
+        self._brightness = 128
 
     def identity(self):
         return "A7V", self.serial
@@ -67,6 +68,12 @@ class VirtualSpeaker:
     def identify(self):
         pass
 
+    def brightness(self):
+        return self._brightness
+
+    def set_brightness(self, value):
+        self._brightness = value
+
     def close(self):
         pass
 
@@ -82,6 +89,15 @@ class Result:
     found: list | None = None
     recovery: bool = False
     snapshot: Snapshot | None = None
+    confirmed: tuple = ()
+    feedback_warning: str = ""
+    brightness: tuple = ()
+
+
+@dataclass(frozen=True)
+class ControlOptions:
+    blink: bool = True
+    dim_steps: int = 24
 
 
 class Session(QObject):
@@ -96,6 +112,10 @@ class Session(QObject):
             "set_input",
             "set_voicing",
             "identify",
+            "channel_mute",
+            "solo",
+            "trim_channel",
+            "set_brightness",
         )
     )
 
@@ -149,30 +169,32 @@ class Session(QObject):
             snapshot.last_trim = last.copy() if last else None
         return Result("inspect", snapshot=snapshot)
 
-    def execute(self, action, value=None, ceiling=0):
+    def execute(self, action, value=None, ceiling=0, options=ControlOptions()):
+        targets = None
         if action == "inspect":
             return self.inspect(*value)
         if action == "discover":
             return Result(action, found=discover())
-        if action in ("demo", "connect"):
+        if action in ("demo", "connect", "connect_single"):
             self.close()
             if action == "demo":
                 self.clients = [VirtualSpeaker("DEMO-L", -18), VirtualSpeaker("DEMO-R", -17)]
                 self.enabled = True
             else:
                 addresses = [endpoint(s) for s in value]
-                if len(addresses) != 2 or addresses[0][0] == addresses[1][0]:
-                    raise ValueError("Choose two different monitors.")
+                count = 1 if action == "connect_single" else 2
+                if len(addresses) != count or len({a[0] for a in addresses}) != count:
+                    raise ValueError("Choose a distinct address for each monitor.")
                 self.live = True
                 for ip, port in addresses:
                     self.clients.append(Speaker(ip, port))
             self.stereo = Stereo(*self.clients, ceiling=ceiling)
         if self.stereo is None:
-            raise RuntimeError("Select a monitor pair first.")
+            raise RuntimeError("Select a monitor or pair first.")
         self.stereo.ceiling = ceiling
         if action in ("wake_verified", "mute_verified"):
             if not self.live or not self.known_pair:
-                raise RuntimeError("Verify this pair first.")
+                raise RuntimeError("Verify the connected monitors first.")
             if action == "wake_verified":
                 self.stereo.set_sleep(False)
             else:
@@ -182,27 +204,55 @@ class Session(QObject):
             self.enabled = False
         elif action == "enable":
             if not self.known_pair:
-                raise RuntimeError("Read both monitors before enabling control.")
+                raise RuntimeError("Read all connected monitors before enabling control.")
             self.enabled = True
         elif action in self.writes:
             if not self.enabled:
                 raise RuntimeError("Control is locked. No command sent.")
-            getattr(self.stereo, action)(value)
-        elif action not in ("poll", "connect", "demo"):
+            if action == "set_dim":
+                self.stereo.set_dim(value, options.dim_steps)
+            else:
+                targets = getattr(self.stereo, action)(value)
+        elif action not in ("poll", "connect", "connect_single", "demo", "read_brightness"):
             raise ValueError("Unknown operation.")
         channels = self.stereo.read()
         serials = tuple(c.serial for c in channels)
         if self.known_pair and serials != self.known_pair:
             raise RuntimeError("The monitor pair changed. Reconnect to check the new pair.")
         self.known_pair = serials
-        return Result(
+        result = Result(
             action, channels, dimmed=self.stereo.dimmed, live=self.live, enabled=self.enabled
         )
+        if action == "identify":
+            result.confirmed = (value,)
+        if action == "read_brightness":
+            result.brightness = self.stereo.brightness()
+        if targets is not None:
+            # Each setter already checked the direct reply. Confirm again on the
+            # complete serial-bound status read before emitting any feedback.
+            if self.stereo.levels(channels) != targets:
+                raise RuntimeError("Level changed during confirmation. Check the monitors.")
+            result.confirmed = (
+                (value[0],) if action == "trim_channel" else tuple(range(len(channels)))
+            )
+            if options.blink:
+                failed = []
+                for i in result.confirmed:
+                    try:
+                        self.clients[i].identify()
+                    except OSError:
+                        failed.append(self.stereo.sides[i])
+                if failed:
+                    # Never resend a verified level to compensate for a missed light.
+                    result.feedback_warning = (
+                        "Gain verified. LED unconfirmed on " + ", ".join(failed) + "."
+                    )
+        return result
 
-    @Slot(str, object, int)
-    def run(self, action, value, ceiling):
+    @Slot(str, object, int, object)
+    def run(self, action, value, ceiling, options=ControlOptions()):
         try:
-            result = self.execute(action, value, ceiling)
+            result = self.execute(action, value, ceiling, options)
         except Exception as exc:
             if action not in ("discover", "inspect"):
                 self.enabled = False

@@ -60,7 +60,7 @@ def card(horizontal=False):
 class Setup(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
-        self.setWindowTitle("Monitor pair")
+        self.setWindowTitle("Monitor connection")
         self.setMinimumWidth(422)
         self.setModal(True)
         self.owner = parent
@@ -77,8 +77,12 @@ class Setup(QDialog):
         )
         self.search = button("Find monitors on this network", self.scan)
         layout.addWidget(self.search)
+        self.single = QCheckBox("Control one monitor only")
+        layout.addWidget(self.single)
+        self.captions = []
         for i, side in enumerate(("LEFT", "RIGHT")):
-            layout.addWidget(label(side + "   /   IPv4 ADDRESS", "kicker"))
+            self.captions.append(label(side + "   /   IPv4 ADDRESS", "kicker"))
+            layout.addWidget(self.captions[-1])
             field = QComboBox()
             field.setEditable(True)
             field.setInsertPolicy(QComboBox.NoInsert)
@@ -97,7 +101,16 @@ class Setup(QDialog):
         self.link = button("Connect read-only", self.connect_pair, "primary")
         layout.addLayout(row(self.flip, None, self.link))
         layout.addWidget(button("Use simulated monitors", self.use_demo))
+        self.single.toggled.connect(self.single_mode)
+        if parent.addresses and len(parent.addresses) == 1:
+            self.single.setChecked(True)
+            self.fields[0].setEditText(parent.addresses[0])
         self.adjustSize()
+
+    def single_mode(self, checked):
+        self.captions[0].setText(("MONITOR" if checked else "LEFT") + "   /   IPv4 ADDRESS")
+        for widget in (self.fields[1], self.captions[1], self.flip):
+            widget.setVisible(not checked)
 
     def swap(self):
         a, b = self.fields
@@ -127,14 +140,16 @@ class Setup(QDialog):
                 field.addItem(f"{ip}:{port}  ·  {name}")
             field.setCurrentIndex(i if i < field.count() else -1)
         self.help.setText(
-            f"Found {len(result.found)} OCA device(s). Verify the addresses and channel order. Only A7V pairs can be controlled."
+            f"Found {len(result.found)} OCA device(s). Verify the addresses and channel order. For one A7V, select ‘Control one monitor only’."
         )
 
     def connect_pair(self):
         values = [f.currentText().split("  ·  ")[0].strip() for f in self.fields]
         try:
-            left, right = [endpoint(v) for v in values]
-            if left[0] == right[0]:
+            if self.single.isChecked():
+                values = values[:1]
+            addresses = [endpoint(v) for v in values]
+            if len(addresses) == 2 and addresses[0][0] == addresses[1][0]:
                 raise ValueError("Select two different speakers.")
         except ValueError as exc:
             self.help.setText(str(exc))
@@ -151,10 +166,10 @@ class Options(QDialog):
     def __init__(self, owner):
         super().__init__(owner)
         self.setWindowTitle("Preferences")
-        self.setMinimumWidth(420)
+        self.setMinimumWidth(470)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(23, 22, 23, 22)
-        layout.setSpacing(14)
+        layout.setSpacing(10)
         layout.addWidget(label("Preferences", "heading"))
         self.ceiling = QDoubleSpinBox()
         self.ceiling.setRange(-20, 6)
@@ -162,8 +177,7 @@ class Options(QDialog):
         self.ceiling.setSingleStep(0.5)
         self.ceiling.setSuffix(" dB")
         self.ceiling.setValue(owner.ceiling / 2)
-        self.ceiling.setButtonSymbols(QDoubleSpinBox.NoButtons)
-        self.ceiling.setFixedWidth(95)
+        self.ceiling.setFixedWidth(116)
         layout.addLayout(
             row(
                 label("Maximum level", ""),
@@ -179,17 +193,43 @@ class Options(QDialog):
                 wrap=True,
             )
         )
+        self.dim = QDoubleSpinBox()
+        self.dim.setRange(0.5, 20)
+        self.dim.setDecimals(1)
+        self.dim.setSingleStep(0.5)
+        self.dim.setSuffix(" dB")
+        self.dim.setValue(owner.dim_steps / 2)
+        self.dim.setFixedWidth(116)
+        layout.addLayout(
+            row(
+                label("Dim attenuation", ""),
+                None,
+                button("−", self.dim.stepDown),
+                self.dim,
+                button("+", self.dim.stepUp),
+            )
+        )
+        self.blink = QCheckBox("Flash the front LEDs after a verified level change")
+        self.blink.setChecked(owner.blink)
+        layout.addWidget(self.blink)
+        self.beep = QCheckBox("Also play the computer’s system beep")
+        self.beep.setChecked(owner.beep)
+        layout.addWidget(self.beep)
+        layout.addWidget(
+            label(
+                "One pulse per confirmed step or fader release. A beep can be audible on your audio outputs. Both options leave speaker brightness unchanged.",
+                wrap=True,
+            )
+        )
         self.keys = QCheckBox("Enable global shortcuts")
         self.keys.setChecked(owner.keys)
         layout.addWidget(self.keys)
-        frame, keys = card()
-        for key, name in [
-            ("F9 / F10", "Level down / up"),
-            ("F11", "Mute / unmute"),
-            ("F12", "Dim / restore"),
-        ]:
-            keys.addLayout(row(label(name), None, label("Ctrl + Shift + " + key, "")))
-        layout.addWidget(frame)
+        layout.addWidget(
+            label(
+                "Ctrl + Shift + F9 / F10    Level down / up\nCtrl + Shift + F11            Mute / unmute\nCtrl + Shift + F12           Dim / restore",
+                "",
+            )
+        )
         layout.addWidget(
             label(
                 "You can map a programmable USB dial to these shortcuts. In the main window, use the fader or the − and + keys.",
@@ -202,7 +242,7 @@ class Options(QDialog):
             layout.addWidget(self.auto)
             layout.addWidget(
                 label(
-                    "Only wakes a pair that this session put to sleep. Requires control to be enabled and both speakers online.",
+                    "Only wakes monitors that this session put to sleep. Requires enabled control and all selected monitors online.",
                     wrap=True,
                 )
             )

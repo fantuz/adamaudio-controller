@@ -14,7 +14,8 @@ icon = str(root / "assets" / "icon.png")
 
 # Some zeroconf imports live inside Cython extensions. pynput selects its
 # backend dynamically, and a headless builder may not have a display server.
-hidden = collect_submodules("zeroconf")
+zeroconf_hidden = collect_submodules("zeroconf")
+hidden = list(zeroconf_hidden)
 if sys.platform != "win32":
     backend = "darwin" if sys.platform == "darwin" else "xorg"
     hidden += [f"pynput.{part}._{backend}" for part in ("keyboard", "mouse")]
@@ -40,7 +41,27 @@ exe = EXE(
     upx=False,
     icon=icon if sys.platform == "win32" else None,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name=product, upx=False)
+# Windows needs a console bootloader for usable stdin/stdout. Keep the GUI
+# windowed and share the support directory between the two entry points.
+targets = [exe, a.binaries, a.datas]
+if sys.platform in ("win32", "linux"):
+    cli = Analysis(
+        [str(root / "run_cli.py")],
+        pathex=[str(root)],
+        hiddenimports=zeroconf_hidden,
+    )
+    console = EXE(
+        PYZ(cli.pure),
+        cli.scripts,
+        [],
+        name="adamctl",
+        console=True,
+        exclude_binaries=True,
+        upx=False,
+        icon=icon if sys.platform == "win32" else None,
+    )
+    targets.extend([console, cli.binaries, cli.datas])
+coll = COLLECT(*targets, name=product, upx=False)
 
 if sys.platform == "darwin":
     app = BUNDLE(

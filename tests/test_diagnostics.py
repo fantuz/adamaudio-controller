@@ -35,6 +35,54 @@ class MockDevice(Sample):
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_confirmed_controls_only_and_raw_limits(self):
+        class Controls(MockDevice):
+            members = {
+                0x03030079: ("1.1.1.4", "  Front LED Brightness"),
+                0x0303007A: ("1.1.1.4", "Unrelated switch"),
+                0x0303007B: ("1.1.1.1.6", "Front LED alternative colours"),
+                0x03010063: ("1.1.1.1.6", "Delay"),
+                0x0304006B: ("1.1.1.1.6", "Speaker Group"),
+            }
+            attempts = 0
+
+            def _call(self, ono, level, index):
+                if (ono, level, index) == (1, 3, 4):
+                    self.attempts += 1
+                    if self.attempts == 1:
+                        raise TimeoutError()
+                if (ono, level, index) == (100, 3, 6):
+                    return 1, pack("!H", len(self.members)) + b"".join(
+                        pack("!I", key) + _class(cid) + pack("!I", 100)
+                        for key, (cid, _) in self.members.items()
+                    )
+                if (ono, level, index) == (0x01010002, 5, 1):
+                    return 3, pack("!bbb", -6, -120, 24)
+                if ono in self.members:
+                    if (level, index) == (1, 5):
+                        return 1, _text(self.members[ono][1])
+                    if (ono, level, index) == (0x03030079, 4, 1):
+                        return 3, pack("!HHH", 110, 0, 255)
+                    if (ono, level, index) == (0x03010063, 5, 1):
+                        return 1, pack("!B", 30)
+                    if (ono, level, index) == (0x0304006B, 5, 1):
+                        return 3, pack("!BBB", 20, 0, 10)
+                    raise AssertionError("Unexpected read")
+                return super()._call(ono, level, index)
+
+        report = inspect_monitor(Controls())
+        self.assertEqual(report.fields["Name"], "Demo Y")
+        self.assertEqual(report.fields["Ext trim"], "-3.0 dB")
+        self.assertEqual(report.export()["raw_limits"]["Ext trim"], [-120, 24])
+        self.assertEqual(report.fields["Front brightness"], "110 (raw, 0 to 255)")
+        self.assertEqual(report.fields["Delay"], "30 (raw)")
+        self.assertNotIn("Rear LEDs", report.fields)
+        self.assertNotIn("Alternate colours", report.fields)
+        self.assertNotIn("Speaker group", report.fields)
+        self.assertTrue(
+            any(q.getter == "Speaker group" and q.result == "Undecoded" for q in report.requests)
+        )
+
     def test_last_trim_is_channel_specific(self):
         session = Session()
         session.execute("demo")

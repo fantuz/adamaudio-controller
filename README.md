@@ -1,8 +1,10 @@
 # ADAM Controller
 
-An independent, open-source desktop remote for a **stereo pair of ADAM Audio A7V monitors**. Control the monitors over the local network while your audio interface continues to feed XLR or RCA. Built with Python and Qt for Windows, macOS and Linux.
+An independent, open-source desktop remote for a **single ADAM Audio A7V or a stereo pair**. Control the monitors over the local network while your audio interface continues to feed XLR or RCA. Built with Python and Qt for Windows, macOS and Linux.
 
-**Experimental hardware support.** Automated tests use simulated monitors and local UDP replies. Real A7V firmware has yet to be verified. Keep a physical volume control within reach. This app is independent of ADAM Audio.
+**v0.3.0** adds verified step feedback, single-monitor operation, per-channel controls, snapshot comparison, a read-only CLI and offline calibration tools.
+
+**Experimental hardware support.** On one physical A7V we verified discovery, identity, diagnostics and two Identify commands. A listener confirmed the second white flash. Gain and other checked settings stayed unchanged. Gain changes, other settings writes and stereo operation were tested with simulated devices and local UDP replies. Keep a physical volume control within reach. This app is independent of ADAM Audio.
 
 ![ADAM Controller in demo mode](assets/preview.png)
 
@@ -38,13 +40,13 @@ The explorer pauses normal polling and blocks controller actions while open. Rea
 
 The reader checks the model before asking for A7V-specific controls. It requests the [root block](https://docs.deuso.de/AES70-OCC/Control%20Classes/OcaBlock.html) membership recursively and falls back to individual blocks. If the device does not return a usable list, direct replies are still useful. An empty sensor list cannot prove that a monitor lacks a particular internal sensor. The decoder recognizes 20 standard sensor classes and leaves unknown classes uninterpreted. Each snapshot is capped at 180 getter requests, 512 listed objects and a 14-second time budget plus any in-flight request. Cancel preserves partial results.
 
-## Connect your pair
+## Connect one monitor or a pair
 
 1. Plug each A7V into a separate LAN port on a router or Ethernet switch. Your computer can connect to the same LAN by Ethernet or Wi-Fi. No Internet connection is needed. If you have one cable run to the desk, put a powered switch at the desk and run a short cable to each monitor. A passive RJ45 Y cable cannot turn one switch port into two.
 2. Keep the analog audio cables connected. Turn your source down, close other monitor controllers and leave both speakers powered on.
-3. Choose **Connect monitors** and **Find monitors on this network**. Select the left and right addresses or type each IPv4 address, optionally followed by its UDP port, e.g. `192.0.2.10:49494`. Discovery uses the advertised port.
-4. Choose **Connect read-only**. Check the model and serial numbers in the **Enable control** confirmation. After enabling, use each **ID** button to blink its LED. If the channels are reversed, use **Monitor pair → Swap L / R** and reconnect.
-5. For level and Dim, both monitors must be awake in **Ext** voicing and report supported level data. **Ext bypasses the rear level knobs.** Reduce your source level before changing voicing, input, wake or mute state. Start with a small downward step and verify both channels.
+3. Choose **Connect monitors** and **Find monitors on this network**. For a single speaker, check **Control one monitor only** and choose its address. A single A7V can connect directly to a computer over link-local Ethernet. For a pair select the left and right monitors. You can also type each IPv4 address, optionally followed by its UDP port, e.g. `192.0.2.10:49494`. Discovery uses the advertised port.
+4. Choose **Connect read-only**. Check the model and serial numbers in the **Enable control** confirmation. The app checks the hardware model when available, even if the network name starts with ASeries. After enabling, use **ID** to blink the front LED. This works in UNR without a gain change. If the channels are reversed, use **Connection → Swap L / R** and reconnect.
+5. For level and Dim, all connected monitors must be awake in **Ext** voicing and report supported level data. **Ext bypasses the rear level knobs.** Reduce your source level before changing voicing, input, wake or mute state. Start with a small downward step and verify the result.
 
 [ADAM's networking instructions](https://support.adam-audio.com/hc/en-gb/articles/9189460690962-How-many-A-Series-speakers-can-I-connect-and-control-at-the-same-time-and-is-a-Dolby-Atmos-or-other-immersive-setup-possible) and [rear knob behavior](https://support.adam-audio.com/hc/en-gb/articles/9190225289490-Why-do-my-A-Series-loudspeakers-have-a-different-level-in-Backplate-mode-compared-to-Manual-or-Sonarworks-mode).
 
@@ -54,15 +56,46 @@ The reader checks the model before asking for A7V-specific controls. It requests
 | --- | --- |
 | Level | Adjusts each speaker's Ext trim by the same amount. The readout follows the louder channel. The fader commits on release. Wheel, buttons and arrows move 0.5 dB. |
 | Limit | Defaults to 0 dB. Settings allows −20 through +6 dB. Only limits level commands issued here. Changing the setting alone sends no level command. |
-| Dim | Reduces both levels by up to 12 dB, limited by the quieter channel's −20 dB floor. Restore is available while the original state remains valid. |
-| Mute and Sleep | Pair-wide controls. Sleep is standby, so mains power must remain on for Wake. |
-| Input and voicing | Select XLR or RCA and Pure, UNR or Ext on both speakers. Mixed settings have no shared selection. |
+| Feedback | Front LED pulses default to on. The computer's optional system beep defaults to off. Change either in Settings. |
+| Channels | Open **•••** on a stereo card for ±0.5 dB balance trim, mute or solo. Solo mutes only the opposite speaker. Use its channel menu to unmute it explicitly. |
+| Reference | **Tools → Remember current level** stores the master trim for this connection. Recall keeps the current stereo offset and asks before a live change. |
+| Brightness | **Tools → Front LED brightness** reads the current values and asks for one value from 1 to 255 for all connected monitors. The app checks the role, class and bounds, then verifies the change. |
+| Dim | Choose 0.5 to 20 dB in Settings. Default 12 dB, limited by the quieter channel's −20 dB floor. Restore is available while the original state remains valid. |
+| Mute and Sleep | Apply to all connected monitors. Sleep is standby, so mains power must remain on for Wake. |
+| Input and voicing | Select XLR or RCA and Pure, UNR or Ext on all connected monitors. Mixed settings have no shared selection. |
 | Tray | Access common commands from the tray menu. Enable close-to-tray in Settings where supported. |
 | Windows session | Optionally sleep on lock and wake on unlock while the controller is running and enabled. |
 | In-app keys | Minus and plus adjust level, M toggles mute and D toggles Dim. |
 | Optional global keys | Ctrl+Shift+F9/F10 adjust level, F11 with the same modifiers toggles mute, F12 toggles Dim. Map a programmable USB dial to those keys. |
 
 On Windows, hotkeys use RegisterHotKey. On macOS and Linux, optional global shortcuts use pynput. macOS may require Accessibility permission. Wayland users can use the in-app keys. Settings and the last pair of addresses are stored in local Qt preferences. The app includes no telemetry.
+
+### How the white flash works
+
+The controller checks the gain acknowledgement and readback, then confirms the final connected state and serial numbers. Each successful 0.5 dB button, keyboard or wheel step triggers one Identify request per affected monitor. Moving the fader sends one change on release. An individual trim flashes only that channel. The on-screen indicators also pulse in Demo. The queue holds up to six pending steps. Opposite ticks can cancel and very fast pulses can appear merged.
+
+The monitor clears its one-byte Identify flag itself. No brightness toggle or scheduled reset is needed. Blocked steps, polls, Dim and failed gain checks produce no automatic flash. A lost LED acknowledgement shows a warning and never causes a gain retry. The flash confirms reported trim. Actual SPL depends on the source, room and listening position.
+
+### Compare, analyse and calibrate
+
+- **Tools → Compare snapshots** opens exported reports offline. Compare left and right or check a monitor against a baseline. **Explorer → Compare** loads the current snapshot as B. Serial matching requires two reports with serials.
+- **Tools → Analysis & calibration → Listening position** accepts measured SPL and distances. Measure one speaker at a time with the same signal and calibrated meter. Suggested gain changes only attenuate the louder channel. Absolute delay targets assume 343 m/s, equal electronic latency and a maximum of 10 ms. No settings are applied.
+- **Stereo WAV** analyses up to 20 seconds or two million frames of 8-, 16-, 24- or 32-bit integer PCM. It reports per-channel RMS and sample peaks in dBFS, full-scale samples and channel differences. It works offline without recording or playing sound.
+
+![Listening position calculator with example measurements](assets/calibration.png)
+
+### Read-only command line
+
+Windows and Linux packages include `adamctl` beside the desktop executable. Use `.\adamctl.exe` in PowerShell or `./adamctl` on Linux from the extracted app folder. From source on any platform, including macOS, replace `adamctl` with `python -m adamcontroller.cli` after installing the requirements.
+
+```sh
+adamctl discover --seconds 5
+adamctl inspect 192.0.2.10 --json > baseline.json
+adamctl inspect 192.0.2.10 --json > current.json
+adamctl diff baseline.json current.json --json
+```
+
+Discovery lists network addresses and ports. Inspection redacts names, addresses, serials, roles and raw replies. Diff runs offline. Exit code 0 means success, 1 means no candidates or no readable A7V controls and 2 indicates a usage or I/O error. No command opens a remote-control server.
 
 ### Limitations
 
