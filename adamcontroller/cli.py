@@ -197,6 +197,9 @@ def main(argv=None):
         command.add_argument("--json", action="store_true", help="Print JSON for automation.")
         command.set_defaults(run=handler)
     add_analysis_commands(commands, _text)
+    from .lab import add_lab_command
+
+    add_lab_command(commands)
     try:
         args = parser.parse_args(argv)
         return args.run(args)

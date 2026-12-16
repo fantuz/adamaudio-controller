@@ -7,6 +7,7 @@ from PySide6.QtCore import QSettings, Qt, QThread, QTimer, Signal, Slot
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -19,10 +20,12 @@ from PySide6.QtWidgets import (
 
 from . import vendor
 from .art import GOLD, MINT, MUTED, Fader, Monitor, brand, db
+from .dashboard import Dashboard, MonitorLog
+from .desktop import DesktopOptions, apply_appearance, load_keys
 from .diagnostics import Diagnostics
 from .dialogs import Options, Setup, button, card, label, row
 from .midi import MidiController
-from .models import active_model
+from .models import A_SERIES, PROFILES, active_model
 from .platforms import Integrations
 from .positions import SIDES, Positions
 from .session import ControlOptions, Session
@@ -79,7 +82,7 @@ class MonitorCard:
         self.picture.led = self.base_color
         self.picture.update()
 
-    def paint(self, ch, enabled):
+    def paint(self, ch, enabled, light=False):
         self.blink.setEnabled(enabled and ch is not None)
         self.level.setText(
             db(ch.level) + " dB" if ch and ch.voicing == "Ext" and ch.level is not None else "—"
@@ -96,7 +99,14 @@ class MonitorCard:
         if self.picture.led != led:
             self.picture.led = led
             self.picture.update()
-        _style(self.state, f"color:{color};")
+        ink = (
+            {MINT: "#08634e", GOLD: "#895206", "#ff8a97": "#ad2540", MUTED: "#45566a"}.get(
+                color, color
+            )
+            if light
+            else color
+        )
+        _style(self.state, f"color:{ink};")
         self.state.setText(state)
         self.frame.setToolTip(f"{ch.model}  ·  {ch.serial}" if ch else "")
 
@@ -109,7 +119,14 @@ class Controller(QWidget):
         self.setObjectName("main")
         self.setWindowTitle("ADAM Controller  ·  A Series")
         self.setMinimumWidth(685)
-        self.setMaximumWidth(720)
+        self.resize(720, 630)
+        if smoke and settings is None:
+            from PySide6.QtCore import QTemporaryDir
+
+            self._temp_settings = QTemporaryDir()
+            if not self._temp_settings.isValid():
+                raise RuntimeError("Cannot isolate smoke-test settings.")
+            settings = QSettings(self._temp_settings.filePath("test.ini"), QSettings.IniFormat)
         self.settings = settings or QSettings("fantuz", "ADAM Controller")
         self.smoke = smoke
         self.busy = ""
@@ -127,6 +144,11 @@ class Controller(QWidget):
         self.explorer = None
         self.panel = None
         self.device_info = None
+        self.presets = self.lab = self.dashboard = None
+        self.monitor_log = MonitorLog()
+        self.compact = self.loopback = False
+        self.demo_model = active_model(self.settings.value("demoModel", "A7V")) or "A7V"
+        self.light_mode = False
         self.ceiling = 0 if smoke else self.settings.value("ceiling", 0, int)
         self.ceiling = max(-40, min(12, self.ceiling))
         self.dim_steps = max(1, min(40, self.settings.value("dim_steps", 24, int)))
@@ -141,6 +163,7 @@ class Controller(QWidget):
         self.midi = MidiController(self.settings, self)
         self.midi.shortcut.connect(self.midi_shortcut)
         self.make_layout()
+        self.apply_desktop()
         self.midi.changed.connect(self.midi_status)
         self.worker_thread = QThread(self)
         self.session = Session()
@@ -165,7 +188,7 @@ class Controller(QWidget):
         self.timer.timeout.connect(self.poll)
         self.timer.start(2200)
         self.paint_controls()
-        self.connect_pair(None)
+        self.connect_pair(None, demo_model=self.demo_model)
 
     def make_layout(self):
         layout = QVBoxLayout(self)
@@ -186,6 +209,12 @@ class Controller(QWidget):
         self.tools = button("Tools", lambda: None, "bar")
         tools = QMenu(self.tools)
         self.tools.setMenu(tools)
+        self.dashboard_action = tools.addAction("Session dashboard…", self.open_dashboard)
+        self.presets_action = tools.addAction("Stereo presets…", self.open_presets)
+        self.lab_action = tools.addAction("Virtual speaker lab…", self.open_lab)
+        self.desktop_action = tools.addAction("Appearance && keys…", self.desktop_options)
+        self.compact_action = tools.addAction("Compact view", self.toggle_view)
+        tools.addSeparator()
         self.info_action = tools.addAction("Device && firmware info…", self.open_device_info)
         self.layout_action = tools.addAction("Speaker layout && calibration…", self.open_layout)
         tools.addSeparator()
@@ -197,12 +226,15 @@ class Controller(QWidget):
         self.store_ref = tools.addAction("Remember current level", self.save_reference)
         self.recall_ref = tools.addAction("Recall reference", self.restore_reference)
         self.model_heading = label("A Series", "heading")
+        self.full = button("Full view", self.toggle_view, "bar")
+        self.full.hide()
         layout.addLayout(
             row(
                 logo,
                 self.model_heading,
                 self.badge,
                 None,
+                self.full,
                 self.rear,
                 self.explore,
                 self.tools,
@@ -259,6 +291,7 @@ class Controller(QWidget):
         box.addLayout(row(self.mute, self.dim, self.sleep))
         layout.addWidget(control)
         panel, modes = card(True)
+        self.mode_panel = panel
         self.groups = {}
         for name, choices in [("Input", ["XLR", "RCA"]), ("Voicing", ["Pure", "UNR", "Ext"])]:
             col = QVBoxLayout()
@@ -282,11 +315,114 @@ class Controller(QWidget):
         self.open_setup = button("Connect monitors", self.setup, "primary")
         self.enable = button("Enable control", self.toggle_enabled, "primary")
         self.enable.hide()
-        layout.addLayout(row(self.open_setup, self.enable))
+        self.demo_caption = label("Demo model")
+        self.demo_caption.setFixedWidth(self.demo_caption.sizeHint().width() + 4)
+        self.demo_picker = QComboBox()
+        self.demo_picker.setAccessibleName("Demo model")
+        self.demo_picker.setToolTip("Start a fresh simulated pair. This resets temporary history.")
+        self.demo_picker.addItems([p.model for p in PROFILES if p.family == A_SERIES])
+        self.demo_picker.setCurrentText(self.demo_model)
+        self.demo_picker.setFixedWidth(104)
+        self.demo_picker.textActivated.connect(self.switch_demo)
+        self.health = button("Dashboard", self.open_dashboard, "bar")
+        self.health.setToolTip("Verified readings, timing, timeouts and recent changes")
+        layout.addLayout(
+            row(self.demo_caption, self.demo_picker, self.open_setup, self.enable, self.health)
+        )
         layout.addStretch(1)
-        for key, action in [("-", "down"), ("+", "up"), ("=", "up"), ("M", "mute"), ("D", "dim")]:
+        self.shortcuts = []
+
+    def switch_demo(self, model):
+        if self.live or model == self.demo_model or not self.connect_pair(None, demo_model=model):
+            self.demo_picker.setCurrentText(self.demo_model)
+
+    def apply_desktop(self):
+        apply_appearance(self)
+        self.fit_controls()
+        # Font and channel alias metrics settle after Qt repolishes the controls.
+        QTimer.singleShot(0, self.fit_controls)
+        for s in self.shortcuts:
+            s.setEnabled(False)
+            s.deleteLater()
+        self.shortcuts.clear()
+        for key, action in load_keys(self.settings):
             s = QShortcut(QKeySequence(key), self)
+            self.shortcuts.append(s)
             s.activated.connect(lambda k=action: self.shortcut(k))
+
+    def desktop_options(self):
+        dlg = DesktopOptions(self)
+        if dlg.exec():
+            dlg.save()
+            self.apply_desktop()
+            self.paint_controls()
+        dlg.deleteLater()
+
+    def fit_controls(self):
+        self.layout().activate()
+        size = self.minimumSizeHint()
+        self.setMinimumSize(max(415 if self.compact else 685, size.width()), size.height())
+
+    def toggle_view(self):
+        if not self.compact:
+            self.full_size = self.size()
+        self.compact = not self.compact
+        self.full.setVisible(self.compact)
+        for widget in (
+            self.rear,
+            self.prefs,
+            self.explore,
+            self.mode_panel,
+            self.health,
+        ):
+            widget.setVisible(not self.compact)
+        self.compact_action.setText("Full view" if self.compact else "Compact view")
+        self.paint_controls()
+        self.fit_controls()
+        if self.compact:
+            self.resize(self.sizeHint())
+        else:
+            self.resize(self.full_size)
+
+    def open_dashboard(self):
+        if self.dashboard is None:
+            self.dashboard = Dashboard(self)
+        self.dashboard.refresh()
+        self.dashboard.show()
+        self.dashboard.raise_()
+        self.dashboard.activateWindow()
+
+    def open_lab(self):
+        from .labui import LabDialog
+
+        if self.lab is None:
+            self.lab = LabDialog(self)
+        self.lab.show()
+        self.lab.raise_()
+        self.lab.activateWindow()
+
+    def open_presets(self):
+        from .presetui import PresetDialog
+
+        if (
+            self._wait_for_poll(self.open_presets, navigation=True)
+            or self.presets
+            or self.explorer
+            or self.panel
+            or self.device_info
+            or len(self.pair or ()) != 2
+        ):
+            return
+        self.pending = None
+        self.presets = PresetDialog(self)
+        try:
+            self.presets.start()
+            self.presets.exec()
+        finally:
+            self.presets.deleteLater()
+            self.presets = None
+            self.paint_controls()
+            self.poll()
 
     def make_tray(self):
         if not QSystemTrayIcon.isSystemTrayAvailable():
@@ -575,8 +711,24 @@ class Controller(QWidget):
             self.poll()
 
     def connect_pair(self, values, use_positions=True, *, demo_model="A7V"):
-        if self.busy:
+        if (
+            self.busy
+            or self.presets
+            or self.panel
+            or self.device_info
+            or self.explorer
+            or self.layout_open
+        ):
             return False
+        self.loopback = bool(
+            values and all(addr.partition(":")[0].strip() == "127.0.0.1" for addr in values)
+        )
+        if self.loopback:
+            use_positions = False
+        if not values:
+            self.demo_model = active_model(demo_model) or "A7V"
+            self.demo_picker.setCurrentText(self.demo_model)
+        self.monitor_log.reset()
         # A mapping tested in Demo must never become active on a new physical target.
         self.midi.close()
         self.addresses = values
@@ -662,6 +814,8 @@ class Controller(QWidget):
     def dispatch(self, action, value=None):
         if self.closing or self.busy:
             return False
+        if self.presets and action not in ("preset_read", "preset_apply"):
+            return False
         if self.explorer and action not in ("inspect", "discover"):
             return False
         if self.device_info:
@@ -675,6 +829,7 @@ class Controller(QWidget):
         if self.panel and action not in ("panel_read", "panel_apply", "panel_restore"):
             return False
         self.busy = action
+        self.monitor_log.begin(action, value)
         if action not in BACKGROUND_READS and action not in NAVIGABLE_WRITES:
             self.explore.setEnabled(False)
             self.rear.setEnabled(False)
@@ -695,7 +850,7 @@ class Controller(QWidget):
         ):
             return
         self.last_event = ", ".join(sorted(fields))
-        if self.busy or self.layout_open or self.explorer or self.device_info:
+        if self.busy or self.layout_open or self.explorer or self.device_info or self.presets:
             return
         if self.panel:
             self.panel.poll()
@@ -714,6 +869,7 @@ class Controller(QWidget):
             self.live
             and not self.panel
             and not self.device_info
+            and not self.presets
             and not self.busy
             and not QApplication.activeModalWidget()
             and not self.fader.isSliderDown()
@@ -729,6 +885,7 @@ class Controller(QWidget):
             or self.explorer
             or self.panel
             or self.device_info
+            or self.presets
             or self.layout_open
         ):
             return
@@ -780,7 +937,14 @@ class Controller(QWidget):
 
     @Slot(bool)
     def on_lock(self, locked):
-        if self.explorer or self.panel or self.device_info or self.layout_open:
+        if (
+            self.explorer
+            or self.panel
+            or self.device_info
+            or self.layout_open
+            or self.presets
+            or self.loopback
+        ):
             return
         self.locked = locked
         if not (self.auto and self.live and self.enabled and self.pair):
@@ -800,7 +964,9 @@ class Controller(QWidget):
         pair = self.pair
         models = list(dict.fromkeys(active_model(ch.model) for ch in pair or ()))
         family = " / ".join(m for m in models if m) or "A Series"
-        self.model_heading.setText(f"{family} Controller" if len(models) == 1 else family)
+        heading = f"{family} Controller" if len(models) == 1 else family
+        changed_layout = self.model_heading.text() != heading
+        self.model_heading.setText(heading)
         interactive = not self.busy or self.busy in BACKGROUND_READS
         navigating = interactive or self.busy in NAVIGABLE_WRITES
         active = bool(pair and self.enabled)
@@ -811,11 +977,13 @@ class Controller(QWidget):
         self.level_title.setText("MONITOR LEVEL" if single else "LINKED LEVEL")
         for i, m in enumerate(self.monitors):
             ch = pair[i] if pair and i < len(pair) else None
-            m.frame.setVisible(not single or i == 0)
+            m.frame.setVisible(not self.compact and (not single or i == 0))
             m.more.setVisible(not single)
-            m.side.setText(self.sides[0].upper() if single else ("LEFT", "RIGHT")[i])
+            side = self.sides[0].upper() if single else ("LEFT", "RIGHT")[i]
+            alias = "" if single else self.channel_names[i]
+            m.side.setText(side + (" · " + alias if alias else ""))
             m.blink.setAccessibleName(f"Identify {m.side.text().lower()} speaker")
-            m.paint(ch, active)
+            m.paint(ch, active, self.light_mode)
             m.more.setEnabled(active and interactive)
             can_trim = active and awake and ready and not self.dimmed and ch is not None
             m.lower.setEnabled(bool(can_trim and ch.level > -40 and ch.level - 1 <= self.ceiling))
@@ -827,12 +995,22 @@ class Controller(QWidget):
             if not self.live
             else "OFFLINE"
             if not pair
+            else "LAB"
+            if self.loopback and active
+            else "LAB · READ"
+            if self.loopback
             else "LIVE"
             if active
             else "READ ONLY"
         )
         _style(self.badge, "background:#203a35;color:#6be6bc;" if self.live and active else "")
         self.enable.setVisible(self.live)
+        for widget in (self.demo_caption, self.demo_picker):
+            widget.setVisible(not self.live and not self.compact)
+        self.demo_picker.setEnabled(interactive)
+        self.open_setup.setVisible(not self.compact)
+        self.note.setVisible(not self.compact or self.live or not pair)
+        self.presets_action.setEnabled(len(pair or ()) == 2)
         self.enable.setEnabled(bool(pair) and (interactive or (active and navigating)))
         self.enable.setText("Lock controls" if active else "Enable control")
         self.open_setup.setText("Connection" if self.live else "Connect monitors")
@@ -879,6 +1057,8 @@ class Controller(QWidget):
         self.sleep.setEnabled(active or self.recovery)
         self.sleep.setChecked(bool(pair and not awake))
         self.sleep.setText("Wake" if self.recovery or (pair and not awake) else "Sleep")
+        if changed_layout:
+            self.fit_controls()
         for key, group in self.groups.items():
             for name, b in group.items():
                 b.setEnabled(active and awake)
@@ -901,6 +1081,25 @@ class Controller(QWidget):
     def result(self, result):
         self.busy = ""
         if self.closing:
+            return
+        self.monitor_log.record(result)
+        if result.action in ("preset_read", "preset_apply"):
+            if result.channels:
+                self.pair, self.dimmed = result.channels, result.dimmed
+                self.enabled = result.enabled
+            if result.error:
+                self.enabled = self.auto_slept = False
+                self.note.setText(
+                    "Preset operation failed. Reconnect or restart Demo to verify the pair."
+                )
+            elif self.live:
+                self.auto_slept = False
+                self.note.setText(
+                    "Read-only after preset capture. Re-enable control to make changes."
+                )
+            if self.presets:
+                self.presets.results(result)
+            self.paint_controls()
             return
         unchanged = (
             result.action in BACKGROUND_READS
@@ -977,13 +1176,24 @@ class Controller(QWidget):
                     self.sides = (self.positions.side(serials[0]),)
                 if not self.positions.matches(serials):
                     self.position_source = "Entered order" if len(serials) == 2 else "Unassigned"
-            if self.live and result.action == "connect":
+            if (
+                result.action == "demo"
+                and self.settings.value("demoModel", "A7V") != self.demo_model
+            ):
+                self.settings.setValue("demoModel", self.demo_model)
+            if self.live and not self.loopback and result.action == "connect":
                 for i, addr in enumerate(self.addresses):
                     self.settings.setValue(f"endpoint{i}", addr)
             self.note.setStyleSheet("")
             if result.feedback_warning or result.history_warning:
                 message = result.feedback_warning or result.history_warning
                 self.note.setStyleSheet(f"color:{GOLD};")
+            elif self.loopback:
+                message = "Virtual speaker lab   ·   127.0.0.1 only   ·   " + (
+                    "Simulated controls enabled."
+                    if self.enabled
+                    else "Read-only. Enable control to try changes on the simulator."
+                )
             elif not self.enabled:
                 message = (
                     f"{self.position_source}  ·  {self.sync_text()}\n"
@@ -1031,7 +1241,7 @@ class Controller(QWidget):
         if result.confirmed:
             for i in result.confirmed:
                 self.monitors[i].flash()
-            if self.beep and result.action != "identify":
+            if self.beep and not self.loopback and result.action != "identify":
                 QApplication.beep()
         self._finish_pending()
 
@@ -1071,6 +1281,10 @@ class Controller(QWidget):
         if self.closing:
             return
         self.closing = True
+        if self.dashboard:
+            self.dashboard.close()
+        if self.lab:
+            self.lab.stop()
         self.midi.close()
         if self.explorer:
             self.explorer.cancel.set()
@@ -1185,6 +1399,14 @@ def main():
                 # Import the packaged audio backend without probing any devices.
                 audio_api()
                 lab = Calibration(window)
+                # Ensure new packaged views and their offline dependencies are present.
+                from .labui import LabDialog
+                from .presets import execute_preset
+                from .presetui import PresetDialog
+
+                if not (lab.placement.map.plan and LabDialog and PresetDialog and execute_preset):
+                    app.exit(1)
+                    return
                 lab.audio.begin()
                 lab.audio.stream._tick()
                 lab.tabs.setCurrentIndex(2)

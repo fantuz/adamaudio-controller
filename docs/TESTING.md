@@ -1,5 +1,33 @@
 # ADAM Controller verification guide
 
+## v1.2.0 offline checks
+
+On 16 December 2026 the Windows x64 preflight passed 440 tests, Ruff lint, the offscreen startup check and a local Windows desktop package smoke test. These are software results. Live LAN discovery, monitor, subwoofer, microphone and playback tests remain deferred.
+
+| Check | Evidence |
+| --- | --- |
+| [Controller](../tests/test_desktop.py) and [display scaling](../tests/test_viewports.py) | The direct model selector survives restart. The shortcut editor rejects duplicates. Offscreen checks covered 48 combinations of view, size and scale from 100% to 200% with stable idle frames. |
+| [Presets](../tests/test_presets.py) and [preset interface](../tests/test_presetui.py) | Verified both channels on five simulated models, interrupted after Left and restored the previous pair. The worker blocks live recall. |
+| [Room sessions](../tests/test_room_session.py) | Reopened derived graphs and repeats. Checked damaged files, recovery separation, repeatability, L/R analysis and the approximate A7V EQ ranking. |
+| [Placement](../tests/test_placement.py) | Checked an axial mode, a pressure node, a reflected path, aligned and opposing crossover outputs, invalid geometry and file exchange. |
+| [Virtual lab](LAB.md) | Tested all seven profiles with local UDP or TCP, including lost replies, delays, replacement identities, read-only subs and 100 gain changes across 25 fresh pairs. |
+| [Dashboard](../tests/test_desktop.py) | Checked timing and error counters, stale readings, redaction and export without extra device requests. |
+
+Run these commands from the repository root after installing the dependencies. The optional [stress test](../tests/stress_demo.py) exercised 10,000 linked half-steps across 50 fresh Demo sessions, then checked keyboard focus, rendered pixels and Python heap growth for 60 seconds. It does not measure native heap use or physical display flicker.
+
+```sh
+python -m unittest discover -s tests -v
+python run.py --smoke-test
+python -m tests.stress_demo
+```
+
+### Try the new tools in silence
+
+1. In the main window, choose **Demo model → A4V**. Verify **A4V Controller** and **DEMO**. Restart and check that the same model opens. Try **Tools → Compact view → Full view**.
+2. Follow the [stereo preset recovery exercise](PRESETS.md#recall-and-recover-in-demo). Open **Dashboard** and check the change log. Export a session and verify the file contains no serials or addresses.
+3. [Simulate repeated room sweeps](MEASUREMENTS.md#try-it-in-silence) and [compare two seating positions](PLACEMENT.md#compare-a-seating-change). Keep the audio source on simulation.
+4. Start the [loopback lab](LAB.md#try-a-stereo-pair), test a delayed reply and stop the lab. Check that the controller returns to Demo. Do not use LAN discovery for this exercise.
+
 ## v1.1.0 Windows Demo results
 
 **Validated in Demo mode on 16 December 2026.** The user confirmed that the installed Windows app responded to clicks, switched between Demo profiles and showed no unexpected flicker. All seven offline and Demo cases passed. The [v1.1.0 results sheet](VALIDATION-v1.1.0.csv) separates the user's observations from the automated checks.
@@ -9,6 +37,8 @@ Offscreen tests of the installed app's modules switched through A4V, A44H, A7V, 
 Live monitor, subwoofer, microphone and playback tests remain deferred. Evidence filenames in the results sheet refer to the local run under `build/installed-110/`.
 
 ### Switch Demo profiles
+
+In v1.2.0 the selector is also directly available at the bottom left of the main window. The steps below cover the original v1.1.0 dialog.
 
 1. With **DEMO** visible, click **Connect monitors** near the bottom of the main window.
 2. In **Monitor connection**, go to the bottom row. Skip the network search and address fields.

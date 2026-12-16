@@ -7,7 +7,8 @@ Open **Tools → Analysis & calibration**. The controller starts with a simulati
 1. In **Live meter**, click **Start demo**. A generated pink-noise signal drives the graphs without reaching an audio output. Choose Z and leave the step target at −0.5 dB.
 2. Wait a second, click **Save A**, tick **−0.5 dB**, wait another second and click **Save B**. The difference should be −0.50 dB. Click **Stop**.
 3. In **Room measurements**, leave **Seat** selected. Click **Simulate** separately for **Left**, **Right** and **Both**. Compare the traces and select **Impulse** or **Waterfall**. Move to another position in the menu and simulate again for the same side. Look for a dashed position average in **Response**.
-4. Try the CSV and JSON exports. Simulated reports are marked as such. Voicing tags do not change the simulated room.
+4. Repeat Left and Right at the seat. Select **Previous take** in Overlay, then use the **Latest** menu to inspect earlier repeats. Open **Analysis…** for the repeatability and stereo tables. The simulation is deterministic, so repeatability here only demonstrates the calculation. Voicing tags do not change the simulated room.
+5. Select **Session → Save full session…**. Reopen the file with **Open session or room JSON…** and inspect a previous take in **Waterfall**. **Return to session** restores your current workspace without starting audio.
 
 ## Start with the microphone alone
 
@@ -21,7 +22,7 @@ Open **Tools → Analysis & calibration**. The controller starts with a simulati
 ### What the numbers mean
 
 - **dBFS** refers to the digital input. The 100 ms RMS and accumulated energy average (Leq) use the chosen A, C or Z weighting. Peak and headroom use raw digital samples. **Reset** restarts accumulation and clears the clip indicator. The spectrum uses a 400 ms Hann window.
-- **Mic file** accepts UTF-8 text with at least two rows of ascending Hz and dB. Pick the measured response option to subtract a microphone response, or the correction option to add compensation values. Use a file for your exact mic and orientation. A third phase column and sensitivity headers do not establish phase or SPL calibration.
+- **Mic file** accepts UTF-8 text with at least two rows of ascending Hz and dB. With a real input selected, **Room measurements → Session → Microphone file** opens the same options. Pick the measured response option to subtract a microphone response, or the correction option to add compensation values. Use a file for your exact mic and orientation. A third phase column and sensitivity headers do not establish phase or SPL calibration. Save your session first, since changing calibration starts a fresh set of measurements.
 - For an **SPL estimate**, choose Z, hold a steady unclipped reference for a second and enter the actual known level from a calibrator or a matching Z-weighted meter at the mic. Click **Set SPL**. Changing devices or input channels clears calibration. After changing analog gain or processing, clear and repeat the reference. The app cannot detect all such changes. This is not a certified sound level meter.
 - The room graphs use relative response and raw capture levels. Mic correction affects response magnitude. A known SPL offset is used only on the live meter. An uncharacterized mic can colour the bass and treble substantially.
 
@@ -32,7 +33,7 @@ Open **Tools → Analysis & calibration**. The controller starts with a simulati
 1. Choose the stereo output, start the mic and verify at least a second of clean input. Keep the left speaker available for **every** measurement. If the source or routing is uncertain, cancel.
 2. Select a position and voicing tag. Tags record what you selected. Check the actual voicing separately. Start with **Left**, click **Measure Left…** and verify the named output before choosing **Play sweep**. **Cancel** is the default. Every sweep needs a fresh confirmation.
 3. Stay still. A 4.4 s stereo signal has a fixed −36 dBFS peak per output. Two timing chirps on Left bracket a faded logarithmic sweep on the selected channel or channels. **Stop** or **Esc** interrupts the test and stops the mic. Near clipping, a stalled mic, device changes or an output failure also stop the session. A successful take leaves the mic active.
-4. Without moving the microphone or changing gain, repeat for **Right**, then **Both**. Both measures the combined acoustic result. The controller cannot infer it from the sum of two level readings. Repeat at the four positions 20 cm from the seat as needed. Repeating a position, tag and side replaces that take.
+4. Without moving the microphone or changing gain, repeat for **Right**, then **Both**. Both measures the combined acoustic result. The controller cannot infer it from the sum of two level readings. Repeat at the four positions 20 cm from the seat as needed. Repeating a position, tag and side keeps the earlier take in the session and makes the newest result active.
 5. Check warnings before interpreting a difference. A quiet room, stable gain and clear reference chirps matter more than a smooth plot. An unreliable take may need to be repeated. Never turn up an unknown output to chase a missing reference.
 
 ### Read the graphs
@@ -45,8 +46,31 @@ Open **Tools → Analysis & calibration**. The controller starts with a simulati
 
 **Decay** shows remaining broadband energy. **Waterfall** shows how the spectrum decays over time. Short windows, room noise and the microphone limit resolution. These plots do not provide a certified reverberation time. Trim and delay suggestions are advisory. No automatic EQ, voicing, gain or delay is applied.
 
+## Check repeatability and channel matching
+
+Open **Analysis…** for a report covering every take. Save the standalone HTML to see frequency plots for each position and print it from a browser. The report uses the following screening rules. These are working tolerances for checking setup stability, not manufacturer specifications or statistical confidence intervals.
+
+- **Consistent** requires at least two clear repeats for the same side, position and voicing. Level and arrival ranges must stay within 0.20 dB and 0.20 ms, respectively. The RMS of the per-frequency range from 50 Hz to 10 kHz must be at most 1 dB. Polarity must agree. Both omits individual arrival and polarity. Flagged takes stay in the log but do not enter the calculations. If the newest take is flagged, repeat it.
+- **Right minus Left** shows the mean, RMS and largest absolute difference by frequency band, using the latest clear pair at the same position. A positive mean means Right is louder in that band. No automatic level matching is applied.
+- **Position variation** gives the RMS of the per-frequency range across the latest unflagged positions for each speaker. Large values suggest moving the microphone slightly and checking placement before applying EQ.
+- **Estimates** in the report require consistent repeats. At the seat, the Ext tag permits suggestions for reducing the louder side and adding delay to the earlier side. Check existing delay and available headroom first. A polarity disagreement, level gap over 6 dB or arrival gap over 10 ms calls for a setup check.
+- For **Pure** or **UNR**, two or more consistent positions with microphone correction can suggest A7V rear EQ reductions. The broad screening regions are 45–100, 100–250, 2,000–5,000 and 5,000–12,000 Hz for Bass, Desk, Presence and Treble. The band median must be at least 3 dB above the 500–2,000 Hz median at each position, with at most 3 dB variation in the excess.
+
+The rear EQ table ranks combinations of one downward step per qualifying control. It subtracts 2 dB for Bass or Desk, 1 dB for Presence and 1.5 dB for Treble in their respective screening regions. Before and estimated excess are RMS values across the same qualifying bands and positions, each weighted equally. The table shows up to three leading options and includes the best single change. This approximation ignores actual filter shapes and overlap. Verify available steps on the speaker, try one control at a time and remeasure.
+
 ## Keep the results
 
-**Export before changing devices, calibration or routing, refreshing the device list or closing the window.** Session data stays in memory and can be cleared by those actions. CSV contains frequency-domain data and spatial averages. JSON adds derived impulse, decay, waterfall, timing, reflection and quality information. Reports omit raw microphone recordings, device identifiers and paths. The app does not upload measurements.
+**Save a full session before changing devices, calibration or routing, refreshing the device list or closing the window.** The active set clears when the measurement setup changes. Use **Session → Start a new session…** after moving equipment or changing a gain that the app cannot detect.
+
+| Choice | What it keeps |
+| --- | --- |
+| **Save full session…** | A checked `.adamroom` file with up to 120 takes in order, selected take, UTC times, voicing tags, simulation and mic correction flags, all graphs, timing, reflections and warnings. |
+| **Open session or room JSON…** | Offline review of a saved session or a full legacy room JSON. Opening stops audio and keeps the current measurement workspace separate. It never reopens hardware or reapplies a correction file. Invalid files leave the displayed results intact. |
+| **CSV** or **JSON** | The latest take for each position, side and tag, plus spatial averages. CSV contains frequency-domain data. JSON adds impulse, decay, waterfall, timing, reflection and quality information. **EQ & compare** also uses the latest takes, even while viewing an older repeat. |
+| **Save printable report…** | An offline HTML file with plots, summary tables and a chronological take log. |
+
+**Keep local recovery copies** is on by default in the desktop app. After each successful take the app replaces a local recovery file for that source type in the app data folder under `room-recovery`. **Recover last simulation** and **Recover last mic session** are separate. Save a permanent file before the next take if you need an earlier session. Uncheck the option to prevent future automatic writes. **Delete recovery copies…** removes the two local copies after confirmation. It leaves your open session and manual exports intact.
+
+Sessions and reports omit raw microphone audio, hardware identifiers, device names and file paths. The app does not upload measurements. A session records whether magnitude correction was applied. To measure again, select and verify the input, output and microphone file yourself.
 
 For additional background see [REW measurement setup](https://www.roomeqwizard.com/betahelp/help/html/gettingstarted.html) and [ADAM’s A Series manual](https://www.adam-audio.com/content/uploads/2022/05/adam-audio-a-series-user-manual-english.pdf#page=8).

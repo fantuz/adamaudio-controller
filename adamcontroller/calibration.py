@@ -19,6 +19,7 @@ from .audio_analysis import MAX_SECONDS, Recording, analyze_wav, delay_targets, 
 from .audioui import AudioTools
 from .dialogs import button, card, label, row
 from .meterui import MeterTab
+from .placementui import PlacementTab
 from .roomui import RoomTab
 from .studioui import StudioTab
 
@@ -115,6 +116,7 @@ class Calibration(QDialog):
         self.tabs = QTabWidget()
         self.meter = MeterTab()
         self.room = RoomTab()
+        self.placement = PlacementTab()
         self.studio = StudioTab(self.room)
         self.audio = AudioTools(self.meter, self.room, self.tabs, self)
         layout.addWidget(self.audio)
@@ -124,6 +126,7 @@ class Calibration(QDialog):
             (self.studio, "EQ && compare"),
             (self._alignment_page(), "Listening position"),
             (self._recording_page(), "Stereo WAV"),
+            (self.placement, "Room planner"),
         ):
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
@@ -142,6 +145,10 @@ class Calibration(QDialog):
                 "Silent simulation   ·   No microphone or playback. Choose a side and click Simulate."
                 if index == 1
                 else "Silent simulation   ·   Start demo for the meter, or simulate a room sweep directly."
+            )
+        if index == 1 and self.room.reviewing:
+            self.audio.status.setText(
+                "Offline session review   ·   Microphone and playback stopped."
             )
         self.audio.setVisible(index < 2)
 

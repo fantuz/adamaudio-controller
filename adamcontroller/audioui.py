@@ -69,7 +69,10 @@ class AudioTools(QWidget):
         self.meter.calibration_changed.connect(self._room_source)
         self.room.requested.connect(self.request)
         self.room.busy_changed.connect(self._busy)
-        self.tabs.currentChanged.connect(self._controls)
+        self.room.review_changed.connect(self._review_changed)
+        self.room.files.mic.addActions(self.meter.load.menu().actions())
+        self.room.files.mic.menuAction().setVisible(True)
+        self.tabs.currentChanged.connect(self._page_changed)
         self.revision = 0
         self.route_changed()
 
@@ -100,11 +103,22 @@ class AudioTools(QWidget):
         self.analyzing = busy
         self._controls()
 
+    def _review_changed(self, reviewing):
+        self.stop()
+        if reviewing:
+            self.status.setText("Offline session review   ·   Microphone and playback stopped.")
+
+    def _page_changed(self, index):
+        if index == 1 and self.room.reviewing:
+            self._review_changed(True)
+        self._controls()
+
     def _controls(self):
         locked = self.analyzing or self.stream.sink is not None
+        reviewing = self.room.reviewing and self.tabs.currentIndex() == 1
         for w in (self.find, self.mic, self.channel, self.output, self.step):
-            w.setEnabled(not locked)
-        self.start.setEnabled(not self.stream.running and not locked)
+            w.setEnabled(not locked and not reviewing)
+        self.start.setEnabled(not self.stream.running and not locked and not reviewing)
         self.abort.setEnabled(self.stream.running or locked)
         self.channel.setVisible(not self.simulated)
         self.output.setVisible(not self.simulated)
@@ -174,7 +188,11 @@ class AudioTools(QWidget):
         )
 
     def begin(self):
-        if self.stream.running or self.analyzing:
+        if (
+            self.stream.running
+            or self.analyzing
+            or (self.room.reviewing and self.tabs.currentIndex() == 1)
+        ):
             return
         self.meter.reset_source(RATE, self._source(), self.simulated)
         if self.simulated:
@@ -225,7 +243,7 @@ class AudioTools(QWidget):
         return prompt.clickedButton() == play
 
     def request(self, side):
-        if self.simulated or self.analyzing or self.stream.sink is not None:
+        if self.room.reviewing or self.simulated or self.analyzing or self.stream.sink is not None:
             return
         try:
             self.stream.check_input()

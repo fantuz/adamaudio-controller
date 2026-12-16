@@ -12,7 +12,7 @@ from .firewall import discovery_hint
 from .history import History, history_serial
 from .models import active_model
 from .positions import Positions
-from .protocol import Speaker, endpoint
+from .protocol import Speaker, distinct_targets, endpoint
 from .sample import Sample, SubSample
 from .stereo import Stereo
 from .tcpreader import TcpReader, inspection_endpoint
@@ -100,6 +100,9 @@ class Result:
     order: tuple = ()
     subscriptions: tuple = ()
     firewall_hint: str = ""
+    preset: object | None = None
+    timeouts: int = 0
+    read_retries: int = 0
 
 
 @dataclass(frozen=True)
@@ -135,6 +138,8 @@ class Session(QObject):
     def __init__(self, history=None):
         super().__init__()
         self._persistent = history if history is not None else History()
+        # Test harnesses may provide their own isolated database for inspection.
+        self._use_default_history = history is None
         self.history = self._persistent
         self._demo_dir = None
         self.clients = []
@@ -404,8 +409,13 @@ class Session(QObject):
             else:
                 addresses = [endpoint(s) for s in value]
                 count = 1 if action == "connect_single" else 2
-                if len(addresses) != count or len({a[0] for a in addresses}) != count:
+                if len(addresses) != count or not distinct_targets(addresses):
                     raise ValueError("Choose a distinct address for each monitor.")
+                if addresses[0][0] == "127.0.0.1" and self._use_default_history:
+                    self._demo_dir = QTemporaryDir()
+                    if not self._demo_dir.isValid():
+                        raise OSError("Unable to create isolated Lab history.")
+                    self.history = History(Path(self._demo_dir.path()) / "history.sqlite3")
                 self.live = True
                 for ip, port in addresses:
                     self.clients.append(Speaker(ip, port))
@@ -413,6 +423,12 @@ class Session(QObject):
         if self.stereo is None:
             raise RuntimeError("Select a monitor or pair first.")
         self.stereo.ceiling = ceiling
+        if action in ("preset_read", "preset_apply"):
+            from .presets import execute_preset
+
+            if action == "preset_apply" and (self.live or not self.enabled):
+                raise ValueError("Stereo preset recall requires an enabled Demo pair.")
+            return execute_preset(self, action, value)
         if action == "device_info":
             return (
                 self._device_info(*value) if isinstance(value, tuple) else self._device_info(value)
@@ -531,4 +547,10 @@ class Session(QObject):
             result = Result(
                 action, error=str(exc) or type(exc).__name__, live=self.live, recovery=recovery
             )
+        # Copy counters on the owning thread. No additional reads or retries.
+        for client in self.clients:
+            for key in ("timeouts", "read_retries"):
+                count = getattr(client, key, 0)
+                if type(count) is int:
+                    setattr(result, key, getattr(result, key) + count)
         self.finished.emit(result)

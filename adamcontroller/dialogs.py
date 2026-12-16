@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 
 from .models import A_SERIES, PROFILES
 from .platforms import KEY_BANKS
+from .protocol import distinct_targets
 from .searchretry import SearchRetry
 from .session import endpoint
 
@@ -116,7 +117,7 @@ class Setup(QDialog):
         self.demo_model = QComboBox()
         self.demo_model.setAccessibleName("Simulated monitor model")
         self.demo_model.addItems([p.model for p in PROFILES if p.family == A_SERIES])
-        self.demo_model.setCurrentText("A7V")
+        self.demo_model.setCurrentText(getattr(parent, "demo_model", "A7V"))
         self.demo_button = button("Use simulated monitors", self.use_demo)
         layout.addLayout(row(label("Demo model"), self.demo_model, None, self.demo_button))
         self.single.toggled.connect(self.single_mode)
@@ -184,7 +185,7 @@ class Setup(QDialog):
             if self.single.isChecked():
                 values = values[:1]
             addresses = [endpoint(v) for v in values]
-            if len(addresses) == 2 and addresses[0][0] == addresses[1][0]:
+            if not distinct_targets(addresses):
                 raise ValueError("Select two different speakers.")
         except ValueError as exc:
             self.help.setText(str(exc))

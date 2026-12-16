@@ -1,14 +1,15 @@
-"""Guided, in-memory room measurements. Only the host handles audio devices."""
+"""Guided measurements and offline session review. Only the host handles audio devices."""
 
 import math
+from dataclasses import replace
+from datetime import datetime, timezone
 
 import numpy as np
 from PySide6.QtCore import (
-    QIODevice,
     QObject,
     QRectF,
     QRunnable,
-    QSaveFile,
+    QSignalBlocker,
     Qt,
     QThreadPool,
     Signal,
@@ -20,11 +21,12 @@ from PySide6.QtWidgets import QComboBox, QFileDialog, QGridLayout, QSizePolicy, 
 from .acoustics import analyze, simulate
 from .art import GOLD, INK, MINT, MUTED
 from .dialogs import button, card, label, row
-from .roomreport import Take, averages, csv_report, json_report, placement_advice, stereo_advice
+from .roomfiles import RoomFiles, write_file
+from .roominsights import alignment_summary, repeatability
+from .roomreport import Take, averages, csv_report, json_report, placement_advice
+from .roomsession import MAX_TAKES, POSITIONS, TAGS, Session
 
 SIDES = {"Left": MINT, "Right": GOLD, "Both": "#c7a5ff"}
-TAGS = ("Untagged", "Pure", "UNR", "Ext")
-POSITIONS = ("Seat", "20 cm left", "20 cm right", "20 cm forward", "20 cm back")
 VIEWS = ("Response", "Phase", "Impulse", "Decay", "Waterfall")
 
 
@@ -232,6 +234,7 @@ class RoomTab(QWidget):
     requested = Signal(str)
     measurement_done = Signal()
     busy_changed = Signal(bool)
+    review_changed = Signal(bool)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -239,6 +242,18 @@ class RoomTab(QWidget):
         self.job = None
         self.busy = False
         self.takes = {}
+        self.history = []
+        self._current = None
+        self._repeat_key = None
+        self.files = RoomFiles(self)
+        self.session = button("Session", lambda: None, "chip")
+        self.session.setMenu(self.files)
+        self.insights = button(
+            "Analysis…",
+            self.files.insights,
+            "chip",
+            "Repeatability, stereo matching, position spread and printable report",
+        )
         self.position = _combo(
             "Mic position", POSITIONS, "Move the mic from the seat at ear height."
         )
@@ -248,6 +263,7 @@ class RoomTab(QWidget):
         self.side = _combo("Sweep output", SIDES, "Both sends the same sweep to both speakers.")
         self.measure = button("Measure…", self._request, "primary")
         self.view = _combo("Chart", VIEWS)
+        self.repeat = _combo("Take", [], "View an earlier repeat for the selected speaker.")
         self.overlay = _combo(
             "Overlay", [], "Dashed lines compare matching responses at the same sweep level."
         )
@@ -257,7 +273,7 @@ class RoomTab(QWidget):
         self.guidance = label("", "", wrap=True)
         self.count = label("")
         self.count.setToolTip(
-            "Export before changing devices, microphone calibration or closing this window."
+            "Full sessions keep all repeats. CSV, JSON and EQ use the latest take per slot."
         )
         self.csv = button("CSV…", lambda: self._save("csv"), "chip", "Export all frequency curves")
         self.json = button(
@@ -285,7 +301,9 @@ class RoomTab(QWidget):
         self.legend = {}
         for side in SIDES:
             self.legend[side] = label("● " + side)
-        body.addLayout(row(self.view, label("Overlay"), self.overlay, None, *self.legend.values()))
+        body.addLayout(
+            row(self.view, self.repeat, label("Overlay"), self.overlay, None, *self.legend.values())
+        )
         body.addWidget(self.plot, 1)
         body.addWidget(self.axis)
         stats, values = card()
@@ -318,9 +336,12 @@ class RoomTab(QWidget):
         charts.setStretch(0, 1)
         layout.addLayout(charts, 1)
         layout.addWidget(self.guidance)
-        layout.addLayout(row(self.status, self.count, self.csv, self.json))
+        layout.addLayout(
+            row(self.status, self.count, self.session, self.insights, self.csv, self.json)
+        )
         self.status.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.tag.currentTextChanged.connect(self._tag_changed)
+        self.repeat.currentIndexChanged.connect(self._refresh)
         for combo in (self.position, self.side, self.view, self.overlay):
             combo.currentTextChanged.connect(self._refresh)
         self._tag_changed()
@@ -330,7 +351,12 @@ class RoomTab(QWidget):
         self.overlay.blockSignals(True)
         self.overlay.clear()
         self.overlay.addItems(
-            ["Position avg", "Off", *(tag for tag in TAGS if tag != self.tag.currentText())]
+            [
+                "Position avg",
+                "Previous take",
+                "Off",
+                *(tag for tag in TAGS if tag != self.tag.currentText()),
+            ]
         )
         self.overlay.blockSignals(False)
         self._refresh()
@@ -340,9 +366,54 @@ class RoomTab(QWidget):
         if source == self.source:
             return
         self.stop()
+        if self.reviewing:
+            self._current = None
+            self.review_changed.emit(False)
         self.source = source
+        self.clear_session()
+
+    def clear_session(self):
+        self.files.cache.clear()
+        self.history.clear()
         self.takes.clear()
+        self._repeat_key = None
         self._refresh()
+
+    @property
+    def reviewing(self):
+        return self._current is not None
+
+    def selection(self):
+        selected = self.repeat.currentData()
+        return selected if selected is not None else max(len(self.history) - 1, 0)
+
+    def review(self, session):
+        """Archive data cannot receive a sweep or supply routing or calibration."""
+        if self.job is not None or self.busy:
+            return
+        if not self.reviewing:
+            self._current = (
+                self.source,
+                Session(tuple(self.history), self.source[2], self.selection()),
+            )
+        self.review_changed.emit(True)
+        source = (session.history[0].reading.rate, "archive", session.simulated)
+        self._display_session(source, session)
+
+    def _display_session(self, source, session):
+        self.source = source
+        self.history = list(session.history)
+        self.takes = session.latest
+        self._repeat_key = None
+        if self.history:
+            t = self.history[session.selected]
+            with QSignalBlocker(self.tag), QSignalBlocker(self.position), QSignalBlocker(self.side):
+                self.position.setCurrentText(t.position)
+                self.tag.setCurrentText(t.tag)
+                self.side.setCurrentText(t.reading.side)
+        self._tag_changed()
+        if self.history:
+            self.repeat.setCurrentIndex(self.repeat.findData(session.selected))
 
     def set_busy(self, busy):
         self.busy = busy
@@ -350,9 +421,11 @@ class RoomTab(QWidget):
 
     def _enable(self):
         free = not self.busy and self.job is None
-        for control in (self.measure, self.side, self.position, self.tag):
+        for control in (self.session, self.side, self.position, self.tag):
             control.setEnabled(free)
-        for action in (self.csv, self.json):
+        self.measure.setEnabled(free and (self.reviewing or len(self.history) < MAX_TAKES))
+        self.repeat.setEnabled(free and self.repeat.count() > 1)
+        for action in (self.csv, self.json, self.insights):
             action.setEnabled(free and bool(self.takes))
 
     def set_error(self, message):
@@ -371,13 +444,26 @@ class RoomTab(QWidget):
         self.status.setText(text)
 
     def _request(self):
+        if self.reviewing:
+            source, session = self._current
+            self._current = None
+            self._display_session(source, session)
+            self.review_changed.emit(False)
+            return
         if self.source[2]:
             self._start(None, self.side.currentText(), -36.0, None)
         else:
             self.requested.emit(self.side.currentText())
 
     def accept_capture(self, recording, side, level_dbfs, correction=None):
-        if self.source[2] or recording is None or side not in SIDES or self.job is not None:
+        if (
+            self.reviewing
+            or self.source[2]
+            or recording is None
+            or side not in SIDES
+            or self.job is not None
+            or len(self.history) >= MAX_TAKES
+        ):
             self.set_error("Unexpected recording. Check the source and try again.")
             self.measurement_done.emit()
             return
@@ -409,10 +495,18 @@ class RoomTab(QWidget):
     def _complete(self, job, take):
         if job is not self.job:  # Cancelled or replaced, even after switching back to this source.
             return
+        if isinstance(take, Take) and self.history and take.setup[1:] != self.history[0].setup[1:]:
+            take = "Measurement setup changed. Save these results and start a new session."
         if isinstance(take, Take):
-            self.takes[take.position, take.tag, take.reading.side] = take
+            take = replace(
+                take, captured_at=datetime.now(timezone.utc).isoformat(timespec="seconds")
+            )
+            self.history.append(take)
+            self.takes[take.key] = take
+            self._repeat_key = None
             self.job = None
             self._refresh()
+            self.files.remember()
         else:
             self.set_error(take[:240])
         self._finish()
@@ -426,29 +520,58 @@ class RoomTab(QWidget):
             combo.currentText() for combo in (self.position, self.tag, self.side)
         )
         selected = {s: t for (p, v, s), t in self.takes.items() if (p, v) == (position, tag)}
+        key = position, tag, side
+        if key != self._repeat_key:
+            self._repeat_key = key
+            with QSignalBlocker(self.repeat):
+                self.repeat.clear()
+                matching = [i for i, t in enumerate(self.history) if t.key == key]
+                for number, index in reversed(list(enumerate(matching, 1))):
+                    title = "Latest" if number == len(matching) else f"Take {number}"
+                    self.repeat.addItem(title, index)
+                if not matching:
+                    self.repeat.addItem("No take")
+            self._enable()
+        if self.repeat.currentData() is not None:
+            selected[side] = self.history[self.selection()]
         focus = selected.get(side) or next(iter(selected.values()), None)
         verb = "Simulate" if simulated else "Measure"
-        self.measure.setText(f"{verb} {side}" + ("" if simulated else "…"))
+        self.measure.setText(
+            "Return to session" if self.reviewing else f"{verb} {side}" + ("" if simulated else "…")
+        )
         self.measure.setToolTip(
-            f"Replace the {side} result for {position} · {tag}."
+            "Return to your current input without starting audio."
+            if self.reviewing
+            else f"Keep this take and repeat {side} for {position} · {tag}."
             if side in selected
             else f"Add a {side} result for {position} · {tag}."
         )
-        unit = "sweep" if len(self.takes) == 1 else "sweeps"
-        self.count.setText(f"Session only   ·   {len(self.takes)} {unit}")
+        unit = "take" if len(self.history) == 1 else "takes"
+        self.count.setText(f"{len(self.history)} {unit}")
         if not self.job and not self.busy:
             self._status(
-                "Silent simulation. Voicing tags label the same room model."
+                ("Review only · Simulation" if simulated else "Review only · Microphone")
+                if self.reviewing
+                else "Session full. Save and start a new session."
+                if len(self.history) >= MAX_TAKES
+                else "Silent simulation. Tags are labels only."
                 if simulated
                 else "Left plays timing cues. "
                 + (
-                    f"Repeating replaces this {side} result."
+                    f"Repeat {side} to check consistency."
                     if side in selected
                     else "Voicing tags only label results."
                 )
             )
         self._chart(selected, focus)
         self._details(focus)
+        if side in selected and self.repeat.count() > 1:
+            check = repeatability(t for t in self.history if t.key == key)
+            self.quality.setText(
+                self.quality.text().split("\n")[0]
+                + f"\n{check.status} · {check.clean}/{check.count}"
+            )
+            self.quality.setStyleSheet(f"color:{MINT if check.status == 'Consistent' else GOLD}")
         if focus is None:
             text = (
                 "Place the mic at ear height. Start with Left and keep the mic still for Right. "
@@ -456,8 +579,10 @@ class RoomTab(QWidget):
             )
         elif focus.reading.warnings:
             text = " ".join(focus.reading.warnings)
+        elif self.repeat.currentIndex() > 0:
+            text = "Earlier take. Analysis uses all repeats. EQ, JSON and CSV use the latest take per slot."
         elif selected.keys() >= {"Left", "Right"}:
-            text = stereo_advice(selected["Left"], selected["Right"])
+            text = alignment_summary(self.history, selected["Left"], selected["Right"])
             if (
                 selected["Left"].setup == selected["Right"].setup
                 and not selected["Left"].reading.warnings
@@ -497,6 +622,17 @@ class RoomTab(QWidget):
                     for avg in averages(matches):
                         traces.append((side, avg["frequency_hz"], avg["response_db"], True))
                         counts.append(f"{side[0]} × {len(avg['positions'])}")
+                elif overlay == "Previous take":
+                    index = (
+                        self.selection() if side == self.side.currentText() else len(self.history)
+                    )
+                    earlier = [
+                        s
+                        for s in self.history[:index]
+                        if s.key == t.key and s.setup == t.setup and s is not t
+                    ]
+                    if earlier:
+                        traces.append((side, *_curve(earlier[-1].reading, view), True))
                 else:
                     other = self.takes.get((t.position, overlay, side))
                     if other and not other.reading.warnings and other.setup[1:] == t.setup[1:]:
@@ -505,6 +641,8 @@ class RoomTab(QWidget):
                 note = "   ·   Dashed = " + overlay + "   " + "    ".join(counts)
             elif overlay == "Position avg":
                 note = "   ·   Average needs two clear positions per side"
+            elif overlay == "Previous take":
+                note = "   ·   Repeat the same side and position first"
             else:
                 note = f"   ·   Measure {overlay} here at the same sweep level"
         axes = {
@@ -553,16 +691,10 @@ class RoomTab(QWidget):
         )
         if not path:
             return
-        target = QSaveFile(path)
         try:
             report = csv_report if kind == "csv" else json_report
             data = report(self.takes.values(), self.source[2]).encode("utf-8")
-            if (
-                not target.open(QIODevice.WriteOnly)
-                or target.write(data) != len(data)
-                or not target.commit()
-            ):
-                raise OSError(target.errorString())
+            write_file(path, data)
         except (OSError, ValueError, TypeError) as exc:
             self.set_error(f"Export failed. {exc}")
         else:

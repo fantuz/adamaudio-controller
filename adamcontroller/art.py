@@ -107,6 +107,7 @@ class Fader(QSlider):
         self.limit = 0
         self.floor = -40
         self.dimmed = False
+        self.light = False
 
     def position(self, value):
         return 18 + (value + 40) * (self.width() - 36) / 52
@@ -157,7 +158,7 @@ class Fader(QSlider):
             p.setPen(QPen(QColor("#596579" if n <= self.limit else "#343944"), 1))
             p.drawLine(QPointF(x0, 30), QPointF(x0, 38 if major else 34))
             if major:
-                p.setPen(QColor(MUTED))
+                p.setPen(QColor("#45566a" if self.light else MUTED))
                 label = str(n // 2).replace("-", "−") if n <= 0 else "+6"
                 p.drawText(QRectF(x0 - 18, 38, 36, 21), Qt.AlignCenter, label)
         p.setPen(QPen(QColor(GOLD), 2))

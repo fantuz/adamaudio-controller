@@ -2,7 +2,7 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v1.1.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.1.0)** adds experimental A4V, A44H, A77H and A8H controls alongside A7V, read-only Sub PRO diagnostics and [firmware checks](#check-for-a-firmware-update). See [model support](#network-device-support), [release notes](docs/releases/v1.1.0.md) and the [offline test guide](docs/TESTING.md#multi-model-lan-tests).
+**[v1.2.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.2.0)** adds a customizable controller, paired presets, persistent room sessions, a placement planner, a virtual speaker lab and a session dashboard. See [what changed](docs/releases/v1.2.0.md), [model support](#network-device-support) and [offline test results](docs/TESTING.md#v120-offline-checks).
 
 ## Downloads
 
@@ -19,15 +19,38 @@ Choose a native build from the [latest GitHub release](https://github.com/fantuz
 
 On Windows, run the installer. On macOS, extract the app and move it to Applications. The app is unnotarized. If blocked, [run from source](#run-from-source). On Linux, extract the archive and run `./"ADAM Controller"` inside the extracted folder. Linux builds target Ubuntu 24.04 and compatible distributions.
 
-**Start in Demo.** The app opens with two simulated A7Vs. To [switch Demo profiles](docs/TESTING.md#switch-demo-profiles), click **Connect monitors** and use the bottom row of the dialog. Choose a **Demo model**, then click **Use simulated monitors**. Skip the network search and address fields. The heading shows the selected model and the **DEMO** badge stays visible. Starting a new demo resets its temporary history.
+**Start in Demo.** The app opens with a simulated pair, initially A7V. Choose **Demo model** at the bottom left to switch directly between A4V, A44H, A7V, A77H and A8H. A new pair starts with fresh temporary history. The app remembers the last simulated model and never reconnects to physical monitors on startup. To return from a connection, use **Connection → Demo model → Use simulated monitors**.
 
 A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 
-**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Hardware validation for v1.1.0 remains pending.
+**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.2.0 are deferred.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
-![ADAM Controller in demo mode](assets/preview.png)
+![ADAM Controller with the direct Demo model selector and Dashboard](assets/controller-120.png)
+
+## Try v1.2.0 without hardware
+
+| Goal | Start here |
+| --- | --- |
+| Keep level and mute within reach | **Tools → Compact view**. Choose **Full view** to return. **Tools → Appearance & keys** controls window pinning, light or dark controller surface, larger controls, local stereo labels, colours and four in-app shortcuts. |
+| Compare a mixing and listening setup | **Tools → [Stereo presets…](docs/PRESETS.md)**. Save the pair, duplicate the draft, edit each side and rehearse an interrupted recall. Live pairs allow read-only capture and comparison. Recall is limited to Demo. |
+| Review multiple measurements | **Tools → Analysis & calibration → Room measurements**. Use **Session** for full archives, recovery and printable reports. Use **Analysis…** to check [repeatability, stereo balance and A7V EQ estimates](docs/MEASUREMENTS.md). |
+| Plan a seat or subwoofer move | **Tools → Analysis & calibration → [Room planner](docs/PLACEMENT.md)**. Pin a reference, change the geometry and compare predicted low frequencies in silence. |
+| Reproduce a slow or missing reply | **Tools → [Virtual speaker lab…](docs/LAB.md) → Connect lab**. The **LAB** badge identifies local simulated endpoints. The lab binds only to 127.0.0.1 and never advertises on your LAN. |
+| See what the controller actually read | Open **Dashboard**. Review changes and timing alongside the controller, then export a redacted JSON snapshot. |
+
+![Compact light controller with larger controls](assets/compact-120.png)
+
+Labels belong to the left and right slots. They never rename speakers or change routing. The light setting affects the controller surface. Tool windows keep their dark appearance. **Settings** still manages global hotkeys, volume limits, feedback and system integration.
+
+### Session dashboard
+
+![Session activity, latency and verified changes](assets/dashboard-120.png)
+
+**Dashboard** uses completed requests. Opening it adds no device queries. The elapsed time starts when you select a pair. **Last verified** refers to the latest channel readback. A failed request flags stale data. Open **Rear panel** or **Tools → Device & firmware info…** for additional time-stamped readings. Live device inspection locks control. Temperature appears only when a readable temperature sensor is reported. Check [firmware guidance](#check-for-a-firmware-update) for official update instructions.
+
+The median covers up to 120 recent controller operations, including worker time and verification. It does not measure audio latency. The counters track control-session UDP timeouts and identity retries. Discovery and standalone Explorer scans are excluded from the action count. The log retains the latest 100 changes in memory and clears on a new connection. JSON excludes addresses, serials, custom names and raw error text.
 
 ## Plan EQ and check the result
 
@@ -120,7 +143,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v1.1.0 | Hardware evidence |
+| Hardware | Available in v1.2.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |
@@ -189,7 +212,7 @@ Connection, Rear panel, Explorer and Tools stay visually steady during ordinary 
 | Input and voicing | Select XLR or RCA and Pure, UNR or Ext on all connected monitors. Mixed settings have no shared selection. |
 | Tray | Access common commands from the tray menu. Enable close-to-tray in Settings where supported. |
 | Windows session | Optionally sleep on lock and wake on unlock while the controller is running and enabled. |
-| In-app keys | Minus and plus adjust level, M toggles mute and D toggles Dim. |
+| In-app keys | Defaults are minus and plus for level, M for mute and D for Dim. Change them under **Tools → Appearance & keys**. |
 | Optional global keys | Ctrl+Shift+F9/F10 adjust level, F11 with the same modifiers toggles mute, F12 toggles Dim. Select F1–F4 or F5–F8 in Settings if needed. |
 
 On Windows, hotkeys use RegisterHotKey. On macOS and Linux, optional global shortcuts use pynput. macOS may require Accessibility permission. Wayland users can use the in-app keys. Settings and the last pair of addresses are stored in local Qt preferences. The app includes no telemetry.
@@ -224,6 +247,8 @@ The monitor clears its one-byte Identify flag itself. No brightness toggle or sc
 ![Listening position calculator with example measurements](assets/calibration.png)
 
 ### Read-only command line
+
+For the separate loopback simulator, run `adamctl lab A7V A7V --seconds 60`. See the [lab guide](docs/LAB.md) for model and fault options. The diagnostic commands below never write to speakers.
 
 The standalone CLI includes a synthetic response in `examples/response.txt`. Run `adamctl plan examples/response.txt` for a silent preview. The [file commands](docs/EQ.md#command-line) work without LAN or audio devices.
 

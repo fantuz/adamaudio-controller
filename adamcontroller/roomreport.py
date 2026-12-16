@@ -20,10 +20,15 @@ class Take:
     sweep_dbfs: float
     corrected: bool
     reading: Measurement
+    captured_at: str = ""
 
     @property
     def setup(self):
         return self.tag, self.reading.rate, self.sweep_dbfs, self.corrected
+
+    @property
+    def key(self):
+        return self.position, self.tag, self.reading.side
 
 
 def averages(takes):
@@ -103,24 +108,26 @@ def _numeric(value):
     raise TypeError("Expected numeric measurement data.")
 
 
-def json_report(takes, simulated):
-    """Export the derived measurements only, with an explicit set of fields."""
-    takes = list(takes)
+def measurement_record(t):
+    """Keep the exchange format independent of any raw capture or device metadata."""
     fields = (
         "side rate frequency_hz response_db phase_deg impulse_ms impulse decay_ms decay_db "
         "waterfall_ms waterfall_db delay_ms polarity level_dbfs noise_dbfs peak_dbfs snr_db "
         "clock_ppm reflections warnings"
     ).split()
-    data = [
-        dict(
-            position=t.position,
-            tag=t.tag,
-            sweep_dbfs=t.sweep_dbfs,
-            corrected=t.corrected,
-            **{name: getattr(t.reading, name) for name in fields},
-        )
-        for t in takes
-    ]
+    return dict(
+        position=t.position,
+        tag=t.tag,
+        sweep_dbfs=t.sweep_dbfs,
+        corrected=t.corrected,
+        **{name: getattr(t.reading, name) for name in fields},
+    )
+
+
+def json_report(takes, simulated):
+    """Export the derived measurements only, with an explicit set of fields."""
+    takes = list(takes)
+    data = [measurement_record(t) for t in takes]
     return (
         json.dumps(
             {

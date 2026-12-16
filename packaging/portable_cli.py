@@ -35,9 +35,10 @@ def smoke_test(executable: Path) -> None:
         b"curves",
         b"plan",
         b"compare-response",
+        b"lab",
     )
     if not all(command in help_text for command in commands):
-        raise RuntimeError("The frozen CLI help is missing a read-only command.")
+        raise RuntimeError("The frozen CLI help is missing an expected command.")
     # Exercise NumPy and the offline exchange modules in a standalone package.
     example = ROOT / "examples" / "response.txt"
     subprocess.run(

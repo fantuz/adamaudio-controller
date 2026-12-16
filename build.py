@@ -117,9 +117,10 @@ def build(smoke_test: bool) -> Path:
                 b"curves",
                 b"plan",
                 b"compare-response",
+                b"lab",
             )
             if not all(name in help_text for name in commands):
-                raise RuntimeError("The bundled CLI did not list all read-only commands.")
+                raise RuntimeError("The bundled CLI did not list all expected commands.")
 
     if system == "macos":
         # Preserve framework symlinks, signatures and Unix permissions.

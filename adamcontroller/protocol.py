@@ -55,6 +55,16 @@ def endpoint(text):
     return str(ip), port
 
 
+def distinct_targets(addresses):
+    """Two ports on the loopback simulator are separate peers, unlike a physical IP."""
+    if not addresses or len(set(addresses)) != len(addresses):
+        return False
+    hosts = [ip for ip, _ in addresses]
+    if any(IPv4Address(ip).is_loopback for ip in hosts):
+        return all(ip == "127.0.0.1" for ip in hosts)
+    return len(set(hosts)) == len(hosts)
+
+
 class ProtocolError(OSError):
     """The speaker rejected a command or returned an invalid response."""
 
@@ -108,6 +118,7 @@ class Speaker:
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("Expected a positive timeout")
         self.ip = str(IPv4Address(ip))
+        self.timeouts = self.read_retries = 0
         self.port = port
         self._timeout = timeout
         self._handle = 0
@@ -231,6 +242,7 @@ class Speaker:
             if reply is not None:
                 return reply
         self._heartbeat_due = 0.0
+        self.timeouts += 1
         raise TimeoutError(f"No reply from {self.ip} for OCA object {obj:#010x}")
 
     def _text(self, method: int) -> str:
@@ -253,6 +265,7 @@ class Speaker:
                 count, data = self._call(_MANAGER, 3, 6)
             except TimeoutError:
                 # A fresh session can miss its first read. Never replay writes.
+                self.read_retries += 1
                 count, data = self._call(_MANAGER, 3, 6)
         except StatusError as exc:
             if exc.status not in (8, 11):
