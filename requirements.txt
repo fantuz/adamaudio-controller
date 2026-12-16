@@ -1,4 +1,6 @@
-PySide6-Essentials>=6.8,<6.12
+PySide6-Essentials>=6.10,<6.12
+PySide6-Addons>=6.10,<6.12
+numpy>=2.1,<3
 zeroconf>=0.146,<1
 pynput>=1.8,<2; sys_platform != "win32"
 # MIDI input is optional. Desktop builds include it except on Windows ARM64.

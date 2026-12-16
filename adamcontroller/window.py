@@ -26,6 +26,15 @@ from .platforms import Integrations
 from .positions import SIDES, Positions
 from .session import ControlOptions, Session
 
+# These reads leave the previous validated state on screen while the worker runs.
+BACKGROUND_READS = ("poll", "panel_read")
+
+
+def _style(widget, value):
+    # Assigning even the same Qt style sheet repolishes the widget.
+    if widget.styleSheet() != value:
+        widget.setStyleSheet(value)
+
 
 class MonitorCard:
     def __init__(self, name, identify):
@@ -79,9 +88,11 @@ class MonitorCard:
             )
             color = GOLD if ch.sleep else "#ff8a97" if ch.mute else MINT
         self.base_color = color
-        self.picture.led = "#ffffff" if self.flash_timer.isActive() else color
-        self.picture.update()
-        self.state.setStyleSheet(f"color:{color};")
+        led = "#ffffff" if self.flash_timer.isActive() else color
+        if self.picture.led != led:
+            self.picture.led = led
+            self.picture.update()
+        _style(self.state, f"color:{color};")
         self.state.setText(state)
         self.frame.setToolTip(f"{ch.model}  ·  {ch.serial}" if ch else "")
 
@@ -172,9 +183,7 @@ class Controller(QWidget):
         tools.addAction("Compare snapshots…", self.compare)
         tools.addAction("Analysis && calibration…", self.calibrate)
         self.mapping = tools.addAction("MIDI && controllers…", self.midi.configure)
-        self.light = tools.addAction(
-            "Front LED brightness…", lambda: self.dispatch("read_brightness")
-        )
+        self.light = tools.addAction("Front LED brightness…", self.read_brightness)
         tools.addSeparator()
         self.store_ref = tools.addAction("Remember current level", self.save_reference)
         self.recall_ref = tools.addAction("Recall reference", self.restore_reference)
@@ -356,13 +365,30 @@ class Controller(QWidget):
     def calibrate(self):
         from .calibration import Calibration
 
+        if self._wait_for_poll(self.calibrate) or self.layout_open:
+            return
         dlg = Calibration(self)
-        dlg.exec()
-        dlg.deleteLater()
+        self.layout_open = True
+        try:
+            dlg.exec()
+        finally:
+            dlg.audio.stop()
+            dlg.deleteLater()
+            self.layout_open = False
 
     def toggle_channel(self, i):
         if self.pair and len(self.pair) == 2:
             self.control("channel_mute", (i, not self.pair[i].mute))
+
+    def _wait_for_poll(self, callback):
+        """Keep a click during a refresh. Never displace a queued monitor command."""
+        if self.busy == "poll" and self.pending is None:
+            self.pending = ("dialog", callback)
+        return bool(self.busy)
+
+    def read_brightness(self):
+        if not self._wait_for_poll(self.read_brightness) and self.light.isEnabled():
+            self.dispatch("read_brightness")
 
     def choose_brightness(self, readings):
         levels = " / ".join(str(n) for n in readings)
@@ -378,13 +404,22 @@ class Controller(QWidget):
             self.control("set_brightness", value)
 
     def save_reference(self):
-        if self.fader.isEnabled() and not self.busy and not self.dimmed:
+        if (
+            self.fader.isEnabled()
+            and not self._wait_for_poll(self.save_reference)
+            and not self.dimmed
+        ):
             self.reference = max(ch.level for ch in self.pair)
             self.note.setText(f"Reference saved for this connection at {db(self.reference)} dB.")
             self.paint_controls()
 
     def restore_reference(self):
-        if self.reference is None or self.busy or not self.fader.isEnabled() or self.dimmed:
+        if (
+            self.reference is None
+            or self._wait_for_poll(self.restore_reference)
+            or not self.fader.isEnabled()
+            or self.dimmed
+        ):
             return
         if not self.fader.floor <= self.reference <= self.ceiling:
             self.note.setText("Reference is outside the current balance or level limit.")
@@ -431,7 +466,7 @@ class Controller(QWidget):
         dlg.deleteLater()
 
     def setup(self):
-        if self.busy:
+        if self._wait_for_poll(self.setup):
             return
         self.dialog = Setup(self)
         self.dialog.exec()
@@ -441,7 +476,7 @@ class Controller(QWidget):
     def open_layout(self):
         from .layoutui import LayoutDialog
 
-        if self.busy or self.layout_open or not self.pair:
+        if self._wait_for_poll(self.open_layout) or self.layout_open or not self.pair:
             return
         self.pending = None
         self.layout_open = True
@@ -462,7 +497,13 @@ class Controller(QWidget):
     def open_panel(self, preview=None):
         from .panelui import PanelEditor
 
-        if self.busy or self.panel or self.explorer or self.device_info or not self.pair:
+        if (
+            self._wait_for_poll(lambda: self.open_panel(preview))
+            or self.panel
+            or self.explorer
+            or self.device_info
+            or not self.pair
+        ):
             return
         self.pending = None
         self.panel = PanelEditor(self, preview)
@@ -478,7 +519,13 @@ class Controller(QWidget):
     def open_device_info(self):
         from .deviceinfo import DeviceInfo
 
-        if self.busy or self.explorer or self.panel or self.device_info or not self.pair:
+        if (
+            self._wait_for_poll(self.open_device_info)
+            or self.explorer
+            or self.panel
+            or self.device_info
+            or not self.pair
+        ):
             return
         self.pending = None
         self.device_info = DeviceInfo(self)
@@ -493,7 +540,12 @@ class Controller(QWidget):
             self.poll()
 
     def open_explorer(self):
-        if self.busy or self.explorer or self.panel or self.device_info:
+        if (
+            self._wait_for_poll(self.open_explorer)
+            or self.explorer
+            or self.panel
+            or self.device_info
+        ):
             return
         self.pending = None
         self.explorer = Diagnostics(self)
@@ -541,9 +593,13 @@ class Controller(QWidget):
 
     def toggle_enabled(self):
         if self.enabled:
+            if self.busy == "poll":
+                # Cancel queued edits. Do not turn this into an enable on a failed read.
+                self.pending = ("lock", None)
+                return
             self.pending = None
             self.dispatch("lock")
-        elif self.pair:
+        elif self.pair and not self._wait_for_poll(self.toggle_enabled):
             names = "\n".join(
                 f"{side}   {ch.model}   {ch.serial}" for side, ch in zip(self.sides, self.pair)
             )
@@ -599,10 +655,11 @@ class Controller(QWidget):
         if self.panel and action not in ("panel_read", "panel_apply", "panel_restore"):
             return False
         self.busy = action
-        self.explore.setEnabled(False)
-        self.rear.setEnabled(False)
-        self.open_setup.setEnabled(False)
-        self.enable.setEnabled(False)
+        if action not in BACKGROUND_READS:
+            self.explore.setEnabled(False)
+            self.rear.setEnabled(False)
+            self.open_setup.setEnabled(False)
+            self.enable.setEnabled(False)
         self.request.emit(
             action, value, self.ceiling, ControlOptions(self.blink, self.dim_steps, self.positions)
         )
@@ -646,6 +703,7 @@ class Controller(QWidget):
     def control(self, action, value):
         if (
             not self.enabled
+            or self.pending == ("lock", None)
             or not self.pair
             or self.closing
             or self.explorer
@@ -720,6 +778,7 @@ class Controller(QWidget):
 
     def paint_controls(self):
         pair = self.pair
+        interactive = not self.busy or self.busy in BACKGROUND_READS
         active = bool(pair and self.enabled)
         ready = bool(pair and all(ch.level is not None and ch.voicing == "Ext" for ch in pair))
         awake = bool(pair and not any(ch.sleep for ch in pair))
@@ -733,7 +792,7 @@ class Controller(QWidget):
             m.side.setText(self.sides[0].upper() if single else ("LEFT", "RIGHT")[i])
             m.blink.setAccessibleName(f"Identify {m.side.text().lower()} speaker")
             m.paint(ch, active)
-            m.more.setEnabled(active and not self.busy)
+            m.more.setEnabled(active and interactive)
             can_trim = active and awake and ready and not self.dimmed and ch is not None
             m.lower.setEnabled(bool(can_trim and ch.level > -40 and ch.level - 1 <= self.ceiling))
             m.raise_trim.setEnabled(bool(can_trim and ch.level < self.ceiling))
@@ -748,22 +807,21 @@ class Controller(QWidget):
             if active
             else "READ ONLY"
         )
-        self.badge.setStyleSheet(
-            "background:#203a35;color:#6be6bc;" if self.live and active else ""
-        )
+        _style(self.badge, "background:#203a35;color:#6be6bc;" if self.live and active else "")
         self.enable.setVisible(self.live)
-        self.enable.setEnabled(bool(pair) and not self.busy)
+        self.enable.setEnabled(bool(pair) and interactive)
         self.enable.setText("Lock controls" if active else "Enable control")
         self.open_setup.setText("Connection" if self.live else "Connect monitors")
-        self.open_setup.setEnabled(not self.busy)
-        self.explore.setEnabled(not self.busy)
-        self.rear.setEnabled(bool(pair) and not self.busy)
-        self.tools.setEnabled(not self.busy)
+        self.open_setup.setEnabled(interactive)
+        self.explore.setEnabled(interactive)
+        self.rear.setEnabled(bool(pair) and interactive)
+        self.tools.setEnabled(interactive)
         self.info_action.setEnabled(bool(pair))
         self.layout_action.setEnabled(bool(pair))
         self.badge.setToolTip(self.sync_text())
         self.light.setEnabled(active and awake)
         self.max_label.setText("Limit   " + db(self.ceiling) + " dB")
+        previous_scale = self.fader.floor, self.fader.limit, self.fader.dimmed
         self.fader.floor = -40 + value - min(c.level for c in pair) if ready else -40
         self.fader.limit = self.ceiling
         movable = active and awake and ready and self.fader.floor <= self.ceiling
@@ -774,10 +832,14 @@ class Controller(QWidget):
             "Recall reference" if self.reference is None else f"Recall {db(self.reference)} dB"
         )
         self.fader.dimmed = self.dimmed
-        if not self.fader.isSliderDown():
+        awaiting_level = movable and (
+            self.busy == "set_level" or (self.pending and self.pending[0] == "set_level")
+        )
+        if not self.fader.isSliderDown() and not awaiting_level:
             self.display.setText(db(value))
             self.fader.setValue(value if ready else -40)
-        self.fader.update()
+        if previous_scale != (self.fader.floor, self.fader.limit, self.fader.dimmed):
+            self.fader.update()
         self.up.setEnabled(movable and value < self.ceiling)
         self.down.setEnabled(movable and value > self.fader.floor)
         self.dim.setEnabled(movable and (self.dimmed or value > self.fader.floor))
@@ -816,6 +878,18 @@ class Controller(QWidget):
         self.busy = ""
         if self.closing:
             return
+        unchanged = (
+            result.action in BACKGROUND_READS
+            and not result.error
+            and self.pair == result.channels
+            and self.live == result.live
+            and self.enabled == result.enabled
+            and self.recovery == result.recovery
+            and self.dimmed == result.dimmed
+        )
+        if unchanged and result.action == "poll":
+            self._finish_pending()
+            return
         if result.action == "device_info":
             if self.live:
                 self.enabled = self.auto_slept = False
@@ -834,7 +908,8 @@ class Controller(QWidget):
             elif result.action in ("panel_apply", "panel_restore"):
                 self.note.setText(result.history_warning or "Rear panel changes verified.")
             self.panel.results(result)
-            self.paint_controls()
+            if not unchanged:
+                self.paint_controls()
             return
         if self.explorer and result.action in ("inspect", "discover"):
             if self.live and result.action == "inspect":
@@ -934,7 +1009,18 @@ class Controller(QWidget):
                 self.monitors[i].flash()
             if self.beep and result.action != "identify":
                 QApplication.beep()
+        self._finish_pending()
+
+    def _finish_pending(self):
         pending, self.pending = self.pending, None
+        if pending and pending[0] == "dialog":
+            if not QApplication.activeModalWidget():
+                pending[1]()
+            return
+        if pending == ("lock", None):
+            if self.enabled:
+                self.dispatch("lock")
+            return
         if pending and self.enabled:
             action, value = pending
             if action == "step" and not self.fader.isEnabled():
@@ -1069,6 +1155,16 @@ def main():
                     window.info_checked = True
                 QTimer.singleShot(30, check)
             elif window.explorer is None:
+                from .audioio import audio_api
+                from .calibration import Calibration
+
+                # Import the packaged audio backend without probing any devices.
+                audio_api()
+                lab = Calibration(window)
+                lab.audio.begin()
+                lab.audio.stream._tick()
+                lab.accept()
+                lab.deleteLater()
                 window.explorer = Diagnostics(window)
                 window.explorer.start()
                 QTimer.singleShot(30, check)
@@ -1078,5 +1174,5 @@ def main():
                 app.exit(0 if ok else 1)
 
         QTimer.singleShot(30, check)
-        QTimer.singleShot(8000, lambda: app.exit(2))
+        QTimer.singleShot(15000, lambda: app.exit(2))
     return app.exec()

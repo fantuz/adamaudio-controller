@@ -23,6 +23,10 @@ Source code is available at https://github.com/python-zeroconf/python-zeroconf .
 Where used, pynput is distributed under GNU LGPL version 3.
 Source code is available at https://github.com/moses-palmer/pynput .
 
+Desktop builds use NumPy for local audio analysis. See the numpy
+directory for license and bundled library notices.
+Source code is available at https://github.com/numpy/numpy .
+
 Desktop builds with MIDI support include python-rtmidi. See the
 python-rtmidi directory for its license and third-party notices.
 Source code is available at https://github.com/SpotlightKid/python-rtmidi .

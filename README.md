@@ -2,7 +2,7 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A7V or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v0.7.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.7.0)** reads [application firmware over LAN](#device-and-firmware-information), remembers speakers by serial number and [imports ADAM Control positions and compatible delays](#speaker-layout-and-calibration). A7V change notifications now trigger fresh readings alongside regular polling.
+**[v0.9.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v0.9.0)** adds a [live microphone meter and guided room measurements](#measure-your-room) and reduces flicker during background refresh. Try both new tools in silent simulation. Real microphone and playback validation is pending.
 
 ## Downloads
 
@@ -26,6 +26,18 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
 ![ADAM Controller in demo mode](assets/preview.png)
+
+## Measure your room
+
+Open **Tools → Analysis & calibration**. In **Live meter**, click **Start demo**, wait one second and save A. Tick **−0.5 dB**, wait one more second and save B. Inspect the level difference, FFT or third-octave spectrum. Click **Stop**. No sound is played.
+
+![Silent demonstration of a half-decibel change](assets/meter.png)
+
+In **Room measurements**, simulate Left, Right and Both separately. Compare positions or voicing tags, inspect the impulse and decay, then export the results to CSV or JSON. The graphs below show a generated room.
+
+![Simulated left, right and combined frequency responses](assets/room.png)
+
+**Using a real microphone** requires selecting a device and clicking **Start mic**. Basic USB and built-in mics can help compare relative levels. SPL estimates require a known external reference. Each live sweep requires a selected stereo output and confirmation. Turn the interface down and disable microphone monitoring first. Both timing cues play through the left speaker, even for Right. **Stop** or **Esc** interrupts audio. See the [measurement guide](docs/MEASUREMENTS.md) before using real audio.
 
 ## Device and firmware information
 

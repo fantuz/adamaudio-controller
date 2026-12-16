@@ -106,6 +106,8 @@ class PanelEditor(QDialog):
         self.enabled = owner.enabled
         self.channel = None
         self.busy = ""
+        self._read_target = None
+        self._after_read = None
         self.dialog_open = False
         self.reported = {}
         self.draft = {}
@@ -200,6 +202,7 @@ class PanelEditor(QDialog):
         self.poll()
 
     def select(self):
+        self._after_read = None
         self.reported = {}
         self.draft = {}
         self.channel = None
@@ -218,13 +221,26 @@ class PanelEditor(QDialog):
         if not self.owner.dispatch(action, value):
             self.busy = ""
             self.message = "The controller is busy. Try again."
+        elif action == "panel_read":
+            self._read_target = value
+            if self.channel is not None:
+                # A periodic read should leave controls and keyboard focus intact.
+                return
         self.render()
 
+    def _defer(self, action):
+        # Opening a modal dialog while a read is in flight could change the
+        # reviewed settings underneath it. Hold one user intent, never a write.
+        if self.busy == "panel_read" and self.channel is not None:
+            self._after_read = action
+            return True
+        return False
+
     def results(self, result):
-        applying = self.busy in WRITES
-        restoring = self.busy == "panel_restore"
+        action, self.busy = self.busy, ""
+        read_target, self._read_target = self._read_target, None
+        pending, self._after_read = self._after_read, None
         history_warning = getattr(result, "history_warning", "")
-        self.busy = ""
         try:
             if result.error:
                 raise ValueError(result.error)
@@ -247,10 +263,31 @@ class PanelEditor(QDialog):
                 self.message += " " + history_warning
             self.render()
             return
+        index = self.target.currentIndex()
+        if read_target is not None and read_target != index:
+            # The operator switched monitors while a background poll was running.
+            self.send("panel_read", index)
+            return
+        self.updated.setText("Updated " + datetime.now().strftime("%H:%M:%S"))
+        self._sync(result, action, history_warning)
+        if pending is not None:
+            # The action rechecks availability against the fresh reading.
+            pending()
+
+    def _sync(self, result, action, history_warning):
         channel = result.channels[self.target.currentIndex()]
+        applying = action in WRITES
+        if (
+            not applying
+            and self.channel == channel
+            and self.enabled == result.enabled
+            and self.reported == result.panel
+            and self.delay_preview is None
+        ):
+            return
         if applying or self.draft == self.reported:
             if applying:
-                verb = "Restored" if restoring else "Applied"
+                verb = "Restored" if action == "panel_restore" else "Applied"
                 self.message = f"{verb} settings verified by monitor readback."
                 if self.compatible().keys() != self.changes().keys():
                     self.message += (
@@ -275,7 +312,6 @@ class PanelEditor(QDialog):
             else:
                 self.draft["delay"] = draft.delay
                 self.loaded = f"{draft.title}   ·   "
-        self.updated.setText("Updated " + datetime.now().strftime("%H:%M:%S"))
         self.render()
 
     def changes(self):
@@ -285,6 +321,7 @@ class PanelEditor(QDialog):
         return {k: v for k, v in self.changes().items() if _allowed(self.channel.voicing, k)}
 
     def reset(self):
+        self._after_read = None
         self.draft = self.reported.copy()
         self.message = self.loaded = ""
         self.conflict = False
@@ -292,13 +329,14 @@ class PanelEditor(QDialog):
 
     def edit(self, key, raw):
         if self.fields[key].isEnabled():
+            self._after_read = None
             self.draft[key] = raw
             self.message = ""
             self.render()
 
     def render(self):
         ready = bool(self.channel)
-        idle = not self.busy
+        idle = not self.busy or (self.busy == "panel_read" and ready)
         write = ready and self.enabled and not self.channel.sleep and not self.conflict
         mode = self.channel.voicing if ready else ""
         self.flag.setText("DEMO" if not self.owner.live else "LIVE" if write else "READ ONLY")
@@ -388,7 +426,7 @@ class PanelEditor(QDialog):
         self.notice.setStyleSheet(f"color:{GOLD};" if warning else "")
 
     def open_history(self):
-        if not self.history_button.isEnabled():
+        if not self.history_button.isEnabled() or self._defer(self.open_history):
             return
         self.dialog_open = True
         try:
@@ -399,6 +437,8 @@ class PanelEditor(QDialog):
             self.dialog_open = False
 
     def backup(self):
+        if not self.save.isEnabled() or self._defer(self.backup):
+            return
         self.dialog_open = True
         try:
             path, _ = QFileDialog.getSaveFileName(
@@ -414,6 +454,8 @@ class PanelEditor(QDialog):
             self.render()
 
     def load_preview(self):
+        if not self.load.isEnabled() or self._defer(self.load_preview):
+            return
         self.dialog_open = True
         try:
             path, _ = QFileDialog.getOpenFileName(
@@ -435,7 +477,7 @@ class PanelEditor(QDialog):
             self.render()
 
     def confirm(self):
-        if not self.apply.isEnabled():
+        if not self.apply.isEnabled() or self._defer(self.confirm):
             return
         index = self.target.currentIndex()
         changes = self.compatible()
@@ -469,7 +511,7 @@ class PanelEditor(QDialog):
             self.send("panel_apply", (index, self.reported.copy(), changes))
 
     def reject(self):
-        if self.busy:
+        if self._defer(self.reject) or self.busy:
             return
         if self.changes():
             self.dialog_open = True

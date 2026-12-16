@@ -6,6 +6,14 @@ See the [hardware test results](A7V-HARDWARE.md) for the tested values, LED obse
 
 The app opens in Demo. Press minus once and check that both readouts decrease by 0.5 dB. Open Rear panel, save a backup and change delay or an LED setting. Apply the simulated change. Load the file, check the preview, apply it and confirm the original values return. Select UNR in the main window to try the EQ controls. Select Ext to try delay. Compare the two channels independently.
 
+## Check microphone and room tools in silence
+
+Follow [Try it in silence](MEASUREMENTS.md#try-it-in-silence). The demo meter should report the half-decibel change. Confirm that three simulated sweeps produce three traces and that the report marks them as simulated. A fresh run with the same side, tag and position should replace its earlier trace. Change position and repeat to check the average.
+
+The automated suite checks known gain, delay, clock drift, polarity, clipping, missing timing cues, spatial averages, file exports and input calibration. Fake audio endpoints exercise confirmation, interruption and cleanup without opening a microphone or playing a signal.
+
+**Pending physical validation** can be combined in one session. Check a USB or built-in microphone with playback off first. Once routing and levels are independently confirmed, follow the [live sweep guide](MEASUREMENTS.md#run-a-live-sweep-when-ready). Compare repeated left and right takes, the combined response and a second position. Save the report before changing devices. Do not interpret a simulated graph as an A7V measurement.
+
 ## Check a layout and delay preview
 
 1. In Demo choose **Tools → Speaker layout & calibration**. Change between Flat and Manual. Preview the Flat delay for Left. Only the delay should differ, at 1.2 ms. Revert without applying. Preview a Manual delay for Right, confirm it in Demo and check that Left did not change.

@@ -75,6 +75,9 @@ if sys.platform == "darwin":
         version=version,
         info_plist={
             "CFBundleVersion": version,
+            "NSMicrophoneUsageDescription": (
+                "Measure levels and room response locally when you start the microphone."
+            ),
             "NSBonjourServices": ["_oca._udp"],
             "NSLocalNetworkUsageDescription": (
                 "Find and control your ADAM Audio monitors on your local network."

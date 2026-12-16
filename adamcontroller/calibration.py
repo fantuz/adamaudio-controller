@@ -1,21 +1,25 @@
-"""Read-only stereo alignment and recording analysis."""
+"""Local acoustic measurements, stereo alignment and offline recording analysis."""
 
 from pathlib import Path
 from threading import Event
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
+from PySide6.QtCore import QObject, QRunnable, QSize, QThreadPool, Signal, Slot
 from PySide6.QtWidgets import (
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
     QGridLayout,
+    QScrollArea,
     QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from .audio_analysis import MAX_SECONDS, Recording, analyze_wav, delay_targets, match_levels
+from .audioui import AudioTools
 from .dialogs import button, card, label, row
+from .meterui import MeterTab
+from .roomui import RoomTab
 
 STYLE = """
 QTabWidget::pane { border:0; margin-top:8px; }
@@ -23,6 +27,8 @@ QTabBar::tab { color:#aab8cb; background:#1b2029; padding:8px 16px;
   border-bottom:2px solid #35404f; }
 QTabBar::tab:selected { color:#6be6bc; border-bottom:2px solid #6be6bc; }
 QLabel#value { color:#6be6bc; font-size:16px; font-weight:600; }
+QScrollArea, QScrollArea > QWidget > QWidget { border:none; background:transparent; }
+QPushButton#stopAudio:enabled { color:#ff9ca6; border-color:#cc6976; }
 """
 
 
@@ -91,22 +97,58 @@ class Calibration(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Analysis & calibration  ·  ADAM Controller")
         self.setStyleSheet(STYLE)
-        self.setMinimumWidth(570)
-        self.resize(660, 510)
+        space = self.screen().availableGeometry().size() - QSize(32, 48)
+        self.resize(QSize(1010, 728).boundedTo(space))
         self.job = None
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(22, 20, 22, 18)
-        layout.setSpacing(14)
+        layout.setContentsMargins(18, 12, 18, 12)
+        layout.setSpacing(8)
         layout.addLayout(
-            row(label("Analysis & calibration", "heading"), None, label("OFFLINE", "pill"))
+            row(
+                label("Analysis & calibration", "heading"),
+                None,
+                label("No monitor settings changed."),
+                button("Close", self.accept),
+            )
         )
-        tabs = QTabWidget()
-        tabs.addTab(self._alignment_page(), "Listening position")
-        tabs.addTab(self._recording_page(), "Stereo WAV")
-        layout.addWidget(tabs)
-        layout.addLayout(
-            row(label("No playback or monitor changes."), None, button("Close", self.accept))
-        )
+        self.tabs = QTabWidget()
+        self.meter = MeterTab()
+        self.room = RoomTab()
+        self.audio = AudioTools(self.meter, self.room, self.tabs, self)
+        layout.addWidget(self.audio)
+        for page, title in (
+            (self.meter, "Live meter"),
+            (self.room, "Room measurements"),
+            (self._alignment_page(), "Listening position"),
+            (self._recording_page(), "Stereo WAV"),
+        ):
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setWidget(page)
+            self.tabs.addTab(scroll, title)
+        layout.addWidget(self.tabs, 1)
+        self.tabs.currentChanged.connect(self._page)
+
+    def _page(self, index):
+        if index >= 2 or (index == 1 and self.audio.simulated):
+            self.audio.stop()
+        if index < 2 and self.audio.simulated:
+            self.audio.status.setText(
+                "Silent simulation   ·   No microphone or playback. Choose a side and click Simulate."
+                if index == 1
+                else "Silent simulation   ·   Start demo for the meter, or simulate a room sweep directly."
+            )
+        self.audio.setVisible(index < 2)
+
+    def reject(self):
+        if self.audio.stream.running or self.audio.analyzing:
+            self.audio.stop()
+        else:
+            super().reject()
+
+    def closeEvent(self, event):
+        self.audio.stop()
+        super().closeEvent(event)
 
     def _alignment_page(self):
         page = QWidget()
@@ -250,6 +292,7 @@ class Calibration(QDialog):
             self.result.setText(msg)
 
     def done(self, result):
+        self.audio.stop()
         if self.job is not None:
             self.job.cancel.set()
         super().done(result)

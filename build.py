@@ -29,6 +29,8 @@ def collect_licenses() -> None:
 
     packages = [
         "PySide6-Essentials",
+        "PySide6-Addons",
+        "numpy",
         "shiboken6",
         "zeroconf",
         "ifaddr",
