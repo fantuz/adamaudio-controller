@@ -4,6 +4,12 @@ Use the [quality standard](QUALITY.md) to choose the required cases and the [bla
 
 ## v1.7.0 calibration workbench
 
+**[Release qualification for 4dc8243](https://github.com/fantuz/adamaudio-controller/issues/30#issuecomment-7817407034).** The [results sheet](VALIDATION-v1.7.0.csv) records 27 passes and eight deferred checks. All [six native jobs](https://github.com/fantuz/adamaudio-controller/issues/30#issuecomment-7817142656) ran 853 tests without skips. Windows x64 passed a clean installation and uninstall on the hosted runner and an upgrade from v1.6.0 in Windows Sandbox. All 351 installed payload files matched the public desktop ZIP. All 60 focused tests passed against 71 modules loaded from installed archives. Both CLI distributions agreed on the simulated stereo report.
+
+The [prior Windows Demo timeout](https://github.com/fantuz/adamaudio-controller/issues/30#issuecomment-7816760112) did not recur in ten additional guest runs. The first [publication attempt](https://github.com/fantuz/adamaudio-controller/issues/30#issuecomment-7817354088) timed out during upload. A retry using the same build artifacts succeeded. All 30 public asset records and 29 checksum entries matched. The three Windows x64 packages, checksum list and manifest were downloaded and hashed separately.
+
+Visible Demo interaction, ARM64 installer execution, physical devices, individual Left and Right restores, microphone and playback, physical MIDI and a running Home Assistant deployment remain **NOT RUN**.
+
 **[Windows Sandbox x64, 17 December 2026](https://github.com/fantuz/adamaudio-controller/issues/30#issuecomment-7816701193).** All 853 tests passed in 115.816 seconds, including 60 workbench tests. External networking, microphone, camera and clipboard sharing were disabled. All 80 fault cases passed. 50,000 linked steps and 1,000 group commands completed with no unrelated writes or final drift. Idle pixels and focus held for 60.7 seconds. Traced heap growth was 5,314 bytes. Across four scales, 128 settled workbench frames and 192 Studio frames during polling matched. These comparisons are offscreen.
 
 See the [feature guide](CALIBRATION.md), [results by scope](VALIDATION-v1.7.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/30). Keep the microphone disconnected. Use generated data and temporary files.
