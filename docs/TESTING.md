@@ -1,5 +1,20 @@
 # ADAM Controller verification guide
 
+## v1.3.1 Windows Demo results
+
+**Validated in Demo mode on 17 December 2026.** The user confirmed that the installed Windows x64 app worked normally with no visible flicker. The [results sheet](VALIDATION-v1.3.1.csv) records this observation separately from the automated checks.
+
+The upgrade from v1.3.0 to [v1.3.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.3.1) passed the startup check. All 351 installed payload files matched the verified release ZIP. All 89 focused tests passed against the installed modules.
+
+| Installed app check | Result |
+| --- | --- |
+| EQ layout | All 15 Plan EQ controls and 11 Before / after controls were reachable by keyboard. The example fit at 800 × 600 and 768 × 552 without scrolling. |
+| Analysis warnings | **Mixed mic correction** remained visible through project save, HTML and CSV export, and reopening. The printable report excluded the save confirmation. |
+| Explorer | The Sub8 PRO Shape reply read **1 byte**. The byte-count checks passed for 88 simulated monitor entries and 33 entries each for Sub8 PRO and Sub10 PRO. |
+| Rendering | Offscreen Qt checks found no unexpected changes in 174 idle samples, 238 samples of seven static controls during volume and mute actions, or 400 Explorer frames. |
+
+Live LAN discovery, physical monitors and subwoofers, microphone capture and playback remain deferred. The evidence filenames in the sheet refer to the local run under `build/installed-131/`.
+
 ## v1.3.1 offline checks
 
 The Windows x64 preflight on 16 December 2026 passed **487 automated tests**, Ruff, the source startup check and the packaged application smoke test. Checks used Demo, synthetic response curves, offscreen Qt and local loopback peers. Live discovery, physical monitors and subwoofers, microphone capture and playback remain deferred.

@@ -4,6 +4,8 @@ An independent, open-source desktop remote for **one ADAM Audio A Series monitor
 
 **[v1.3.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.3.1)** fits the [EQ example](docs/EQ.md#try-the-example) into an 800 × 600 window, keeps analysis warnings visible after saves and exports, and corrects single-byte labels in diagnostics. See the [release notes](docs/releases/v1.3.1.md), [model support](#network-device-support) and [offline test results](docs/TESTING.md#v131-offline-checks).
 
+**[Validated in Demo mode on Windows x64](docs/TESTING.md#v131-windows-demo-results)** on 17 December 2026. All three fixes passed the installed app checks. The user confirmed normal operation with no visible flicker.
+
 ## Downloads
 
 Choose a native build from the [latest GitHub release](https://github.com/fantuz/adamaudio-controller/releases/latest). The desktop app and standalone command line each run without a separate Python installation.
