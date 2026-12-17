@@ -5,6 +5,24 @@ from pathlib import Path
 
 
 def add_analysis_commands(commands, text):
+    review = commands.add_parser(
+        "stereo-review", allow_abbrev=False, help="Review a stereo pair offline without playback."
+    )
+    data = review.add_mutually_exclusive_group(required=True)
+    data.add_argument("--demo", action="store_true", help="Use a simulated room with impulses.")
+    data.add_argument("--session", type=Path, help="Use a full room session or room JSON.")
+    data.add_argument("--pair", type=Path, nargs=2, metavar=("LEFT", "RIGHT"))
+    review.add_argument("--before", type=Path, nargs=2, metavar=("LEFT", "RIGHT"))
+    review.add_argument(
+        "--same-reference",
+        action="store_true",
+        help="Confirm matching levels, mic, gain and listening position.",
+    )
+    review.add_argument("--band", choices=("500-2000", "200-2000", "1000-4000"), default="500-2000")
+    output = review.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true")
+    output.add_argument("--html", action="store_true", help="Print a standalone HTML report.")
+    review.set_defaults(run=_review)
     curves = commands.add_parser("curves", help="List curves in a REW text file or room report.")
     fit = commands.add_parser(
         "plan", allow_abbrev=False, help="Preview a cut-only EQ prediction offline."
@@ -60,6 +78,45 @@ def add_analysis_commands(commands, text):
         help="Match the after curve using shared 500-2000 Hz or the selected overlap. "
         "By default keep raw levels.",
     )
+
+
+def _review(args):
+    from .stereoreview import (
+        assessment,
+        file_pair,
+        html_report,
+        recommendation,
+        room_example,
+        session_pair,
+    )
+
+    if (args.pair or args.before or args.session) and not args.same_reference:
+        raise ValueError("Check the measurement setup first, then use --same-reference.")
+    current = (
+        room_example()
+        if args.demo
+        else session_pair(args.session)
+        if args.session
+        else file_pair(*args.pair)
+    )
+    before = file_pair(*args.before) if args.before else None
+    report = assessment(current, tuple(map(int, args.band.split("-"))), before)
+    if args.json:
+        _json(report)
+    elif args.html:
+        print(html_report(report).encode("ascii", "xmlcharrefreplace").decode("ascii"))
+    else:
+        row = report["current"]
+        print("Simulated" if row["simulated"] else "Imported", "|", args.band, "Hz")
+        print(f"Left minus right {row['left_minus_right_db']:+.2f} dB")
+        print(recommendation(row))
+        if report["comparison"]:
+            change = report["comparison"]
+            print(f"Reduction in absolute gap {change['absolute_gap_reduction_db']:+.2f} dB")
+            if change["voicing_changed"]:
+                print("Voicing tags differ between runs.")
+        print(report["caution"])
+    return 0
 
 
 def _load(path):

@@ -2,6 +2,27 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v1.7.0 calibration workbench
+
+**[Windows Sandbox x64, 17 December 2026](https://github.com/fantuz/adamaudio-controller/issues/30#issuecomment-7816701193).** All 853 tests passed in 115.816 seconds, including 60 workbench tests. External networking, microphone, camera and clipboard sharing were disabled. All 80 fault cases passed. 50,000 linked steps and 1,000 group commands completed with no unrelated writes or final drift. Idle pixels and focus held for 60.7 seconds. Traced heap growth was 5,314 bytes. Across four scales, 128 settled workbench frames and 192 Studio frames during polling matched. These comparisons are offscreen.
+
+See the [feature guide](CALIBRATION.md), [results by scope](VALIDATION-v1.7.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/30). Keep the microphone disconnected. Use generated data and temporary files.
+
+```sh
+python -m unittest tests.test_miclab tests.test_subfit tests.test_rehearsal tests.test_stereoreview tests.test_workbench
+python run_cli.py stereo-review --demo --json
+```
+
+| Tests | Expected observations |
+| --- | --- |
+| [Microphone](../tests/test_miclab.py) | Correct the clean trial within 0.1 dB. Verify sign, orientation, atomic library save and rejection of damaged files. Block review if either SNR falls below 20 dB. |
+| [Stereo review](../tests/test_stereoreview.py) | Recover +1.50 dB within 0.1 dB. Locate peaks at 63, 112 and 197 Hz within 5%. Locate all six arrivals within 0.1 ms. Reject mismatched, sparse and flagged inputs. |
+| [Subwoofer](../tests/test_subfit.py) | Verify independent filter math and timing within 0.25 ms. The example should give 80 Hz, inverted sub and 3.50 ms on Sub. Reject missing phase and unconfirmed timing. |
+| [Recall](../tests/test_rehearsal.py) | Restore both sides after completion and interruption on five Demo profiles. Stop on corrupt backups, drift or stale preflight. Flag even a one-step mismatch. |
+| [Workbench](../tests/test_workbench.py) | Check menu access, all four pages, band rollback, reference confirmation, baseline correction and redacted reports. |
+
+For a full run, follow the regression and stress procedures below. Check the four workbench tabs at 100%, 125%, 150% and 200% with eight settled frames per tab and scale. Compare focus and pixels. Repeat the Studio polling check separately. After publication verify the installed modules against these same five suites and compare the installed and standalone CLI results. Visible interaction, live readback, microphone capture and playback require separate verification.
+
 ## v1.6.0 Studio
 
 The [v1.6.0 results sheet](VALIDATION-v1.6.0.csv) records the [native workflow](https://github.com/fantuz/adamaudio-controller/actions/runs/50117273212), Windows Sandbox tests and [public package verification](https://github.com/fantuz/adamaudio-controller/issues/21#issuecomment-7815594859). It lists 19 passing checks and eight deferred checks. Each hosted architecture ran 793 tests. Windows x64 also passed an upgrade from v1.5.0, comparison of all 351 installed files with the desktop archive and 39 focused tests against installed modules. The Windows ARM64 installer was built. Its installation on ARM64 remains unverified.

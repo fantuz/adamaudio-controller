@@ -1,0 +1,182 @@
+"""Exercise the offline workbench as one desktop workflow."""
+
+import json
+import os
+import tempfile
+import time
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from unittest.mock import patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+
+from adamcontroller.miclab import Profile, reference_pair
+from adamcontroller.response import rew_text
+from adamcontroller.stereoreview import Pair, assessment, file_pair, room_example
+from adamcontroller.workbench import Workbench
+
+
+class WorkbenchTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name in (
+            "socket.socket",
+            "adamcontroller.session.Speaker",
+            "PySide6.QtWidgets.QApplication.beep",
+        ):
+            guard = self.enterContext(patch(name, side_effect=AssertionError(name)))
+            self.addCleanup(guard.assert_not_called)
+        self.w = Workbench()
+        self.w.resize(960, 600)
+        self.w.show()
+        self.addCleanup(self.w.close)
+        self.addCleanup(setattr, self.w.mic, "dirty", False)
+        self.s = self.w.stereo
+        self.w.tabs.setCurrentIndex(1)
+        self.wait(lambda: self.w.isVisible())
+
+    def wait(self, condition):
+        end = time.monotonic() + 8
+        while not condition() and time.monotonic() < end:
+            QTest.qWait(10)
+            time.sleep(0.005)
+        self.assertTrue(condition())
+
+    def files(self, delta=0):
+        a, b = reference_pair()
+        paths = self.root / "PRIVATE-L.txt", self.root / "PRIVATE-R.txt"
+        for path, c in zip(paths, (replace(a, db=a.db + delta), b)):
+            path.write_text(rew_text(replace(c, name="PRIVATE")), encoding="utf8")
+        return paths
+
+    def load(self, paths, answer=QMessageBox.Yes):
+        with (
+            patch.object(QFileDialog, "getOpenFileName", side_effect=[(str(p), "") for p in paths]),
+            patch.object(QMessageBox, "question", return_value=answer),
+        ):
+            self.s.load_pair.click()
+            self.wait(lambda: self.s.job is None)
+            self.assertTrue(self.s.isEnabled())
+
+    def test_tabs_and_exercises(self):
+        self.assertEqual(self.w.tabs.count(), 4)
+        self.w.tabs.setCurrentIndex(0)
+        self.w.mic.noise.setCurrentIndex(4)
+        self.w.mic.review.click()
+        self.assertEqual(self.w.tabs.currentIndex(), 0)
+        self.w.mic.reset()
+        self.w.mic.review.click()
+        self.assertEqual(self.w.tabs.currentIndex(), 1)
+        self.assertTrue(self.s.pair.left.corrected)
+        self.assertEqual(self.s.trim.text(), "Reduce Left by 1.5 dB")
+        self.assertNotIn("-0.00", self.s.stats.text())
+        self.s.band.setCurrentIndex(1)
+        self.s.room.click()
+        self.assertEqual(self.s.report, assessment(room_example(), (200, 2000)))
+        self.assertTrue(self.s.report["current"]["arrivals"]["left"])
+        self.w.tabs.setCurrentIndex(2)
+        self.assertEqual(len(self.w.sub.result.choices), 16)
+        self.w.tabs.setCurrentIndex(3)
+        r = self.w.rehearsal
+        r.model.setCurrentText("A8H")
+        r.run_button.click()
+        self.wait(lambda: r.job is None)
+        self.assertTrue(r.result.outcome.startswith("Restored"))
+
+    def test_file_comparison_and_report(self):
+        paths = self.files()
+        self.load(paths)
+        before = file_pair(*paths)
+        self.s.pin.click()
+        self.load(self.files(-1))
+        self.assertEqual(self.s.report, assessment(file_pair(*paths), before=before))
+        self.assertIn("+1.00 dB", self.s.comparison.text())
+        for button, ext in [(self.s.json, "json"), (self.s.html, "html")]:
+            path = self.root / ("report." + ext)
+            with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
+                button.click()
+                text = path.read_text(encoding="utf8")
+                self.assertNotIn("PRIVATE", text)
+                if ext == "json":
+                    self.assertEqual(json.loads(text), self.s.report)
+                else:
+                    self.assertIn("+1.00 dB", text)
+                path.write_text("keep")
+                button.click()
+                self.assertEqual(path.read_text(), "keep")
+        self.s.clear.click()
+        self.assertIsNone(self.s.report["before"])
+
+    def test_cancel_and_failure_keep_last_report(self):
+        paths = self.files()
+        keep = self.s.report
+        self.load(paths, QMessageBox.No)
+        self.load((paths[0], ""))
+        self.load((paths[0], paths[0]))
+        self.assertIn("independent", self.s.notice.text())
+        self.assertIs(keep, self.s.report)
+        self.s.pin.click()
+        self.w.mic.review.click()
+        self.assertIn("correction status", self.s.notice.text())
+        self.assertFalse(self.s.pair.left.corrected)
+
+    def test_correction_before_followup(self):
+        paths = self.files()
+        self.load(paths)
+        self.s.mic.click()
+        self.assertIn("imported", self.s.notice.text())
+        p = Profile("Desk", "0°", "Correction", [20, 20000], [1, 1])
+        self.w.mic._set_profiles([p], p.alias, False)
+        keep = self.s.pair.left.db[0]
+        self.s.mic.click()
+        self.assertFalse(self.s.mic.isEnabled())
+        self.assertAlmostEqual(self.s.pair.left.db[0], keep + 1)
+        self.s.pin.click()
+        self.w.mic.profile.setCurrentIndex(0)
+        self.load(paths)
+        self.assertTrue(self.s.report["current"]["corrected"])
+        self.assertAlmostEqual(self.s.pair.left.db[0], keep + 1)
+        self.assertEqual(self.s.report["comparison"]["absolute_gap_reduction_db"], 0)
+
+    def test_unavailable_band_does_not_change_report(self):
+        curves = []
+        for c in reference_pair():
+            ix = (c.hz >= 400) & (c.hz <= 2200)
+            curves.append(replace(c, hz=c.hz[ix], db=c.db[ix], phase=None))
+        self.assertTrue(self.s.show_pair(Pair(*curves)))
+        keep = self.s.report
+        self.s.band.setCurrentIndex(2)
+        self.assertIs(keep, self.s.report)
+        self.assertEqual(self.s.band.currentIndex(), 0)
+
+    def test_confirm_unsaved_profiles(self):
+        p = Profile("Desk", "0°", "Correction", [20, 20000], [1, 1])
+        self.w.mic._set_profiles([p], p.alias)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Cancel):
+            self.w.reject()
+            self.assertTrue(self.w.isVisible())
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Discard):
+            self.w.accept()
+            self.assertFalse(self.w.isVisible())
+
+    def test_tools_entry_never_receives_speaker_handles(self):
+        from adamcontroller.window import Controller
+
+        main = Controller(smoke=True)
+        self.addCleanup(main.close)
+        self.wait(lambda: main.pair and not main.busy)
+        opened = []
+        with patch.object(Workbench, "exec", lambda dialog: opened.append(dialog)):
+            main.workbench_action.trigger()
+            self.wait(lambda: bool(opened))
+            self.assertEqual(len(opened), 1)
+            self.assertIsInstance(opened[0], Workbench)
+        self.assertFalse(main.layout_open or main.live)

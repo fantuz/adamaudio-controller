@@ -215,6 +215,7 @@ class Controller(QWidget):
         tools = QMenu(self.tools)
         self.tools.setMenu(tools)
         self.studio_action = tools.addAction("Studio • rooms and groups…", self.open_studio)
+        self.workbench_action = tools.addAction("Calibration workbench…", self.open_workbench)
         self.dashboard_action = tools.addAction("Session dashboard…", self.open_dashboard)
         self.presets_action = tools.addAction("Stereo presets…", self.open_presets)
         self.stereo_health_action = tools.addAction("Stereo health…", self.open_stereo_health)
@@ -564,6 +565,19 @@ class Controller(QWidget):
         dlg = Comparison(self)
         dlg.exec()
         dlg.deleteLater()
+
+    def open_workbench(self):
+        from .workbench import Workbench
+
+        if self._wait_for_poll(self.open_workbench, navigation=True) or self.layout_open:
+            return
+        self.layout_open = True
+        try:
+            dialog = Workbench(self)
+            dialog.exec()
+            dialog.deleteLater()
+        finally:
+            self.layout_open = False
 
     def calibrate(self):
         from .calibration import Calibration

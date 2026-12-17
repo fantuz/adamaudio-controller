@@ -24,15 +24,15 @@ class ResponsePlot(QWidget):
         self.setAccessibleName("Frequency response in decibels")
         self.render_result(None, False, (40, 500))
 
-    def render_result(self, result, comparing, band):
+    def render_result(self, result, comparing, band, names=("Before", "After")):
         self.band = band
         self.hover = None
         self.traces = []
         if result is not None:
             self.hz = result.hz
-            self.traces.append(("Before", result.before, GOLD))
+            self.traces.append((names[0], result.before, GOLD))
             if comparing:
-                self.traces.append(("After", result.after, MINT))
+                self.traces.append((names[1], result.after, MINT))
             else:
                 self.traces.extend(
                     [("Target", result.target, LILAC), ("Predicted", result.predicted, MINT)]

@@ -1,5 +1,7 @@
 # Stereo presets
 
+To test interrupted recall without using your current pair, open **Tools → Calibration workbench… → Recall rehearsal**. Try a complete recall, a stop after Left, a stale preview or a change before restore. The [rehearsal guide](CALIBRATION.md#7-rehearse-stereo-recall) explains the checks and disposable backup.
+
 Open **Tools → Stereo presets…** with a left and right pair. Demo works without a LAN connection. On a live pair, opening the dialog locks monitor control and reads both channels. All edits stay in the preset draft. **Stereo recall is available in Demo only.**
 
 ## Save or compare a pair

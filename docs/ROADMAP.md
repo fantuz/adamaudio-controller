@@ -1,12 +1,13 @@
 # Roadmap to v2.0.0
 
+[v1.7.0](https://github.com/fantuz/adamaudio-controller/milestone/4) adds the [offline calibration workbench](CALIBRATION.md) and rehearses interrupted stereo recall. [Verification](https://github.com/fantuz/adamaudio-controller/issues/30) covers the simulated references and isolated recovery. Physical paired backup, readback and acoustic tests remain deferred. Live recall stays disabled.
+
 [v1.6.0](https://github.com/fantuz/adamaudio-controller/milestone/3) introduces [Studio](STUDIO.md) for multiple simulated rooms, speaker groups, device status, a 32-device lab, capability profiles and scoped automation. [Release verification](https://github.com/fantuz/adamaudio-controller/issues/21) includes identical-model isolation, fault handling and unselected write counts.
 
 The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/2) covers [local automation](AUTOMATION.md), [OSC](OSC.md), [Home Assistant](HOME_ASSISTANT.md), [MIDI mappings](MIDI.md) and [release checks](https://github.com/fantuz/adamaudio-controller/issues/13). Live HTTP and OSC access stays read-only. The [previous milestone](https://github.com/fantuz/adamaudio-controller/milestone/1) covered six [offline workflows](OFFLINE.md). The following milestones describe proposed scope.
 
 | Milestone | Next work | Verification |
 | --- | --- | --- |
-| v1.7.0 | Offline calibration, simulated microphone errors and stereo recall preparation | Check synthetic reference signals, interrupted recalls and recovery. Keep live recall disabled pending controlled paired backup and readback tests. |
 | v1.8.0 | Portable studio projects, scene previews, scheduling and A/B comparisons | Reopen projects without executing actions. Check Demo schedules, target IDs and scene differences. |
 | v1.9.0 | Release qualification, accessibility and performance | Test upgrades, long sessions, display scaling, keyboard workflows and installer recovery across supported platforms. |
 | v2.0.0 | Integrate control, planning, measurements, recovery and automation | Verify upgrade paths, repeatable end-to-end workflows and supported platforms. Publish a matrix distinguishing physical checks from synthetic coverage. |
