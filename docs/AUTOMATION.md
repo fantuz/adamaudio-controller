@@ -1,0 +1,93 @@
+# Local automation
+
+Use the running desktop app as a local source of monitor status. Try HTTP, [Open Sound Control](OSC.md) or [Home Assistant](HOME_ASSISTANT.md) with a simulated pair. [MIDI mappings](MIDI.md) have a separate editor and work independently of the server.
+
+![Local automation ready for read-only HTTP and OSC requests](../assets/automation-150.png)
+
+## Start a local session
+
+1. Start the desktop app. Check for **DEMO** and choose a model before starting automation.
+2. Open **Tools → Local automation…**. Leave **Allow Demo commands** clear to start with status only. Choose **Enable OSC** if needed.
+3. Choose **Start**, then **Copy token**. Keep the token private and clear your clipboard after use. **Done** closes the dialog and leaves the service running. Look for **Running** in the Tools menu.
+4. Run the example below on the same computer. For the default simulated A7V pair, expect Left −9.0 dB and Right −8.5 dB.
+5. To try commands, **Stop**, check **Allow Demo commands**, start again and copy the new token. A signed step of −1 requests a linked reduction of 0.5 dB. Verify the returned levels before sending the opposite step.
+6. **Stop** ends both services. Changing the connection or Demo model and quitting the app also stop them. They never start automatically. Hiding the app in the tray keeps it running.
+
+The default ports are TCP 8765 and optional UDP 9000. Both bind to IPv4 loopback (`127.0.0.1`) and accept clients sharing that loopback interface. If a port is busy, choose another port in the range 1024–65535. A failed start leaves both services off. No inbound LAN exception or port forwarding is required.
+
+## Python example
+
+Run this from a local terminal with Python 3. It bypasses HTTP proxies. Leave the last line commented for a read-only check.
+
+```python
+import getpass
+import json
+import os
+import urllib.request
+
+base = "http://127.0.0.1:8765/v1"
+token = os.getenv("ADAM_CONTROLLER_TOKEN") or getpass.getpass("Controller token > ")
+client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def request(action=None, value=None):
+    route = "/status" if action is None else "/command"
+    body = None if action is None else json.dumps({"action": action, "value": value}).encode()
+    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+    req = urllib.request.Request(base + route, data=body, headers=headers)
+    with client.open(req, timeout=2) as response:
+        return json.load(response)
+
+
+print(request())
+# print(request("step", -1))
+```
+
+## HTTP interface
+
+Use `Authorization: Bearer <token>` with each request. The service generates a random token at each start unless you explicitly set `ADAM_CONTROLLER_TOKEN` before launching the desktop app. This optional variable must contain 48 randomly generated lowercase hexadecimal digits. Generate one locally with `python -c "import secrets; print(secrets.token_hex(24))"`. Keep it out of scripts, source control, logs and shared files. Anyone with the token and access to that loopback interface has the permissions selected in the dialog. Both protocols use plaintext on loopback. Avoid forwarding the ports.
+
+**GET `/v1/status`** returns the latest controller snapshot. Reading status does not issue a monitor query. The response excludes names, addresses, serials, credentials and device reports.
+
+```json
+{
+  "connected": true,
+  "mode": "demo",
+  "model": "A7V",
+  "left_db": -9.0,
+  "right_db": -8.5,
+  "muted": false,
+  "dimmed": false,
+  "controls": false,
+  "age_ms": 42
+}
+```
+
+- `mode` is `demo` or `live`. Connected lab endpoints follow live read-only rules. Different profiles report `mixed`. Unrecognized profiles report `unknown`.
+- The level fields represent **Ext digital trim in dB**. They cannot measure acoustic SPL or the rear potentiometer. Each absent side, unassigned single speaker, unknown trim or non-Ext channel yields `null` for the affected field.
+- `muted` means every connected channel is muted. `dimmed` describes the controller's Dim state.
+- `age_ms` measures time since the last live channel readback or simulated state refresh. Missing, failed or stale readbacks return HTTP 503. Treat them as unavailable. A previous level is unsafe to assume.
+- `controls` reports Demo permission and immediate readiness. The individual buttons, balance and level limit still apply.
+
+**POST `/v1/command`** accepts only a JSON object with these two fields.
+
+| Example body | Request |
+| --- | --- |
+| `{"action":"step","value":-1}` | One linked half-step down. Use integer `1` to step up. |
+| `{"action":"mute","value":true}` | Mute both simulated channels. Use `false` to unmute. |
+| `{"action":"dim","value":true}` | Dim the simulated pair. Use `false` to restore. |
+
+A 202 response means the command is queued. Check status after the worker completes. A newer manual action, disabled control, dialog, connection change or busy session can cancel the command. Commands expire after 500 ms. Repeating a step without checking can move the level twice.
+
+## Troubleshooting
+
+| HTTP status | What to check |
+| --- | --- |
+| 400, 404, 415 | Check the path, HTTP method, JSON fields and types. Send `Content-Type: application/json` and a fixed content length. The body limit is 512 bytes. |
+| 401 | Copy the current token. Keep the `Bearer ` prefix in the HTTP header. |
+| 403 | Live sessions always reject commands. Use an authorized local client with the correct Host header. Browser Origin, transfer encoding and Expect headers are refused. |
+| 409 | A command is pending or the desktop is busy. Wait for a fresh status. |
+| 429 | HTTP and OSC share a limit of 40 authenticated requests and six accepted commands per rolling second. Wait before polling again. |
+| 503 | No current snapshot is available. Check the desktop session. Live readings expire at seven seconds. |
+
+The service accepts one short request per connection with a 4 KiB header limit and a 750 ms read deadline. Use a local client without a proxy. For the Home Assistant package and same-host setup, follow the [configuration guide](HOME_ASSISTANT.md).

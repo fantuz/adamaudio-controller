@@ -2,9 +2,9 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v1.4.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.4.0)** adds repeated half-dB checks, multi-position EQ, stereo health, subwoofer alignment, repeatable fault scenarios and recovery after an interrupted Demo recall. See the [six offline walkthroughs](docs/OFFLINE.md), [release notes](docs/releases/v1.4.0.md), [test results](docs/TESTING.md#v140-offline-checks) and [roadmap](docs/ROADMAP.md).
+**[v1.5.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.5.0)** adds [local HTTP automation](docs/AUTOMATION.md), [OSC](docs/OSC.md), a [Home Assistant package](docs/HOME_ASSISTANT.md) and a [MIDI mapping editor](docs/MIDI.md). See the [release notes](docs/releases/v1.5.0.md), [verification guide](docs/TESTING.md#v150-local-automation) and [roadmap](docs/ROADMAP.md).
 
-The previous [v1.3.1 Windows Demo validation](docs/TESTING.md#v131-windows-demo-results) included a user check for visible flicker. The v1.4.0 results cover automated offline tests.
+**Local automation starts off.** HTTP and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
 
 ## Downloads
 
@@ -25,13 +25,26 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 
-**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.4.0 are deferred.
+**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.5.0 are deferred.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
 ![ADAM Controller with the direct Demo model selector and Dashboard](assets/controller-120.png)
 
-## Try v1.4.0 without hardware
+## Try v1.5.0 without hardware
+
+| Goal | Start here |
+| --- | --- |
+| Read the controller from a script | **Tools → Local automation… → Start → Copy token**. Run the [Python status example](docs/AUTOMATION.md#python-example). |
+| Try an OSC message | Check **Enable OSC** before starting. Use the [OSC example](docs/OSC.md#python-3-status-check). |
+| Build a Home Assistant dashboard | Choose **Export Home Assistant…**. Configure the [eight entities](docs/HOME_ASSISTANT.md) using the separate token. |
+| Map buttons or a relative dial | **Tools → MIDI & controllers → Mapping editor… → Example**. Select a mapping and choose **Test message**. No device is required. |
+
+![Local automation window with HTTP and OSC enabled in read-only mode](assets/automation-150.png)
+
+## Six offline workflows from v1.4.0
+
+See the [walkthroughs](docs/OFFLINE.md) and [Windows Demo validation](https://github.com/fantuz/adamaudio-controller/issues/8).
 
 | Goal | Start here |
 | --- | --- |
@@ -170,7 +183,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v1.4.0 | Hardware evidence |
+| Hardware | Available in v1.5.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |
@@ -246,6 +259,8 @@ On Windows, hotkeys use RegisterHotKey. On macOS and Linux, optional global shor
 
 ### MIDI, USB encoders and Stream Deck
 
+Use the [mapping editor](docs/MIDI.md) to prepare a layout offline, import or export a JSON file, and check each simulated message before applying a layout to an input. This editor is also available in builds without RtMidi.
+
 ![MIDI Learn with a simulated controller](assets/midi.png)
 
 1. In Demo, open **Tools → MIDI & controllers**. Scan for inputs, choose one and connect. Choose **Learn** for an action, then press a MIDI note or momentary CC button. CC values of 64–127 count as a press and 0–63 release it.
@@ -255,7 +270,7 @@ On Windows, hotkeys use RegisterHotKey. On macOS and Linux, optional global shor
 
 For a keyboard-programmable knob or **Stream Deck**, enable global shortcuts in Settings. Pick a group and assign the four displayed keystrokes to counterclockwise, clockwise, press and a separate Dim button in your device software. Use single hotkey actions. This integration uses keyboard events and leaves system media-volume keys alone.
 
-The Windows ARM64 desktop package supports the keyboard route only. Other desktop packages include RtMidi. When running from source, install the optional backend with `python -m pip install python-rtmidi==1.5.8`. Physical MIDI hardware and Stream Deck mappings still need testing.
+Windows ARM64 supports offline editing and keyboard shortcuts. Physical MIDI input requires RtMidi. Other desktop packages include RtMidi. When running from source, install the optional backend with `python -m pip install python-rtmidi==1.5.8`. Physical MIDI hardware and Stream Deck mappings still need testing.
 
 ### How the white flash works
 

@@ -1,5 +1,36 @@
 # ADAM Controller verification guide
 
+## v1.5.0 local automation
+
+**Passed on 17 December 2026 in Windows Sandbox x64.** With networking, clipboard and microphone redirection disabled, the final run passed 754 tests, Ruff, Demo startup and the YAML/Jinja checks. All eight network scenarios passed across five simulated monitor models before and after plan reload (80 cases). The stress run completed 50,000 linked half-steps in 50 sessions. Idle frames and focus stayed stable over 60.2 seconds.
+
+An earlier run exposed a timing issue when reading mute or Dim immediately after a Demo command. The desktop now publishes the verified status in the same result handler. The six-action sequence also passed 30 consecutive local repetitions after the fix. The rendering checks sampled offscreen Qt frames.
+
+The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/2) tracks the implementation and [release verification](https://github.com/fantuz/adamaudio-controller/issues/13). The 97 new tests use synthetic readings, temporary settings and IPv4 loopback.
+
+| Area | Tests | Coverage |
+| --- | ---: | --- |
+| [HTTP and access rules](../tests/test_automation.py) | 26 | Allowed fields, authentication, malformed input, single monitor assignment, expiry, command throttling and shutdown |
+| [Desktop integration](../tests/test_automationui.py) | 12 | OSC to HTTP readback, six Home Assistant actions through the Demo worker, manual input priority, connection changes, busy ports, stale state and steady frames |
+| [OSC](../tests/test_osc.py) | 24 | Datagram shapes, unavailable trim, real loopback exchanges, malformed packets, shared permissions and rate limits |
+| [Home Assistant](../tests/test_homeassistant.py) | 12 | Eight entities, optional fixed actions, secret references and unavailable values |
+| [MIDI mapping](../tests/test_midiprofiles.py) | 23 | Offline previews, relative dial formats, conflicts, invalid files, round trips, disconnection and explicit replacement |
+
+Run the commands below from a clean checkout with the development dependencies. For Windows Sandbox, stage the checkout, Python environment and optional parser dependencies before launching. Disable networking and microphone redirection. Local loopback remains available for the protocol tests.
+
+```sh
+python -m ruff check .
+python -m unittest discover -s tests -v
+python run.py --smoke-test
+python run_cli.py scenarios --model A7V --save demo-plan.json --json
+python run_cli.py scenarios --open demo-plan.json --json
+python -m tests.stress_demo
+```
+
+Use a fresh plan filename for each model. The optional `python -m tests.check_homeassistant` check needs PyYAML 6 and Jinja2 3. It parses both package variants and renders the availability and value templates offline. The application has no dependency on those two libraries.
+
+**Scope.** No physical MIDI input, live monitor or subwoofer operations, acoustic playback, microphone capture or installed Home Assistant system are part of these checks.
+
 ## v1.4.0 offline checks
 
 On 17 December 2026 the Windows x64 preflight passed **657 tests**, Ruff, the source startup check and the packaged desktop smoke check. The [v1.4.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/1) tracks the six features and publication. The [offline guide](OFFLINE.md) gives a reproducible example for each one.

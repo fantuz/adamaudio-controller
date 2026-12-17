@@ -1,0 +1,265 @@
+"""Small, authenticated automation surface. Transport threads never touch Qt or speakers."""
+
+import json
+import os
+import re
+import secrets
+import socket
+import socketserver
+import threading
+from collections import deque
+from http import HTTPStatus
+from time import monotonic
+
+from .models import active_model
+
+HOST = "127.0.0.1"
+FRESH_SECONDS = 7
+COMMAND_TTL = 0.5
+
+
+def access_token():
+    token = os.getenv("ADAM_CONTROLLER_TOKEN")
+    if token is None:
+        return secrets.token_hex(24)
+    if not re.fullmatch("[0-9a-f]{48}", token):
+        raise ValueError("ADAM_CONTROLLER_TOKEN must contain 48 lowercase hexadecimal digits.")
+    return token
+
+
+def snapshot(pair, live, dimmed, sides):
+    """Allowlist fields. Do not label an unassigned single speaker as Left."""
+    models = {active_model(c.model) or "unknown" for c in pair}
+    data = dict(
+        mode="live" if live else "demo",
+        model=models.pop() if len(models) == 1 else "mixed",
+        connected=True,
+        muted=all(c.mute for c in pair),
+        dimmed=dimmed,
+        left_db=None,
+        right_db=None,
+    )
+    for side, channel in zip(sides, pair):
+        if side in ("Left", "Right") and channel.voicing == "Ext" and channel.level is not None:
+            data[side.lower() + "_db"] = channel.level / 2
+    return data
+
+
+def valid_command(action, value):
+    if action == "step":
+        return type(value) is int and value in (-1, 1)
+    return action in ("mute", "dim") and type(value) is bool
+
+
+class Gateway:
+    """One expiring command slot shared by HTTP and OSC. One gateway per connection."""
+
+    def __init__(self, controls=False, *, clock=monotonic):
+        self.token = access_token()
+        self.controls = controls
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._data = self._queued = None
+        self._ready = self._closed = False
+        self._read_at = 0
+        self._traffic = deque()
+        self._actions = deque()
+
+    def publish(self, data, read_at, ready=False):
+        with self._lock:
+            self._data = data
+            self._read_at = read_at
+            self._ready = ready
+            if not data or data["mode"] != "demo" or not ready:
+                self._queued = None
+
+    def close(self):
+        with self._lock:
+            self._closed = True
+            self._queued = self._data = None
+
+    @staticmethod
+    def _permit(history, limit, now):
+        while history and now - history[0] >= 1:
+            history.popleft()
+        if len(history) >= limit:
+            return False
+        history.append(now)
+        return True
+
+    def request(self, token, action, value=None):
+        if (
+            not isinstance(token, str)
+            or not token.isascii()
+            or not secrets.compare_digest(self.token, token)
+        ):
+            return 401, {"error": "unauthorized"}
+        with self._lock:
+            now = self._clock()
+            age = now - self._read_at
+            if not self._permit(self._traffic, 40, now):
+                return 429, {"error": "rate limited"}
+            if self._closed or not self._data or not 0 <= age < FRESH_SECONDS:
+                return 503, {"error": "no current readback"}
+            allowed = self.controls and self._data["mode"] == "demo"
+            if action == "status" and value is None:
+                return 200, dict(
+                    self._data,
+                    controls=allowed and self._ready and self._queued is None,
+                    age_ms=int(age * 1000),
+                )
+            if not valid_command(action, value):
+                return 400, {"error": "invalid command"}
+            if not allowed:
+                return 403, {"error": "read only"}
+            if not self._ready or self._queued:
+                return 409, {"error": "busy"}
+            if not self._permit(self._actions, 6, now):
+                return 429, {"error": "command rate limited"}
+            self._queued = (now, action, value)
+            return 202, {"accepted": True}
+
+    def take(self):
+        """Called on the GUI thread. Never replay a delayed event or wait for a target."""
+        with self._lock:
+            queued, self._queued = self._queued, None
+            now = self._clock()
+            if (
+                queued
+                and self._ready
+                and not self._closed
+                and self._data
+                and self._data["mode"] == "demo"
+                and self.controls
+                and 0 <= now - self._read_at < FRESH_SECONDS
+                and 0 <= now - queued[0] < COMMAND_TTL
+            ):
+                self._ready = False
+                return queued[1:]
+        return None
+
+
+def _unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate key")
+    return obj
+
+
+class _Handler(socketserver.BaseRequestHandler):
+    """One short HTTP/1.x request, no persistent connection, proxies or chunked input."""
+
+    def handle(self):
+        try:
+            try:
+                code, data = self.read_request()
+            except (ValueError, RecursionError):
+                code, data = 400, {"error": "invalid request"}
+            body = json.dumps(data, allow_nan=False).encode("ascii")
+            headers = (
+                f"HTTP/1.1 {code} {HTTPStatus(code).phrase}\r\n"
+                f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\n"
+                "Cache-Control: no-store\r\nConnection: close\r\n"
+                "X-Content-Type-Options: nosniff\r\n\r\n"
+            )
+            self.request.sendall(headers.encode("ascii") + body)
+        except OSError:
+            pass  # Closed or timed out. Never log credentials or request bodies.
+
+    def read_request(self):
+        deadline = monotonic() + 0.75
+
+        def receive():
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            self.request.settimeout(remaining)
+            part = self.request.recv(1024)
+            if not part:
+                raise ValueError
+            return part
+
+        buf = b""
+        while b"\r\n\r\n" not in buf and len(buf) < 4096:
+            buf += receive()
+        raw, sep, body = buf.partition(b"\r\n\r\n")
+        if not sep or len(raw) > 4096:
+            raise ValueError
+        lines = raw.decode("ascii").split("\r\n")
+        method, path, version = lines[0].split(" ")
+        if version not in ("HTTP/1.0", "HTTP/1.1"):
+            raise ValueError
+        fields = {}
+        for line in lines[1:]:
+            name, value = line.split(":", 1)
+            name = name.lower()
+            if name in fields or not re.fullmatch("[a-z0-9-]+", name):
+                raise ValueError
+            fields[name] = value.strip()
+        port = self.server.server_address[1]
+        if fields.get("host") not in (f"{HOST}:{port}", f"localhost:{port}") or any(
+            key in fields for key in ("origin", "transfer-encoding", "expect")
+        ):
+            return 403, {"error": "local clients only"}
+        auth = fields.get("authorization", "")
+        if not auth.startswith("Bearer "):
+            return 401, {"error": "unauthorized"}
+        token = auth[7:]
+        size = fields.get("content-length", "0")
+        if not size.isdecimal() or len(size) > 3 or int(size) > 512:
+            raise ValueError
+        if (method, path) == ("GET", "/v1/status") and int(size) == 0 and not body:
+            return self.server.gateway.request(token, "status")
+        if (method, path) != ("POST", "/v1/command"):
+            return 404, {"error": "unknown route"}
+        if fields.get("content-type", "").partition(";")[0].strip().lower() != "application/json":
+            return 415, {"error": "JSON required"}
+        while len(body) < int(size):
+            body += receive()
+        if len(body) != int(size):
+            raise ValueError
+        data = json.loads(body.decode("utf-8"), object_pairs_hook=_unique)
+        if (
+            not isinstance(data, dict)
+            or data.keys() != {"action", "value"}
+            or not valid_command(data["action"], data["value"])
+        ):
+            raise ValueError
+        return self.server.gateway.request(token, data["action"], data["value"])
+
+
+class HttpServer:
+    def __init__(self, gateway, port=0):
+        self.gateway = gateway
+        self.port = port
+        self._server = None
+
+    def start(self):
+        if self._server:
+            raise RuntimeError("Already running.")
+        server = socketserver.TCPServer((HOST, self.port), _Handler, bind_and_activate=False)
+        try:
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                server.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            else:
+                server.allow_reuse_address = True
+            server.server_bind()
+            server.server_activate()
+            self.port = server.server_address[1]
+            server.gateway = self.gateway
+            self._thread = threading.Thread(
+                target=server.serve_forever, args=(0.04,), name="Local automation HTTP", daemon=True
+            )
+            self._thread.start()
+        except BaseException:
+            server.server_close()
+            raise
+        self._server = server
+        return self
+
+    def close(self):
+        if self._server:
+            self._server.shutdown()
+            self._server.server_close()
+            self._thread.join()
+            self._server = None

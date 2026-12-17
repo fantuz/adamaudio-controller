@@ -68,17 +68,24 @@ class Bindings:
             dial = data["dial"]
             if type(dial) is not int or dial not in range(len(DIALS)):
                 return
-            commands = {}
             for action, pair in data["commands"].items():
                 status, number = pair
-                if action not in ACTIONS or not _valid_key(status, number):
-                    return
-                if (action == "dial" and status < 0xB0) or (status, number) in commands.values():
-                    return
-                commands[action] = (status, number)
-            self.dial, self.commands = dial, commands
+                self.assign(action, status, number)
+            self.dial = dial
         except (ValueError, KeyError, AttributeError, TypeError, RecursionError):
-            return
+            self.commands.clear()
+
+    def assign(self, action, status, number):
+        """Validate learned, manually assigned and imported keys identically."""
+        if action not in ACTIONS or not _valid_key(status, number):
+            raise ValueError("Use a supported action, Note 0–127 or CC 0–119.")
+        if action == "dial" and status < 0xB0:
+            raise ValueError("A level dial requires a relative CC.")
+        key = status, number
+        for other, mapped in self.commands.items():
+            if key == mapped and action != other:
+                raise ValueError(f"Already assigned to {ACTIONS[other]}. Clear that mapping first.")
+        self.commands[action] = key
 
     def save(self):
         return json.dumps({"commands": self.commands, "dial": self.dial})
@@ -112,9 +119,7 @@ class Bindings:
             self.held.add(key)
         if not learning:
             return bound
-        if bound and bound != learning:
-            raise ValueError(f"Already assigned to {ACTIONS[bound]}. Clear that mapping first.")
-        self.commands[learning] = key
+        self.assign(learning, status, number)
         return learning
 
 
@@ -128,6 +133,7 @@ class MidiController(QObject):
         self.port = None
         self.name = ""
         self.bindings = Bindings()
+        self.offline_draft = ""
         self.learning = None
         self.editing = False
         self.timer = QTimer(self)
@@ -230,8 +236,11 @@ class MidiDialog(QDialog):
         self.setMinimumWidth(540)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
-        layout.setSpacing(12)
-        layout.addWidget(label("MIDI & controllers", "heading"))
+        layout.setSpacing(8)
+        self.editor = button(
+            "Mapping editor…", self.edit, "bar", "Edit, test and share mappings offline"
+        )
+        layout.addLayout(row(label("MIDI & controllers", "heading"), None, self.editor))
         layout.addWidget(
             label(
                 "Scan, select an input and connect. Actions pause here. Changing monitor connections disconnects MIDI.",
@@ -259,8 +268,8 @@ class MidiDialog(QDialog):
         grid = QGridLayout()
         for i, (action, title) in enumerate(ACTIONS.items()):
             value = label("")
-            learn = button("Learn", lambda a=action: self.listen(a), "bar")
-            clear = button("Clear", lambda a=action: self.clear(a), "bar")
+            learn = button("Learn", lambda a=action: self.listen(a), "chip")
+            clear = button("Clear", lambda a=action: self.clear(a), "chip")
             self.lines[action] = value, learn, clear
             for j, widget in enumerate((label(title, ""), value, learn, clear)):
                 grid.addWidget(widget, i, j)
@@ -282,8 +291,28 @@ class MidiDialog(QDialog):
         layout.addLayout(row(None, button("Done", self.accept, "primary")))
         controller.changed.connect(self.refresh)
         self.refresh(
-            "Connect to use MIDI Learn." if not controller.name else "Connected for this session."
+            "Use Mapping editor offline or connect for MIDI Learn."
+            if not controller.name
+            else "Connected for this session."
         )
+
+    def edit(self):
+        from .midiprofiles import MappingEditor
+
+        self.controller.learning = None
+        self.refresh("Review and test the draft in Mapping editor.")
+        editor = MappingEditor(self.controller, self)
+        try:
+            if editor.exec() == QDialog.Accepted:
+                self.refresh(
+                    "Mappings saved for this input."
+                    if self.controller.port is not None
+                    else "Offline draft kept until you exit the app."
+                )
+            else:
+                self.refresh("Editor closed. No mappings changed.")
+        finally:
+            editor.deleteLater()
 
     def refresh(self, text):
         c = self.controller

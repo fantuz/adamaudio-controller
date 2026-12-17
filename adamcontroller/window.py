@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from . import vendor
 from .art import GOLD, MINT, MUTED, Fader, Monitor, brand, db
+from .automationui import Automation
 from .dashboard import Dashboard, MonitorLog
 from .desktop import DesktopOptions, apply_appearance, load_keys
 from .diagnostics import Diagnostics
@@ -163,6 +164,7 @@ class Controller(QWidget):
         self.first_key = first if first in (1, 5, 9) else 9
         self.midi = MidiController(self.settings, self)
         self.midi.shortcut.connect(self.midi_shortcut)
+        self.automation = Automation(self)
         self.make_layout()
         self.apply_desktop()
         self.midi.changed.connect(self.midi_status)
@@ -226,6 +228,7 @@ class Controller(QWidget):
         tools.addSeparator()
         tools.addAction("Compare snapshots…", self.compare)
         tools.addAction("Analysis && calibration…", self.calibrate)
+        self.automation_action = tools.addAction("Local automation…", self.automation.show)
         self.mapping = tools.addAction("MIDI && controllers…", self.midi.configure)
         self.light = tools.addAction("Front LED brightness…", self.read_brightness)
         tools.addSeparator()
@@ -755,6 +758,7 @@ class Controller(QWidget):
         if not values:
             self.demo_model = active_model(demo_model) or "A7V"
             self.demo_picker.setCurrentText(self.demo_model)
+        self.automation.changing_target()
         self.monitor_log.reset()
         # A mapping tested in Demo must never become active on a new physical target.
         self.midi.close()
@@ -856,6 +860,10 @@ class Controller(QWidget):
         if self.panel and action not in ("panel_read", "panel_apply", "panel_restore"):
             return False
         self.busy = action
+        if self.automation.gateway:
+            # A local gesture supersedes any unconsumed automation event, even if
+            # the worker finishes before the automation timer next runs.
+            self.automation.publish()
         self.monitor_log.begin(action, value)
         if action not in BACKGROUND_READS and action not in NAVIGABLE_WRITES:
             self.explore.setEnabled(False)
@@ -1106,6 +1114,13 @@ class Controller(QWidget):
 
     @Slot(object)
     def result(self, result):
+        # A separate queued slot can run a Qt event later, after the UI has
+        # already confirmed a command. Publish the same readback before returning.
+        self._apply_result(result)
+        if not self.closing:
+            self.automation.observed(result)
+
+    def _apply_result(self, result):
         self.busy = ""
         if self.closing:
             return
@@ -1318,6 +1333,7 @@ class Controller(QWidget):
         if self.closing:
             return
         self.closing = True
+        self.automation.stop()
         if self.dashboard:
             self.dashboard.close()
         if self.recorder_dialog:

@@ -1,10 +1,9 @@
 # Roadmap to v2.0.0
 
-The [v1.4.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/1) tracks the six [offline workflows](OFFLINE.md), testing and publication. The following milestones describe proposed scope. Validation on physical devices is tracked separately from simulation.
+The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/2) covers [local automation](AUTOMATION.md), [OSC](OSC.md), [Home Assistant](HOME_ASSISTANT.md), [MIDI mappings](MIDI.md) and [release checks](https://github.com/fantuz/adamaudio-controller/issues/13). Live HTTP and OSC access stays read-only. The [previous milestone](https://github.com/fantuz/adamaudio-controller/milestone/1) covered six [offline workflows](OFFLINE.md). The following milestones describe proposed scope.
 
 | Milestone | Next work | Verification |
 | --- | --- | --- |
-| v1.5.0 | Local automation, OSC and Home Assistant integration, and MIDI mapping | Start with a local read-only status interface and simulated controls. Test access boundaries, stale data, rate limits and disconnects. |
 | v1.6.0 | Multiple rooms, speaker groups and additional model profiles | Model independent rooms in the lab. Prove that a group operation cannot affect an unselected pair. |
 | v1.7.0 | Stereo recall and acoustic calibration on real equipment | Keep live stereo recall disabled until paired backup, interrupted operations and readback have passed controlled hardware tests. Compare microphone results against independent references. |
 | v2.0.0 | Integrate control, planning, measurements, recovery and automation | Verify upgrade paths, repeatable end-to-end workflows and supported platforms. Publish a matrix distinguishing physical checks from synthetic coverage. |
