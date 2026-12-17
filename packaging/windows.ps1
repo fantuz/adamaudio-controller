@@ -50,7 +50,7 @@ foreach ($arch in 'arm64', 'x86_64') {
     foreach ($file in 'ADAM Controller.exe', 'adamctl.exe') {
         Assert-ExecutableArchitecture (Join-Path $payload $file) $targets[$arch].Machine
     }
-    foreach ($file in '_internal\LICENSE', '_internal\licenses\Versions.txt') {
+    foreach ($file in '_internal\LICENSE', '_internal\licenses\Versions.txt', 'installation.json') {
         if (!(Test-Path -LiteralPath (Join-Path $payload $file) -PathType Leaf)) {
             throw "Missing $file in $zip"
         }
@@ -75,22 +75,65 @@ function Invoke-InstallerCheck([string]$Program, [string[]]$Arguments) {
     if ($process.ExitCode -ne 0) { throw "$Program exited with code $($process.ExitCode)" }
 }
 
+function Assert-Installation([string]$ExpectedStatus, [int]$ExpectedExit) {
+    # An intentional one-file fault must return 1 and name only the missing notice.
+    $PSNativeCommandUseErrorActionPreference = $false
+    $raw = & $cli verify-install --json
+    if ($LASTEXITCODE -ne $ExpectedExit) { throw 'Unexpected integrity exit status.' }
+    $report = ($raw -join [Environment]::NewLine) | ConvertFrom-Json
+    if ($report.status -ne $ExpectedStatus -or $report.platform -ne 'windows' -or
+        $report.version -ne $version -or $report.checked -lt 4 -or
+        $report.changed.Count -ne 0 -or $report.unreadable.Count -ne 0) {
+        throw 'Unexpected installation integrity report.'
+    }
+    if ($ExpectedStatus -eq 'damaged') {
+        if ($report.missing.Count -ne 1 -or $report.missing[0] -cne '_internal/licenses/Versions.txt') {
+            throw 'Missing package notice not correctly detected.'
+        }
+    } elseif ($report.missing.Count -ne 0) {
+        throw 'Unexpected missing files.'
+    }
+}
+
 $installDir = Join-Path $env:RUNNER_TEMP ('adam-controller-smoke-' + [Guid]::NewGuid().ToString('N'))
+if (Test-Path -LiteralPath $installDir) { throw 'Temporary install directory must be new.' }
 $setup = Join-Path $output "ADAM-Controller-$version-windows-x86_64-setup.exe"
 $gui = Join-Path $installDir 'ADAM Controller.exe'
 $cli = Join-Path $installDir 'adamctl.exe'
 $uninstall = Join-Path $installDir 'unins000.exe'
 $silent = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
+$setupArguments = $silent + @(
+    '/NOICONS', '/NOCLOSEAPPLICATIONS', '/NORESTARTAPPLICATIONS', ('/DIR="{0}"' -f $installDir)
+)
 $previousPlatform = $env:QT_QPA_PLATFORM
 try {
-    Invoke-InstallerCheck $setup ($silent + @(
-        '/NOICONS', '/NOCLOSEAPPLICATIONS', '/NORESTARTAPPLICATIONS', ('/DIR="{0}"' -f $installDir)
-    ))
+    Invoke-InstallerCheck $setup $setupArguments
     if (!(Test-Path -LiteralPath $uninstall -PathType Leaf)) { throw 'Missing uninstaller.' }
+    Assert-ExecutableArchitecture $gui $targets.x86_64.Machine
+    Assert-ExecutableArchitecture $cli $targets.x86_64.Machine
     $env:QT_QPA_PLATFORM = 'offscreen'
     Invoke-InstallerCheck $gui @('--smoke-test')
     $reported = & $cli --version
     if ($LASTEXITCODE -ne 0 -or $reported -ne $version) { throw 'Installed CLI version mismatch.' }
+    Assert-Installation 'ok' 0
+
+    # Only the new, disposable hosted installation is touched. Keep the original notice.
+    $notice = Join-Path $installDir '_internal\licenses\Versions.txt'
+    foreach ($path in $installDir, (Join-Path $installDir '_internal'),
+             (Join-Path $installDir '_internal\licenses'), $notice) {
+        if ((Get-Item -LiteralPath $path).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw 'Refusing to move a notice through a link.'
+        }
+    }
+    $originalHash = (Get-FileHash -LiteralPath $notice -Algorithm SHA256).Hash
+    Move-Item -LiteralPath $notice -Destination ($installDir + '-original-Versions.txt')
+    Assert-Installation 'damaged' 1
+    Invoke-InstallerCheck $setup $setupArguments
+    Assert-Installation 'ok' 0
+    if ((Get-FileHash -LiteralPath $notice -Algorithm SHA256).Hash -ne $originalHash) {
+        throw 'Same-version repair did not restore the notice byte for byte.'
+    }
+    Invoke-InstallerCheck $gui @('--smoke-test')
 } finally {
     $env:QT_QPA_PLATFORM = $previousPlatform
     if (Test-Path -LiteralPath $uninstall -PathType Leaf) {
@@ -100,4 +143,4 @@ try {
 if ((Test-Path -LiteralPath $gui) -or (Test-Path -LiteralPath $cli)) {
     throw 'Uninstall left installed executables behind.'
 }
-Write-Host "Verified x64 install, GUI, CLI and uninstall for $version"
+Write-Host "Verified x64 install, GUI, CLI, missing notice, same-version repair and uninstall for $version"

@@ -3,13 +3,14 @@
 import math
 
 import numpy as np
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtCore import QEvent, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from .art import GOLD, INK, MINT, MUTED
 
 LILAC = "#c3a7ff"
+MAX_PLOT_PIXELS = 4 * 1024 * 1024  # One 32-bit backing pixmap per plot, up to 16 MiB.
 
 
 def _hz(f):
@@ -25,9 +26,11 @@ class ResponsePlot(QWidget):
         self.render_result(None, False, (40, 500))
 
     def render_result(self, result, comparing, band, names=("Before", "After")):
+        self._background = None
         self.band = band
         self.hover = None
         self.traces = []
+        self.hz = self.log_hz = self.x = self.y = None
         if result is not None:
             self.hz = result.hz
             self.traces.append((names[0], result.before, GOLD))
@@ -42,6 +45,16 @@ class ResponsePlot(QWidget):
             self.x = np.linspace(self.log_hz[0], self.log_hz[-1], min(3000, max(750, len(self.hz))))
             self.y = [np.interp(self.x, self.log_hz, values) for _, values, _ in self.traces]
         self.update()
+
+    def changeEvent(self, event):
+        if event.type() in (
+            QEvent.StyleChange,
+            QEvent.PaletteChange,
+            QEvent.FontChange,
+            QEvent.LayoutDirectionChange,
+        ):
+            self._background = None
+        super().changeEvent(event)
 
     def mouseMoveEvent(self, event):
         self.hover = event.position()
@@ -60,6 +73,37 @@ class ResponsePlot(QWidget):
 
     def _paint(self, p):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        box = QRectF(45, 16, self.width() - 70, self.height() - 45)
+        if not self.traces:
+            self._draw_static(p, box)
+            return
+        font = p.font()
+        font.setPixelSize(11)
+        p.setFont(font)
+        # Cache only this view. Large displays still draw directly at native resolution.
+        dpr = self.devicePixelRatioF()
+        width, height = math.ceil(self.width() * dpr), math.ceil(self.height() * dpr)
+        key = (self.size(), dpr, p.font().key())
+        if self._background is None or self._background[0] != key:
+            self._background = None
+            if width * height <= MAX_PLOT_PIXELS:
+                layer = QPixmap(width, height)
+                if not layer.isNull():
+                    layer.setDevicePixelRatio(dpr)
+                    layer.fill(Qt.transparent)
+                    with QPainter(layer) as canvas:
+                        canvas.setRenderHint(QPainter.RenderHint.Antialiasing)
+                        canvas.setFont(font)
+                        self._draw_static(canvas, box)
+                    self._background = (key, layer)
+        if self._background is None:
+            self._draw_static(p, box)
+        else:
+            p.drawPixmap(0, 0, self._background[1])
+        if self.hover is not None and box.contains(self.hover):
+            self._draw_hover(p, box)
+
+    def _draw_static(self, p, box):
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(INK))
         p.drawRoundedRect(self.rect(), 8, 8)
@@ -71,10 +115,6 @@ class ResponsePlot(QWidget):
                 "Import a response, use room takes or open the example.",
             )
             return
-        font = p.font()
-        font.setPixelSize(11)
-        p.setFont(font)
-        box = QRectF(45, 16, self.width() - 70, self.height() - 45)
         minimum = min(float(np.min(y)) for y in self.y)
         maximum = max(float(np.max(y)) for y in self.y)
         step = max(2, math.ceil((maximum - minimum) / 5))
@@ -156,16 +196,20 @@ class ResponsePlot(QWidget):
                 else:
                     path.moveTo(px, py)
             p.drawPath(path)
-        if self.hover is None or not box.contains(self.hover):
-            return
-        frac = (self.hover.x() - box.left()) / box.width()
-        x = x0 + frac * (x1 - x0)
+
+    def _hover_text(self, frac):
+        # The display grid can omit narrow peaks in a dense import.
+        x = self.log_hz[0] + frac * (self.log_hz[-1] - self.log_hz[0])
         parts = [f"{10**x:.1f} Hz"]
         for name, db, _ in self.traces:
             parts.append(f"{name} {np.interp(x, self.log_hz, db):+.2f}")
+        return "    ".join(parts)
+
+    def _draw_hover(self, p, box):
+        line = self._hover_text((self.hover.x() - box.left()) / box.width())
+        p.setClipRect(box)
         p.setPen(QColor("#dce4ed"))
         p.drawLine(self.hover.x(), box.top(), self.hover.x(), box.bottom())
-        line = "    ".join(parts)
         width = min(box.width(), p.fontMetrics().horizontalAdvance(line) + 18)
         tip = QRectF(min(box.right() - width, self.hover.x()), box.top(), width, 23)
         p.fillRect(tip, QColor("#354052"))

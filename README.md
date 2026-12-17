@@ -2,13 +2,13 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v1.8.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.8.0)** adds [portable Studio projects](docs/PROJECTS.md), scene previews, a Demo timeline and reversible A/B comparisons. See the [release notes](docs/releases/v1.8.0.md), [verification guide](docs/TESTING.md) and [roadmap](docs/ROADMAP.md).
+**[v1.9.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.9.0)** adds [keyboard guidance, faster plots and timelines, installation checks and an offline self-test](docs/READINESS.md). See the [release notes](docs/releases/v1.9.0.md), [verification guide](docs/TESTING.md) and [roadmap](docs/ROADMAP.md).
 
 **Local automation starts off.** HTTP and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
 
 ## Project quality
 
-The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v1.8.0 results sheet](docs/VALIDATION-v1.8.0.csv) separates verified software and installer checks from deferred hardware, acoustic and interoperability cases. Qualification is internal to this project.
+The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v1.9.0 results sheet](docs/VALIDATION-v1.9.0.csv) separates verified software and installer checks from deferred hardware, acoustic and interoperability cases. Qualification is internal to this project.
 
 ## Downloads
 
@@ -29,13 +29,21 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 
-**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.8.0 are deferred.
+**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.9.0 are deferred.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
 ![ADAM Controller with the direct Demo model selector and Dashboard](assets/controller-120.png)
 
-## Try v1.8.0 without hardware
+## Try v1.9.0 without hardware
+
+In **Demo**, press **F1** to see your shortcuts. Press **Esc**, then **Ctrl+L** (**⌘L** on macOS) and use the arrow keys for 0.5 dB steps. In **Tools → Checks & recovery…**, choose **Run self-test**. Review ten simulated checks or export a JSON report. The same checks are available with `adamctl self-test --json`.
+
+![Offline self-test showing the five monitor profiles, subwoofer boundaries, scene recovery and stereo matching](assets/checks-190.png)
+
+**Installation** checks the Windows or Linux desktop files. See the [recovery steps](docs/READINESS.md) for checking a folder with the standalone CLI and restoring damaged application files.
+
+## Rehearse a scene
 
 In **DEMO**, open **Tools → Studio • rooms and groups…**, choose **Group · Main and desk**, then click **Projects… → Example**. Preview the Evening scene. The two selected pairs drop by 3 dB in the example. The A7Vs in Secondary studio stay unchanged.
 
@@ -211,7 +219,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v1.8.0 | Hardware evidence |
+| Hardware | Available in v1.9.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

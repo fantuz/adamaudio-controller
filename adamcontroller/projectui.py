@@ -206,7 +206,9 @@ class ProjectDialog(QDialog):
         self.undo = button("Undo pair", self.guarded(self.undo_pair))
         self.transfer = button("Copy to Studio…", self.guarded(self.copy_to_studio))
         self.apply = button("Apply to project", self.guarded(self.apply_scene), "primary")
-        self.split_row(layout, row(self.edit, self.undo, None), row(None, self.transfer, self.apply))
+        self.split_row(
+            layout, row(self.edit, self.undo, None), row(None, self.transfer, self.apply)
+        )
         return w
 
     def build_schedule(self):
@@ -591,20 +593,10 @@ class ProjectDialog(QDialog):
     def clear_run(self):
         self.run = None
         self.seconds = 0
-        self.render_run()
-
-    def render_run(self):
-        active = bool(self.run and self.run.running)
-        offset = self.run.index if self.run else 0
-        total = len(self.project.cues)
-        state = "Running" if active else "Complete" if total and offset == total else "Stopped"
-        self.elapsed.setText(
-            f"{_time(self.seconds)}   ·   {state}   /   {offset} of {_count(total, 'cue')}"
-        )
+        # Scene, time and target columns are immutable for the entire run.
         rows = []
-        for i, cue in enumerate(self.project.cues):
+        for cue in self.project.cues:
             s = self.project.scene(cue.scene_id)
-            status = "Applied" if i < offset else "Next" if i == offset and active else "Waiting"
             rows.append(
                 (
                     cue.seconds,
@@ -612,11 +604,31 @@ class ProjectDialog(QDialog):
                     _time(cue.seconds),
                     self.targets[s.target_id],
                     str(len(s.members)),
-                    status,
+                    "Waiting",
                 )
             )
         self.cues.update_rows(rows)
         self.describe_cue()
+        self.render_clock()
+        self.run_controls(False)
+
+    def render_clock(self):
+        active = bool(self.run and self.run.running)
+        offset = self.run.index if self.run else 0
+        total = len(self.project.cues)
+        state = "Running" if active else "Complete" if total and offset == total else "Stopped"
+        self.elapsed.setText(
+            f"{_time(self.seconds)}   ·   {state}   /   {offset} of {_count(total, 'cue')}"
+        )
+
+    def cue_status(self, row, status):
+        cell = self.cues.item(row, self.cues.columnCount() - 1)
+        if cell.text() != status:
+            cell.setText(status)
+            cell.setToolTip(status)
+
+    def run_controls(self, active):
+        total = len(self.project.cues)
         for widget in (self.new, self.example, self.open, self.save, self.offset, self.cue_scene):
             widget.setEnabled(not active)
         for i in (0, 2):
@@ -644,7 +656,13 @@ class ProjectDialog(QDialog):
             )
 
     def start_run(self):
+        previous = self.run.index if self.run else 0
         self.run = Timeline(self.studio, self.project.scenes, self.project.cues)
+        for i in range(previous):
+            self.cue_status(i, "Waiting")
+        self.follow = self.cues.currentRow() == 0
+        self.run_controls(True)
+        self.cue_status(0, "Next")
         self.seconds = 0
         self.origin = 0
         self.clock.start()
@@ -672,19 +690,35 @@ class ProjectDialog(QDialog):
         except ValueError as exc:
             self.notice.setText(f"Stopped. {exc}")
         if self.run.index != index:
-            self.changed()
-            self.cues.selectRow(self.run.index - 1)
+            if not self.dirty:
+                self.changed()
+            for i in range(index, self.run.index):
+                self.cue_status(i, "Applied")
+            if self.run.running:
+                self.cue_status(self.run.index, "Next")
+            # Follow the playhead until the user starts reviewing another cue.
+            if self.cues.hasFocus() or self.cues.currentRow() != max(0, index - 1):
+                self.follow = False
+            if self.follow:
+                self.cues.selectRow(self.run.index - 1)
         if not self.run.running:
-            self.timer.stop()
+            self.finish_run()
             if self.run.index == len(self.project.cues):
                 self.notice.setText("Run complete. Review the final project levels in Scenes.")
-        self.render_run()
+        else:
+            self.render_clock()
+
+    def finish_run(self):
+        self.timer.stop()
+        if self.run.index < len(self.project.cues):
+            self.cue_status(self.run.index, "Waiting")
+        self.run_controls(False)
+        self.render_clock()
 
     def stop_run(self):
-        self.timer.stop()
         if self.run and self.run.running:
             self.run.stop()
-            self.render_run()
+            self.finish_run()
             self.notice.setText("Stopped. Starting again runs the sequence from zero.")
 
     def rebuild_ab(self):

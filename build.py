@@ -11,6 +11,7 @@ from importlib import metadata
 from pathlib import Path
 
 from adamcontroller import __version__
+from adamcontroller.integrity import write_manifest
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build"
@@ -97,6 +98,7 @@ def build(smoke_test: bool) -> Path:
         executable = folder / "Contents" / "MacOS" / PRODUCT
     else:
         executable = folder / (f"{PRODUCT}.exe" if system == "windows" else PRODUCT)
+        write_manifest(folder, system)
     if smoke_test:
         subprocess.run(
             [str(executable), "--smoke-test"],
@@ -118,9 +120,13 @@ def build(smoke_test: bool) -> Path:
                 b"plan",
                 b"compare-response",
                 b"lab",
+                b"verify-install",
+                b"self-test",
             )
             if not all(name in help_text for name in commands):
                 raise RuntimeError("The bundled CLI did not list all expected commands.")
+            for command in ("verify-install", "self-test"):
+                subprocess.run([str(cli), command, "--json"], cwd=DIST, check=True, timeout=60)
 
     if system == "macos":
         # Preserve framework symlinks, signatures and Unix permissions.

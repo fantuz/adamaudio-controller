@@ -1,5 +1,7 @@
 # Roadmap to v2.0.0
 
+[v1.9.0](https://github.com/fantuz/adamaudio-controller/milestone/6) adds [keyboard navigation and guidance, plot and timeline optimizations, local installation recovery checks and an offline self-test](READINESS.md). The [release tracker](https://github.com/fantuz/adamaudio-controller/issues/40) separates native builds, Windows x64 repair, simulated controls and deferred hardware. Use the [coverage matrix](READINESS.md#evidence-for-v200) to plan the remaining observations.
+
 [v1.8.0](https://github.com/fantuz/adamaudio-controller/milestone/5) adds [portable Studio projects](PROJECTS.md), guarded scene previews, one-shot Demo timelines and reversible A/B comparisons. [Verification](https://github.com/fantuz/adamaudio-controller/issues/35) covers disarmed reopen, target identity, exact differences, failure rollback and an isolated upgrade. Scheduling, scene transfer and comparison stay in Demo.
 
 [v1.7.0](https://github.com/fantuz/adamaudio-controller/milestone/4) adds the [offline calibration workbench](CALIBRATION.md) and rehearses interrupted stereo recall. [Verification](https://github.com/fantuz/adamaudio-controller/issues/30) covers the simulated references and isolated recovery. Physical paired backup, readback and acoustic tests remain deferred. Live recall stays disabled.
@@ -10,7 +12,6 @@ The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/
 
 | Milestone | Next work | Verification |
 | --- | --- | --- |
-| v1.9.0 | Release qualification, accessibility and performance | Test upgrades, long sessions, display scaling, keyboard workflows and installer recovery across supported platforms. |
 | v2.0.0 | Integrate control, planning, measurements, recovery and automation | Verify upgrade paths, repeatable end-to-end workflows and supported platforms. Publish a matrix distinguishing physical checks from synthetic coverage. |
 
 ## How to track a change

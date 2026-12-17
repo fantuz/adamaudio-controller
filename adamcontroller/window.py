@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import vendor
+from .accessibility import FOCUS_LEVEL, KeyboardGuide, describe, describe_level
 from .art import GOLD, MINT, MUTED, Fader, Monitor, brand, db
 from .automationui import Automation
 from .dashboard import Dashboard, MonitorLog
@@ -59,11 +60,9 @@ class MonitorCard:
         column.addWidget(self.state)
         layout.addLayout(column, 1)
         self.blink = button("ID", identify, "chip", "Flash the monitor LED")
-        self.blink.setAccessibleName(f"Identify {name.lower()} speaker")
         actions = QVBoxLayout()
         actions.addWidget(self.blink)
         self.more = button("•••", lambda: None, "chip", "Channel trim, mute and solo")
-        self.more.setAccessibleName(f"{name.lower()} channel controls")
         self.menu = QMenu(self.more)
         self.more.setMenu(self.menu)
         actions.addWidget(self.more)
@@ -85,9 +84,10 @@ class MonitorCard:
 
     def paint(self, ch, enabled, light=False):
         self.blink.setEnabled(enabled and ch is not None)
-        self.level.setText(
-            db(ch.level) + " dB" if ch and ch.voicing == "Ext" and ch.level is not None else "—"
+        level = (
+            db(ch.level) + " dB" if ch and ch.voicing == "Ext" and ch.level is not None else None
         )
+        self.level.setText(level or "—")
         if not ch:
             state, color = "Offline", MUTED
         else:
@@ -110,6 +110,14 @@ class MonitorCard:
         _style(self.state, f"color:{ink};")
         self.state.setText(state)
         self.frame.setToolTip(f"{ch.model}  ·  {ch.serial}" if ch else "")
+        name = self.side.text()
+        status = f"{ch.model}, {state}" if ch else state
+        if level:
+            status += f", {level}"
+        describe(self.frame, name, status)
+        describe(self.level, f"{name} level, {level or 'unavailable'}")
+        describe(self.blink, f"Identify {name} speaker", status)
+        describe(self.more, f"{name} channel controls", f"{status}. Trim, mute and solo.")
 
 
 class Controller(QWidget):
@@ -222,6 +230,11 @@ class Controller(QWidget):
         self.lab_action = tools.addAction("Virtual speaker lab…", self.open_lab)
         self.record_action = tools.addAction("Record and replay…", self.open_recorder)
         self.desktop_action = tools.addAction("Appearance && keys…", self.desktop_options)
+        self.guide_action = tools.addAction("Keyboard guide…", self.open_guide)
+        self.guide_action.setShortcut(QKeySequence("F1"))
+        self.guide_action.setAutoRepeat(False)
+        self.addAction(self.guide_action)
+        self.readiness_action = tools.addAction("Checks && recovery…", self.open_readiness)
         self.compact_action = tools.addAction("Compact view", self.toggle_view)
         tools.addSeparator()
         self.info_action = tools.addAction("Device && firmware info…", self.open_device_info)
@@ -284,10 +297,13 @@ class Controller(QWidget):
         units.setStyleSheet("color:#a4b1c3;")
         box.addLayout(row(self.down, None, self.display, units, None, self.up))
         self.fader = Fader()
-        self.fader.step.connect(lambda delta: self.control("step", delta))
+        self.fader.step.connect(lambda delta: self.shortcut("up" if delta > 0 else "down"))
         self.fader.commit.connect(lambda level: self.control("set_level", level))
         self.fader.valueChanged.connect(self.preview)
         box.addWidget(self.fader)
+        self.focus_level = QShortcut(QKeySequence(FOCUS_LEVEL), self)
+        self.focus_level.setAutoRepeat(False)
+        self.focus_level.activated.connect(self.focus_fader)
         self.mute = button("Mute", lambda: self.shortcut("mute"), "mute")
         self.dim = button(
             "Dim",
@@ -314,6 +330,7 @@ class Controller(QWidget):
             group = self.groups[key] = {}
             for choice in choices:
                 b = button(choice, lambda k=key, v=choice: self.mode(k, v), "bar")
+                b.setAccessibleName(f"{name} {choice}")
                 b.setCheckable(True)
                 group[choice] = b
                 items.addWidget(b)
@@ -342,6 +359,40 @@ class Controller(QWidget):
         )
         layout.addStretch(1)
         self.shortcuts = []
+        # Keep the tab path in visual order as panels appear or disappear.
+        order = [
+            self.full,
+            self.rear,
+            self.explore,
+            self.tools,
+            self.prefs,
+            *(button for card in self.monitors for button in (card.blink, card.more)),
+            self.down,
+            self.up,
+            self.fader,
+            self.mute,
+            self.dim,
+            self.sleep,
+            *(button for group in self.groups.values() for button in group.values()),
+            self.demo_picker,
+            self.open_setup,
+            self.enable,
+            self.health,
+        ]
+        for current, following in zip(order, order[1:]):
+            current.setFocusPolicy(Qt.StrongFocus)
+            QWidget.setTabOrder(current, following)
+        self.health.setFocusPolicy(Qt.StrongFocus)
+
+    def open_guide(self):
+        if not self.closing and not QApplication.activeModalWidget():
+            guide = KeyboardGuide(self)
+            guide.finished.connect(self.activateWindow)
+            guide.open()
+
+    def focus_fader(self):
+        if not self.closing and not QApplication.activeModalWidget() and self.fader.isEnabled():
+            self.fader.setFocus(Qt.ShortcutFocusReason)
 
     def switch_demo(self, model):
         if self.live or model == self.demo_model or not self.connect_pair(None, demo_model=model):
@@ -565,6 +616,19 @@ class Controller(QWidget):
         dlg = Comparison(self)
         dlg.exec()
         dlg.deleteLater()
+
+    def open_readiness(self):
+        from .readinessui import Readiness
+
+        if self._wait_for_poll(self.open_readiness, navigation=True) or self.layout_open:
+            return
+        self.layout_open = True
+        try:
+            dialog = Readiness(self)
+            dialog.exec()
+            dialog.deleteLater()
+        finally:
+            self.layout_open = False
 
     def open_workbench(self):
         from .workbench import Workbench
@@ -1035,6 +1099,7 @@ class Controller(QWidget):
     def preview(self, n):
         if self.fader.isSliderDown():
             self.display.setText(db(n))
+            describe_level(self, n, "preview ")
 
     def paint_controls(self):
         pair = self.pair
@@ -1058,7 +1123,6 @@ class Controller(QWidget):
             side = self.sides[0].upper() if single else ("LEFT", "RIGHT")[i]
             alias = "" if single else self.channel_names[i]
             m.side.setText(side + (" · " + alias if alias else ""))
-            m.blink.setAccessibleName(f"Identify {m.side.text().lower()} speaker")
             m.paint(ch, active, self.light_mode)
             m.more.setEnabled(active and interactive)
             can_trim = active and awake and ready and not self.dimmed and ch is not None
@@ -1097,6 +1161,7 @@ class Controller(QWidget):
         self.info_action.setEnabled(bool(pair))
         self.layout_action.setEnabled(bool(pair))
         self.badge.setToolTip(self.sync_text())
+        describe(self.badge, f"Connection, {self.badge.text()}", self.sync_text())
         self.light.setEnabled(active and awake)
         self.max_label.setText("Limit   " + db(self.ceiling) + " dB")
         previous_scale = self.fader.floor, self.fader.limit, self.fader.dimmed
@@ -1116,6 +1181,11 @@ class Controller(QWidget):
         if not self.fader.isSliderDown() and not awaiting_level:
             self.display.setText(db(value))
             self.fader.setValue(value if ready else -40)
+            describe_level(self, value)
+        else:
+            describe_level(
+                self, self.fader.value(), "preview " if self.fader.isSliderDown() else "pending "
+            )
         if previous_scale != (self.fader.floor, self.fader.limit, self.fader.dimmed):
             self.fader.update()
         self.up.setEnabled(movable and value < self.ceiling)
@@ -1124,7 +1194,9 @@ class Controller(QWidget):
         self.dim.setChecked(self.dimmed)
         self.dim.setText("Restore" if self.dimmed else "Dim")
         self.dim.setToolTip(
-            f"Reduce level by up to {self.dim_steps / 2:.1f} dB. Moving the fader cancels restore."
+            "Restore the level saved before Dim. Moving the fader cancels restore."
+            if self.dimmed
+            else f"Reduce level by up to {self.dim_steps / 2:.1f} dB. Moving the fader cancels restore."
         )
         is_muted = bool(pair and all(ch.mute for ch in pair))
         self.mute.setEnabled(active or self.recovery)
@@ -1133,6 +1205,10 @@ class Controller(QWidget):
         self.sleep.setEnabled(active or self.recovery)
         self.sleep.setChecked(bool(pair and not awake))
         self.sleep.setText("Wake" if self.recovery or (pair and not awake) else "Sleep")
+        target = "monitor" if single else "both monitors"
+        describe(self.mute, f"{self.mute.text()} {target}")
+        describe(self.sleep, f"{self.sleep.text()} {target}")
+        describe(self.dim, f"{self.dim.text()} level", self.dim.toolTip())
         if changed_layout:
             self.fit_controls()
         for key, group in self.groups.items():

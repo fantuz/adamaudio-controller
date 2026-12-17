@@ -6,9 +6,9 @@ import os
 import socket
 import unittest
 from dataclasses import replace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from adamcontroller.automation import Gateway, HttpServer, access_token, snapshot
+from adamcontroller.automation import Gateway, HttpServer, _Handler, access_token, snapshot
 from adamcontroller.stereo import Channel
 
 LEFT = Channel("A7V", "private serial", -18, False, False, "XLR", "Ext")
@@ -224,6 +224,33 @@ class LocalHTTP(unittest.TestCase):
 
     def test_wrong_type(self):
         self.assertEqual(self.call(b"{}", headers={"Content-Type": "text/plain"})[0], 415)
+
+    def test_rejected_body_after_headers_has_bounded_drain(self):
+        # Model a separate client send for the body, still pending at rejection.
+        for size, kind, expected in ((513, "application/json", 400), (2, "text/plain", 415)):
+            request = Mock()
+            header = (
+                f"POST /v1/command HTTP/1.1\r\nHost: 127.0.0.1:{self.server.port}\r\n"
+                f"Authorization: Bearer {self.token}\r\nContent-Type: {kind}\r\n"
+                f"Content-Length: {size}\r\n\r\n"
+            ).encode()
+            request.recv.side_effect = [header, b"x" * size, b"y" * (4096 - size)]
+            # Hold the clock still at a value where adding 50 ms to an
+            # absolute deadline would round the interval slightly upwards.
+            with patch("adamcontroller.automation.monotonic", return_value=250.0):
+                _Handler(request, ("127.0.0.1", 0), self.server._server)
+            self.assertIn(f"HTTP/1.1 {expected}".encode(), request.sendall.call_args.args[0])
+            request.shutdown.assert_called_once_with(socket.SHUT_WR)
+            self.assertEqual(request.recv.call_args_list[-1].args, (4096 - size,))
+            self.assertLessEqual(request.settimeout.call_args.args[0], 0.05)
+            self.assertIsNone(self.gateway.take())
+
+    def test_error_reply_survives_peer_that_does_not_close(self):
+        with socket.create_connection(("127.0.0.1", self.server.port), timeout=2) as peer:
+            peer.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\nHOST: localhost\r\n\r\n")
+            self.assertIn(b"400", peer.recv(64))
+            self.assertEqual(self.call()[0], 200)
+            self.assertIsNone(self.gateway.take())
 
     def test_malformed_json_or_extra_fields(self):
         for payload in (

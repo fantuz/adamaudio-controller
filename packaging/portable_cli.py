@@ -1,5 +1,6 @@
 """Build a standalone console ZIP on this host after python build.py --smoke-test."""
 
+import json
 import os
 import platform
 import subprocess
@@ -26,7 +27,14 @@ def smoke_test(executable: Path) -> None:
     if invoke("--version") != VERSION.encode("ascii"):
         raise RuntimeError("The frozen CLI reported a different version.")
     help_text = invoke("--help")
+    report = json.loads(
+        subprocess.check_output([str(executable), "self-test", "--json"], cwd=WORK, timeout=60)
+    )
+    if report["version"] != VERSION or report["status"] != "passed":
+        raise RuntimeError("The frozen CLI failed its offline self-test.")
     commands = (
+        b"verify-install",
+        b"self-test",
         b"models",
         b"discover",
         b"inspect",
@@ -65,6 +73,7 @@ def archive(executable: Path, output: Path) -> None:
         zipfile.write(executable, entry)
         zipfile.write(ROOT / "LICENSE", "adamctl/LICENSE")
         zipfile.write(ROOT / "docs" / "TESTING.md", "adamctl/docs/TESTING.md")
+        zipfile.write(ROOT / "docs" / "READINESS.md", "adamctl/docs/READINESS.md")
         zipfile.write(ROOT / "docs" / "EQ.md", "adamctl/docs/EQ.md")
         zipfile.write(ROOT / "docs" / "LAB.md", "adamctl/docs/LAB.md")
         zipfile.write(ROOT / "examples" / "response.txt", "adamctl/examples/response.txt")

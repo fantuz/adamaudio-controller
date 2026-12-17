@@ -15,7 +15,6 @@ QPushButton, QComboBox, QDoubleSpinBox {
 }
 QPushButton:hover { background: #333e4a; border-color: #536677; }
 QPushButton:pressed { background: #13191f; }
-QPushButton:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: #6be6bc; }
 QPushButton:disabled { color: #778295; background: #1d222b; border-color: #2e3540; }
 QPushButton#primary, QPushButton:checked { color: #0f2821; border-color: #6be6bc; background: #6be6bc; }
 QPushButton#primary:hover, QPushButton:checked:hover { background: #9ff3d6; }
@@ -34,4 +33,14 @@ QCheckBox { spacing: 9px; }
 QCheckBox::indicator { border: 1px solid #586475; border-radius: 4px;
   background: #252c38; width: 16px; height: 16px; }
 QCheckBox::indicator:checked { background: #6be6bc; border-color: #6be6bc; }
+/* Replace padding with the focus ring so Tab leaves all control bounds stable. */
+QPushButton:focus, QDoubleSpinBox:focus, QComboBox:focus {
+  border: 2px solid #a5d9ff; padding: 6px 10px;
+}
+QPushButton#bar:focus { padding: 6px 8px; }
+QPushButton#chip:focus { padding: 3px 6px; }
+QPushButton#primary:focus, QPushButton:checked:focus,
+QPushButton#mute:checked:focus, QPushButton#dim:checked:focus { border-color: #283775; }
+QCheckBox:focus { color: #a5d9ff; }
+QCheckBox:focus::indicator { border-color: #a5d9ff; }
 """

@@ -1,0 +1,76 @@
+# Keyboard access, self-test and recovery
+
+## Try the keyboard in Demo
+
+Check that **DEMO** appears in the main window. **F1** opens the shortcut guide with your current assignments. Press **Esc** to return to the controller. Use **Tools → Appearance & keys…** to change the level, mute and Dim shortcuts.
+
+![Controller shortcut guide with the default assignments on Windows](../assets/keys-190.png)
+
+- Press **Ctrl+L** on Windows or Linux, or **⌘L** on macOS, to focus the available level slider. One left or right arrow press changes level by 0.5 dB. On a pair the louder channel sets the displayed value. Both channels move together.
+- Use **Tab** and **Shift+Tab** to visit enabled controls in either direction. **Space** presses a focused button. On **Tools**, use the arrows and Enter to choose an item. **Esc** dismisses a menu.
+- The level description includes dB, the applicable range or the reason the slider is unavailable. Channel controls include the local name and the corresponding channel information. Repeated readings leave unchanged labels alone. The focus outline works in both themes.
+- Shortcuts apply to the current mode. With physical controls enabled a shortcut can change the monitors. A level adjustment cancels Dim restore. The existing editing, Ext and ceiling checks still apply.
+
+The response plot redraws its cursor and values over a saved background. Resizing, a scale change or new traces cause a fresh drawing. Above 4,194,304 device pixels the plot draws directly. Pointer values come from the original response samples even if the graph uses fewer points. In **Projects → Timeline**, selecting a row to review keeps it selected while later cues run. The clock advances without replacing unchanged rows.
+
+## Run the ten checks
+
+Open **Tools → Checks & recovery… → Self-test** and choose **Run self-test**. A fresh simulation runs in the background. There is no discovery, playback, microphone access or write to your Studio. The test sends no commands to connected speakers. Choose **Export JSON…** and a new filename to keep the latest result.
+
+![Offline results for ten synthetic checks on Windows](../assets/checks-190.png)
+
+| Cases | Pass condition |
+| --- | --- |
+| A4V, A44H, A7V, A77H, A8H | Each profile moves down and up one half-step, mutes, unmutes, dims, restores, rejects a raise above the ceiling and undoes the limit change. |
+| Sub8 PRO and Sub10 PRO | Neither can become an active pair. Only A Series pairs appear as control targets. |
+| Linked pairs | A blocked group raise leaves both histories unchanged. Two hundred alternating steps finish at the original levels with bounded undo. |
+| Scene recall | A stale preview is rejected. A/B returns to its starting state without changing a second A7V pair. |
+| Cue timing | Repeating a tick and catching up late execute two cues exactly once. |
+| Stereo match | A generated 1.50 dB gap from 500 Hz to 2 kHz reads within 0.10 dB. Only Left receives a suggested 1.5 dB cut. |
+
+The self-test report includes the build version, operating system, architecture, UTC completion time, case results, elapsed milliseconds and untested scopes. Timings include scheduling and vary by computer. No time limit determines a pass. Failures omit private exception text. A failed check leaves later cases available. Repeat it, check the installation and include the failing case and version when reporting an issue.
+
+## Check an installation
+
+Open **Installation → Check installation** in a Windows or Linux desktop build. For a different local copy use **Choose folder…** and select the folder containing **installation.json**. Use the same app version as the installation. If the desktop cannot start, use a separate matching standalone CLI.
+
+```text
+adamctl self-test
+adamctl self-test --json
+adamctl verify-install
+adamctl verify-install "PATH_TO_DESKTOP_FOLDER" --json
+```
+
+The desktop CLI defaults to its own folder. Supply the desktop folder explicitly when using the standalone CLI or running from source. The macOS application has no local inventory. Use release checksums and a clean copy for that package. The commands return 0 for success, 1 for a failed or unavailable check and 2 for invalid arguments.
+
+| Result | Meaning and next step |
+| --- | --- |
+| ok | Listed files match their expected sizes and SHA-256 values. |
+| damaged | One or more files are missing, changed or unreadable. Review the relative names and check access permissions. |
+| unavailable | No applicable inventory was found. Confirm the selected folder and version. |
+| invalid | The inventory failed validation or cannot be read safely. Check that the package is intact and the version matches. |
+
+The check reads listed regular files only. It excludes extra files, the Windows uninstaller, Linux symbolic links, user settings, saved projects and history. The report lists affected relative paths. Review these before sharing a report. Local hashes detect accidental damage. Someone who can replace files could also replace the inventory.
+
+### Restore application files
+
+1. Save your work and close the app. Keep separate copies of important projects and backups. These checks cannot restore a speaker configuration.
+2. Download the matching package and **SHA256SUMS** from the [official project release](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.9.0). Compare the checksum before opening the download. On Windows run `Get-FileHash -Algorithm SHA256 .\ADAM-Controller-1.9.0-windows-x86_64-setup.exe` in the download directory. On Linux use `sha256sum`, or on macOS use `shasum -a 256`, with the downloaded filename.
+3. For a Windows installation, rerun the same version of Setup into the same location. For a portable package, extract a fresh copy into a new directory. Avoid mixing versions. The checker never launches an installer or removes files.
+4. Reopen in Demo. Repeat the file check where supported, then run the self-test. Check a copy of a saved project before resuming work.
+
+## Evidence for v2.0.0
+
+The [versioned results](VALIDATION-v1.9.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/40) record outcomes. This matrix defines which evidence can be used for each claim.
+
+| Target | Simulation | Installed software | Physical control | Acoustics | External integration |
+| --- | --- | --- | --- | --- | --- |
+| A7V | Half-steps, scenes, faults, calibration reference | Windows x64 Demo, bundled and standalone CLI | Deferred for this build | Deferred | Local loopback only |
+| A4V, A44H, A77H, A8H | Per-model cases and fault scenarios | Windows x64 Demo and CLI | Experimental, deferred | Deferred | Simulated inputs |
+| Sub8 PRO, Sub10 PRO | Read-only profiles and control exclusion | Windows x64 self-test | Read-only, deferred | Deferred | Deferred |
+| Windows x64 | Native suite and four display scales | Clean install, upgrade, damage, repair, uninstall | Deferred | Deferred | Templates and local requests |
+| Windows ARM64 | Native suite, packaged startup and CLI | Setup built, execution deferred | Deferred | Deferred | Simulations only |
+| Linux x64 and ARM64 | Native suite, packaged startup, CLI and file check | Archive checks only | Deferred | Deferred | Simulations only |
+| macOS Intel and Apple silicon | Native suite, packaged startup and standalone CLI | Archive checks only | Deferred | Deferred | Simulations only |
+
+Visible flicker, screen reader speech, real MIDI and a running Home Assistant instance require separate observations. A passing local self-test covers the ten examples above. Full release qualification follows the [project quality standard](QUALITY.md).

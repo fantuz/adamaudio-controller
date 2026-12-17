@@ -136,7 +136,11 @@ class Fader(QSlider):
         event.accept()
 
     def keyPressEvent(self, event):
-        if event.key() in (Qt.Key_Up, Qt.Key_Right, Qt.Key_Left, Qt.Key_Down):
+        if (
+            not self.isSliderDown()
+            and event.modifiers() in (Qt.NoModifier, Qt.KeypadModifier)
+            and event.key() in (Qt.Key_Up, Qt.Key_Right, Qt.Key_Left, Qt.Key_Down)
+        ):
             self.step.emit(1 if event.key() in (Qt.Key_Up, Qt.Key_Right) else -1)
         else:
             event.ignore()
@@ -166,4 +170,8 @@ class Fader(QSlider):
         p.setPen(QPen(QColor(accent if self.hasFocus() else INK), 2.5))
         p.setBrush(QColor("#f0f4fb" if self.isEnabled() else "#a7b2c3"))
         p.drawEllipse(QPointF(x, 18), 10, 10)
+        if self.hasFocus():
+            p.setPen(QPen(QColor("#13519c" if self.light else "#a5d9ff"), 2))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(self.rect().adjusted(1, 1, -2, -2), 7, 7)
         p.end()

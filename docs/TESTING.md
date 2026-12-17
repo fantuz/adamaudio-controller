@@ -2,6 +2,24 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v1.9.0 Offline checks and recovery
+
+The [Windows Sandbox source run](https://github.com/fantuz/adamaudio-controller/issues/40#issuecomment-7822019847) passed 933 tests in 119.874 seconds with no skips on archive `9bf4b6607ba3`. Ruff, startup, CLI version, both template sets and 80 saved and reopened scenarios passed. Across 50 sessions, 50,000 linked steps passed. Focus and frames stayed stable for 60.2 seconds, with 4,072 bytes of traced heap growth. The 32-peer test completed 1,000 group commands in 23.31 seconds, with all 4,000 writes confined to the four targets. All 1,320 rejected HTTP requests returned the expected status.
+
+The [keyboard tests](https://github.com/fantuz/adamaudio-controller/issues/36) initially found lost focus after closing the guide. The fix restored focus. A separate display probe tried Ctrl+L while the simulated pair was still loading at 250 ms. Waiting for the enabled slider resolved this setup issue. Across four scales, three new views and six Studio tabs preserved their pixels and focus in 288 comparisons. Studio also handled 192 local polls and 120 group adjustments. These were offscreen tests.
+
+The [results sheet](VALIDATION-v1.9.0.csv) records the source gate. Follow [the release tracker](https://github.com/fantuz/adamaudio-controller/issues/40) for native packaging, public inventory, upgrade and repair verification.
+
+Follow the [keyboard and recovery guide](READINESS.md) in Demo. Run the focused checks with `python -m unittest tests.test_accessibility tests.test_performance tests.test_integrity tests.test_readiness tests.test_readinessui`. For full qualification also run the entire suite, Ruff, both endurance exercises and the saved and reopened fault scenarios below.
+
+1. Check the guide and Esc focus return in full and compact views. Confirm channel labels, half-decibel steps, locked controls and the Tools menu. Compare idle frames and focus at 100%, 125%, 150% and 200% scaling. Record screen reader speech and visible interaction separately.
+2. Exercise 1,000 pointer updates on a dense response. Expect a single static draw and the +14.25 dB reference at full resolution. Verify invalidation on changes and fallback above the cache limit. Run 128 cues over 1,270 elapsed seconds with no full table refresh. Compare status, selection, late ticks and stop behaviour.
+3. Use the desktop and `adamctl self-test --json`. Expect ten passing simulations and four explicit untested categories. Reject a boost, a reference error greater than 0.10 dB, an unexpected target change or a false success. Verify the report contains no user paths.
+4. Use an isolated Windows x64 guest with external networking and input redirection disabled. Start with a verified v1.8.0 installation. Save a Studio workspace and a project with a scene and cue. Upgrade, compare the installed files with the public ZIP and check the registered version. Run the focused tests against the installed modules. Reopen both files with no automatic recall.
+5. In that disposable installation only, move one notice out of the program folder and change a second notice. Require the CLI to report the correct missing and changed paths and exit 1. Rerun verified Setup, compare the repaired files and original project hashes, repeat startup and require exit 0. Check clean installation and uninstall separately on the Windows x64 build runner.
+
+The first candidate (source archive `afd4baf3`) had one error in 931 tests. Windows aborted a loopback reply to an invalid request. A separate 120-group exercise reproduced seven aborted reads for oversized requests and nine for incorrect content types. The server now finishes sending the error before discarding pending input for up to 50 ms and 4 KiB. The next run (`efb778fa`) exposed rounding in the new timeout check. Subtracting elapsed time from the budget now keeps the exact bound even when the clock returns the same value twice. [Issue #41](https://github.com/fantuz/adamaudio-controller/issues/41) tracks both observations.
+
 ## v1.8.0 Studio projects
 
 **[Release qualification for 5a14306](https://github.com/fantuz/adamaudio-controller/issues/35#issuecomment-7818799736).** The [results sheet](VALIDATION-v1.8.0.csv) records 24 passed checks and eight deferrals. The [six native builds](https://github.com/fantuz/adamaudio-controller/issues/35#issuecomment-7818681407) each passed 902 tests without skips. The [Windows layout retests](https://github.com/fantuz/adamaudio-controller/issues/32#issuecomment-7818196040) passed on both architectures. GitHub cancelled one [Apple silicon job](https://github.com/fantuz/adamaudio-controller/issues/35#issuecomment-7818490576) before it obtained a runner. The retry passed on the same commit.

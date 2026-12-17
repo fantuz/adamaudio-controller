@@ -178,6 +178,22 @@ class _Handler(socketserver.BaseRequestHandler):
                 "X-Content-Type-Options: nosniff\r\n\r\n"
             )
             self.request.sendall(headers.encode("ascii") + body)
+            if code >= 400:
+                # Windows can reset a connection with an unread POST body and
+                # discard the error reply. Finish sending before discarding
+                # in-flight bytes. Never parse a second command or wait on EOF.
+                self.request.shutdown(socket.SHUT_WR)
+                started = monotonic()
+                remaining = 4096
+                while remaining:
+                    timeout = 0.05 - (monotonic() - started)
+                    if timeout <= 0:
+                        break
+                    self.request.settimeout(timeout)
+                    chunk = self.request.recv(remaining)
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
         except OSError:
             pass  # Closed or timed out. Never log credentials or request bodies.
 

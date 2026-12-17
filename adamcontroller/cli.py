@@ -155,6 +155,44 @@ def _diff(args):
     return 0
 
 
+def _self_test(args):
+    from .readiness import self_test
+
+    result = self_test()
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        print(
+            _text(
+                f"Offline self-test {result['status']} · v{__version__} · {result['platform']} {result['architecture']}"
+            )
+        )
+        for item in result["results"]:
+            print(
+                _text(
+                    f"{item['status']}  {item['name']}  {item['detail']}  ({item['elapsed_ms']} ms)"
+                )
+            )
+        for item in result["not_run"]:
+            print(_text(f"NOT RUN  {item}"))
+    return 0 if result["status"] == "passed" else 1
+
+
+def _verify(args):
+    from .integrity import verify_installation
+
+    result = verify_installation(args.folder)
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        print(_text(f"Installation {result['status']} · {result['checked']} files checked"))
+        for key in ("missing", "changed", "unreadable"):
+            for name in result[key]:
+                print(_text(f"{key}  {name}"))
+        print(_text(result["advice"]))
+    return 0 if result["status"] == "ok" else 1
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="adamctl" if getattr(sys, "frozen", False) else "python -m adamcontroller.cli",
@@ -163,6 +201,16 @@ def main(argv=None):
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(required=True)
     models = commands.add_parser("models", help="List model support offline.")
+    checks = commands.add_parser("self-test", help="Run offline checks on simulated data.")
+    verify = commands.add_parser(
+        "verify-install", help="Check a Windows or Linux desktop installation offline."
+    )
+    verify.add_argument(
+        "folder",
+        type=Path,
+        nargs="?",
+        help="Desktop folder containing installation.json. Defaults to the frozen executable folder.",
+    )
     find = commands.add_parser("discover", help="List local OCA addresses and ports.")
     find.add_argument(
         "--seconds", type=float, default=3, help="Discovery time (default 3, max 60)."
@@ -189,6 +237,8 @@ def main(argv=None):
     )
     for command, handler in (
         (models, _models),
+        (checks, _self_test),
+        (verify, _verify),
         (find, _discover),
         (read, _inspect),
         (diff, _diff),

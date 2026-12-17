@@ -115,6 +115,9 @@ QPushButton[deck="true"]:disabled { color:#75828e; background:#edf1f4; }
 QPushButton[deck="true"]:checked, QPushButton#primary[deck="true"] { color:white; background:#126450; }
 QPushButton#mute[deck="true"]:checked { background:#ac2340; }
 QPushButton#dim[deck="true"]:checked { background:#88521c; }
+QPushButton[deck="true"]:focus, QComboBox[deck="true"]:focus { border-color:#13519c; }
+QPushButton[deck="true"]:checked:focus, QPushButton#primary[deck="true"]:focus,
+QPushButton#mute[deck="true"]:checked:focus, QPushButton#dim[deck="true"]:checked:focus { border-color:#9bd9ff; }
 """
 
 
