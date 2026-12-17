@@ -2,7 +2,7 @@
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
-from PySide6.QtWidgets import QDialog, QGridLayout, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QGridLayout, QPushButton, QVBoxLayout
 
 from .art import db
 from .desktop import keys_for
@@ -47,6 +47,24 @@ def describe_level(owner, value, stage=""):
     describe(owner.display, f"{title}, {reading}")
     for item, verb in ((owner.down, "Decrease"), (owner.up, "Increase")):
         describe(item, f"{verb} {title.lower()} by 0.5 dB", f"{state}. Current level {reading}.")
+
+
+class ToolsButton(QPushButton):
+    """Open Tools without waiting for platform-specific button animation."""
+
+    def __init__(self):
+        super().__init__("Tools")
+        self.setObjectName("bar")
+        self.setAutoDefault(False)
+        self.setCursor(Qt.PointingHandCursor)
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_Space and event.modifiers() == Qt.NoModifier:
+            event.accept()
+            if not event.isAutoRepeat() and self.menu() is not None:
+                self.menu().popup(self.mapToGlobal(self.rect().bottomLeft()))
+            return
+        super().keyPressEvent(event)
 
 
 class KeyboardGuide(QDialog):

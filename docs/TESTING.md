@@ -4,7 +4,7 @@ Use the [quality standard](QUALITY.md) to choose the required cases and the [bla
 
 ## v1.9.0 Offline checks and recovery
 
-The [Windows Sandbox source run](https://github.com/fantuz/adamaudio-controller/issues/40#issuecomment-7822019847) passed 933 tests in 119.874 seconds with no skips on archive `9bf4b6607ba3`. Ruff, startup, CLI version, both template sets and 80 saved and reopened scenarios passed. Across 50 sessions, 50,000 linked steps passed. Focus and frames stayed stable for 60.2 seconds, with 4,072 bytes of traced heap growth. The 32-peer test completed 1,000 group commands in 23.31 seconds, with all 4,000 writes confined to the four targets. All 1,320 rejected HTTP requests returned the expected status.
+The [Windows Sandbox source run](https://github.com/fantuz/adamaudio-controller/issues/40#issuecomment-7822308278) passed 934 tests in 125.666 seconds with no skips on archive `e06eaa917dfa`. Ruff, startup, CLI version, both template sets and 80 saved and reopened scenarios passed. Across 50 sessions, 50,000 linked steps passed. Focus and frames stayed stable for 60.2 seconds, with 5,498 bytes of traced heap growth. The 32-peer test completed 1,000 group commands in 21.80 seconds, with all 4,000 writes confined to the four targets. All 1,320 rejected HTTP requests returned the expected status.
 
 The [keyboard tests](https://github.com/fantuz/adamaudio-controller/issues/36) initially found lost focus after closing the guide. The fix restored focus. A separate display probe tried Ctrl+L while the simulated pair was still loading at 250 ms. Waiting for the enabled slider resolved this setup issue. Across four scales, three new views and six Studio tabs preserved their pixels and focus in 288 comparisons. Studio also handled 192 local polls and 120 group adjustments. These were offscreen tests.
 
@@ -19,6 +19,10 @@ Follow the [keyboard and recovery guide](READINESS.md) in Demo. Run the focused 
 5. In that disposable installation only, move one notice out of the program folder and change a second notice. Require the CLI to report the correct missing and changed paths and exit 1. Rerun verified Setup, compare the repaired files and original project hashes, repeat startup and require exit 0. Check clean installation and uninstall separately on the Windows x64 build runner.
 
 The first candidate (source archive `afd4baf3`) had one error in 931 tests. Windows aborted a loopback reply to an invalid request. A separate 120-group exercise reproduced seven aborted reads for oversized requests and nine for incorrect content types. The server now finishes sending the error before discarding pending input for up to 50 ms and 4 KiB. The next run (`efb778fa`) exposed rounding in the new timeout check. Subtracting elapsed time from the budget now keeps the exact bound even when the clock returns the same value twice. [Issue #41](https://github.com/fantuz/adamaudio-controller/issues/41) tracks both observations.
+
+The [first packaging run](https://github.com/fantuz/adamaudio-controller/actions/runs/50164933770) stopped after both Linux builds rejected a legitimate MIDI library directory ending in a period. The fix accepts such paths in Linux inventories on POSIX hosts. Windows still rejects them. The additional regression checks both platforms and preserves the rejection of parent and empty components. [Issue #38](https://github.com/fantuz/adamaudio-controller/issues/38) records the package retest.
+
+The same workflow's [Intel macOS run](https://github.com/fantuz/adamaudio-controller/actions/runs/50164933770/job/154697506624) recorded no actions in the timed Tools navigation test. Space on the focused Tools button now opens its menu explicitly. The regression checks that the menu is visible, uses the arrow keys to reach every enabled action and checks dismissal with Esc. It no longer relies on a fixed timer.
 
 ## v1.8.0 Studio projects
 

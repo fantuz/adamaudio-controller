@@ -73,9 +73,12 @@ def _validate_path(name: str, system: str) -> None:
     if not name.startswith("_internal/") or len(name) > 512 or name.count("/") > 24:
         raise ValueError("Unexpected payload path.")
     for part in name.split("/"):
+        # Linux wheels can include directories such as python_rtmidi.
+        # Windows normalizes trailing periods, even for a Linux inventory.
         if (
-            not part
-            or part.endswith((" ", "."))
+            part in ("", ".", "..")
+            or part.endswith(" ")
+            or (part.endswith(".") and (system == "windows" or os.name == "nt"))
             or len(part) > 255
             or not part.isprintable()
             or re.search(r'[\\:*?"<>|]', part)

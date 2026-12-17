@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import vendor
-from .accessibility import FOCUS_LEVEL, KeyboardGuide, describe, describe_level
+from .accessibility import FOCUS_LEVEL, KeyboardGuide, ToolsButton, describe, describe_level
 from .art import GOLD, MINT, MUTED, Fader, Monitor, brand, db
 from .automationui import Automation
 from .dashboard import Dashboard, MonitorLog
@@ -219,7 +219,7 @@ class Controller(QWidget):
             "Read A Series and Sub PRO diagnostics and firmware",
         )
         self.rear = button("Rear panel", self.open_panel, "bar", "Live EQ, delay, LEDs and backups")
-        self.tools = button("Tools", lambda: None, "bar")
+        self.tools = ToolsButton()
         tools = QMenu(self.tools)
         self.tools.setMenu(tools)
         self.studio_action = tools.addAction("Studio • rooms and groups…", self.open_studio)

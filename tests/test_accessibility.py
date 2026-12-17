@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import QSettings, Qt, QTimer
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QAccessible
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
@@ -124,18 +124,16 @@ class KeyboardTests(unittest.TestCase):
         menu = w.tools.menu()
         reached = set()
 
-        def navigate():
-            try:
-                for _ in range(len(menu.actions()) + 1):
-                    QTest.keyClick(menu, Qt.Key_Down)
-                    reached.add(menu.activeAction())
-            finally:
-                QTest.keyClick(menu, Qt.Key_Escape)
-                menu.close()
-
-        QTimer.singleShot(15, navigate)
         self.key(Qt.Key_Space)
-        QTest.qWait(30)
+        try:
+            self.assertTrue(menu.isVisible())
+            for _ in range(len(menu.actions()) + 1):
+                QTest.keyClick(menu, Qt.Key_Down)
+                reached.add(menu.activeAction())
+            QTest.keyClick(menu, Qt.Key_Escape)
+            self.assertFalse(menu.isVisible())
+        finally:
+            menu.close()
         self.assertIn(w.guide_action, reached)
         self.assertIn(w.readiness_action, reached)
         for action in menu.actions():

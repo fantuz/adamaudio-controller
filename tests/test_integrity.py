@@ -111,6 +111,19 @@ class IntegrityTests(unittest.TestCase):
         )
         self.assertNotIn("_internal/libalias.so", self.inventory()["files"])
 
+    def test_linux_midi_library_directory_and_windows_aliases(self):
+        name = "_internal/python_rtmidi./libjack-5305d520.so.0.1.0"
+        with patch.object(integrity, "os", SimpleNamespace(name="posix")):
+            integrity._validate_path(name, "linux")
+            with self.assertRaises(ValueError):
+                integrity._validate_path(name, "windows")
+            for part in (".", "..", "", "bad ", "bad\\name"):
+                with self.subTest(part=part), self.assertRaises(ValueError):
+                    integrity._validate_path(f"_internal/{part}/file", "linux")
+        with patch.object(integrity, "os", SimpleNamespace(name="nt")):
+            with self.assertRaises(ValueError):
+                integrity._validate_path(name, "linux")
+
     def test_no_source_or_mac_default_missing_inventory(self):
         with patch.object(sys, "frozen", False, create=True):
             self.assertIsNone(integrity.desktop_folder())
