@@ -488,10 +488,12 @@ class StudioDialog(QDialog):
         self.lab = StudioLab(self.studio)
         self.speakers = Speakers(self.studio)
         self.lab.status_changed.connect(self.inventory)
+        self.projects = button("Projects…", self.open_projects)
         layout.addLayout(
             row(
                 label("Studio", "heading"),
                 label("DEMO", "pill"),
+                self.projects,
                 None,
                 label("TARGET", "kicker"),
                 self.target,
@@ -508,6 +510,20 @@ class StudioDialog(QDialog):
         footer.setStretch(0, 1)
         layout.addLayout(footer)
         self.rebuild(self.studio.rooms[0].id)
+
+    def open_projects(self):
+        from .projectui import ProjectDialog
+
+        self.automation.stop()
+        self.lab.stop()
+        dialog = ProjectDialog(self)
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
+            self.refresh()
+            if not self.dirty:
+                self.message.setText("Lab and automation stopped. Start them again when needed.")
 
     def controls(self):
         view, layout = page()

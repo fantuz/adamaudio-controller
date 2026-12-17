@@ -2,6 +2,25 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v1.8.0 Studio projects
+
+**[Windows Sandbox x64, 17 December 2026](https://github.com/fantuz/adamaudio-controller/issues/35#issuecomment-7817787652).** All 901 tests passed in 116.207 seconds, including 48 focused project checks. External networking, microphone, camera and clipboard sharing were disabled. All 80 scenario checks passed. The run completed 50,000 linked steps and 1,000 group commands with no unrelated writes or final drift. Idle pixels and focus held for 60.2 seconds. Traced heap growth was 5,452 bytes. At four scales, 96 settled project frames and 192 Studio frames during polling matched. These comparisons are offscreen.
+
+See the [practical walkthrough](PROJECTS.md), [results by scope](VALIDATION-v1.8.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/35). Use a temporary Studio with its default rooms. The project tests exercise Demo copies and local services only.
+
+```sh
+python -m unittest tests.test_projects tests.test_scenes tests.test_timeline tests.test_projectui
+```
+
+| Tests | Required observations |
+| --- | --- |
+| [Portable files](../tests/test_projects.py) | Round-trip 32 pairs with independent undo histories, 64 scenes and 128 cues. Open stopped, including a cue at zero. Protect existing data on corrupted checksums, invalid targets or failed replacement. |
+| [Scenes and A/B](../tests/test_scenes.py) | Apply by stable ID. Reject stale state, unintended pairs and ceiling violations including Dim restore points. Inject a failed second pair and verify rollback of settings and undo history. Switch 1,000 times and restore the baseline. |
+| [Timeline](../tests/test_timeline.py) | Check offsets from zero through 86,400 seconds. Run delayed cues once and in order. Stop on drift, reject ties and verify restart. |
+| [Desktop](../tests/test_projectui.py) | Check isolated editing, explicit transfer, cancelled confirmation, foreign target refusal, real timer, comparison history, stopping on close and starting with services off. |
+
+Use the regression, loopback and endurance procedures below. Exercise all three project pages at 100%, 125%, 150% and 200% and compare eight settled frames per page and scale. Test the six Studio pages separately during polling. Verify both CLI packages and repeat the four focused suites against installed modules after upgrading a clean Windows Sandbox guest from v1.7.0. Keep visible and physical observations separate.
+
 ## v1.7.0 calibration workbench
 
 **[Release qualification for 4dc8243](https://github.com/fantuz/adamaudio-controller/issues/30#issuecomment-7817407034).** The [results sheet](VALIDATION-v1.7.0.csv) records 27 passes and eight deferred checks. All [six native jobs](https://github.com/fantuz/adamaudio-controller/issues/30#issuecomment-7817142656) ran 853 tests without skips. Windows x64 passed a clean installation and uninstall on the hosted runner and an upgrade from v1.6.0 in Windows Sandbox. All 351 installed payload files matched the public desktop ZIP. All 60 focused tests passed against 71 modules loaded from installed archives. Both CLI distributions agreed on the simulated stereo report.

@@ -21,7 +21,16 @@ MAX_NAME = 48
 MAX_HISTORY = 24
 MAX_BYTES = 512 * 1024
 FORMAT = "adamaudio-controller/studio"
-_ACTIONS = ("Configure", "Level −0.5 dB", "Level +0.5 dB", "Mute", "Unmute", "Dim", "Restore")
+_ACTIONS = (
+    "Configure",
+    "Level −0.5 dB",
+    "Level +0.5 dB",
+    "Mute",
+    "Unmute",
+    "Dim",
+    "Restore",
+    "Scene",
+)
 _DIM = 24
 
 
@@ -299,7 +308,7 @@ class Studio:
             pair._commit(label, levels)
         return pairs
 
-    def save(self, path):
+    def document(self):
         doc = {
             "format": FORMAT,
             "schema": 1,
@@ -307,6 +316,10 @@ class Studio:
             "groups": [dict(asdict(group), members=list(group.members)) for group in self.groups],
         }
         self._decode(doc)  # Never overwrite a previous save with inconsistent references.
+        return doc
+
+    def save(self, path):
+        doc = self.document()
         try:
             _save_json(path, doc)
         except OSError as exc:

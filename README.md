@@ -2,13 +2,13 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v1.7.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.7.0)** adds a [calibration workbench](docs/CALIBRATION.md) for microphone profiles, noise simulations, stereo matching, room analysis, subwoofer alignment, REW comparisons and stereo recall rehearsals. See the [release notes](docs/releases/v1.7.0.md), [verification guide](docs/TESTING.md) and [roadmap](docs/ROADMAP.md).
+**[v1.8.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.8.0)** adds [portable Studio projects](docs/PROJECTS.md), scene previews, a Demo timeline and reversible A/B comparisons. See the [release notes](docs/releases/v1.8.0.md), [verification guide](docs/TESTING.md) and [roadmap](docs/ROADMAP.md).
 
 **Local automation starts off.** HTTP and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
 
 ## Project quality
 
-The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v1.7.0 results sheet](docs/VALIDATION-v1.7.0.csv) separates verified software and installer checks from deferred hardware, acoustic and interoperability cases. Qualification is internal to this project.
+The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v1.8.0 results sheet](docs/VALIDATION-v1.8.0.csv) separates verified software and installer checks from deferred hardware, acoustic and interoperability cases. Qualification is internal to this project.
 
 ## Downloads
 
@@ -29,13 +29,21 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 
-**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.7.0 are deferred.
+**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.8.0 are deferred.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
 ![ADAM Controller with the direct Demo model selector and Dashboard](assets/controller-120.png)
 
-## Try v1.7.0 without hardware
+## Try v1.8.0 without hardware
+
+In **DEMO**, open **Tools → Studio • rooms and groups…**, choose **Group · Main and desk**, then click **Projects… → Example**. Preview the Evening scene. The two selected pairs drop by 3 dB in the example. The A7Vs in Secondary studio stay unchanged.
+
+![Preview showing a three-decibel reduction on two selected Demo pairs](assets/scenes-180.png)
+
+On **Timeline**, choose **Start from zero** for a ten-second rehearsal. Use **A/B comparison** to compare the two scenes in either order and restore your starting point. **Save as…** keeps a portable copy. Opening a project always leaves the timeline stopped. The [Studio projects guide](docs/PROJECTS.md) explains how to transfer a reviewed scene to the local Demo Studio. These controls cannot change physical speakers.
+
+## Calibration workbench
 
 Open **Tools → Calibration workbench…**. Click **Review pair** on the default microphone example. The corrected simulated pair has a 1.50 dB gap. The workbench suggests reducing Left by 1.5 dB. **Room example** adds impulse data for early arrivals. Try the same room from a terminal with `adamctl stereo-review --demo --json`.
 
@@ -203,7 +211,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v1.7.0 | Hardware evidence |
+| Hardware | Available in v1.8.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |
