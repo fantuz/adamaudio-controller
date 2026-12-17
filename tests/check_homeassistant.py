@@ -13,14 +13,17 @@ class PackageLoader(yaml.SafeLoader):
 
 
 def secret(loader, node):
-    assert loader.construct_scalar(node) == "adam_controller_authorization"
+    assert loader.construct_scalar(node) == loader.secret_key
     return "Bearer test-only"
 
 
 PackageLoader.add_constructor("!secret", secret)
 
 
-def check():
+def check(target=""):
+    prefix = f"adam_studio_{target}" if target else "adam_controller"
+    PackageLoader.secret_key = prefix + "_authorization"
+    base = "http://127.0.0.1:8765/v1" + ("/studio/" + target if target else "")
     env = jinja2.Environment(undefined=jinja2.StrictUndefined, autoescape=False)
     sample = dict(
         mode="demo",
@@ -34,14 +37,14 @@ def check():
         age_ms=15,
     )
     for enabled in (False, True):
-        package = yaml.load(home_assistant_yaml(8765, enabled), Loader=PackageLoader)
+        package = yaml.load(home_assistant_yaml(8765, enabled, target=target), Loader=PackageLoader)
         (rest,) = package["rest"]
-        assert rest["resource"] == "http://127.0.0.1:8765/v1/status"
+        assert rest["resource"] == base + "/status"
         assert rest["headers"] == {"Authorization": "Bearer test-only"}
         rows = rest["sensor"] + rest["binary_sensor"]
         assert len(rows) == 8
         for row in rows:
-            key = row["unique_id"].removeprefix("adam_controller_")
+            key = row["unique_id"].removeprefix(prefix + "_")
             available = env.from_string(row["availability"])
             render = env.from_string(row["value_template"])
             for data in (sample, dict(sample, mode="live", controls=False)):
@@ -62,10 +65,11 @@ def check():
         assert len(commands) == (6 if enabled else 0)
         for spec in commands.values():
             assert spec["headers"] == rest["headers"]
-            assert spec["url"] == "http://127.0.0.1:8765/v1/command"
+            assert spec["url"] == base + "/command"
             assert json.loads(spec["payload"])["action"] in ("mute", "dim", "step")
     print("Both packages parsed. Eight entity templates and six optional actions passed.")
 
 
 if __name__ == "__main__":
     check()
+    check("1a" * 16)

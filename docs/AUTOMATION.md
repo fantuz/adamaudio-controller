@@ -1,5 +1,7 @@
 # Local automation
 
+These instructions cover the main controller. For a simulated room, pair or group, see [Studio automation](STUDIO.md#automate-one-target). Entering Studio stops single-pair automation and disconnects MIDI.
+
 Use the running desktop app as a local source of monitor status. Try HTTP, [Open Sound Control](OSC.md) or [Home Assistant](HOME_ASSISTANT.md) with a simulated pair. [MIDI mappings](MIDI.md) have a separate editor and work independently of the server.
 
 ![Local automation ready for read-only HTTP and OSC requests](../assets/automation-150.png)

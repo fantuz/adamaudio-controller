@@ -18,20 +18,22 @@ def _string(text):
     return data + bytes(4 - len(data) % 4)
 
 
-# Exact OSC strings include every terminating and alignment byte. No wildcard or bundle
-# expansion. All four messages take 72 bytes including the token and any int32 argument.
-_PREFIXES = {
-    action: _string("/adam/" + action) + _string(",s" if action == "status" else ",si")
-    for action in ("status", "step", "mute", "dim")
-}
-_SIZE = 72
+def _prefixes(base):
+    # Require the exact address, type tags and padding. No wildcard or bundle expansion.
+    return {
+        action: _string(base + "/" + action) + _string(",s" if action == "status" else ",si")
+        for action in ("status", "step", "mute", "dim")
+    }
 
 
-def _decode(packet):
-    if len(packet) != _SIZE:
-        return None
-    for action, prefix in _PREFIXES.items():
-        if not packet.startswith(prefix):
+_PREFIXES = _prefixes("/adam")
+
+
+def _decode(packet, prefixes=_PREFIXES):
+    for action, prefix in prefixes.items():
+        # A 48-digit OSC string takes 52 bytes, followed by an optional int32.
+        expected = len(prefix) + (52 if action == "status" else 56)
+        if len(packet) != expected or not packet.startswith(prefix):
             continue
         token = _TOKEN.match(packet, len(prefix))
         if token is None:
@@ -62,7 +64,7 @@ def _float(value):
     return pack("!f", value)
 
 
-def _state(status):
+def _state(status, base):
     # Only send the explicitly listed fields. A missing trim has no numeric substitute.
     mode, model = status["mode"], status["model"]
     if mode not in ("demo", "live") or not re.fullmatch(r"[A-Za-z0-9 -]{1,24}", model):
@@ -77,17 +79,17 @@ def _state(status):
             body += _float(status[key])
     for key in ("muted", "dimmed", "controls"):
         body += _flag(status[key])
-    return _string("/adam/state") + _string(tags + "iiif") + body + _float(status["age_ms"])
+    return _string(base + "/state") + _string(tags + "iiif") + body + _float(status["age_ms"])
 
 
-def _reply(action, code, payload):
+def _reply(action, code, payload, base):
     if code == 200 and action == "status":
-        return _state(payload)
+        return _state(payload, base)
     # Do not echo credentials, free-form error messages, identifiers or endpoints.
     if code in (400, 403, 409, 429, 503) or (
         code == 202 and action != "status" and payload.get("accepted") is True
     ):
-        return _string("/adam/result") + _string(",si") + _string(action) + pack("!i", code)
+        return _string(base + "/result") + _string(",si") + _string(action) + pack("!i", code)
     return None
 
 
@@ -98,6 +100,9 @@ class OscServer:
         if type(port) is not int or not 0 <= port <= 65535:
             raise ValueError("Choose an OSC port between 0 and 65535.")
         self._gateway = gateway
+        self._base = getattr(gateway, "osc_base", "/adam")
+        self._prefixes = _prefixes(self._base)
+        self._max_size = max(map(len, self._prefixes.values())) + 56
         self._port = self.port = port
         self._lock = Lock()
         self._worker = None
@@ -138,7 +143,7 @@ class OscServer:
         while not stop.is_set():
             try:
                 # One extra byte distinguishes overlong datagrams from a valid prefix.
-                packet, peer = sock.recvfrom(_SIZE + 1)
+                packet, peer = sock.recvfrom(self._max_size + 1)
             except TimeoutError:
                 continue
             except OSError:
@@ -150,7 +155,7 @@ class OscServer:
             received += 1
             if received % 32 == 0 and stop.wait(0.001):
                 break
-            request = _decode(packet)
+            request = _decode(packet, self._prefixes)
             if request is None:
                 continue
             now = monotonic()
@@ -161,7 +166,7 @@ class OscServer:
             admitted.append(now)
             try:
                 code, payload = self._gateway.request(*request)
-                response = _reply(request[1], code, payload)
+                response = _reply(request[1], code, payload, self._base)
                 if response and not stop.is_set():
                     sock.sendto(response, peer)
             except Exception:

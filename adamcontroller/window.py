@@ -214,6 +214,7 @@ class Controller(QWidget):
         self.tools = button("Tools", lambda: None, "bar")
         tools = QMenu(self.tools)
         self.tools.setMenu(tools)
+        self.studio_action = tools.addAction("Studio • rooms and groups…", self.open_studio)
         self.dashboard_action = tools.addAction("Session dashboard…", self.open_dashboard)
         self.presets_action = tools.addAction("Stereo presets…", self.open_presets)
         self.stereo_health_action = tools.addAction("Stereo health…", self.open_stereo_health)
@@ -392,6 +393,32 @@ class Controller(QWidget):
             self.resize(self.sizeHint())
         else:
             self.resize(self.full_size)
+
+    def open_studio(self):
+        from .studiorooms import StudioDialog
+
+        if self.live:
+            self.note.setText("Switch to Demo before opening Studio.")
+            return
+        if self._wait_for_poll(self.open_studio, navigation=True) or self.layout_open:
+            return
+        # Studio sessions never inherit a connected controller or its pending actions.
+        self.pending = None
+        self.automation.stop()
+        self.midi.close()
+        self.layout_open = True
+        try:
+            path = Path(self.settings.fileName()).with_name("studio.json") if self.smoke else None
+            dialog = StudioDialog(self, path)
+            try:
+                dialog.exec()
+            finally:
+                dialog.shutdown()
+                dialog.deleteLater()
+        except (OSError, ValueError) as error:
+            self.note.setText(f"Studio could not open. {error}")
+        finally:
+            self.layout_open = False
 
     def open_dashboard(self):
         if self.dashboard is None:

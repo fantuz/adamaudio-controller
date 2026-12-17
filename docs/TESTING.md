@@ -1,5 +1,28 @@
 # ADAM Controller verification guide
 
+## v1.6.0 Studio
+
+**Windows Sandbox x64, 17 December 2026.** All 793 tests passed, including 39 focused Studio checks. External networking, microphone, camera and clipboard sharing were disabled. Ruff, CLI version, Demo startup, 80 saved and reopened fault cases and both variants of each Home Assistant package passed. A separate exercise ran 50,000 linked half-steps, with stable idle frames and focus over 60.2 seconds.
+
+| Area | Tests | What to verify |
+| --- | ---: | --- |
+| [Room and group model](../tests/test_studio.py) | 10 | Identical A7V pairs, undo across restart, 1,000 operations, level limits, malformed files and atomic save failures |
+| [Studio desktop](../tests/test_studiorooms.py) | 8 | Creation and duplication, groups, dashboard sync, evidence, isolated recovery, previews, modal ownership and steady frames during polling |
+| [Network lab](../tests/test_studiolab.py) | 10 | UDP and TCP peers, lost acknowledgements, partial operations, identity changes, target switches, read-only subs and CLI limits |
+| [Targeted automation](../tests/test_studioauto.py) | 11 | HTTP and OSC readback, old credentials, Home Assistant payloads, MIDI drafts and cancellation between same-model rooms |
+
+The additional [32-device stress test](../tests/stress_studiolab.py) passed 1,000 group commands in 22.38 seconds inside Windows Sandbox. The four targeted monitors each accepted 1,000 writes. The other 28 devices received zero writes, no packets were dropped and every device finished at its original settings.
+
+Run the extra checks separately from the full suite. The Home Assistant template check needs PyYAML and Jinja2.
+
+```sh
+python -m unittest discover -s tests -p "test_studio*.py" -v
+python -m tests.stress_studiolab
+python -m tests.check_homeassistant
+```
+
+The [Studio walkthrough](STUDIO.md) uses simulation and loopback only. Offscreen frame comparisons cannot exclude brief display effects between samples. Physical speakers, audio, hardware MIDI and a deployed Home Assistant instance remain deferred. See the [milestone](https://github.com/fantuz/adamaudio-controller/milestone/3) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/21) for build and download verification.
+
 ## v1.5.0 local automation
 
 **Passed on 17 December 2026 in Windows Sandbox x64.** With networking, clipboard and microphone redirection disabled, the final run passed 754 tests, Ruff, Demo startup and the YAML/Jinja checks. All eight network scenarios passed across five simulated monitor models before and after plan reload (80 cases). The stress run completed 50,000 linked half-steps in 50 sessions. Idle frames and focus stayed stable over 60.2 seconds.

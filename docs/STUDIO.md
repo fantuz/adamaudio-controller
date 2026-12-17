@@ -1,0 +1,66 @@
+# Studio for multiple rooms
+
+From **DEMO**, open **Tools → Studio • rooms and groups…**. Studio is a separate simulation with a shared target menu. Entering it stops the main controller's automation and disconnects its MIDI input. Studio never connects to a physical monitor, starts audio or opens a MIDI input. Its Lab and Automation services start off and bind only to this computer.
+
+## Organize rooms
+
+![Five example rooms and the Main and desk group](../assets/rooms-160.png)
+
+| First launch | Pair A | Pair B | Read-only subwoofers |
+| --- | --- | --- | --- |
+| Main studio | A7V | — | Sub10 PRO |
+| Editing desk | A4V | — | — |
+| Mastering room | A8H | — | Two Sub8 PRO |
+| Secondary studio | A7V | — | — |
+| Production room | A44H | A77H | — |
+
+1. Choose **Rooms → New room…**. Pick one or two stereo pairs and up to two subs. A second pair provides A/B monitoring positions. Selecting the room controls both pairs. Choose a single pair in **Target** to address only A or B. Selecting A never mutes B automatically.
+2. Select a room and choose **Duplicate…** to copy settings with fresh IDs and empty histories. **Rename…** keeps the original IDs. The room list highlights the subject of the edit. **Use room** or a double-click selects it for control.
+3. Choose **New group…**, name it and check complete pairs in any rooms. Choose **Use group**. Removing a group keeps its rooms. Remove groups referencing a room before removing that room. Changes to room or group definitions stop both the lab and local services.
+
+A workspace holds up to 16 rooms and 16 groups. Names are unique within the workspace. Studio saves its checked JSON file automatically as `studio.json` beside the configuration history. It contains names, local IDs, settings, members and the latest 24 changes per pair. Store it privately. To back it up, close Studio and copy that file. Existing stereo presets and the main Demo recovery journal stay separate. A damaged file blocks opening instead of silently resetting the workspace. Preserve the damaged file and restore a known good copy with Studio closed.
+
+## Control a group
+
+Choose **Group · Main and desk**. Both pairs start at −9.0 and −8.5 dB. **− 0.5 dB** lowers both pairs. **Mute** and **Unmute** operate on all listed pairs. **Dim** lowers the selection by up to 12 dB, limited by the lowest undimmed channel. **Restore** reverses Dim. A subsequent level change cancels the affected restore points. The −20 dB floor and each pair's ceiling are checked before committing a linked step. If any channel would exceed a limit, all pairs keep their settings.
+
+Select a row and open **Pair settings…** to edit left and right trim in half-dB increments, set a ceiling up to +6 dB and review previous changes. **Undo for pair** rolls back just that row. A group change can therefore be undone for one pair without touching its neighbours.
+
+**Calibration** previews the effect of distance on arrival time for the selected pair. The nearer monitor would need a delay of the distance difference divided by 343 m/s. Distances are session-only. Digital trim, acoustic level and physical knob position are distinct. Use [measurements](MEASUREMENTS.md) for acoustic analysis.
+
+## Inspect every speaker
+
+![Studio dashboard showing 15 devices](../assets/studio-160.png)
+
+**Speakers** shows each slot, its target membership, simulated level and state, lab connection, synchronization and firmware source. **Capabilities…** distinguishes simulated control, transport and evidence from a saved Explorer report. All five A Series profiles support the Studio exercise. Sub8 PRO and Sub10 PRO slots are inspection-only. Layouts describe placement, with no assumed crossover routing or bass redirection.
+
+- **Match** means the separate lab device and Studio agree on trim and mute. **Drift** means one differs. **Check** indicates a simulated fault. Starting a new lab copies the current Studio values. No automatic synchronization occurs.
+- Select a row and **Attach Explorer report…** to review a saved, matching-model snapshot. **File** means a device report, **Sim** a synthetic report and **Lab** a simulated A7V build. Saved evidence takes priority and stays in memory until detached or closed. Verify the physical identity yourself. Matching models alone cannot distinguish two A7Vs.
+- Unknown builds stay unknown. A bootloader version is separate from application firmware. Check available upgrades in [official ADAM Control](A7V-HARDWARE.md#version-and-update-checks). Reports never unlock a command.
+
+## Test the network clients
+
+![Studio Lab with 15 loopback devices and four selected monitors](../assets/studiolab-160.png)
+
+1. Choose **Group · Main and desk → Lab → Start lab**. The network lab supports up to 32 devices at once. It creates independent local copies of all rooms with their current trim, mute state and ceilings. Every subwoofer counts as one device.
+2. Choose **−0.5 dB**. The marked monitors should record four writes, with zero outside the selection. Try the inverse step, Mute and Unmute. These buttons change the temporary lab peers. Studio controls and automation change the separate saved simulation.
+3. Select a row for **Apply fault** or **Inspect row**. Changing the row does not change the group. Try Disconnect, Lose next write reply, Disconnect on write, Replace identity, Hide trim or Delay replies. Use **Reconnect** to clear reversible faults. Restart the lab after identity replacement.
+4. Select either Sub PRO model and **Inspect row** for the synthetic TCP filter readings. See [subwoofer interpretation](SUBWOOFERS.md). An unsupported property cannot be assumed to be zero.
+5. **Stop** discards the lab copies. A target change during a pending request also stops the lab. Network errors after preflight can leave some selected monitors changed. Inspect the individual readbacks and counters before retrying.
+
+To run independent endpoints from the command line, use `adamctl lab --studio A7V A7V A4V A4V "Sub8 PRO" --seconds 60`. This command opens local endpoints only. The [single-pair lab](LAB.md) remains available separately.
+
+## Automate one target
+
+Choose the room, pair or group first. On **Automation**, optionally enable OSC and **Allow Demo commands**, then choose **Start**. Default ports are TCP 8766 and UDP 9001 on `127.0.0.1`. Use the displayed address and **Copy token**. Studio uses a distinct 32-character target ID in each route. Switching targets stops both services and drops queued commands. Start again explicitly. Tokens are normally random on every start. If you set `ADAM_CONTROLLER_TOKEN`, the local token is derived from that secret and the target membership. Copy the displayed token, keep it private and avoid forwarding the ports.
+
+| Interface | Studio path or workflow |
+| --- | --- |
+| HTTP | GET `/v1/studio/<id>/status`, POST `/v1/studio/<id>/command` with [the standard bearer header and action body](AUTOMATION.md#http-interface). Replace `<id>` with the displayed ID. |
+| OSC | Send to `/adam/<id>/status`, `/step`, `/mute` or `/dim` under the same target prefix. Replies use that prefix with `/state` or `/result`. Follow the [OSC argument rules](OSC.md#wire-format), padding the longer address to a multiple of four bytes. |
+| Home Assistant | Export a package for the current ID. In [Home Assistant on the same computer](HOME_ASSISTANT.md), use the secret key shown in the file, `adam_studio_<id>_authorization`, with the value `Bearer <copied token>`. Update it after rotation. Only the running target answers. |
+| MIDI | Choose an example message and **Apply in Demo**. **Edit mappings…** opens the offline editor. Use **Keep draft** to update this target's session mappings. Save reusable profiles with [Export](MIDI.md). Sleep and physical MIDI input are excluded. |
+
+HTTP adds `target_id` and `pair_count`. A side reports a level only when every selected pair agrees on that side. Otherwise it returns `null`. Mixed models report `mixed`. Muted and dimmed mean all selected pairs have that state. A queued command still needs readback. A ceiling, a target change or an open editor can prevent it from completing.
+
+To finish, stop automation and choose **Done**. The main Demo pair keeps its previous values. Existing single-pair [HTTP](AUTOMATION.md) and [OSC](OSC.md) clients retain their original routes.

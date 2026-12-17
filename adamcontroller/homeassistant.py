@@ -1,8 +1,10 @@
 """Generate a Home Assistant package without handling credentials or opening sockets."""
 
 import json
+from functools import partial
 
-_AUTH = "Authorization: !secret adam_controller_authorization"
+from .automation import http_base
+
 _COMMANDS = (
     ("step_down", "step", -1),
     ("step_up", "step", 1),
@@ -13,7 +15,7 @@ _COMMANDS = (
 )
 
 
-def _entity(field: str, title: str, unit: str = "") -> list[str]:
+def _entity(field: str, title: str, unit: str = "", *, prefix, caption) -> list[str]:
     """Keep missing trim readings unavailable, including on an otherwise healthy pair."""
     value = f"value_json.get('{field}')"
     checks = [
@@ -22,8 +24,8 @@ def _entity(field: str, title: str, unit: str = "") -> list[str]:
         "value_json.get('mode') in ['demo', 'live']",
     ]
     lines = [
-        f'      - name: "ADAM Controller {title}"',
-        f"        unique_id: adam_controller_{field}",
+        f'      - name: "{caption} {title}"',
+        f"        unique_id: {prefix}_{field}",
     ]
     if unit:
         lines.append(f'        unit_of_measurement: "{unit}"')
@@ -48,33 +50,38 @@ def _entity(field: str, title: str, unit: str = "") -> list[str]:
     return lines
 
 
-def home_assistant_yaml(port: int, controls: bool = False) -> str:
+def home_assistant_yaml(port: int, controls: bool = False, *, target: str = "") -> str:
     """Return a local REST package with one shared poll and optional fixed Demo actions."""
     if type(port) is not int or not 1024 <= port <= 65535:
         raise ValueError("Choose an HTTP port from 1024 to 65535.")
     if type(controls) is not bool:
         raise ValueError("Choose whether to include Demo commands.")
-    base = f"http://127.0.0.1:{port}/v1"
+    base = f"http://127.0.0.1:{port}{http_base(target)}"
+    prefix = f"adam_studio_{target}" if target else "adam_controller"
+    commands = prefix if target else "adam_demo"
+    caption = f"ADAM Studio {target[:8]}" if target else "ADAM Controller"
+    entity = partial(_entity, prefix=prefix, caption=caption)
+    auth = f"Authorization: !secret {prefix}_authorization"
     lines = [
         "# ADAM Controller Home Assistant package for a shared loopback interface.",
-        "# Set adam_controller_authorization in Home Assistant's secrets.yaml.",
+        f"# Set {prefix}_authorization in Home Assistant's secrets.yaml.",
         "rest:",
         f'  - resource: "{base}/status"',
         "    method: GET",
         "    scan_interval: 5",
         "    timeout: 3",
         "    headers:",
-        f"      {_AUTH}",
+        f"      {auth}",
         "    sensor:",
-        *_entity("mode", "mode"),
-        *_entity("model", "model"),
-        *_entity("left_db", "left trim", "dB"),
-        *_entity("right_db", "right trim", "dB"),
-        *_entity("age_ms", "sample age", "ms"),
+        *entity("mode", "mode"),
+        *entity("model", "model"),
+        *entity("left_db", "left trim", "dB"),
+        *entity("right_db", "right trim", "dB"),
+        *entity("age_ms", "sample age", "ms"),
         "    binary_sensor:",
-        *_entity("muted", "all muted"),
-        *_entity("dimmed", "dimmed"),
-        *_entity("controls", "Demo commands enabled"),
+        *entity("muted", "all muted"),
+        *entity("dimmed", "dimmed"),
+        *entity("controls", "Demo commands enabled"),
     ]
     if controls:
         lines.extend(("", "# Each action queues a single Demo command.", "rest_command:"))
@@ -82,11 +89,11 @@ def home_assistant_yaml(port: int, controls: bool = False) -> str:
             payload = json.dumps({"action": action, "value": value}, separators=(",", ":"))
             lines.extend(
                 [
-                    f"  adam_demo_{name}:",
+                    f"  {commands}_{name}:",
                     f'    url: "{base}/command"',
                     "    method: post",
                     "    headers:",
-                    f"      {_AUTH}",
+                    f"      {auth}",
                     '    content_type: "application/json"',
                     f"    payload: '{payload}'",
                     "    timeout: 3",

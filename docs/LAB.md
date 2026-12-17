@@ -1,5 +1,7 @@
 # Virtual speaker lab
 
+For several rooms, use [Studio → Lab](STUDIO.md#test-the-network-clients) or `adamctl lab --studio` with up to 32 model names. The single-pair workflow below retains its two-device limit.
+
 The lab runs one or two synthetic ADAM Audio devices on your computer. A Series monitors exchange real OCP.1 packets over UDP. Sub8 PRO and Sub10 PRO expose example read-only settings over TCP. Both transports bind only to `127.0.0.1` on ports assigned by the operating system. Other local programs can use those ports while the lab is open. There is no LAN advertisement, speaker discovery, audio stream or firmware installation.
 
 Use **Demo** to try the interface with in-memory values. Use **Virtual speaker lab** to test the network clients, readback, error handling and recovery. These fixtures exercise the project's compatibility assumptions. Hardware support still needs separate validation.

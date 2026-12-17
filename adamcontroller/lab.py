@@ -19,6 +19,7 @@ from .protocol import StatusError, _packet
 from .sample import SubSample, _class, _text
 
 HOST = "127.0.0.1"
+MAX_STUDIO_DEVICES = 32
 MODELS = tuple(p.model for p in PROFILES)
 BUILDS = {"older": 0x09CC9701, "reference": 0x12BEC6C0, "newer": 0x15A49780, "missing": None}
 CONTROLS = {
@@ -132,8 +133,12 @@ class LabServer:
     def __exit__(self, *_):
         self.close()
 
-    def close(self):
+    def request_stop(self):
+        """Signal every peer before joining a large group of server threads."""
         self._stop.set()
+
+    def close(self):
+        self.request_stop()
         self._worker.join()
         self._sock.close()
 
@@ -253,7 +258,7 @@ class LabServer:
                 deadline = monotonic() + 3
 
     def _respond(self, data, address):
-        if not _HEADER.size + _COMMAND.size <= len(data) <= 4096:
+        if self._stop.is_set() or not _HEADER.size + _COMMAND.size <= len(data) <= 4096:
             return None  # Ignore keepalives and incomplete requests.
         sync, version, length, kind, count = _HEADER.unpack_from(data)
         if (sync, version, length, count) != (59, 1, len(data) - 1, 1) or kind not in (0, 1):
@@ -357,7 +362,12 @@ class LabServer:
 
 def _arguments(parser):
     parser.add_argument(
-        "models", nargs="*", help="One or two models. Default is two A7Vs. " + ", ".join(MODELS)
+        "models", nargs="*", help="Default is two A7Vs. Choose from " + ", ".join(MODELS)
+    )
+    parser.add_argument(
+        "--studio",
+        action="store_true",
+        help=f"Allow up to {MAX_STUDIO_DEVICES} independent loopback devices instead of two.",
     )
     parser.add_argument(
         "--seconds", type=int, help="Run for 1–86400 seconds. Default until Ctrl+C."
@@ -386,8 +396,10 @@ def _run(args):
     if args.seconds is not None and not 1 <= args.seconds <= 86400:
         raise ValueError("Choose 1–86400 seconds.")
     models = args.models or ("A7V", "A7V")
-    if len(models) > 2:
-        raise ValueError("Choose one or two devices.")
+    if len(models) > MAX_STUDIO_DEVICES:
+        raise ValueError(f"Choose up to {MAX_STUDIO_DEVICES} lab devices.")
+    if len(models) > 2 and not args.studio:
+        raise ValueError("Choose one or two devices, or use --studio to start more.")
     faults = Faults(args.latency_ms, args.offline, args.lose_ack, args.unsupported, args.firmware)
     with ExitStack() as stack:
         peers = [stack.enter_context(LabServer(model, faults)) for model in models]
@@ -409,6 +421,9 @@ def _run(args):
                 idle.wait(0.25 if deadline is None else min(remaining, 0.25))
         except KeyboardInterrupt:
             pass
+        finally:
+            for peer in peers:
+                peer.request_stop()
     return 0
 
 

@@ -2,7 +2,7 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v1.5.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.5.0)** adds [local HTTP automation](docs/AUTOMATION.md), [OSC](docs/OSC.md), a [Home Assistant package](docs/HOME_ASSISTANT.md) and a [MIDI mapping editor](docs/MIDI.md). See the [release notes](docs/releases/v1.5.0.md), [verification guide](docs/TESTING.md#v150-local-automation) and [roadmap](docs/ROADMAP.md).
+**[v1.6.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.6.0)** adds [Studio](docs/STUDIO.md) for simulated rooms, speaker groups, a device dashboard, multi-device lab, capability profiles and targeted automation. See the [release notes](docs/releases/v1.6.0.md), [verification guide](docs/TESTING.md) and [roadmap](docs/ROADMAP.md).
 
 **Local automation starts off.** HTTP and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
 
@@ -25,13 +25,21 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 
-**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.5.0 are deferred.
+**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.6.0 are deferred.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
 ![ADAM Controller with the direct Demo model selector and Dashboard](assets/controller-120.png)
 
-## Try v1.5.0 without hardware
+## Try v1.6.0 without hardware
+
+Open **Tools → Studio • rooms and groups…** while in Demo. Select **Group · Main and desk** and click **− 0.5 dB**. In **Speakers**, the A7Vs in Main studio and the A4Vs at Editing desk change together. The other A7Vs in Secondary studio keep their levels. Return to **Control** and click **+ 0.5 dB** to restore the original levels. Follow the [Studio guide](docs/STUDIO.md) to try all six features.
+
+![Studio showing group membership, per-channel trim, simulated lab links and firmware evidence](assets/studio-160.png)
+
+Studio saves changes locally. Its group controls cannot reach real speakers. The main window's single-pair tools remain available when Studio closes.
+
+## Single-pair automation
 
 | Goal | Start here |
 | --- | --- |
@@ -183,7 +191,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v1.5.0 | Hardware evidence |
+| Hardware | Available in v1.6.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

@@ -1,5 +1,6 @@
 """Small, authenticated automation surface. Transport threads never touch Qt or speakers."""
 
+import hmac
 import json
 import os
 import re
@@ -16,6 +17,13 @@ from .models import active_model
 HOST = "127.0.0.1"
 FRESH_SECONDS = 7
 COMMAND_TTL = 0.5
+
+
+def http_base(target=""):
+    """Leave single-pair URLs intact. Studio clients must name an exact opaque ID."""
+    if not isinstance(target, str) or (target and not re.fullmatch("[a-f0-9]{32}", target)):
+        raise ValueError("Select a valid Studio target.")
+    return f"/v1/studio/{target}" if target else "/v1"
 
 
 def access_token():
@@ -54,8 +62,15 @@ def valid_command(action, value):
 class Gateway:
     """One expiring command slot shared by HTTP and OSC. One gateway per connection."""
 
-    def __init__(self, controls=False, *, clock=monotonic):
+    def __init__(self, controls=False, *, clock=monotonic, target="", members=()):
+        self.http_base = http_base(target)
+        self.osc_base = f"/adam/{target}" if target else "/adam"
         self.token = access_token()
+        if target:
+            # Pin even a preconfigured secret to the target and the selected pairs.
+            key = bytes.fromhex(self.token)
+            scope = json.dumps([self.http_base, members], separators=(",", ":")).encode("ascii")
+            self.token = hmac.digest(key, scope, "sha256")[:24].hex()
         self.controls = controls
         self._clock = clock
         self._lock = threading.Lock()
@@ -208,9 +223,10 @@ class _Handler(socketserver.BaseRequestHandler):
         size = fields.get("content-length", "0")
         if not size.isdecimal() or len(size) > 3 or int(size) > 512:
             raise ValueError
-        if (method, path) == ("GET", "/v1/status") and int(size) == 0 and not body:
+        base = self.server.gateway.http_base
+        if (method, path) == ("GET", base + "/status") and int(size) == 0 and not body:
             return self.server.gateway.request(token, "status")
-        if (method, path) != ("POST", "/v1/command"):
+        if (method, path) != ("POST", base + "/command"):
             return 404, {"error": "unknown route"}
         if fields.get("content-type", "").partition(";")[0].strip().lower() != "application/json":
             return 415, {"error": "JSON required"}
