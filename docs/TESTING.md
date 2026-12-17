@@ -4,11 +4,17 @@ Use the [quality standard](QUALITY.md) to choose the required cases and the [bla
 
 ## v1.9.0 Offline checks and recovery
 
+**[v1.9.0 on fc4e702](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.9.0) passed all 25 required checks.** The [results sheet](VALIDATION-v1.9.0.csv) records eight deferred checks as **NOT RUN**. These cover visible interaction and screen reader speech, ARM64 Setup execution, physical monitors, restore readback on each speaker, acoustic measurements, physical MIDI and Home Assistant deployment.
+
+All [six native jobs](https://github.com/fantuz/adamaudio-controller/issues/40#issuecomment-7822987835) passed 934 tests each without skips. GitHub cancelled the [initial Apple silicon job](https://github.com/fantuz/adamaudio-controller/actions/runs/50166738546/job/154703827242) in the queue. The [retry](https://github.com/fantuz/adamaudio-controller/actions/runs/50166738546/job/154714177391) passed on the same commit. Both Windows installers built. [Clean x64 installation, repair and removal](https://github.com/fantuz/adamaudio-controller/actions/runs/50166738546/job/154720168590) passed.
+
+[Public verification](https://github.com/fantuz/adamaudio-controller/issues/40#issuecomment-7823061535) matched 30 asset records and 29 checksums. The Windows x64 installer, desktop ZIP, CLI ZIP, release manifest and checksum list were downloaded and hashed. In [Windows Sandbox](https://github.com/fantuz/adamaudio-controller/issues/40#issuecomment-7823094155), upgrading from v1.8.0 matched all 352 application files against the desktop ZIP. The checker identified one missing notice and one modified notice. Rerunning Setup restored all files and preserved the original workspace and project byte for byte. Both CLIs passed ten self-tests, eight scenarios and stereo review.
+
+A separate process loaded 69 modules from the installed archives. All 30 focused tests passed. An additional 96 offscreen comparisons passed at four scales. The installation panel matched all 351 files listed in the inventory at each scale. The inventory itself is the 352nd application file.
+
 The [Windows Sandbox source run](https://github.com/fantuz/adamaudio-controller/issues/40#issuecomment-7822308278) passed 934 tests in 125.666 seconds with no skips on archive `e06eaa917dfa`. Ruff, startup, CLI version, both template sets and 80 saved and reopened scenarios passed. Across 50 sessions, 50,000 linked steps passed. Focus and frames stayed stable for 60.2 seconds, with 5,498 bytes of traced heap growth. The 32-peer test completed 1,000 group commands in 21.80 seconds, with all 4,000 writes confined to the four targets. All 1,320 rejected HTTP requests returned the expected status.
 
 The [keyboard tests](https://github.com/fantuz/adamaudio-controller/issues/36) initially found lost focus after closing the guide. The fix restored focus. A separate display probe tried Ctrl+L while the simulated pair was still loading at 250 ms. Waiting for the enabled slider resolved this setup issue. Across four scales, three new views and six Studio tabs preserved their pixels and focus in 288 comparisons. Studio also handled 192 local polls and 120 group adjustments. These were offscreen tests.
-
-The [results sheet](VALIDATION-v1.9.0.csv) records the source gate. Follow [the release tracker](https://github.com/fantuz/adamaudio-controller/issues/40) for native packaging, public inventory, upgrade and repair verification.
 
 Follow the [keyboard and recovery guide](READINESS.md) in Demo. Run the focused checks with `python -m unittest tests.test_accessibility tests.test_performance tests.test_integrity tests.test_readiness tests.test_readinessui`. For full qualification also run the entire suite, Ruff, both endurance exercises and the saved and reopened fault scenarios below.
 
