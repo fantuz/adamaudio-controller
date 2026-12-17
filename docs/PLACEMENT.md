@@ -15,6 +15,18 @@ Open **Tools → Analysis & calibration → Room planner**. This tab runs entire
 
 **Save…** writes the current layout to a local JSON file. **Open…** loads a layout into the current view while keeping any pinned reference. Save each layout separately if you want both after restarting. **Export CSV…** writes 361 log-spaced points from 20 to 300 Hz, including the reference column when available.
 
+## Rank subwoofer alignments
+
+1. Select **Include sub → Optimise sub…**. The current room sketch is the gold reference. Start with **Seat ± 0.20 m** to compare the listening position and two adjacent points. Use 0 m for one seat. If an extra point is outside the room or too close to a source, reduce the offset.
+2. Select a row and switch between **Main seat**, **Left** and **Right**. The plot compares the selected candidate with the original plan at that seat. Check the worst seat as well as the overall score. Turn off **Compare front positions** to keep the original subwoofer location.
+3. Choose **Use in planner** to place that candidate in the virtual room. The original plan becomes the reference and the main seat stays in place. **Cancel** leaves the sketch alone. Use the planner's **Save…** to keep a candidate. No settings are sent to the subwoofer.
+
+![Predicted response, ranked alignments and a comparison against the current room sketch](../assets/alignment-140.png)
+
+The search includes the current values, LR4 crossovers at 60, 70, 80, 90 and 100 Hz, gains from −6 to +6 dB in 3 dB increments, 0 to 10 ms delay in 0.5 ms steps, and both polarities. The optional front positions are at 25%, 50% and 75% of the room width and 10% of its length. The search skips locations too close to a listener.
+
+For each seat the planner computes RMS deviation from the direct pair reference at 121 logarithmically spaced frequencies from 30 to 160 Hz. It gives equal weight to the mean and the worst seat RMS. Lower scores are better. The shortlist keeps the best candidate at each location, then fills the remaining places by score. These predictions depend on the idealised model below. Measure before choosing physical settings.
+
 ## Interpreting the simulation
 
 - **Path lengths and arrival** use straight lines and 343 m/s. The first front-wall opposition is half the speed of sound divided by the extra reflected path. It is a phase relationship, so the depth of the dip depends on reflection strength. See [Genelec’s monitor placement guidance](https://www.genelec.com/monitor-setup).

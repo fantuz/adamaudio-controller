@@ -168,6 +168,8 @@ class Controller(QWidget):
         self.midi.changed.connect(self.midi_status)
         self.worker_thread = QThread(self)
         self.session = Session()
+        if not smoke and settings is None:
+            self.session.recovery_dir = self.session.history.path.parent / "demo-recovery"
         self.session.moveToThread(self.worker_thread)
         self.request.connect(self.session.run)
         self.session.finished.connect(self.result)
@@ -212,6 +214,7 @@ class Controller(QWidget):
         self.tools.setMenu(tools)
         self.dashboard_action = tools.addAction("Session dashboard…", self.open_dashboard)
         self.presets_action = tools.addAction("Stereo presets…", self.open_presets)
+        self.stereo_health_action = tools.addAction("Stereo health…", self.open_stereo_health)
         self.lab_action = tools.addAction("Virtual speaker lab…", self.open_lab)
         self.record_action = tools.addAction("Record and replay…", self.open_recorder)
         self.desktop_action = tools.addAction("Appearance && keys…", self.desktop_options)
@@ -394,6 +397,13 @@ class Controller(QWidget):
         self.dashboard.show()
         self.dashboard.raise_()
         self.dashboard.activateWindow()
+
+    def open_stereo_health(self):
+        from .healthui import HealthDialog
+
+        dialog = HealthDialog(self)
+        dialog.exec()
+        dialog.deleteLater()
 
     def open_audit(self):
         from .auditui import AuditDialog
@@ -1114,6 +1124,16 @@ class Controller(QWidget):
                 self.note.setText(
                     "Read-only after preset capture. Re-enable control to make changes."
                 )
+            elif result.preset is not None:
+                from .recovery import DAMAGED_NOTICE, INTERRUPTED_NOTICE
+
+                warning = result.preset.warning
+                if result.preset.journal_error:
+                    warning = DAMAGED_NOTICE
+                elif result.preset.interrupted:
+                    warning = INTERRUPTED_NOTICE
+                self.note.setStyleSheet(f"color:{GOLD};" if warning else "")
+                self.note.setText(warning or "Both Demo channels verified by readback.")
             if self.presets:
                 self.presets.results(result)
             self.paint_controls()

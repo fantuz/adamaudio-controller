@@ -36,6 +36,7 @@ def smoke_test(executable: Path) -> None:
         b"plan",
         b"compare-response",
         b"lab",
+        b"scenarios",
     )
     if not all(command in help_text for command in commands):
         raise RuntimeError("The frozen CLI help is missing an expected command.")
@@ -65,6 +66,7 @@ def archive(executable: Path, output: Path) -> None:
         zipfile.write(ROOT / "LICENSE", "adamctl/LICENSE")
         zipfile.write(ROOT / "docs" / "TESTING.md", "adamctl/docs/TESTING.md")
         zipfile.write(ROOT / "docs" / "EQ.md", "adamctl/docs/EQ.md")
+        zipfile.write(ROOT / "docs" / "LAB.md", "adamctl/docs/LAB.md")
         zipfile.write(ROOT / "examples" / "response.txt", "adamctl/examples/response.txt")
         for notice in (LICENSES / "numpy").rglob("*"):
             if notice.is_file():

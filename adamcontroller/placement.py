@@ -143,8 +143,8 @@ def first_dip(plan, source):
     return SPEED / (2 * delta)
 
 
-def response(plan, frequencies=FREQUENCIES):
-    """Coherent pressure for a mono signal. Equalized at 1 m, one reflection per wall."""
+def source_pressures(plan, frequencies=FREQUENCIES):
+    """Complex paths for the direct sources and one image per wall."""
     f = np.asarray(frequencies, dtype=float)
     if f.ndim != 1 or not f.size or not (np.isfinite(f) & (f > 0)).all():
         raise ValueError("Expected positive frequencies.")
@@ -158,7 +158,13 @@ def response(plan, frequencies=FREQUENCIES):
                 wave += plan.reflection * np.exp(w * length) / length
         return wave
 
-    left, right, *sub = map(path, plan.sources)
+    return tuple(map(path, plan.sources))
+
+
+def response(plan, frequencies=FREQUENCIES):
+    """Coherent pressure for a mono signal. Equalized at 1 m, one reflection per wall."""
+    left, right, *sub = source_pressures(plan, frequencies)
+    f = np.asarray(frequencies, dtype=float)
     mix = (left + right) / 2
     if plan.sub:
         # Ideal acoustic LR4 outputs share phase. Only their relative phase matters.

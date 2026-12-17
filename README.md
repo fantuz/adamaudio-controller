@@ -2,9 +2,9 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v1.3.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.3.1)** fits the [EQ example](docs/EQ.md#try-the-example) into an 800 × 600 window, keeps analysis warnings visible after saves and exports, and corrects single-byte labels in diagnostics. See the [release notes](docs/releases/v1.3.1.md), [model support](#network-device-support) and [offline test results](docs/TESTING.md#v131-offline-checks).
+**[v1.4.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.4.0)** adds repeated half-dB checks, multi-position EQ, stereo health, subwoofer alignment, repeatable fault scenarios and recovery after an interrupted Demo recall. See the [six offline walkthroughs](docs/OFFLINE.md), [release notes](docs/releases/v1.4.0.md), [test results](docs/TESTING.md#v140-offline-checks) and [roadmap](docs/ROADMAP.md).
 
-**[Validated in Demo mode on Windows x64](docs/TESTING.md#v131-windows-demo-results)** on 17 December 2026. All three fixes passed the installed app checks. The user confirmed normal operation with no visible flicker.
+The previous [v1.3.1 Windows Demo validation](docs/TESTING.md#v131-windows-demo-results) included a user check for visible flicker. The v1.4.0 results cover automated offline tests.
 
 ## Downloads
 
@@ -25,13 +25,24 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 
-**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.3.1 are deferred.
+**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.4.0 are deferred.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
 ![ADAM Controller with the direct Demo model selector and Dashboard](assets/controller-120.png)
 
-## Try v1.3.1 without hardware
+## Try v1.4.0 without hardware
+
+| Goal | Start here |
+| --- | --- |
+| Check whether a 0.5 dB step is repeatable | **Tools → Analysis & calibration → Live meter → [Repeats…](docs/MEASUREMENTS.md#repeated-step-checks)**. Try the simulated USB mic and compare it with gain drift. |
+| Find EQ cuts shared by several seats | **Analysis & calibration → EQ & compare → Project → [Multi-position EQ…](docs/EQ.md#multi-position-eq)**. Try the conflicting example and inspect each position. |
+| Review stereo settings and firmware | **Tools → [Stereo health…](docs/OFFLINE.md#stereo-health)**. Filter the example to settings that need review or open your own presets. |
+| Compare subwoofer placements | **Analysis & calibration → Room planner → Include sub → [Optimise sub…](docs/PLACEMENT.md#rank-subwoofer-alignments)**. Compare the predicted response for each seat. |
+| Repeat a network failure | **Tools → Virtual speaker lab → [Scenarios…](docs/LAB.md#run-fault-scenarios)** or run `adamctl scenarios`. All traffic stays on loopback. |
+| Recover a partial stereo operation | **Tools → Stereo presets → [Simulate interruption after Left](docs/PRESETS.md#recover-after-restarting-the-app)**. Restart Demo to review the backup before restoring. |
+
+### Other offline tools
 
 | Goal | Start here |
 | --- | --- |
@@ -159,7 +170,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v1.3.1 | Hardware evidence |
+| Hardware | Available in v1.4.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

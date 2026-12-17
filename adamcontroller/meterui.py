@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from .dialogs import button, card, label, row
 from .meter import Meter, curve_summary, microphone_curve
+from .stepcheck import LIMIT, Cycle, Series
 
 MINT = "#6be6bc"
 MUTED = "#a8b5c6"
@@ -213,6 +214,20 @@ class MeterTab(QWidget):
         self.margin = label("", wrap=True)
         layout.addWidget(self.delta)
         layout.addWidget(self.margin)
+        self.record = button(
+            "Record A",
+            self._record,
+            "chip",
+            "Capture A, then B after the step, then A again at the original level. Wait a full second after each change.",
+        )
+        self.repeats = button(
+            "Repeats…",
+            self._review,
+            "chip",
+            "Review complete cycles, simulate a microphone or open saved readings.",
+        )
+        layout.addLayout(row(self.record, self.repeats))
+        self.target.currentIndexChanged.connect(self._reset_cycles)
         layout.addStretch()
         return frame
 
@@ -268,15 +283,62 @@ class MeterTab(QWidget):
 
     def stop(self):
         self.meter = None
+        self.partial = []
         self._reset_view()
 
     def _restart(self):
         if self.meter:
             self.reset_source(*self.source)
         else:
+            self._reset_cycles()
             self._reset_view()
 
+    def _reset_cycles(self):
+        self.cycles = []
+        self.partial = []
+        self.last_capture = 0
+        self._cycle_controls()
+
+    def _cycle_controls(self):
+        self.record.setText(("Record A", "Record B", "Return A")[len(self.partial)])
+        self.repeats.setText(f"Repeats ({len(self.cycles)})…")
+        capture = self.meter.capture if self.meter else None
+        self.record.setEnabled(
+            bool(
+                capture is not None
+                and -240 <= capture <= 180
+                and self.meter.count - self.last_capture >= 10
+                and len(self.cycles) < LIMIT
+            )
+        )
+
+    def _record(self):
+        self._cycle_controls()
+        if not self.record.isEnabled():
+            return
+        self.partial.append(self.meter.capture)
+        self.last_capture = self.meter.count
+        if len(self.partial) == 3:
+            self.cycles.append(Cycle(*self.partial))
+            self.partial.clear()
+        self._cycle_controls()
+
+    def _review(self):
+        from .stepui import StepReview
+
+        target = (-0.5, 0.5)[self.target.currentIndex()]
+        recorded = (
+            Series(target, tuple(self.cycles), "simulation" if self.source[2] else "meter")
+            if self.cycles
+            else None
+        )
+        dialog = StepReview(self, recorded, target)
+        dialog.exec()
+        dialog.deleteLater()
+
     def _reset_view(self):
+        if self.meter or not hasattr(self, "cycles"):
+            self._reset_cycles()
         self.captures = {}
         self.last_a = 0
         self.plot.meter = self.meter
@@ -336,6 +398,7 @@ class MeterTab(QWidget):
         self._display()
 
     def _display(self):
+        self._cycle_controls()
         meter = self.meter
         simulated = self.source and self.source[2]
         offset = self._offset or 0

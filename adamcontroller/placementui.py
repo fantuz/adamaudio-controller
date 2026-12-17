@@ -173,6 +173,12 @@ class PlacementTab(QWidget):
                 grid.addWidget(self.field(key, defaults[key], title), i, 2 * n + 1)
         self.sub = QCheckBox("Include sub")
         self.invert = QCheckBox("Invert sub")
+        self.align = button(
+            "Optimise sub…",
+            self.optimise,
+            "chip",
+            "Include a subwoofer to compare simulated alignments for nearby seats.",
+        )
         self.sub.toggled.connect(self.refresh)
         self.invert.toggled.connect(self.refresh)
         layout.addLayout(
@@ -181,6 +187,7 @@ class PlacementTab(QWidget):
                 self.invert,
                 label("Sub delay · ms"),
                 self.field("delay", 0, "Sub delay in milliseconds"),
+                self.align,
                 None,
                 label("X from left   ·   Y from front   ·   Z from floor"),
             )
@@ -235,6 +242,7 @@ class PlacementTab(QWidget):
             plan = None
             self.info.setText(str(exc))
         self.map.plan = plan
+        self.align.setEnabled(bool(plan and plan.sub))
         self.map.update()
         self.clear.setEnabled(self.map.reference is not None)
         for w in (self.save, self.export, self.pin):
@@ -267,6 +275,15 @@ class PlacementTab(QWidget):
                     self.table.setItem(index, j, item)
                 item.setText(value)
         self.table.setUpdatesEnabled(True)
+
+    def optimise(self):
+        from .alignmentui import AlignmentDialog
+
+        dialog = AlignmentDialog(self.map.plan, self)
+        if dialog.exec():
+            self.map.reference = self.map.plan
+            self.set_plan(dialog.choice)
+        dialog.deleteLater()
 
     def remember(self):
         self.map.reference = self.map.plan

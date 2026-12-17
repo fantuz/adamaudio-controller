@@ -154,6 +154,7 @@ class StudioTab(QWidget):
         self.projects, project_menu = _menu("Project")
         project_menu.addAction("Open project…", lambda: self._open("project"))
         self.save_project = project_menu.addAction("Save project…", lambda: self._save("project"))
+        self.multi_eq = project_menu.addAction("Multi-position EQ…", self._multi_eq)
         project_menu.addSeparator()
         self.rename = project_menu.addAction("Rename selected response…", self._rename)
         self.remove = project_menu.addAction("Remove selected response", self._remove)
@@ -355,6 +356,13 @@ class StudioTab(QWidget):
 
     def example(self):
         self.add_curves(example())
+
+    def _multi_eq(self):
+        from .multiequi import MultiEQDialog
+
+        dialog = MultiEQDialog(self, self.curves, self.settings(), self.custom)
+        dialog.exec()
+        dialog.deleteLater()
 
     def settings(self):
         return Settings(

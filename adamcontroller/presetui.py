@@ -1,6 +1,8 @@
 """Compare and edit portable A Series stereo presets without any direct device I/O."""
 
-from PySide6.QtCore import QSignalBlocker
+from pathlib import Path
+
+from PySide6.QtCore import QSignalBlocker, QSize
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -10,7 +12,9 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHeaderView,
     QLineEdit,
+    QMenu,
     QMessageBox,
+    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -19,6 +23,7 @@ from PySide6.QtWidgets import (
 from .art import GOLD, MINT, MUTED
 from .dialogs import button, label, row
 from .presets import LABELS, OPTIONS, SIDES, Recall, display, load_preset, save_preset
+from .recovery import load_package, quarantine, save_journal
 
 STYLE = """
 QLineEdit { background:#181d25; color:#edf2f9; padding:7px 10px;
@@ -37,16 +42,19 @@ class PresetDialog(QDialog):
         super().__init__(owner)
         self.owner = owner
         self.live = owner.live
+        self.recovery_dir = owner.session.recovery_dir
         self.reading = self.draft = self.reference = None
         self.busy = ""
         self.setModal(True)
         self.setWindowTitle("Stereo presets  ·  ADAM Controller")
-        self.resize(865, 690)
+        self.resize(
+            QSize(865, 690).boundedTo(self.screen().availableGeometry().size() - QSize(32, 48))
+        )
         self.setMinimumSize(730, 525)
         self.setStyleSheet(STYLE)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 16, 18, 16)
-        layout.setSpacing(10)
+        layout.setSpacing(8)
         self.refresh = button("Refresh pair", self.start)
         self.capture = button("Use current", self.use_current)
         self.undo = button("Preview backup", self.preview_backup)
@@ -71,8 +79,9 @@ class PresetDialog(QDialog):
         layout.addLayout(row(self.name, self.load, self.duplicate, self.save))
         self.source = label("", wrap=True)
         self.only_changes = QCheckBox("Changes only")
+        self.health = button("Stereo health…", self.show_health, "chip")
         self.compare = button("Compare file…", self.toggle_compare, "chip")
-        comparison = row(self.source, self.only_changes, self.compare)
+        comparison = row(self.source, self.only_changes, self.health, self.compare)
         comparison.setStretch(0, 1)
         layout.addLayout(comparison)
         self.table = QTableWidget(len(LABELS), 5)
@@ -99,6 +108,8 @@ class PresetDialog(QDialog):
                 self.table.setCellWidget(r, 2 * i + 2, edit)
                 self.editors[i, key] = edit
         layout.addWidget(self.table, 1)
+        self.checkpoint = label("", wrap=True)
+        layout.addWidget(self.checkpoint)
         self.notice = label("Read both monitors to start.", wrap=True)
         self.notice.setMinimumHeight(32)
         layout.addWidget(self.notice)
@@ -106,8 +117,22 @@ class PresetDialog(QDialog):
         self.interrupt.setVisible(not self.live)
         self.apply = button("Recall in Demo…", self.confirm, "primary")
         self.apply.setVisible(not self.live)
+        self.recovery = QPushButton("Recovery")
+        self.recovery.setAutoDefault(False)
+        self.recovery.setVisible(not self.live)
+        menu = QMenu(self.recovery)
+        self.recovery.setMenu(menu)
+        self.preview_last = menu.addAction("Preview last verified pair", self.preview_checkpoint)
+        self.export_package = menu.addAction("Export recovery package…", self.export_recovery)
+        menu.addSeparator()
+        self.import_backup = menu.addAction("Open package backup…", self.import_recovery)
+        self.import_last = menu.addAction(
+            "Open package checkpoint…", lambda: self.import_recovery(True)
+        )
+        menu.addSeparator()
+        self.repair = menu.addAction("Set damaged journal aside…", self.set_aside)
         self.done_button = button("Close", self.reject)
-        layout.addLayout(row(self.interrupt, None, self.done_button, self.apply))
+        layout.addLayout(row(self.interrupt, None, self.recovery, self.done_button, self.apply))
         self.only_changes.toggled.connect(self.render)
         self.name.textChanged.connect(self.render)
         self.render()
@@ -167,6 +192,77 @@ class PresetDialog(QDialog):
         self.reference = None
         self.set_draft(self.reading.backup)
 
+    def show_health(self):
+        from .healthui import HealthDialog
+
+        try:
+            dialog = HealthDialog(self, self.reading.current, self.reference, demo=not self.live)
+        except ValueError as exc:
+            self.notice.setText(str(exc))
+            return
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
+
+    def preview_checkpoint(self):
+        self.reference = None
+        self.set_draft(self.reading.journal.checkpoint)
+
+    def check_destination(self, path):
+        if self.recovery_dir and Path(path).resolve().is_relative_to(
+            Path(self.recovery_dir).resolve()
+        ):
+            raise ValueError("Choose a destination outside the automatic recovery folder.")
+
+    def export_recovery(self):
+        entry = self.reading.journal
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export Demo recovery", f"demo-{entry.model}-recovery.json", "JSON (*.json)"
+        )
+        if path:
+            try:
+                self.check_destination(path)
+                save_journal(path, entry)
+                self.notice.setText("Saved a Demo recovery package with settings and timing only.")
+            except (OSError, ValueError) as exc:
+                self.notice.setText(f"Could not export recovery. {exc}")
+
+    def import_recovery(self, checkpoint=False):
+        path, _ = QFileDialog.getOpenFileName(self, "Review Demo recovery", "", "JSON (*.json)")
+        if path:
+            try:
+                entry = load_package(path, self.reading.current.sides[0]["model"])
+            except (OSError, ValueError) as exc:
+                self.notice.setText(f"Could not open recovery. {exc}")
+                return
+            self.reference = None
+            self.set_draft(entry.checkpoint if checkpoint else entry.backup)
+
+    def set_aside(self):
+        if not self.repair.isEnabled() or self.live:
+            return
+        model = self.reading.current.sides[0]["model"]
+        if (
+            QMessageBox.question(
+                self,
+                "Keep damaged journal separately?",
+                f"Move the unreadable {model} Demo journal to a .damaged file. "
+                "The previous automatic backup will no longer be available for recovery. "
+                "Neither simulated monitor will change.",
+                QMessageBox.Yes | QMessageBox.Cancel,
+                QMessageBox.Cancel,
+            )
+            != QMessageBox.Yes
+        ):
+            return
+        try:
+            quarantine(self.recovery_dir, model)
+        except (OSError, ValueError) as exc:
+            self.notice.setText(f"Cannot set aside the recovery file. {exc}")
+            return
+        self.start()
+
     def make_copy(self):
         self.set_draft(self.draft.copy(self.name.text().strip()[:57] + " (copy)"))
         self.name.setFocus()
@@ -178,6 +274,7 @@ class PresetDialog(QDialog):
         )
         if path:
             try:
+                self.check_destination(path)
                 save_preset(path, self.draft.copy(self.name.text().strip()))
                 self.notice.setText(
                     "Saved both channels. Device serials and addresses are excluded."
@@ -213,8 +310,23 @@ class PresetDialog(QDialog):
         self.refresh.setEnabled(idle)
         self.done_button.setEnabled(idle)
         self.capture.setEnabled(idle and self.reading is not None)
+        self.health.setEnabled(idle and self.reading is not None)
         has_backup = self.reading and self.reading.backup
         recovering = self.reading and self.reading.interrupted
+        entry = self.reading and self.reading.journal
+        damaged = self.reading and self.reading.journal_error
+        self.checkpoint.setVisible(bool(entry or damaged))
+        self.checkpoint.setText(
+            damaged or (f"Last Demo checkpoint   ·   {entry.status}" if entry else "")
+        )
+        self.checkpoint.setStyleSheet("color:" + (GOLD if recovering or damaged else MUTED))
+        available = idle and not self.live and self.reading is not None
+        self.recovery.setEnabled(available)
+        self.preview_last.setEnabled(available and bool(entry))
+        self.export_package.setEnabled(available and bool(entry))
+        self.import_backup.setEnabled(available)
+        self.import_last.setEnabled(available)
+        self.repair.setEnabled(available and bool(damaged) and self.recovery_dir is not None)
         self.undo.setEnabled(idle and bool(has_backup))
         self.undo.setText("Preview recovery" if recovering else "Preview backup")
         self.load.setEnabled(idle)
@@ -260,6 +372,10 @@ class PresetDialog(QDialog):
             self.notice.setText(
                 "Live pair locked. Edit and save files or compare settings. Recall is Demo only."
             )
+        elif damaged:
+            self.notice.setText(
+                "Check the recovery file or choose Recovery → Set damaged journal aside…"
+            )
         elif not valid or not self.reading:
             self.notice.setText("Check the preset name and refresh the pair.")
         elif self.reference:
@@ -303,11 +419,17 @@ class PresetDialog(QDialog):
         stop = self.interrupt.isEnabled() and self.interrupt.isChecked()
         if stop:
             details.append("Stop after Left to demonstrate recovery.")
+        if self.reading.interrupted:
+            details.append(
+                "Recover the original pair and close the interrupted operation after verification."
+            )
         details.append("Both channels will be backed up. Only simulated monitors can change.")
         if (
             QMessageBox.question(
                 self,
-                "Recall this Demo preset?",
+                "Recover this Demo pair?"
+                if self.reading.interrupted
+                else "Recall this Demo preset?",
                 "\n\n".join(details),
                 QMessageBox.Yes | QMessageBox.Cancel,
                 QMessageBox.Cancel,

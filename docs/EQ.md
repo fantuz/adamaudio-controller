@@ -60,6 +60,31 @@ When the planner suggests several filters, **Preview one cut** recalculates with
 
 The [A7V’s four rear EQ controls](https://www.adam-audio.com/en/a-series/a7v/) use discrete steps. A generic parametric plan cannot be copied into those controls directly. The planner never installs filters, edits ADAM Control profiles or sends monitor commands.
 
+## Multi-position EQ
+
+Open **Project → Multi-position EQ…** from **EQ & compare**. The preview finds one set of cuts for a single speaker across several microphone positions. It leaves the open project and speakers unchanged.
+
+1. Choose **Example · Shared peaks**. With **Conservative**, three simulated positions support a cut around 80 Hz. The 340 Hz peak belongs to just one position and gets no dedicated cut.
+2. Choose **Standard** to review a second shared cut near 200 Hz. Select a row to plot its response, target and prediction. **Benefit** is the decrease in RMS error, in dB. The largest individual improvements appear first.
+3. Choose **Example · Conflicting positions**. The power mean improves in Standard, but the predicted error grows 20 cm to the right. Switch back to Conservative to see why it leaves this setup alone.
+
+**Shared cuts (benefit)** ranks the filters by their individual contributions. For each cut the planner removes just that cut and computes the mean increase in RMS error across the individual positions. A larger positive value means that removing the cut costs more. Interacting filters can make these contributions differ from the combined benefit. The JSON report includes this ranking in `ranked_cuts`.
+
+![The average improves but the right-hand position has 0.911 dB more predicted error](../assets/multieq-140.png)
+
+For your own data use **Add room takes** or import a room report with at least two distinct positions. Select the desired group in **Source**. The dialog groups eligible curves by Left or Right, voicing tag, simulated status and mic correction status. It excludes combined, flagged, unlabelled and averaged responses. Keep one curve per position in each group. Duplicate positions need to be resolved in the project. Verify the same mic, correction file, orientation, input gain and routing yourself. Matching labels alone cannot establish this.
+
+Project groups use the target, range, filter count and cut limit from **Plan EQ**. The profiles cap these settings further. Both examples always start from the default flat target at 40–500 Hz.
+
+| Profile | Maximum | Rule for accepting a cut |
+| --- | --- | --- |
+| Conservative | 1 cut, 3 dB total | Every position must support the peak and improve. The score gives equal weight to the average and smallest benefit. |
+| Standard | 4 cuts, 6 dB total | A strict majority must support the peak and a strict majority must improve. The score uses average benefit. Check each negative value before considering any change. |
+
+Only shared frequency coverage contributes. Each response is level matched separately to the target using the same midrange rule as **Plan EQ**. The **Power mean** row averages the aligned curves in linear power before measuring RMS error. An average can hide a loss at one position. The planner scores the individual positions equally and looks for broad peaks within a sixth of an octave of each other. Every prediction uses the same 48 kHz filter model. A shared microphone bias can still resemble a room peak. Repeat the measurements to assess any real change.
+
+**Export JSON…** saves the profile, predicted cuts, simulation flag, position labels, voicing tag, RMS results and warnings. Review the labels before sharing. The report contains no audio or source paths and cannot be loaded as a monitor preset.
+
 ## Compare before and after
 
 Use a new measurement after applying a change independently. Keep the same channel, microphone, placement, processing, input gain and routing. Import both responses. Adding a second individual response selects comparison automatically. In larger projects select **Before / after** and choose both entries explicitly. Simulated and real curves cannot form one pair.

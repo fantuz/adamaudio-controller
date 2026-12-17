@@ -13,6 +13,42 @@ Open **Tools → Analysis & calibration**. The controller starts with a simulati
 
 ![Two consistent simulated sweeps with the Demo confidence label and Review EQ button](../assets/room-130.png)
 
+## Repeated step checks
+
+Open **Live meter → Repeats (0)…** to try this offline. Choose a profile and click **Simulate**. **Reference** shows ten ideal steps. **USB mic · noise** adds a little variation. **Built-in · compressed** reduces a requested −0.50 dB step to −0.18 dB. **Gain drift** and **Unstable** show why a plausible median alone can be misleading. These synthetic examples make no claims about any particular microphone.
+
+To capture cycles in silence with the meter itself, choose **Start demo**, Z weighting and a −0.5 dB target. Keep the demo level toggle off at first.
+
+1. Wait at least one second, then choose **Record A**.
+2. Tick **−0.5 dB**, let the new level settle for at least one second, then choose **Record B**.
+3. Untick **−0.5 dB**, wait another full second and choose **Return A**.
+4. Repeat the whole sequence at least three times. Select **Repeats…** to inspect the results. For a +0.5 dB target, start with the toggle on and reverse the sequence.
+
+The capture button requires a fresh second of usable signal. Each complete A–B–A cycle is separate from the single **Save A** and **Save B** readings. **Stop** drops a partial cycle and retains the completed ones for review. Save them before restarting the meter, changing target or weighting, resetting, or closing the calibration window.
+
+The estimated step is **B minus the mean of the two A readings**. The cycle's drift is the returning A minus the starting A. The summary shows the median step, its signed error from the target, the range of all steps and the range of all starting and returning A readings.
+
+| Result | Interpretation |
+| --- | --- |
+| Consistent | At least three complete cycles, no reported clipping, both ranges at most 0.20 dB and median within 0.10 dB of the target. |
+| Off target | Repeatability passed, but the median missed the target. Check step direction, level controls and processing. |
+| Inconclusive | Too few cycles, clipping, excessive baseline drift or inconsistent steps. Check source stability, microphone position and gain before repeating. |
+
+**Repeatability confidence** is Low for an inconclusive result. Otherwise it is High for at least five cycles with both ranges at most 0.10 dB, and Moderate for other qualifying results. A consistently compressed step can earn High confidence and still be Off target. This is a screening rule. It does not establish microphone accuracy or absolute SPL.
+
+![Ten simulated USB microphone cycles with median, drift and repeatability confidence](../assets/step-140.png)
+
+These are screening limits for a relative change. They cannot establish absolute SPL, identify microphone processing or verify the monitor's physical gain. The check sends no speaker commands and plays no audio.
+
+**Save CSV…** saves the displayed series only. **Open CSV…** accepts up to 100 complete cycles in a UTF-8 file up to 32 KiB. Use the header below with comma separators and decimal points. Keep the same source (`simulation`, `meter` or `file`) and target (−0.5 or +0.5) throughout. Each level must be finite and between −240 and +180 dB. Use 1 for a clipped cycle and 0 otherwise. The CSV contains level readings without audio samples.
+
+```csv
+source,target_db,a_db,b_db,return_db,clipped
+simulation,-0.5,-24,-24.5,-24,0
+simulation,-0.5,-24,-24.5,-24,0
+simulation,-0.5,-24,-24.5,-24,0
+```
+
 ## Start with the microphone alone
 
 **Live audio validation is pending.** Use a USB or built-in mic for a first relative comparison. Keep it still at ear height, use the same mic orientation and input gain, and switch off automatic gain control, noise suppression, echo cancellation and other voice processing where possible. Some computers apply these effects permanently. Repeat measurements before trusting a small change.

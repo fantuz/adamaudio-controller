@@ -213,6 +213,8 @@ class LabDialog(QDialog):
         super().__init__(owner)
         self.owner = owner
         self.setWindowTitle("Virtual speaker lab  ·  ADAM Controller")
+        self.scenarios = None
+        self.scenarios_button = button("Scenarios…", self.open_scenarios, "chip")
         self.setStyleSheet("""
             QLineEdit, QSpinBox {
                 background:#11151c; border:1px solid #39424f; padding:5px 8px;
@@ -229,6 +231,7 @@ class LabDialog(QDialog):
             row(
                 label("Virtual speaker lab", "heading"),
                 None,
+                self.scenarios_button,
                 button("Record and replay…", owner.open_recorder, "chip"),
                 label("LOOPBACK ONLY", "pill"),
             )
@@ -269,6 +272,15 @@ class LabDialog(QDialog):
             self.timer.timeout.connect(slot.refresh)
         self.finished.connect(self.stop)
         self.update_buttons()
+
+    def open_scenarios(self):
+        from .scenarioui import Scenarios
+
+        if self.scenarios is None:
+            self.scenarios = Scenarios(self)
+        self.scenarios.show()
+        self.scenarios.raise_()
+        self.scenarios.activateWindow()
 
     def update_buttons(self):
         running = any(slot.server for slot in self.slots)
@@ -317,6 +329,8 @@ class LabDialog(QDialog):
                 self.note.setText("Controller busy. Select Connect lab again when ready.")
 
     def stop(self):
+        if self.scenarios and (self.owner.closing or not self.isVisible()):
+            self.scenarios.close()
         self.timer.stop()
         addresses = {s.server.address for s in self.slots if s.server}
         for slot in self.slots:

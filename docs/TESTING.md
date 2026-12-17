@@ -1,5 +1,30 @@
 # ADAM Controller verification guide
 
+## v1.4.0 offline checks
+
+On 17 December 2026 the Windows x64 preflight passed **657 tests**, Ruff, the source startup check and the packaged desktop smoke check. The [v1.4.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/1) tracks the six features and publication. The [offline guide](OFFLINE.md) gives a reproducible example for each one.
+
+| Feature | New tests | Observed result |
+| --- | ---: | --- |
+| [Repeated steps](../tests/test_stepcheck.py) | 30 | Checked both signs, baseline drift, spread, clipping, compressed steps, CSV round trips and meter resets. A repeatable step can still miss the target. |
+| [Multi-position EQ](../tests/test_multieq.py) and [dialog](../tests/test_multiequi.py) | 26 | The conservative plan selected the shared peak around 80 Hz. The conflicting example warned about higher error at one seat. Recomputed each filter's contribution independently. |
+| [Stereo health](../tests/test_stereohealth.py) | 27 | Checked expected offsets, two-sided drift, missing trim, firmware and capability evidence, duplicate identities, report privacy and invalid input. |
+| [Subwoofer alignment](../tests/test_alignment.py) | 23 | Recomputed the ranked candidates with the room planner at every test position. Covered edge seats, unavailable locations, changing the search, cancellation and retaining the original plan. |
+| [Fault scenarios](../tests/test_scenarios.py) and [dialog](../tests/test_scenarioui.py) | 30 | Ran eight scripted failures on loopback. Checked plan validation, cancellation, result export and the CLI. An endpoint move uses a new local port. |
+| [Persistent recovery](../tests/test_recovery.py) and [dialog](../tests/test_recovery_ui.py) | 34 | Terminated a child process after Left was verified, detected the journal in a new session and recovered after confirmation. Also exercised stale locks, invalid packages, damaged files and a second interruption. |
+
+The [stress test](../tests/stress_demo.py) completed **50,000 linked half-steps** across 50 Demo sessions on five A Series models. The idle check matched frames and focus every five seconds for 60 seconds. Separate offscreen checks at 768 × 552 and 905 × 610 found stable frames for the step, multi-position EQ, stereo health and alignment dialogs. Physical display flicker, live discovery, monitors, subwoofers, microphone input and acoustic playback remain unverified for this release.
+
+Run from the repository root with the development dependencies installed.
+
+```sh
+python -m ruff check .
+python -m unittest discover -s tests -v
+python run.py --smoke-test
+python run_cli.py scenarios --json
+python -m tests.stress_demo
+```
+
 ## v1.3.1 Windows Demo results
 
 **Validated in Demo mode on 17 December 2026.** The user confirmed that the installed Windows x64 app worked normally with no visible flicker. The [results sheet](VALIDATION-v1.3.1.csv) records this observation separately from the automated checks.

@@ -6,10 +6,14 @@ import os
 import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .backplate import EQ_KEYS, SPECS, validate_values
 from .models import active_model
 from .stereo import MAX_LEVEL, MIN_LEVEL
+
+if TYPE_CHECKING:
+    from .recovery import Journal
 
 SIDES = ("Left", "Right")
 LABELS = {
@@ -99,7 +103,11 @@ def save_preset(path, preset):
         "left": validated.sides[0],
         "right": validated.sides[1],
     }
-    doc["sha256"] = _checksum(doc)
+    _save_json(path, doc)
+
+
+def _save_json(path, doc):
+    doc = dict(doc, sha256=_checksum(doc))
     path = Path(path)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
         temp = Path(stream.name)
@@ -151,9 +159,13 @@ class Reading:
     backup: Preset | None = None
     interrupted: bool = False
     warning: str = ""
+    journal: "Journal | None" = None
+    journal_error: str = ""
 
     def check(self, target, ceiling):
         """Check the whole plan before either channel changes."""
+        if self.journal_error:
+            raise ValueError(self.journal_error)
         if self.interrupted and target.sides != self.backup.sides:
             raise ValueError("Recall interrupted. Preview recovery before starting a new recall.")
         for i, (side, desired) in enumerate(zip(self.current.sides, target.sides)):
@@ -174,7 +186,7 @@ class Recall:
     interrupt_after_left: bool = False
 
 
-def _read(session):
+def _capture(session):
     left, right = (session._panel("panel_read", i) for i in range(2))
     if left.channels != right.channels:
         raise RuntimeError("Monitor settings changed during capture. Refresh the pair.")
@@ -189,19 +201,29 @@ def _read(session):
         )
         for ch, result in zip(right.channels, (left, right))
     )
-    reading = Reading(right.channels, Preset("Current pair", sides))
-    if not session.live:
-        pending, backup = _paths(session)
-        if pending.exists():
-            return replace(reading, backup=load_preset(pending), interrupted=True)
-        if backup.exists():
-            return replace(reading, backup=load_preset(backup))
-    return reading
+    return Reading(right.channels, Preset("Current pair", sides))
 
 
-def _paths(session):
-    root = Path(session._demo_dir.path())
-    return root / "pending-stereo.json", root / "previous-stereo.json"
+def _journal_path(session):
+    from .recovery import journal_path
+
+    root = session.recovery_dir or Path(session._demo_dir.path())
+    return journal_path(root, session.clients[0].model)
+
+
+def _read(session):
+    from .recovery import read_journal
+
+    reading = _capture(session)
+    if session.live:
+        return reading
+    try:
+        entry = read_journal(_journal_path(session), reading.current.sides[0]["model"])
+    except (OSError, ValueError) as exc:
+        return replace(reading, journal_error=f"Recall blocked. {exc}")
+    if entry is None:
+        return reading
+    return replace(reading, backup=entry.backup, interrupted=entry.pending, journal=entry)
 
 
 def _apply_side(session, i, before, target):
@@ -250,6 +272,16 @@ def _recall(session, plan):
         or type(plan.interrupt_after_left) is not bool
     ):
         raise ValueError("Review a stereo preset before recall.")
+    from .recovery import writer_lock
+
+    path = _journal_path(session)
+    with writer_lock(path):
+        return _execute_recall(session, plan, path)
+
+
+def _execute_recall(session, plan, path):
+    from .recovery import Journal, save_journal
+
     target = plan.target.copy()
     current = _read(session)
     if session.stereo.dimmed:
@@ -261,25 +293,24 @@ def _recall(session, plan):
         return current
 
     # Save both baseline panels and a complete, portable undo point before any write.
-    pending, backup = _paths(session)
     for channel, side in zip(current.channels, current.current.sides):
         session._record(channel, _panel(side), "Before stereo recall")
-    if not current.interrupted:
-        save_preset(pending, current.current.copy("Before recall"))
+    # Confirm that the original stereo file can round-trip before changing either side.
+    backup = Path(session._demo_dir.path()) / "before-stereo.json"
+    save_preset(backup, current.current)
+    if load_preset(backup) != current.current:
+        raise RuntimeError("Could not verify the stereo backup.")
+    entry = Journal.begin(current.current, target, recovering=current.interrupted)
+    save_journal(path, entry)
     try:
         for i, (side, desired) in enumerate(zip(current.current.sides, target.sides)):
             _apply_side(session, i, side, desired)
+            verified = _capture(session)
+            entry = entry.advance(verified.current)
+            save_journal(path, entry)
             if i == 0 and plan.interrupt_after_left and not current.interrupted:
                 raise RuntimeError("Demo stopped after the left channel.")
-        verified = _read(session)
-        if verified.current.sides != target.sides:
-            raise RuntimeError("Final pair readback differs from the preset.")
-        if current.interrupted:
-            save_preset(backup, current.current.copy("Before recovery"))
-            pending.unlink()
-        else:
-            pending.replace(backup)
-        return replace(verified, backup=load_preset(backup), interrupted=False)
+        return replace(verified, backup=entry.backup, journal=entry)
     except (OSError, RuntimeError, ValueError) as exc:
         return replace(_read(session), warning=str(exc))
 

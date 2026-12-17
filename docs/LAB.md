@@ -51,6 +51,38 @@ A lab snapshot follows the same network path as a hardware reading. Look for **S
 
 The **Delay** under **Reply behaviour** affects communication. **Delay** under **Simulate a local change** is the simulated monitor's DSP setting. Neither plays audio. **Clear faults** restores the reference firmware example and normal replies on both cards while keeping their settings and serials.
 
+## Run fault scenarios
+
+Choose **Tools → Virtual speaker lab… → Scenarios…**. This opens a separate test bench. You can leave the two manual lab slots stopped. Each check starts a fresh simulated stereo pair, exercises the controller's UDP client and closes the pair before the next check. No discovery, speaker connection, microphone or playback is needed.
+
+![Eight passing checks for an A7V pair, with writes and dropped messages per scenario](../assets/scenarios-140.png)
+
+1. Select an A Series model for both channels. Choose checks using the first column. **Latency** sets the Right reply delay for the changing latency check only.
+2. Click **Run selected**. **Cancel** finishes the current check and skips the remaining ones. Closing the window requests the same stop.
+3. Select a row to compare the expected behaviour with the observed result. **Pass** means the controller handled the fault as expected. **Total** includes setup and shutdown. **Writes L / R** counts accepted writes. **Dropped** counts ignored requests and lost replies on both peers.
+4. **Save plan…** saves the model, ordered checks and delay. **Open…** loads a plan for review without running it. **Export results…** saves a separate report with the plan, outcomes, elapsed times and counters for completed checks. Choose a new filename for each export. Editing the plan clears its results.
+
+| Case ID | Simulated event and expected response |
+| --- | --- |
+| `lost-ack` | Right accepts the half-step down but drops its reply. After the controller reports the failure, the runner reads both trims back at −9.5 dB and verifies a single write per side. |
+| `partial` | Right disconnects at its write. After reconnecting, Left remains at −9.5 dB and Right at −9 dB. The controller reports a partial operation. |
+| `reboot` | A failed poll during Dim invalidates the restore point. The simulated restart clears subscriptions and preserves the identity and stored settings. |
+| `identity` | A replacement Right monitor at the same address blocks Mute before either channel changes. |
+| `move` | The old endpoint stops responding. The runner checks the serial, model and trim at a new loopback port. This exercises endpoint changes without DHCP or live rediscovery. |
+| `stale` | Right trim changes externally while dimmed. An attempted restore preserves the external change. |
+| `unsupported` | Right no longer reports trim. The controller blocks the linked step. |
+| `latency` | The runner times three identity checks with zero, selected and zero added delay on Right. Each check reads model and serial on both sides. These are controller timings. |
+
+For automated runs, the default is all eight checks on A7V peers. Repeat `--case` to choose the order. `--save` writes the plan before running. Use `--open` alone or with `--json` to rerun it.
+
+```sh
+adamctl scenarios
+adamctl scenarios --model A8H --case partial --case latency --latency-ms 40 --save pair.json
+adamctl scenarios --open pair.json --json
+```
+
+Exit codes are `0` for success, `1` for a failed check, `2` for invalid input or file errors and `130` for interruption. Plans are local UTF-8 JSON files up to 4 KiB. The format is `adam-controller/scenarios-1`. Only a supported model, one or more distinct case IDs and an integer `latency_ms` from 5 to 100 are accepted alongside the format field. Plans cannot provide addresses, ports or custom commands. Reports use `adam-controller/scenario-report-1` and exclude serial numbers and endpoints. Each run checks the same expectations. Exact timings vary with the host.
+
 ## Command line
 
 Run the lab in one terminal and inspect the printed addresses in another. From source, replace `adamctl lab` with `python -m adamcontroller.lab` and other `adamctl` commands with `python -m adamcontroller.cli`.
@@ -68,6 +100,7 @@ Each command starts a separate session. **Ctrl+C** ends it early. With no model 
 
 ```sh
 python -m unittest discover -s tests -p "test_lab*.py" -v
+python -m unittest tests.test_scenarios tests.test_scenarioui -v
 ```
 
 The [network tests](../tests/test_lab.py) exercise all seven models, 100 linked gain changes across 25 fresh connections, control faults, serial replacement and firmware examples. The [desktop tests](../tests/test_labui.py) use isolated preferences and offscreen Qt to start a pair, enable control, change trim, stop the lab and return to Demo.

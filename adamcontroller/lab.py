@@ -51,11 +51,14 @@ class Faults:
     lose_ack: bool = False
     unsupported: str = ""
     firmware: str = "reference"
+    disconnect_on_write: bool = False
 
     def __post_init__(self):
         if type(self.latency_ms) is not int or not 0 <= self.latency_ms <= 1000:
             raise ValueError("Choose 0 to 1000 ms of reply latency.")
-        if type(self.offline) is not bool or type(self.lose_ack) is not bool:
+        if any(
+            type(x) is not bool for x in (self.offline, self.lose_ack, self.disconnect_on_write)
+        ):
             raise ValueError("Invalid fault switch.")
         if self.unsupported != "" and self.unsupported not in CONTROLS:
             raise ValueError("Unknown simulated control.")
@@ -164,6 +167,28 @@ class LabServer:
             self._subscriptions.clear()
             self._last = "Serial changed. Reconnect to verify."
 
+    def reboot(self):
+        """End a simulated outage without changing identity or stored settings."""
+        with self._lock:
+            self._subscriptions.clear()
+            self._faults = replace(
+                self._faults, offline=False, lose_ack=False, disconnect_on_write=False
+            )
+            self._last = "Restarted. Verify current settings."
+
+    def relocate(self):
+        """Keep the old port reserved and silent. Caller owns the new peer."""
+        if self.tcp or self._replay:
+            raise ValueError("Only an active A Series simulator can move.")
+        replacement = LabServer(self.model)
+        with self._lock, replacement._lock:
+            replacement._serial = self._serial
+            replacement._values = self._values.copy()
+            replacement._faults = self._faults
+            self._subscriptions.clear()
+            self._faults = replace(self._faults, offline=True)
+        return replacement
+
     def external(self, key, value):
         """Simulate a local change and invalidate the subscribed A7V reading."""
         if self.tcp or self._replay or key not in CONTROLS or key == "identify":
@@ -240,6 +265,8 @@ class LabServer:
         with self._lock:
             self._requests += 1
             faults = self._faults
+            if faults.disconnect_on_write and method == 2 and obj in _KEYS:
+                self._faults = faults = replace(faults, offline=True, disconnect_on_write=False)
             if faults.offline:
                 self._dropped += 1
                 return None
@@ -349,7 +376,10 @@ def _arguments(parser):
 
 
 def add_lab_command(commands):
+    from .scenarios import add_scenario_command
+
     _arguments(commands.add_parser("lab", help="Run synthetic speakers on loopback only."))
+    add_scenario_command(commands)
 
 
 def _run(args):

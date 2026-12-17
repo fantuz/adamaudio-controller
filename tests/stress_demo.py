@@ -28,7 +28,7 @@ def stress():
             for _ in range(10):
                 baseline = session.execute("demo", model).channels
                 assert all(c.model == model for c in baseline)
-                for _ in range(100):
+                for _ in range(500):
                     for direction in (-1, 1):
                         log.begin("step", direction)
                         result = session.execute("step", direction)
@@ -39,10 +39,10 @@ def stress():
                         )
                 assert result.channels == baseline
         assert (
-            total == log.completed == 10000 and len(log.changes) == 100 and len(log.recent) == 120
+            total == log.completed == 50000 and len(log.changes) == 100 and len(log.recent) == 120
         )
         print(
-            "Passed 10000 linked half-steps in 50 Demo sessions. Bounded log and timing buffers.",
+            "Passed 50000 linked half-steps in 50 Demo sessions. Bounded log and timing buffers.",
             flush=True,
         )
     finally:

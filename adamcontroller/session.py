@@ -136,8 +136,9 @@ class Session(QObject):
         )
     )
 
-    def __init__(self, history=None):
+    def __init__(self, history=None, *, recovery_dir=None):
         super().__init__()
+        self.recovery_dir = recovery_dir
         self._persistent = history if history is not None else History()
         # Test harnesses may provide their own isolated database for inspection.
         self._use_default_history = history is None
@@ -437,6 +438,10 @@ class Session(QObject):
         if action in ("panel_read", "panel_apply", "panel_restore"):
             return self._panel(action, value)
         history_warning = ""
+        if action == "demo" and self.recovery_dir is not None:
+            from .recovery import startup_notice
+
+            history_warning = startup_notice(self.recovery_dir, model)
         if action in ("wake_verified", "mute_verified"):
             if not self.live or not self.known_pair:
                 raise RuntimeError("Verify the connected monitors first.")
