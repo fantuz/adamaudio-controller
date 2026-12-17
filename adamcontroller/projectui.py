@@ -4,6 +4,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QElapsedTimer, QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QComboBox,
     QDialog,
     QDoubleSpinBox,
@@ -28,7 +29,7 @@ from .timeline import MAX_SECONDS, Cue, Timeline
 def _select(title):
     box = QComboBox()
     box.setAccessibleName(title)
-    box.setMinimumContentsLength(17)
+    box.setMinimumContentsLength(12)
     box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
     box.currentTextChanged.connect(box.setToolTip)
     return box
@@ -86,6 +87,7 @@ class ProjectDialog(QDialog):
         self.clock = QElapsedTimer()
         self.run = None
         self.ab = None
+        self.rows = []
         self.tabs = QTabWidget()
         self.notice = label("", wrap=True)
         self.notice.setMinimumHeight(32)
@@ -134,6 +136,28 @@ class ProjectDialog(QDialog):
 
         return invoke
 
+    def split_row(self, layout, left, right):
+        controls = QBoxLayout(QBoxLayout.LeftToRight)
+        controls.setSpacing(8)
+        controls.addLayout(left, 1)
+        controls.addLayout(right)
+        self.rows.append((controls, left, right))
+        layout.addLayout(controls)
+
+    def fit_controls(self):
+        # Reserve space for dialog margins, the tab frame and a vertical scrollbar.
+        available = self.width() - 72
+        for controls, left, right in self.rows:
+            minimum = left.minimumSize().width() + right.minimumSize().width() + controls.spacing()
+            direction = QBoxLayout.TopToBottom if minimum > available else QBoxLayout.LeftToRight
+            if controls.direction() != direction:
+                controls.setDirection(direction)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "rows"):
+            self.fit_controls()
+
     def build_scenes(self):
         w, layout = page()
         self.target = _select("Project target")
@@ -142,9 +166,9 @@ class ProjectDialog(QDialog):
         self.raise_level = button("+ 0.5 dB", self.control("step", 1))
         self.mute = button("Mute", self.control("mute", True))
         self.unmute = button("Unmute", self.control("mute", False))
-        top = row(
-            label("Target", "kicker"),
-            self.target,
+        picker = row(label("Target", "kicker"), self.target)
+        picker.setStretch(1, 1)
+        buttons = row(
             self.lower,
             self.raise_level,
             self.mute,
@@ -152,8 +176,7 @@ class ProjectDialog(QDialog):
             button("Dim", self.control("dim", True)),
             button("Restore", self.control("dim", False)),
         )
-        top.setStretch(1, 1)
-        layout.addLayout(top)
+        self.split_row(layout, picker, buttons)
         self.title = QLineEdit()
         self.title.setObjectName("sceneName")
         self.title.setAccessibleName("New scene name")
@@ -183,7 +206,7 @@ class ProjectDialog(QDialog):
         self.undo = button("Undo pair", self.guarded(self.undo_pair))
         self.transfer = button("Copy to Studio…", self.guarded(self.copy_to_studio))
         self.apply = button("Apply to project", self.guarded(self.apply_scene), "primary")
-        layout.addLayout(row(self.edit, self.undo, None, self.transfer, self.apply))
+        self.split_row(layout, row(self.edit, self.undo, None), row(None, self.transfer, self.apply))
         return w
 
     def build_schedule(self):
@@ -196,16 +219,15 @@ class ProjectDialog(QDialog):
         self.offset.setAccessibleName("Seconds from start")
         self.add = button("Add cue", self.guarded(self.add_cue))
         self.drop = button("Remove cue", self.guarded(self.drop_cue))
+        selector = row(label("Scene", "kicker"), self.cue_scene)
+        selector.setStretch(1, 1)
         fields = row(
-            label("Scene", "kicker"),
-            self.cue_scene,
             label("From start"),
             self.offset,
             self.add,
             self.drop,
         )
-        fields.setStretch(1, 1)
-        layout.addLayout(fields)
+        self.split_row(layout, selector, fields)
         self.elapsed = summary()
         layout.addWidget(self.elapsed)
         self.cues = Grid("Scene", "Time", "Target", "Pairs", "Status")
@@ -219,7 +241,7 @@ class ProjectDialog(QDialog):
         self.stop = button("Stop", self.stop_run)
         layout.addLayout(
             row(
-                label("One run   /   Project only   /   Stop keeps the last settings"),
+                label("One run   /   Project only   /   Stop keeps the last settings", wrap=True),
                 None,
                 self.start,
                 self.skip,
@@ -538,6 +560,7 @@ class ProjectDialog(QDialog):
             )
 
     def tab_changed(self, index):
+        self.fit_controls()
         self.ab = None
         if index == 0:
             self.render_preview()

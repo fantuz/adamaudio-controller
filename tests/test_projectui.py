@@ -279,4 +279,21 @@ class ProjectUI(unittest.TestCase):
             QTest.qWait(70)
             self.assertEqual(d.grab().toImage(), before)
             self.assertIs(d.focusWidget(), focus)
-            self.assertEqual(d.tabs.widget(tab).horizontalScrollBar().maximum(), 0)
+            self.assertEqual(
+                d.tabs.widget(tab).horizontalScrollBar().maximum(), 0, d.tabs.tabText(tab)
+            )
+
+    def test_large_text_reflows_project_controls(self):
+        d = self.d
+        font = d.font()
+        font.setPointSize(18)
+        d.setFont(font)
+        d.resize(960, 585)
+        d.title.setText("Z" * 48)
+        d.capture.click()
+        for tab in range(3):
+            d.tabs.setCurrentIndex(tab)
+            QTest.qWait(65)
+            self.assertEqual(
+                d.tabs.widget(tab).horizontalScrollBar().maximum(), 0, d.tabs.tabText(tab)
+            )
