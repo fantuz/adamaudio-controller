@@ -1,6 +1,10 @@
 # ADAM Controller verification guide
 
+Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
+
 ## v1.6.0 Studio
+
+The [v1.6.0 results sheet](VALIDATION-v1.6.0.csv) records the [native workflow](https://github.com/fantuz/adamaudio-controller/actions/runs/50117273212), Windows Sandbox tests and [public package verification](https://github.com/fantuz/adamaudio-controller/issues/21#issuecomment-7815594859). It lists 19 passing checks and eight deferred checks. Each hosted architecture ran 793 tests. Windows x64 also passed an upgrade from v1.5.0, comparison of all 351 installed files with the desktop archive and 39 focused tests against installed modules. The Windows ARM64 installer was built. Its installation on ARM64 remains unverified.
 
 **Windows Sandbox x64, 17 December 2026.** All 793 tests passed, including 39 focused Studio checks. External networking, microphone, camera and clipboard sharing were disabled. Ruff, CLI version, Demo startup, 80 saved and reopened fault cases and both variants of each Home Assistant package passed. A separate exercise ran 50,000 linked half-steps, with stable idle frames and focus over 60.2 seconds.
 

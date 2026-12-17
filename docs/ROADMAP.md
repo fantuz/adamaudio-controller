@@ -13,6 +13,8 @@ The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/
 
 ## How to track a change
 
+Use the [project quality standard](QUALITY.md) for acceptance decisions, evidence and release checks. Start with a [change issue](../.github/ISSUE_TEMPLATE/change.md) or a [release tracker](../.github/ISSUE_TEMPLATE/release.md).
+
 1. Check existing issues before opening a new one. Associate each work item with its release and record the acceptance criteria, affected models and test boundary.
 2. Post a progress comment when work begins and when implementation is ready for verification. Record blockers and changes of direction where they affect the outcome.
 3. Link the implementation commit, tests and observed results. Keep private addresses, serials, recordings and user paths out of the public record.

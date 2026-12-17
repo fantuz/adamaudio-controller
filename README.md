@@ -6,6 +6,10 @@ An independent, open-source desktop remote for **one ADAM Audio A Series monitor
 
 **Local automation starts off.** HTTP and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
 
+## Project quality
+
+The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v1.6.0 results sheet](docs/VALIDATION-v1.6.0.csv) separates verified software and installer checks from deferred hardware, acoustic and interoperability cases. Qualification is internal to this project.
+
 ## Downloads
 
 Choose a native build from the [latest GitHub release](https://github.com/fantuz/adamaudio-controller/releases/latest). The desktop app and standalone command line each run without a separate Python installation.
