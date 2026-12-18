@@ -155,6 +155,74 @@ def _diff(args):
     return 0
 
 
+def _match(args):
+    from .workflow import demo_match, describe_report
+
+    result = demo_match(
+        model=args.model,
+        band=tuple(map(int, args.band.split("-"))),
+        files=args.pair,
+        session=args.session,
+        after_files=args.after_pair,
+        after_session=args.after_session,
+        same_reference=args.same_reference,
+        interrupt=args.interrupt,
+        project_out=args.project_out,
+    )
+    if args.json:
+        print(json.dumps(result, indent=2, allow_nan=False))
+    else:
+        for line in describe_report(result):
+            print(_text(line))
+        if args.project_out:
+            print("Saved a separate Studio project with Original and Matched scenes.")
+    return 0
+
+
+def _match_command(commands):
+    from .studio import PAIR_MODELS
+
+    command = commands.add_parser(
+        "match",
+        allow_abbrev=False,
+        help="Rehearse stereo matching, automation and recovery on a private Studio copy.",
+        description="Offline Demo only. With no measurement input, use a +1.50 dB generated reference.",
+    )
+    command.add_argument("--model", choices=PAIR_MODELS, default="A7V")
+    command.add_argument(
+        "--band", choices=("500-2000", "200-2000", "1000-4000"), default="500-2000"
+    )
+    source = command.add_mutually_exclusive_group()
+    source.add_argument(
+        "--pair",
+        type=Path,
+        nargs=2,
+        metavar=("LEFT", "RIGHT"),
+        help="Two response traces, one per file.",
+    )
+    source.add_argument("--session", type=Path, help="Saved room session or full room JSON.")
+    follow = command.add_mutually_exclusive_group()
+    follow.add_argument("--after-pair", type=Path, nargs=2, metavar=("LEFT", "RIGHT"))
+    follow.add_argument("--after-session", type=Path)
+    command.add_argument(
+        "--same-reference",
+        action="store_true",
+        help="Confirm matching level, mic setup and seat for all imported traces.",
+    )
+    command.add_argument(
+        "--interrupt",
+        action="store_true",
+        help="Rehearse a stop after automation and verify recovery.",
+    )
+    command.add_argument(
+        "--project-out",
+        type=Path,
+        metavar="NEW_FILE",
+        help="Save both scenes to a new local project after a complete run.",
+    )
+    return command
+
+
 def _self_test(args):
     from .readiness import self_test
 
@@ -236,6 +304,7 @@ def main(argv=None):
         "--seconds", type=int, default=60, help="Observation time in seconds (1 to 300)."
     )
     for command, handler in (
+        (_match_command(commands), _match),
         (models, _models),
         (checks, _self_test),
         (verify, _verify),

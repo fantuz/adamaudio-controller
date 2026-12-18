@@ -2,6 +2,22 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v2.0.0 Integrated stereo workflow
+
+The [v2.0.0 results sheet](VALIDATION-v2.0.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/46) record qualification from source through public downloads. See the [coverage matrix](COVERAGE.md) for the separate simulation, installation, hardware, acoustics and integration scopes.
+
+[Windows Sandbox source checks](https://github.com/fantuz/adamaudio-controller/issues/46#issuecomment-7825221026) passed on archive `7df997da8d5e`. All 976 tests passed in 125.356 seconds without skips, including 42 focused cases. Ruff, Demo startup, CLI version, Home Assistant templates and 80 scenario results passed. A local test initially used a room position outside the supported list. The reader correctly rejected it. Using the standard Seat fixture resolved the test setup.
+
+Across 50 Demo sessions, 50,000 linked half-steps passed. Focus and pixels stayed stable for 60.2 seconds with 1,220 bytes of traced Python heap change. The 32-peer exercise completed 1,000 group commands in 22.47 seconds, all 4,000 writes reaching only the four intended monitors. Three Match states and six Studio tabs passed 288 offscreen comparisons at four scales, including 192 polls and 120 group adjustments.
+
+Run `python -m unittest tests.test_matchplan tests.test_matchcycle tests.test_matchui tests.test_workflow` for the focused suite. Also run the full suite, lint, startup, file checks, saved and reopened fault scenarios, templates and both endurance tests below.
+
+1. Follow the [Match walkthrough](MATCH.md) with A4V, A44H, A7V, A77H and A8H. Require +1.50 dB within 0.10 dB for the reference, a Left-only 1.5 dB cut and zero predicted residual. Confirm a supplied follow-up stays independent. Reject sparse or flagged inputs, boosts, floor violations, Dim, changed selection and stale plans.
+2. On each model exercise both normal completion and interruption. Expire a queued command, verify a fresh change and require exact recovery with other pairs and their histories untouched. Do not overwrite unexpected changes. Confirm read-only subwoofer exclusion.
+3. At 100%, 125%, 150% and 200% display scale compare settled frames and focus on Measurement and both rehearsal states. Export both formats, compare CLI results, confirm a change, reload the saved Studio, undo and reload again. Separately check all six Studio tabs with polling active.
+4. Save a workspace and a stopped project with a pending cue in the verified v1.9.0 Windows x64 package. In Windows Sandbox upgrade, check registration, compare the payload with the public ZIP and run both CLIs in both modes on all five profiles. Exercise the same controlled damage and repair procedure as v1.9.0.
+5. Verify the original file hashes. Reopen the old files with preserved IDs and no automatic change. Create a matched project from the upgraded pair, reload it, apply and undo on a separate copy. Repeat the focused suite and display checks with modules loaded from the installed archives.
+
 ## v1.9.0 Offline checks and recovery
 
 **[v1.9.0 on fc4e702](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.9.0) passed all 25 required checks.** The [results sheet](VALIDATION-v1.9.0.csv) records eight deferred checks as **NOT RUN**. These cover visible interaction and screen reader speech, ARM64 Setup execution, physical monitors, restore readback on each speaker, acoustic measurements, physical MIDI and Home Assistant deployment.

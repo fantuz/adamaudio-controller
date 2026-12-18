@@ -489,10 +489,16 @@ class StudioDialog(QDialog):
         self.speakers = Speakers(self.studio)
         self.lab.status_changed.connect(self.inventory)
         self.projects = button("Projects…", self.open_projects)
+        self.match = button(
+            "Match…",
+            self.open_match,
+            help_text="Plan and rehearse a stereo trim using the selected Demo pair.",
+        )
         layout.addLayout(
             row(
                 label("Studio", "heading"),
                 label("DEMO", "pill"),
+                self.match,
                 self.projects,
                 None,
                 label("TARGET", "kicker"),
@@ -514,9 +520,17 @@ class StudioDialog(QDialog):
     def open_projects(self):
         from .projectui import ProjectDialog
 
+        self._open_tool(ProjectDialog)
+
+    def open_match(self):
+        from .matchui import MatchDialog
+
+        self._open_tool(MatchDialog)
+
+    def _open_tool(self, dialog_type):
         self.automation.stop()
         self.lab.stop()
-        dialog = ProjectDialog(self)
+        dialog = dialog_type(self)
         try:
             dialog.exec()
         finally:

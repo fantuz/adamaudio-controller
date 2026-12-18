@@ -53,6 +53,24 @@ def snapshot(pair, live, dimmed, sides):
     return data
 
 
+def studio_snapshot(target, pairs):
+    """Per-side levels are defined only when all selected pairs agree."""
+    models = {p.model for p in pairs}
+    left = {p.left for p in pairs}
+    right = {p.right for p in pairs}
+    return dict(
+        target_id=target,
+        pair_count=len(pairs),
+        mode="demo",
+        connected=True,
+        model=models.pop() if len(models) == 1 else "mixed",
+        muted=all(p.muted for p in pairs),
+        dimmed=all(p.dimmed for p in pairs),
+        left_db=left.pop() / 2 if len(left) == 1 else None,
+        right_db=right.pop() / 2 if len(right) == 1 else None,
+    )
+
+
 def valid_command(action, value):
     if action == "step":
         return type(value) is int and value in (-1, 1)
@@ -62,10 +80,11 @@ def valid_command(action, value):
 class Gateway:
     """One expiring command slot shared by HTTP and OSC. One gateway per connection."""
 
-    def __init__(self, controls=False, *, clock=monotonic, target="", members=()):
+    def __init__(self, controls=False, *, clock=monotonic, target="", members=(), ephemeral=False):
         self.http_base = http_base(target)
         self.osc_base = f"/adam/{target}" if target else "/adam"
-        self.token = access_token()
+        # An offline rehearsal never needs the user's service credential.
+        self.token = secrets.token_hex(24) if ephemeral else access_token()
         if target:
             # Pin even a preconfigured secret to the target and the selected pairs.
             key = bytes.fromhex(self.token)

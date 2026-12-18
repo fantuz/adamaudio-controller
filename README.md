@@ -2,13 +2,13 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v1.9.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.9.0)** adds [keyboard guidance, faster plots and timelines, installation checks and an offline self-test](docs/READINESS.md). See the [release notes](docs/releases/v1.9.0.md), [verification guide](docs/TESTING.md) and [roadmap](docs/ROADMAP.md).
+**[v2.0.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.0.0)** connects [stereo measurements, trim planning and recovery](docs/MATCH.md) in one Studio workflow. Review a generated or imported pair, rehearse a change and save a reversible project. See the [release notes](docs/releases/v2.0.0.md), [coverage matrix](docs/COVERAGE.md) and [roadmap](docs/ROADMAP.md).
 
 **Local automation starts off.** HTTP and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
 
 ## Project quality
 
-The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v1.9.0 results sheet](docs/VALIDATION-v1.9.0.csv) separates verified software and installer checks from deferred hardware, acoustic and interoperability cases. Qualification is internal to this project.
+The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v2.0.0 results sheet](docs/VALIDATION-v2.0.0.csv) separates verified software and installer checks from deferred hardware, acoustic and interoperability cases. Qualification is internal to this project.
 
 ## Downloads
 
@@ -29,13 +29,23 @@ On Windows, run the installer. On macOS, extract the app and move it to Applicat
 
 A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 
-**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v1.9.0 are deferred.
+**Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v2.0.0 are deferred.
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
 ![ADAM Controller with the direct Demo model selector and Dashboard](assets/controller-120.png)
 
-## Try v1.9.0 without hardware
+## Try v2.0.0 without hardware
+
+In **DEMO**, open **Tools → Studio • rooms and groups… → Match…**. The A7V reference has Left 1.50 dB louder. The plan reduces Left by 1.5 dB and predicts a zero gap. **Test interruption** checks recovery on a private copy. Then choose **Back to review → Rehearse** to check both planned levels and restore the starting point.
+
+![A single A7V pair with a 1.50 dB measured gap and a Left-only cut](assets/match-200.png)
+
+**Export JSON…** saves a report without personal labels. **Save project…** includes the whole Demo Studio, histories and two scenes. Only **Apply to Studio…** changes the selected Demo pair, after confirmation. Use **Undo for pair** to revert it. Opening Match stops Studio Lab and Automation. Live stereo recall and live group writes stay disabled.
+
+Try `adamctl match --json` or `adamctl match --interrupt --json` with the standalone CLI. The [walkthrough](docs/MATCH.md) covers external traces, saved room sessions and comparing a prediction with a follow-up measurement.
+
+## Keyboard and offline checks
 
 In **Demo**, press **F1** to see your shortcuts. Press **Esc**, then **Ctrl+L** (**⌘L** on macOS) and use the arrow keys for 0.5 dB steps. In **Tools → Checks & recovery…**, choose **Run self-test**. Review ten simulated checks or export a JSON report. The same checks are available with `adamctl self-test --json`.
 
@@ -219,7 +229,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v1.9.0 | Hardware evidence |
+| Hardware | Available in v2.0.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QVBoxLayout, QWidget
 
-from .automation import Gateway, HttpServer
+from .automation import Gateway, HttpServer, studio_snapshot
 from .automationui import port_box
 from .dialogs import button, card, label, row
 from .homeassistant import home_assistant_yaml
@@ -14,24 +14,6 @@ from .midi import ACTIONS, DIALS, Bindings, _describe
 from .midiprofiles import MappingEditor, example
 from .osc import OscServer
 from .reviewui import save_text
-
-
-def studio_snapshot(target, pairs):
-    """Per-side levels are defined only when all selected pairs agree."""
-    models = {p.model for p in pairs}
-    left = {p.left for p in pairs}
-    right = {p.right for p in pairs}
-    return dict(
-        target_id=target,
-        pair_count=len(pairs),
-        mode="demo",
-        connected=True,
-        model=models.pop() if len(models) == 1 else "mixed",
-        muted=all(p.muted for p in pairs),
-        dimmed=all(p.dimmed for p in pairs),
-        left_db=left.pop() / 2 if len(left) == 1 else None,
-        right_db=right.pop() / 2 if len(right) == 1 else None,
-    )
 
 
 class StudioAutomation(QWidget):

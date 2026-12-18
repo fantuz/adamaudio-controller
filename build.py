@@ -125,7 +125,7 @@ def build(smoke_test: bool) -> Path:
             )
             if not all(name in help_text for name in commands):
                 raise RuntimeError("The bundled CLI did not list all expected commands.")
-            for command in ("verify-install", "self-test"):
+            for command in ("verify-install", "self-test", "match"):
                 subprocess.run([str(cli), command, "--json"], cwd=DIST, check=True, timeout=60)
 
     if system == "macos":

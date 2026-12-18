@@ -1,5 +1,7 @@
 # Roadmap to v2.0.0
 
+[v2.0.0](https://github.com/fantuz/adamaudio-controller/milestone/7) connects [stereo measurement and planning](MATCH.md), guarded one-pair Demo control, automation, interruption recovery and export through Studio and the CLI. The [coverage matrix](COVERAGE.md) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/46) record the scope of the integrated tests and the upgrade from v1.9.0.
+
 [v1.9.0](https://github.com/fantuz/adamaudio-controller/milestone/6) adds [keyboard navigation and guidance, plot and timeline optimizations, local installation recovery checks and an offline self-test](READINESS.md). The [release tracker](https://github.com/fantuz/adamaudio-controller/issues/40) separates native builds, Windows x64 repair, simulated controls and deferred hardware. Use the [coverage matrix](READINESS.md#evidence-for-v200) to plan the remaining observations.
 
 [v1.8.0](https://github.com/fantuz/adamaudio-controller/milestone/5) adds [portable Studio projects](PROJECTS.md), guarded scene previews, one-shot Demo timelines and reversible A/B comparisons. [Verification](https://github.com/fantuz/adamaudio-controller/issues/35) covers disarmed reopen, target identity, exact differences, failure rollback and an isolated upgrade. Scheduling, scene transfer and comparison stay in Demo.
@@ -10,9 +12,10 @@
 
 The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/2) covers [local automation](AUTOMATION.md), [OSC](OSC.md), [Home Assistant](HOME_ASSISTANT.md), [MIDI mappings](MIDI.md) and [release checks](https://github.com/fantuz/adamaudio-controller/issues/13). Live HTTP and OSC access stays read-only. The [previous milestone](https://github.com/fantuz/adamaudio-controller/milestone/1) covered six [offline workflows](OFFLINE.md). The following milestones describe proposed scope.
 
-| Milestone | Next work | Verification |
+| Remaining validation | Work | Verification |
 | --- | --- | --- |
-| v2.0.0 | Integrate control, planning, measurements, recovery and automation | Verify upgrade paths, repeatable end-to-end workflows and supported platforms. Publish a matrix distinguishing physical checks from synthetic coverage. |
+| Physical and acoustic | Verify individual monitors, independent restoration and room measurements when authorized. | Record device readback separately from observed LEDs and calibrated measurements. |
+| Platform and interoperability | Check visible rendering, assistive speech, ARM64 Setup, MIDI hardware and a deployed Home Assistant instance. | Record each environment and result separately. Keep deferred claims open until tested. |
 
 ## How to track a change
 

@@ -32,6 +32,19 @@ def smoke_test(executable: Path) -> None:
     )
     if report["version"] != VERSION or report["status"] != "passed":
         raise RuntimeError("The frozen CLI failed its offline self-test.")
+    for flags in ([], ["--interrupt"]):
+        match = json.loads(
+            subprocess.check_output(
+                [str(executable), "match", "--json", *flags], cwd=WORK, timeout=60
+            )
+        )
+        if (
+            match["version"] != VERSION
+            or match["status"] != ("recovered" if flags else "verified")
+            or not match["cycle"]["restored"]
+            or match["target"]["cut_db"] != {"left": -1.5, "right": 0.0}
+        ):
+            raise RuntimeError("The frozen CLI failed the stereo match rehearsal.")
     commands = (
         b"verify-install",
         b"self-test",
@@ -74,6 +87,9 @@ def archive(executable: Path, output: Path) -> None:
         zipfile.write(ROOT / "LICENSE", "adamctl/LICENSE")
         zipfile.write(ROOT / "docs" / "TESTING.md", "adamctl/docs/TESTING.md")
         zipfile.write(ROOT / "docs" / "READINESS.md", "adamctl/docs/READINESS.md")
+        zipfile.write(ROOT / "docs" / "MATCH.md", "adamctl/docs/MATCH.md")
+        zipfile.write(ROOT / "assets" / "match-200.png", "adamctl/assets/match-200.png")
+        zipfile.write(ROOT / "assets" / "recovery-200.png", "adamctl/assets/recovery-200.png")
         zipfile.write(ROOT / "docs" / "EQ.md", "adamctl/docs/EQ.md")
         zipfile.write(ROOT / "docs" / "LAB.md", "adamctl/docs/LAB.md")
         zipfile.write(ROOT / "examples" / "response.txt", "adamctl/examples/response.txt")

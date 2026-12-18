@@ -1,5 +1,7 @@
 # Studio for multiple rooms
 
+Choose **Match…** for the [v2.0.0 stereo workflow](MATCH.md). It stops Lab and Automation, lets you pick one pair within the target and previews a cut from separate channel measurements. Rehearse on a copy before applying a reviewed change to that Demo pair.
+
 Choose **Projects…** for [portable projects, scenes, one-shot schedules and A/B comparison](PROJECTS.md). This stops the Lab and Automation services. Project changes stay separate until you explicitly copy a scene to matching Demo pairs. If you plan to return to an older release, back up the closed Studio’s `studio.json` first. Earlier releases cannot read the new Scene undo entries.
 
 From **DEMO**, open **Tools → Studio • rooms and groups…**. Studio is a separate simulation with a shared target menu. Entering it stops the main controller's automation and disconnects its MIDI input. Studio never connects to a physical monitor, starts audio or opens a MIDI input. Its Lab and Automation services start off and bind only to this computer.

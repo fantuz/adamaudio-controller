@@ -55,11 +55,13 @@ The check reads listed regular files only. It excludes extra files, the Windows 
 ### Restore application files
 
 1. Save your work and close the app. Keep separate copies of important projects and backups. These checks cannot restore a speaker configuration.
-2. Download the matching package and **SHA256SUMS** from the [official project release](https://github.com/fantuz/adamaudio-controller/releases/tag/v1.9.0). Compare the checksum before opening the download. On Windows run `Get-FileHash -Algorithm SHA256 .\ADAM-Controller-1.9.0-windows-x86_64-setup.exe` in the download directory. On Linux use `sha256sum`, or on macOS use `shasum -a 256`, with the downloaded filename.
+2. Download the matching package and **SHA256SUMS** from the [official project release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.0.0). Compare the checksum before opening the download. On Windows run `Get-FileHash -Algorithm SHA256 .\ADAM-Controller-2.0.0-windows-x86_64-setup.exe` in the download directory. On Linux use `sha256sum`, or on macOS use `shasum -a 256`, with the downloaded filename.
 3. For a Windows installation, rerun the same version of Setup into the same location. For a portable package, extract a fresh copy into a new directory. Avoid mixing versions. The checker never launches an installer or removes files.
 4. Reopen in Demo. Repeat the file check where supported, then run the self-test. Check a copy of a saved project before resuming work.
 
 ## Evidence for v2.0.0
+
+See the [current v2.0.0 matrix](COVERAGE.md) for results by model, platform and feature. The table below records the earlier v1.9.0 scope.
 
 The [versioned results](VALIDATION-v1.9.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/40) record outcomes. This matrix defines which evidence can be used for each claim.
 

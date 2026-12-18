@@ -95,8 +95,19 @@ class Project:
         self._check(self.scenes, cues)
         self.cues = cues
 
-    def save(self, path):
+    def document(self):
+        """Return the validated project payload, without a checksum."""
         self._check(self.scenes, self.cues)
+        return {
+            "format": FORMAT,
+            "schema": 1,
+            "studio": self.studio.document(),
+            "scenes": [asdict(s) for s in self.scenes],
+            "cues": [asdict(c) for c in self.cues],
+        }
+
+    def save(self, path):
+        doc = self.document()
         path, exists = _location(path)
         if exists:
             try:
@@ -105,13 +116,6 @@ class Project:
                 raise ValueError(
                     "Choose a new filename. Only intact Studio projects can be replaced."
                 ) from None
-        doc = {
-            "format": FORMAT,
-            "schema": 1,
-            "studio": self.studio.document(),
-            "scenes": [asdict(s) for s in self.scenes],
-            "cues": [asdict(c) for c in self.cues],
-        }
         try:
             _save_json(path, doc)
         except OSError:

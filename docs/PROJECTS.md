@@ -1,5 +1,7 @@
 # Studio projects · v1.8.0
 
+The [v2.0.0 Match workflow](MATCH.md) creates a compatible, stopped project containing Original and Matched scenes for one pair. Open it here to compare the scenes or build a timeline.
+
 In **DEMO**, open **Tools → Studio • rooms and groups…**. Choose a target and click **Projects…**. This stops Studio’s Lab and Automation services and opens a separate working copy. Restart those services manually when needed.
 
 Projects simulate trim, mute and Dim on A Series pairs. Subwoofers stay read-only. No audio plays and no commands go to physical monitors.

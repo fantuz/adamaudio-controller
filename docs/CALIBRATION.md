@@ -1,5 +1,7 @@
 # Calibration workbench · v1.7.0
 
+For a reversible trim plan in v2.0.0, open [Studio → Match…](MATCH.md). It accepts the same separate response files and saved room sessions. Match keeps the predicted gap separate from a follow-up reading.
+
 Start in **Demo** and open **Tools → Calibration workbench…**. All four tabs work offline. The workbench uses examples or files you choose. It never opens a microphone, plays a sweep or sends settings to a speaker. Levels are relative. A trim prediction cannot establish sound pressure at the seat.
 
 **Quick check** — Open **Microphone**, select **Example mic**, then **Reset trial → Review pair**. In **Stereo & room**, choose **500–2000 Hz**. Left should be 1.50 dB louder. The proposed 1.5 dB cut to Left predicts a zero gap. Choose **Room example** to see a different pair with simulated impulse responses.

@@ -1,5 +1,7 @@
 # Project discipline and release qualification
 
+The [v2.0.0 coverage matrix](COVERAGE.md) separates simulation, installed software, physical controls, acoustics and external integrations for each model, platform and feature.
+
 This is ADAM Controller’s internal quality standard. A qualification names the **build, environment, feature and evidence** that passed. It carries no ADAM Audio endorsement or third-party certification. Report each scope separately.
 
 [How to run the tests](TESTING.md) · [Detailed case procedures](VALIDATION-v1.0.0.md) · [v1.6.0 example](VALIDATION-v1.6.0.csv) · [Roadmap](ROADMAP.md)
