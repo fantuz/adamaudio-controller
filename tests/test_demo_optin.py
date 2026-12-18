@@ -51,6 +51,27 @@ class DemoPreferenceTests(unittest.TestCase):
         self.wait(w)
         return w
 
+    def test_deferred_layout_does_not_outlive_the_controller(self):
+        # Closing Tools immediately can destroy the native window before the next event turn.
+        observed = []
+        original = Controller.fit_controls
+
+        def record(window):
+            observed.append(window)
+            original(window)
+
+        with patch.object(Controller, "fit_controls", record):
+            w = self.start()
+            observed.clear()
+            w.apply_desktop()
+            self.app.processEvents()
+            self.assertEqual(observed, [w, w])
+            observed.clear()
+            w.apply_desktop()
+            dispose_window(w)
+            QTest.qWait(20)
+            self.assertEqual(observed, [w])
+
     def wait(self, w):
         deadline = time.monotonic() + 5
         while w.busy and time.monotonic() < deadline:

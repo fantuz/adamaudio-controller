@@ -183,6 +183,9 @@ class Controller(QWidget):
         self.midi.shortcut.connect(self.midi_shortcut)
         self.automation = Automation(self)
         self.make_layout()
+        self.fit_timer = QTimer(self)
+        self.fit_timer.setSingleShot(True)
+        self.fit_timer.timeout.connect(self.fit_controls)
         self.apply_desktop()
         self.midi.changed.connect(self.midi_status)
         self.worker_thread = QThread(self)
@@ -492,7 +495,8 @@ class Controller(QWidget):
         apply_appearance(self)
         self.fit_controls()
         # Font and channel alias metrics settle after Qt repolishes the controls.
-        QTimer.singleShot(0, self.fit_controls)
+        # A subsequent change supersedes this pass. Never outlive the native window.
+        self.fit_timer.start(0)
         for s in self.shortcuts:
             s.setEnabled(False)
             s.deleteLater()
@@ -1649,6 +1653,7 @@ class Controller(QWidget):
         if self.closing:
             return
         self.closing = True
+        self.fit_timer.stop()
         self.automation.stop()
         if self.dashboard:
             self.dashboard.close()

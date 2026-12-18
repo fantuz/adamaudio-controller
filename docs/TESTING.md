@@ -25,6 +25,12 @@ The [focused Sandbox checks](https://github.com/fantuz/adamaudio-controller/issu
 
 For [the two intermittent observations](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7853552336), the delayed A8H test forced a missed wait during a journal write and verified both channel states, completion and cleanup. The first isolated contrast driver omitted the test class fixture and produced no usable result. With the corrected fixture and a forced light fill, removing the two new dark background selectors reproduced lightness 239. The explicit backgrounds passed at first and settled render. Both cases for each feature passed ten iterations per font configuration. Neither historical trigger has been established.
 
+### Closing a controller during layout
+
+[Issue #90](https://github.com/fantuz/adamaudio-controller/issues/90#issuecomment-7853905278) tracks a separate shutdown error. After the initial [1,182-test pass](https://github.com/fantuz/adamaudio-controller/issues/83#issuecomment-7853712478), a combined library and MIDI run on the next development build found a pending layout call after window deletion. On v2.4.0, snapshot `61f666e9d6a7` reproduced the deleted Controller exception in 0.172 seconds by applying desktop preferences, immediately disposing the window and processing events. A window-owned timer now stops during shutdown. Snapshot `8635c3d87817` passed the isolated case, ten fresh repetitions and 44 library, MIDI, preferences and viewport tests in 22.645 seconds. The regression also checks that an open window still receives its second layout pass.
+
+Repeat `python -m unittest tests.test_libraryui tests.test_midiprofiles tests.test_demo_optin tests.test_viewports -v` and exercise the library and MIDI editor in the same process with packaged modules. Keep D4 open until both paths pass.
+
 ## Bass management verification
 
 [v2.3.0 tracker](https://github.com/fantuz/adamaudio-controller/issues/73) · [Results](VALIDATION-v2.3.0.csv) · [User guide](BASS.md)
