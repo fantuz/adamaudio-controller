@@ -37,6 +37,44 @@ To reproduce, run `python -m unittest tests.test_bassimports -v` with `QT_QPA_PL
 
 The corrected source and packaging snapshot has SHA-256 `b68a9b481cd8cdbfe4e8b867be0f49c2980d66b36ff65eb841e26e2db6f0a7bd`. Only documentation and validation records may differ at publication. The [release tracker](https://github.com/fantuz/adamaudio-controller/issues/73) records hosted builds and the public upgrade separately.
 
+### v2.3.0 Windows regression and retests
+
+[580b57a](https://github.com/fantuz/adamaudio-controller/commit/580b57a9ca0720d5d49d916116f520d2495166c4) passed the [corrected Windows Sandbox run](https://github.com/fantuz/adamaudio-controller/issues/73#issuecomment-7849862191) with 1,137 tests in 226.049 s using the fallback font and 80 focused tests in 4.082 s using the Windows font directory. The six tabs again produced 192 matching comparisons and the map held steady for 60.032 s. All eight Setup paths and 13 startup probes passed again.
+
+| Check | First observation | Independent retest on the same commit |
+| --- | --- | --- |
+| A8H recovery in Workbench | [Windows x64](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155367757336) exceeded the eight-second wait. The worker still held a temporary journal lock at cleanup. | [Twelve isolated trials](https://github.com/fantuz/adamaudio-controller/issues/73#issuecomment-7850021600) passed in 0.734–1.469 s each. The first repetition driver omitted Qt class setup and exited before exercising the workflow. The corrected driver used the full class setup. |
+| Preferences contrast | In an additional Sandbox run lasting 207.528 s, one background sample measured 239 against a required lightness below 64. The other 1,136 tests passed. | All 30 isolated trials measured 20, split equally between Windows and fallback fonts. Scrolling and control visibility passed. |
+
+Both cases passed in a further complete Sandbox run (1,137 tests in 209.774 s) and on the [hosted Windows x64 retry](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155380156618) (1,137 in 143.210 s). Neither threshold was changed. [Issue #74](https://github.com/fantuz/adamaudio-controller/issues/74) remains open for the two intermittent observations. Neither has a confirmed cause.
+
+### v2.3.0 native packages
+
+All six builds completed the suite, desktop smoke test and CLI packaging on the [release commit](https://github.com/fantuz/adamaudio-controller/commit/580b57a9ca0720d5d49d916116f520d2495166c4). The links below point to the successful job for each target. GitHub carried the successful builds forward across retries. The [unassigned Apple Silicon job](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155367756786) was stopped so Windows x64 could retry. GitHub cancelled the [next Apple Silicon attempt](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155380157121) for runner capacity. The same commit passed once a runner became available.
+
+| Native platform | 1,137 tests | Desktop and CLI |
+| --- | --- | --- |
+| [Windows ARM64](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155367757269) | 208.981 s | PASS |
+| [Windows x64](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155380156618) | 143.210 s | PASS |
+| [Linux x64](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155367757450) | 92.623 s | PASS |
+| [macOS x64](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155367757275) | 383.479 s | PASS |
+| [Linux ARM64](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155367757381) | 129.694 s | PASS |
+| [macOS ARM64](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155398032563) | 212.657 s | PASS |
+
+[Windows Setup](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155404875496) produced x64 and ARM64 installers. On x64, setup, disconnected startup, Demo choice, repair after a missing license notice and uninstall passed. Running the ARM64 installer remains **NOT RUN**.
+
+The [public inventory check](https://github.com/fantuz/adamaudio-controller/issues/73#issuecomment-7851405949) confirmed the [release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.3.0), commit, notes, 14 packages, 14 aliases, two metadata files and 29 checksum entries. Independent downloads covered Windows x64 Setup, the desktop and standalone CLI archives, the manifest and checksums. The CLI archive includes the offline guide screenshots.
+
+### Published v2.3.0 Windows x64 upgrade
+
+The [published installer upgrade](https://github.com/fantuz/adamaudio-controller/issues/73#issuecomment-7851447741) ran in Windows Sandbox. The v2.2.1 and v2.3.0 registrations, CLI versions, locations and offscreen startup matched. The A7V Demo preference and unrelated settings survived the upgrade. A project with two scenes and a calibration and a 20-take Guided survey reopened without changing either file.
+
+All 378 desktop files matched their ZIP entries. Setup added its two uninstall files. The two CLIs independently verified the 377 files covered by the installation manifest, passed ten self-tests and eight scenarios each, and agreed on balance and survey results. For a 2.2 layout, the two reports agreed on all five listening points and the workspaces, 361-row CSV files and HTML reports matched byte for byte.
+
+The focused suite used 92 application modules from the installed archives with source fallback blocked. All 144 tests passed without skips in 24.38 s, including all 61 new bass tests. Three popup tests ran at 100% and again at 125%, 150% and 200%. The original project, survey, preferences and installed payload remained intact.
+
+The [results sheet](VALIDATION-v2.3.0.csv) records **34 required passes and nine deferred checks**. The [tagged sheet](https://github.com/fantuz/adamaudio-controller/blob/v2.3.0/docs/VALIDATION-v2.3.0.csv) records the local checks available before publication. Human Demo sign-off, executing ARM64 Setup, physical monitors and subs, both channel restores, playback and microphone, real phones and Wi-Fi, physical MIDI and live Home Assistant remain **NOT RUN**.
+
 ## Survey dropdown verification
 
 [Issue #65](https://github.com/fantuz/adamaudio-controller/issues/65) · [v2.2.1 qualification](https://github.com/fantuz/adamaudio-controller/issues/66) · [Results](VALIDATION-v2.2.1.csv)
