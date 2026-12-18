@@ -58,6 +58,95 @@ class ProjectUI(unittest.TestCase):
         ):
             self.d.save.click()
 
+    def resume(self):
+        self.d = ProjectDialog(self.owner)
+        self.addCleanup(self.d.close)
+        self.addCleanup(setattr, self.d, "dirty", False)
+        self.d.show()
+        self.app.processEvents()
+        self.assertFalse(self.d.tabs.isEnabled())
+        self.assertFalse(self.d.save.isEnabled())
+        self.assertTrue(self.d.banner.isVisible())
+        return self.d
+
+    def test_automatic_recovery_after_interrupted_edits(self):
+        d = self.d
+        d.example.click()
+        d.lower.click()
+        before = d.project.document()
+        end = time.monotonic() + 5
+        while d.draft_timer.isActive() and time.monotonic() < end:
+            QTest.qWait(20)
+        self.assertEqual(Project.load(d.draft_path).document(), before)
+        d.hide()  # No normal close or save, as on an interruption.
+        restored = self.resume()
+        restored.recover.click()
+        self.assertEqual(restored.project.document(), before)
+        self.assertIsNone(restored.run)
+        self.assertFalse(restored.timer.isActive())
+        self.assertTrue(restored.tabs.isEnabled())
+        self.assertTrue(restored.dirty)
+        self.assertEqual(self.owner.studio.document(), self.initial)
+        self.save(restored.draft_path)
+        self.assertTrue(restored.dirty)
+        self.save()
+        self.assertFalse(restored.dirty)
+        self.assertFalse(restored.draft_path.exists())
+        self.assertEqual(Project.load(self.file).document(), before)
+
+    def test_keep_running_draft_reopens_stopped_and_explicit_discard_clears_it(self):
+        d = self.d
+        d.example.click()
+        d.tabs.setCurrentIndex(1)
+        d.start.click()
+        d.skip.click()
+        d.keep_draft.click()
+        self.assertFalse(d.isVisible())
+        self.assertFalse(d.timer.isActive())
+        reopened = self.resume()
+        reopened.recover.click()
+        self.assertIsNone(reopened.run)
+        self.assertEqual([p.left for p in reopened.studio.targets(self.group)], [-24, -24])
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Cancel):
+            reopened.reject()
+        self.assertTrue(d.draft_path.exists())
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Discard):
+            reopened.reject()
+        self.assertFalse(d.draft_path.exists())
+        self.assertEqual(self.owner.studio.document(), self.initial)
+
+    def test_broken_draft_offers_fresh_copy_without_touching_studio(self):
+        self.d.close()
+        self.d.draft_path.write_bytes(b"{")
+        d = self.resume()
+        d.recover.click()
+        self.assertTrue(d.banner.isVisible())
+        self.assertIn("Cannot load", d.notice.text())
+        d.fresh.click()
+        self.assertTrue(d.tabs.isEnabled())
+        self.assertEqual(d.draft_path.read_bytes(), b"{")
+        self.assertEqual(self.owner.studio.document(), self.initial)
+
+    def test_stale_source_and_external_draft_edits_survive_save_as(self):
+        d = self.d
+        d.example.click()
+        self.save()
+        self.open()
+        d.lower.click()
+        self.assertTrue(d.autosave())
+        external = Project.from_studio(Studio())
+        external.save(self.file)
+        external.save(d.draft_path)
+        other = self.file.read_bytes()
+        self.save()
+        self.assertTrue(d.dirty)
+        self.assertEqual(self.file.read_bytes(), other)
+        d.keep_draft.click()
+        self.assertTrue(d.isVisible())
+        self.save(self.root / "retained.json")
+        self.assertFalse(d.dirty)
+        self.assertEqual(d.draft_path.read_bytes(), other)
+
     def test_projects_entry_stops_services(self):
         self.owner.automation.start(0, 0, True)
         self.owner.lab.start()

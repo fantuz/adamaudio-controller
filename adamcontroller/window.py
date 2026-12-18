@@ -235,6 +235,7 @@ class Controller(QWidget):
         self.tools.clicked.connect(self.open_tools)
         tools = self.tools
         self.studio_action = tools.addAction("Studio • rooms and groups…", self.open_studio)
+        self.library_action = tools.addAction("Project library…", self.open_library)
         self.workbench_action = tools.addAction("Calibration workbench…", self.open_workbench)
         self.survey_action = tools.addAction("Room survey…", self.open_survey)
         self.bass_action = tools.addAction("Bass management…", self.open_bass)
@@ -265,6 +266,7 @@ class Controller(QWidget):
                 "Studio",
                 (
                     self.studio_action,
+                    self.library_action,
                     self.dashboard_action,
                     self.presets_action,
                     self.stereo_health_action,
@@ -737,6 +739,23 @@ class Controller(QWidget):
                 dialog.player.stop()
                 dialog.phone.stop()
                 dialog.deleteLater()
+        finally:
+            self.layout_open = False
+
+    def open_library(self):
+        from .libraryui import LibraryDialog
+
+        if self._wait_for_poll(self.open_library, navigation=True) or self.layout_open:
+            return
+        self.layout_open = True
+        try:
+            dialog = LibraryDialog(self, demo=self.demo_enabled and not self.live)
+            try:
+                dialog.exec()
+            finally:
+                dialog.deleteLater()
+        except (OSError, ValueError):
+            QMessageBox.warning(self, "Project library", "Cannot open the local library. Check storage and access.")
         finally:
             self.layout_open = False
 

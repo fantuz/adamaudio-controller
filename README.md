@@ -2,11 +2,13 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v2.3.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.3.0)** adds [Bass management](docs/BASS.md). Compare a stereo pair with one or two virtual subwoofers. See where the bass changes across five seats, try different crossovers and explore a room map. All six tools work offline. See the [release notes](docs/releases/v2.3.0.md), [coverage matrix](docs/COVERAGE.md) and [roadmap](docs/ROADMAP.md).
+**[v2.4.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.4.0)** adds a [Project library](docs/LIBRARY.md) for Studio projects, EQ and bass plans, surveys, presets and speaker backups. Compare two versions, check calibration history and recover an earlier copy. Choose a private summary or a full portable archive. See the [release notes](docs/releases/v2.4.0.md), [coverage matrix](docs/COVERAGE.md) and [roadmap](docs/ROADMAP.md).
 
 **Local automation starts off.** HTTP and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
 
 ## Project quality
+
+The [v2.4.0 results](docs/VALIDATION-v2.4.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/83) distinguish offline testing from installed software, human review and physical observations. The library runs locally and never recalls a setup on a monitor.
 
 **[v2.3.0 passed the A7V Demo check on Windows x64](docs/TESTING.md#installed-v230-demo-validation).** All six bass management tabs responded, and the user confirmed normal operation with no visible flicker or Python crashes. The [results sheet](docs/VALIDATION-v2.3.0.csv) records 35 passes and eight deferred checks.
 
@@ -51,7 +53,9 @@ Open [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) in
 
 ![Separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
 
-## Try v2.3.0 without hardware
+## Try v2.4.0 without hardware
+
+With Demo enabled, open **Tools → Project library… → Example**. Select **Desk bass** and compare the 80 Hz and 100 Hz revisions. See [the walkthrough](docs/LIBRARY.md#try-a-two-version-comparison) for linked surveys, archives and recovery.
 
 Open **Tools → Bass management…**. Start in **2.0** with the pair alone, then try **2.2**. Set **Room map** to 80 Hz. Move the listening position by 20 cm and compare the five readings. In **Optimisation**, choose **Balanced listening area** and **Find layouts**. Review the worst seat before adopting a candidate in the draft. Nothing is sent to a device.
 
@@ -265,7 +269,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v2.3.0 | Hardware evidence |
+| Hardware | Available in v2.4.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

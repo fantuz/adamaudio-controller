@@ -1,6 +1,7 @@
 STYLE = """
 QWidget { color: #edf2f9; font-size: 14px; }
-QDialog, QWidget#main, QMenu, QMessageBox { background: #101318; }
+QDialog, QWidget#main, QWidget#preferencesViewport, QWidget#preferencesBody,
+QMenu, QMessageBox { background: #101318; }
 QLabel { background: transparent; }
 QLabel#heading { font-size: 19px; font-weight: 700; }
 QLabel#units { font-size: 19px; font-weight: 700; color: #bac7d7; }

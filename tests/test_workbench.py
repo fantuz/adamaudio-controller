@@ -3,21 +3,26 @@
 import json
 import os
 import tempfile
+import threading
 import time
 import unittest
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
+from adamcontroller import recovery, rehearsal
 from adamcontroller.miclab import Profile, reference_pair
 from adamcontroller.response import rew_text
 from adamcontroller.stereoreview import Pair, assessment, file_pair, room_example
 from adamcontroller.workbench import Workbench
+from tests.qt_helpers import dispose_window
 
 
 class WorkbenchTests(unittest.TestCase):
@@ -37,18 +42,18 @@ class WorkbenchTests(unittest.TestCase):
         self.w = Workbench()
         self.w.resize(960, 600)
         self.w.show()
-        self.addCleanup(self.w.close)
+        self.addCleanup(dispose_window, self.w)
         self.addCleanup(setattr, self.w.mic, "dirty", False)
         self.s = self.w.stereo
         self.w.tabs.setCurrentIndex(1)
         self.wait(lambda: self.w.isVisible())
 
-    def wait(self, condition):
-        end = time.monotonic() + 8
+    def wait(self, condition, *, timeout=8, trace=None):
+        end = time.monotonic() + timeout
         while not condition() and time.monotonic() < end:
             QTest.qWait(10)
             time.sleep(0.005)
-        self.assertTrue(condition())
+        self.assertTrue(condition(), f"Missed {timeout}s deadline. Elapsed ms {trace}")
 
     def files(self, delta=0):
         a, b = reference_pair()
@@ -85,11 +90,90 @@ class WorkbenchTests(unittest.TestCase):
         self.w.tabs.setCurrentIndex(2)
         self.assertEqual(len(self.w.sub.result.choices), 16)
         self.w.tabs.setCurrentIndex(3)
+        self.rehearse_a8h()
+
+    def test_slow_journal_failed_wait_drains_and_restores(self):
+        self.w.tabs.setCurrentIndex(3)
+        self.rehearse_a8h(stall=True)
+
+    def rehearse_a8h(self, *, stall=False):
+        """Trace the real worker. Never let a missed deadline race fixture teardown."""
         r = self.w.rehearsal
         r.model.setCurrentText("A8H")
-        r.run_button.click()
-        self.wait(lambda: r.job is None)
-        self.assertTrue(r.result.outcome.startswith("Restored"))
+        entered, release = threading.Event(), threading.Event()
+        started = time.monotonic()
+        trace, locks = [], []
+        run, work = rehearsal._Run, rehearsal.rehearse
+        writer_lock, save = recovery.writer_lock, recovery.save_journal
+
+        def mark(stage):
+            trace.append((stage, round(1000 * (time.monotonic() - started))))
+
+        def make_job(*args):
+            job = run(*args)
+            # Record emission on the worker separately from delivery to the GUI.
+            job.signals.done.connect(lambda _: mark("signal"), Qt.DirectConnection)
+            return job
+
+        def worker(*args):
+            mark("worker started")
+            try:
+                return work(*args)
+            finally:
+                mark("worker returned")
+
+        @contextmanager
+        def journal(path):
+            lock = Path(str(path) + ".lock")
+            locks.append(lock)
+            with writer_lock(path):
+                mark("locked")
+                yield
+            mark("still locked" if lock.exists() else "unlocked")
+
+        def slow_save(path, entry):
+            mark(f"saving {entry.phase}")
+            if stall and not entered.is_set():
+                entered.set()
+                if not release.wait(8):
+                    raise TimeoutError("Journal test gate was not released")
+            save(path, entry)
+            mark(f"saved {entry.phase}")
+
+        with (
+            patch.object(rehearsal, "_Run", make_job),
+            patch.object(rehearsal, "rehearse", worker),
+            patch.object(recovery, "writer_lock", journal),
+            patch.object(recovery, "save_journal", slow_save),
+        ):
+            try:
+                mark("requested")
+                r.run_button.click()
+                if stall:
+                    self.wait(entered.is_set, trace=trace)
+                    self.assertTrue(locks[0].exists())
+                    # A short, intentional failure only in the injected slow-storage case.
+                    with self.assertRaisesRegex(AssertionError, "deadline"):
+                        self.wait(lambda: r.job is None, timeout=0.02, trace=trace)
+                    mark("forced timeout")
+                else:
+                    self.wait(lambda: r.job is None, trace=trace)
+            finally:
+                release.set()
+                if r.job is not None:
+                    mark("draining")
+                    self.wait(lambda: r.job is None, trace=trace)
+                mark("delivered")
+                if os.environ.get("ADAM_TEST_DIAGNOSTICS"):
+                    print("A8H rehearsal elapsed ms", trace)
+
+        stages = [stage for stage, _ in trace]
+        self.assertEqual(stages.count("unlocked"), 2, trace)
+        self.assertEqual(stages.count("signal"), 1, trace)
+        self.assertFalse(any(lock.parent.parent.exists() for lock in locks), trace)
+        self.assertIsNotNone(r.result, trace)
+        self.assertTrue(r.result.outcome.startswith("Restored"), trace)
+        self.assertEqual(r.result.checks[-1].actual.sides, r.result.before.sides)
 
     def test_file_comparison_and_report(self):
         paths = self.files()

@@ -2,6 +2,29 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## Project library verification
+
+[Tracker](https://github.com/fantuz/adamaudio-controller/issues/83) · [Results](VALIDATION-v2.4.0.csv) · [Walkthrough](LIBRARY.md)
+
+Use temporary storage in Windows Sandbox x64 with networking, microphone, camera, clipboard and printer sharing disabled. Repeat the source tests with the installed application modules for the published upgrade. Keep user confirmation separate.
+
+```text
+python -m unittest discover -s tests -p "test_library*.py" -v
+python -m unittest tests.test_projects tests.test_projectui tests.test_performance tests.test_calibrationlog_ui tests.test_workbench tests.test_demo_optin -v
+python -m tests.stress_library
+```
+
+1. Index and rebuild 10,000 synthetic records. Verify the content of 1,000 revisions after removing the source. Restore the first to a new file. Check compatibility and damaged input without overwriting anything.
+2. In Demo, open the library example and check changed crossover fields, relative plots and the setup warning. Inspect the default report for identifying data. Import a full archive, then try an altered one. Check all linked items or none appear.
+3. Exercise all five tabs at 100%, 125%, 150% and 200%, with stable focus and repeated image comparisons. Observe Compare for at least 60 seconds. Reopen a Studio draft with cues stopped.
+4. For [#74](https://github.com/fantuz/adamaudio-controller/issues/74), record the A8H worker, journal and completion events. Hold a write until an intentionally short wait expires, then verify both channels and cleanup. Keep the ordinary eight-second limit. Measure Preferences at 540 × 520 on first render and after layout, with platform defaults and a forced light fill. Require lightness below 64 at the original point. Set `ADAM_TEST_DIAGNOSTICS` to an isolated directory for local diagnostics.
+
+### Windows investigation and library checks
+
+The [focused Sandbox checks](https://github.com/fantuz/adamaudio-controller/issues/83#issuecomment-7853553877) passed 39 library and 49 related tests. At 960 × 680, all five tabs held focus and stable content at four scales. Compare matched 312 samples over 60.14 seconds. The stress run rebuilt 10,000 indexed records in 29.531 seconds using shared content and verified 1,000 revisions in 30.078 seconds.
+
+For [the two intermittent observations](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7853552336), the delayed A8H test forced a missed wait during a journal write and verified both channel states, completion and cleanup. The first isolated contrast driver omitted the test class fixture and produced no usable result. With the corrected fixture and a forced light fill, removing the two new dark background selectors reproduced lightness 239. The explicit backgrounds passed at first and settled render. Both cases for each feature passed ten iterations per font configuration. Neither historical trigger has been established.
+
 ## Bass management verification
 
 [v2.3.0 tracker](https://github.com/fantuz/adamaudio-controller/issues/73) · [Results](VALIDATION-v2.3.0.csv) · [User guide](BASS.md)

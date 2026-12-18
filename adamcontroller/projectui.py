@@ -1,5 +1,7 @@
 """Portable Studio sessions. Every operation except explicit transfer uses a private copy."""
 
+import hashlib
+import os
 from pathlib import Path
 
 from PySide6.QtCore import QElapsedTimer, QSignalBlocker, Qt, QTimer
@@ -18,8 +20,8 @@ from PySide6.QtWidgets import (
 )
 
 from .art import db
-from .dialogs import button, label, row
-from .projects import Project
+from .dialogs import button, card, label, row
+from .projects import MAX_BYTES, Project, _location
 from .reviewui import fit_dialog, summary
 from .scenes import Comparison, apply, capture, compare, preview
 from .studio import MAX_NAME
@@ -69,6 +71,17 @@ def _count(n, unit):
     return f"{n} {unit}" + ("" if n == 1 else "s")
 
 
+def _signature(path):
+    path, exists = _location(path)
+    if not exists:
+        return None
+    with path.open("rb") as stream:
+        data = stream.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise ValueError("File changed outside Projects. Choose another name.")
+    return hashlib.sha256(data).digest()
+
+
 class ProjectDialog(QDialog):
     def __init__(self, owner):
         super().__init__(owner)
@@ -85,6 +98,14 @@ class ProjectDialog(QDialog):
         self.timer = QTimer(self)
         self.timer.setInterval(100)
         self.timer.timeout.connect(self.tick)
+        # Studio already holds the writer lock for this local workspace. Never
+        # put a recovery draft next to an imported or shared project.
+        self.draft_path = owner.path.with_suffix(".project-recovery.json")
+        self.draft_hash = None
+        self.draft_timer = QTimer(self)
+        self.draft_timer.setSingleShot(True)
+        self.draft_timer.setInterval(350)
+        self.draft_timer.timeout.connect(self.autosave)
         self.clock = QElapsedTimer()
         self.run = None
         self.ab = None
@@ -111,6 +132,20 @@ class ProjectDialog(QDialog):
                 self.save,
             )
         )
+        self.banner, recovery = card(True)
+        recovery.addWidget(
+            label(
+                "A local draft is available. Recover it with cues stopped, or start fresh "
+                "to replace it on the next edit.",
+                wrap=True,
+            ),
+            1,
+        )
+        self.fresh = button("Start fresh", self.start_fresh)
+        self.recover = button("Recover", self.recover_draft, "primary")
+        recovery.addWidget(self.fresh)
+        recovery.addWidget(self.recover)
+        layout.addWidget(self.banner)
         layout.addWidget(self.file_info)
         for title, widget in (
             ("Scenes", self.build_scenes()),
@@ -123,11 +158,73 @@ class ProjectDialog(QDialog):
             scroll.setWidget(widget)
             self.tabs.addTab(scroll, title)
         layout.addWidget(self.tabs, 1)
-        footer = row(self.notice, button("Close", self.reject))
+        self.keep_draft = button(
+            "Keep draft && close",
+            self.keep_and_close,
+            help_text="Keep local edits for the next session. The timeline will reopen stopped.",
+        )
+        footer = row(self.notice, self.keep_draft, button("Close", self.reject))
         footer.setStretch(0, 1)
         layout.addLayout(footer)
         self.tabs.currentChanged.connect(self.tab_changed)
         self.reset(Project.from_studio(owner.studio), owner.target.currentData())
+        self._offer_draft(self.draft_path.exists())
+
+    def _offer_draft(self, pending):
+        self.banner.setVisible(pending)
+        for widget in (self.new, self.example, self.save, self.open, self.tabs):
+            widget.setEnabled(not pending)
+
+    def start_fresh(self):
+        self._offer_draft(False)
+        self.notice.setText("Your next edit replaces the earlier recovery draft.")
+
+    def recover_draft(self):
+        try:
+            signature = _signature(self.draft_path)
+            project = Project.load(self.draft_path)
+            if not signature or signature != _signature(self.draft_path):
+                raise ValueError
+        except (OSError, ValueError):
+            self.notice.setText("Cannot load this draft. The current project is unchanged.")
+            return
+        self._offer_draft(False)
+        self.reset(project, name="Recovered draft")
+        self.dirty = True
+        self.draft_hash = signature
+        self.file_status()
+        self.notice.setText("Recovered with the timeline stopped. Save as… keeps a separate copy.")
+
+    def autosave(self):
+        self.draft_timer.stop()
+        if not self.dirty:
+            return False
+        try:
+            if self.draft_hash and _signature(self.draft_path) != self.draft_hash:
+                raise ValueError
+            self.project.save(self.draft_path)
+            self.draft_hash = _signature(self.draft_path)
+        except (OSError, ValueError):
+            self.notice.setText("Could not save the recovery draft. Use Save as… before closing.")
+            return False
+        return True
+
+    def keep_and_close(self):
+        self.stop_run()
+        if self.autosave():
+            self.ab = None
+            super().done(QDialog.Rejected)
+
+    def _clear_draft(self):
+        self.draft_timer.stop()
+        if self.draft_hash:
+            try:
+                if _signature(self.draft_path) != self.draft_hash:
+                    raise ValueError
+                self.draft_path.unlink(missing_ok=True)
+            except (OSError, ValueError):
+                self.notice.setText("The local recovery draft could not be removed.")
+            self.draft_hash = None
 
     def guarded(self, fn):
         def invoke():
@@ -394,17 +491,20 @@ class ProjectDialog(QDialog):
         self.calibration_detail.setText("   ·   ".join(filter(None, parts)))
 
     def confirm_discard(self):
-        return (
-            not self.dirty
-            or QMessageBox.question(
-                self,
-                "Unsaved project",
-                "Discard unsaved project changes?",
-                QMessageBox.Discard | QMessageBox.Cancel,
-                QMessageBox.Cancel,
-            )
-            == QMessageBox.Discard
-        )
+        if self.dirty:
+            if (
+                QMessageBox.question(
+                    self,
+                    "Unsaved project",
+                    "Discard unsaved changes and their local recovery draft?",
+                    QMessageBox.Discard | QMessageBox.Cancel,
+                    QMessageBox.Cancel,
+                )
+                != QMessageBox.Discard
+            ):
+                return False
+            self._clear_draft()
+        return True
 
     def done(self, result):
         self.stop_run()
@@ -413,6 +513,8 @@ class ProjectDialog(QDialog):
             super().done(result)
 
     def reset(self, project, target=None, name="Studio copy", example=False):
+        self.draft_timer.stop()
+        self.source = None
         self.project = project
         self.studio = project.studio
         self.name = name
@@ -434,9 +536,12 @@ class ProjectDialog(QDialog):
         self.notice.setText(
             "Working on a separate copy. The timeline is stopped. Only Copy to Studio can change Studio."
         )
+        if example:
+            self.draft_timer.start()
 
     def file_status(self):
         p = self.project
+        self.keep_draft.setEnabled(self.dirty)
         self.file_info.setText(
             f"{self.name}   ·   {_count(len(self.studio.rooms), 'room')}   /   {_count(len(self.studio.groups), 'group')}   /   {_count(len(p.scenes), 'scene')}   /   {_count(len(p.cues), 'cue')}"
             + ("   ·   Unsaved changes" if self.dirty else "")
@@ -445,6 +550,8 @@ class ProjectDialog(QDialog):
     def changed(self):
         self.dirty = True
         self.file_status()
+        if not self.draft_timer.isActive():
+            self.draft_timer.start()
 
     def new_project(self, example):
         if not self.confirm_discard():
@@ -473,12 +580,18 @@ class ProjectDialog(QDialog):
         if not path:
             return
         try:
+            signature = _signature(path)
+            if Path(os.path.abspath(path)) == self.draft_path.absolute():
+                raise ValueError("Reopen Projects and choose Recover to resume this draft.")
             p = Project.load(path)
-        except ValueError as exc:
+            if not signature or signature != _signature(path):
+                raise ValueError("File changed while loading. Try again.")
+        except (OSError, RuntimeError, ValueError) as exc:
             self.notice.setText(f"{exc} Current project retained.")
             return
         if self.confirm_discard():
             self.reset(p, p.scenes[0].target_id if p.scenes else None, Path(path).name)
+            self.source = Path(os.path.abspath(path)), signature
 
     def save_file(self):
         path, _ = QFileDialog.getSaveFileName(
@@ -487,10 +600,16 @@ class ProjectDialog(QDialog):
         if not path:
             return
         try:
-            if Path(path).absolute() == self.owner.path.absolute():
+            dest, exists = _location(Path(os.path.abspath(path)))
+            if dest in (self.owner.path.absolute(), self.draft_path.absolute()):
                 raise ValueError("Choose a separate project file.")
-            self.project.save(path)
-        except ValueError as exc:
+            if exists and self.source != (dest, _signature(dest)):
+                raise ValueError(
+                    "This file is different or changed outside Projects. Choose a new name."
+                )
+            self.project.save(dest)
+            self.source = dest, _signature(dest)
+        except (OSError, RuntimeError, ValueError) as exc:
             self.notice.setText(str(exc))
             return
         self.name = Path(path).name
@@ -499,6 +618,7 @@ class ProjectDialog(QDialog):
         self.notice.setText(
             "Saved locally. Project files contain room names, local IDs, settings, undo and any calibration history."
         )
+        self._clear_draft()
 
     def rebuild(self, example=False):
         self.file_status()
@@ -806,8 +926,7 @@ class ProjectDialog(QDialog):
         except ValueError as exc:
             self.notice.setText(f"Stopped. {exc}")
         if self.run.index != index:
-            if not self.dirty:
-                self.changed()
+            self.changed()
             for i in range(index, self.run.index):
                 self.cue_status(i, "Applied")
             if self.run.running:

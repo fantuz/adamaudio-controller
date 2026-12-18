@@ -1,5 +1,20 @@
 # ADAM Controller roadmap
 
+## v2.4.0 · Project library
+
+The [library](LIBRARY.md) brings six workflows together in [milestone 12](https://github.com/fantuz/adamaudio-controller/milestone/12). See [verification](TESTING.md#project-library-verification), the [results](VALIDATION-v2.4.0.csv) and the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/83).
+
+| Feature | Scope |
+| --- | --- |
+| [Library](https://github.com/fantuz/adamaudio-controller/issues/77) | Bring Studio, EQ, bass, surveys, presets and backups into a local project library |
+| [Versions](https://github.com/fantuz/adamaudio-controller/issues/78) | Add named checkpoints and independent project versions |
+| [Compare](https://github.com/fantuz/adamaudio-controller/issues/79) | Compare saved configurations and export the changes |
+| [Calibration](https://github.com/fantuz/adamaudio-controller/issues/80) | Link calibration history to project revisions |
+| [Recovery](https://github.com/fantuz/adamaudio-controller/issues/81) | Recover library versions without overwriting originals |
+| [Archives](https://github.com/fantuz/adamaudio-controller/issues/82) | Export and verify portable .adamproject archives |
+
+Physical and acoustic validation remain deferred. [Issue #74](https://github.com/fantuz/adamaudio-controller/issues/74) tracks the intermittent Windows observations independently.
+
 ## v2.3.0 · Bass management
 
 The [v2.3.0 release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.3.0) includes the [bass planner](BASS.md). The [milestone](https://github.com/fantuz/adamaudio-controller/milestone/11) covers six offline features. All 34 [release checks](https://github.com/fantuz/adamaudio-controller/issues/73) passed. The [installed A7V Demo check](TESTING.md#installed-v230-demo-validation) on Windows x64 brings the [results](VALIDATION-v2.3.0.csv) to 35 passes and eight deferred checks. [Issue #74](https://github.com/fantuz/adamaudio-controller/issues/74) tracks two intermittent Windows test results that passed on retest.
@@ -67,8 +82,7 @@ The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/
 
 | Version | Focus |
 | --- | --- |
-| 2.4 | Project library, configuration comparisons, versions and recovery |
-| 2.5 | MIDI, conditional automation, OSC feedback and Home Assistant |
+| [2.5](https://github.com/fantuz/adamaudio-controller/milestone/13) | MIDI, conditional automation, OSC feedback and Home Assistant |
 | 2.6 | Local browser controls for a tablet or phone, initially in Demo |
 | 2.7 | Protocol compatibility, firmware inventory and network fault replay |
 | 3.0 | Authorized device qualification and evidence-based expansion of live controls |
