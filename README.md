@@ -8,11 +8,13 @@ An independent, open-source desktop remote for **one ADAM Audio A Series monitor
 
 ## Project quality
 
-**[All 34 required v2.3.0 checks passed](https://github.com/fantuz/adamaudio-controller/issues/73).** Six native builds passed 1,137 tests each. The [Windows x64 upgrade](docs/TESTING.md#published-v230-windows-x64-upgrade) preserved the project, survey and Demo settings. All 144 installed tests passed. [Two intermittent Windows checks](https://github.com/fantuz/adamaudio-controller/issues/74) passed on retest and remain under investigation. The last [user-confirmed Windows x64 Demo check](docs/TESTING.md#installed-v221-demo-validation) covers v2.2.1.
+**[v2.3.0 passed the A7V Demo check on Windows x64](docs/TESTING.md#installed-v230-demo-validation).** All six bass management tabs responded, and the user confirmed normal operation with no visible flicker or Python crashes. The [results sheet](docs/VALIDATION-v2.3.0.csv) records 35 passes and eight deferred checks.
+
+All [34 release checks](https://github.com/fantuz/adamaudio-controller/issues/73) passed. Six native builds passed 1,137 tests each. The [Windows x64 upgrade](docs/TESTING.md#published-v230-windows-x64-upgrade) preserved the project, survey and Demo settings. All 144 installed tests passed. [Two intermittent Windows checks](https://github.com/fantuz/adamaudio-controller/issues/74) passed on retest and remain under investigation.
 
 The bass planner uses a simplified acoustic model. Simulation cannot establish physical subwoofer compatibility or a measured improvement in your room. Real speakers, microphones and phones over Wi-Fi remain untested for this release.
 
-The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v2.3.0 results sheet](docs/VALIDATION-v2.3.0.csv) separates automated software and installer checks from visible desktop, hardware, acoustic and interoperability cases. Qualification is internal to this project.
+The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. Qualification is internal to this project.
 
 ## Downloads
 

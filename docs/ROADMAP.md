@@ -2,7 +2,7 @@
 
 ## v2.3.0 · Bass management
 
-The [v2.3.0 release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.3.0) includes the [bass planner](BASS.md). The [milestone](https://github.com/fantuz/adamaudio-controller/milestone/11) covers six offline features. All 34 required [release checks](https://github.com/fantuz/adamaudio-controller/issues/73) passed. The [results sheet](VALIDATION-v2.3.0.csv) records nine deferred checks. [Issue #74](https://github.com/fantuz/adamaudio-controller/issues/74) tracks two intermittent Windows test results that passed on retest.
+The [v2.3.0 release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.3.0) includes the [bass planner](BASS.md). The [milestone](https://github.com/fantuz/adamaudio-controller/milestone/11) covers six offline features. All 34 [release checks](https://github.com/fantuz/adamaudio-controller/issues/73) passed. The [installed A7V Demo check](TESTING.md#installed-v230-demo-validation) on Windows x64 brings the [results](VALIDATION-v2.3.0.csv) to 35 passes and eight deferred checks. [Issue #74](https://github.com/fantuz/adamaudio-controller/issues/74) tracks two intermittent Windows test results that passed on retest.
 
 | Feature | Scope |
 | --- | --- |

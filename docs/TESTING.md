@@ -25,7 +25,7 @@ adamctl bass --session room.json --output comparison.html
 
 The [focused and installer checks](https://github.com/fantuz/adamaudio-controller/issues/73#issuecomment-7849536594) cover the same application and test code as the release candidate. The 80 focused tests passed in 4.105 s. In the first visual driver, repeated waits caused a 40 s timeout for optimisation at 125%. Processing events and giving the worker time between polls fixed the driver on the same code. A separate preview in Segoe UI revealed a one-pixel vertical scrollbar on Compare. After adjusting spacing, the six tabs had zero horizontal and vertical overflow at all four scales.
 
-All 192 stationary comparisons matched with unchanged focus. The map matched on 59 further comparisons over 60.078 s and responded to a change from 145 to 155 Hz. The two-sub search returned ten alternatives in 1.14–1.30 s on these runs. These are automated observations on this guest. Human validation remains **NOT RUN**.
+All 192 stationary comparisons matched with unchanged focus. The map matched on 59 further comparisons over 60.078 s and responded to a change from 145 to 155 Hz. The two-sub search returned ten alternatives in 1.14–1.30 s on these runs. These automated observations are separate from the [installed Demo check](#installed-v230-demo-validation).
 
 The first snapshot (`25dc1447bf63`) ran 1,137 tests with one error because it lacked the release notes required to prepare the public inventory. The packaging test passed after including the notes. The first installer run also lacked a separate startup probe. After supplying the helper, eight installation and repair paths passed with 329 verified files per installation, 13 startup probes and a successful uninstall. The final packaging change includes the guide screenshots and linked documents in the portable CLI archive.
 
@@ -73,7 +73,17 @@ All 378 desktop files matched their ZIP entries. Setup added its two uninstall f
 
 The focused suite used 92 application modules from the installed archives with source fallback blocked. All 144 tests passed without skips in 24.38 s, including all 61 new bass tests. Three popup tests ran at 100% and again at 125%, 150% and 200%. The original project, survey, preferences and installed payload remained intact.
 
-The [results sheet](VALIDATION-v2.3.0.csv) records **34 required passes and nine deferred checks**. The [tagged sheet](https://github.com/fantuz/adamaudio-controller/blob/v2.3.0/docs/VALIDATION-v2.3.0.csv) records the local checks available before publication. Human Demo sign-off, executing ARM64 Setup, physical monitors and subs, both channel restores, playback and microphone, real phones and Wi-Fi, physical MIDI and live Home Assistant remain **NOT RUN**.
+All 34 software and packaging checks passed. The [tagged sheet](https://github.com/fantuz/adamaudio-controller/blob/v2.3.0/docs/VALIDATION-v2.3.0.csv) preserves the local results available before publication.
+
+### Installed v2.3.0 Demo validation
+
+**D3 passed on 18 December 2026.** After upgrading from v2.2.1 to v2.3.0 (`580b57a`) on Windows x64, the [user confirmed](https://github.com/fantuz/adamaudio-controller/issues/73#issuecomment-7852415350) normal operation in A7V Demo with no visible flicker or Python crashes.
+
+The [installed desktop check](https://github.com/fantuz/adamaudio-controller/issues/73#issuecomment-7852201098) exercised all six tabs under **Tools → Bass management**. Layout and Crossover responded to changes in subwoofer count and filter type. Phase & timing rejected incompatible input and accepted three compatible synthetic traces. Optimisation, Undo and Redo reproduced the two simulated scores. Room map kept Guided offsets separate from predictions. Compare & export reopened both layouts with unchanged scores. The desktop and CLI HTML reports matched byte for byte.
+
+The capture tool disconnected during the first long observation. The controller kept running. On retry the room map and dashboard stayed visually steady in samples spanning 62.6 and 61.7 seconds respectively. Windows recorded no matching crash or hang events during the session. Sampling can miss brief flashes, so D3 relies on the user's observation.
+
+The [results sheet](VALIDATION-v2.3.0.csv) now records **35 passes and eight deferred checks**. Windows ARM64 Setup execution, physical monitors and subs, left and right restores, microphone and playback, physical MIDI, live Home Assistant and real phones over Wi-Fi remain **NOT RUN**.
 
 ## Survey dropdown verification
 
