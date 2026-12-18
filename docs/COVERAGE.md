@@ -2,7 +2,7 @@
 
 ## v2.3.0 · Bass management
 
-All **34 required software and package checks passed** for [v2.3.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.3.0). Nine cases are deferred in the [results sheet](VALIDATION-v2.3.0.csv). Six native jobs passed 1,137 tests each. The [public Windows x64 upgrade](TESTING.md#published-v230-windows-x64-upgrade) passed 144 installed tests including all 61 bass tests. See the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/73), [verification guide](TESTING.md#bass-management-verification) and [intermittent test follow-up](https://github.com/fantuz/adamaudio-controller/issues/74).
+The [results sheet](VALIDATION-v2.3.0.csv) for [v2.3.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.3.0) records **35 passes and eight deferred checks**. The user confirmed the [installed A7V Demo](TESTING.md#installed-v230-demo-validation) after all 34 software and package checks passed. Six native jobs passed 1,137 tests each. The [public Windows x64 upgrade](TESTING.md#published-v230-windows-x64-upgrade) passed 144 installed tests including all 61 bass tests. See the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/73), [verification guide](TESTING.md#bass-management-verification) and [intermittent test follow-up](https://github.com/fantuz/adamaudio-controller/issues/74).
 
 | Evidence | What the test establishes | Boundary |
 | --- | --- | --- |
@@ -10,6 +10,7 @@ All **34 required software and package checks passed** for [v2.3.0](https://gith
 | BASS3 | Known delay, inversion, cancellation and phase-referenced REW input | A shared acoustic reference requires user confirmation |
 | BASS4–5 | Repeatable ranking, local sensitivity, five positions, map sampling and separate Guided offsets | Predictions do not establish in-room accuracy |
 | BASS6–7 | Draft recovery, named alternatives, interchange, desktop input, rendering and focus | Automatic rendering checks cannot establish human perception |
+| D3 | The user confirmed responsive controls, no visible flicker and no Python crashes | Installed v2.3.0 on Windows x64 with the A7V Demo profile |
 
 [Bass management](BASS.md) runs offline. A7V, Sub8 PRO and Sub10 PRO labels do not imply measured loudspeaker responses. [Subwoofer exploration](SUBWOOFERS.md) remains read-only. Device writes, playback, microphone capture and radio performance have no additional qualification.
 
