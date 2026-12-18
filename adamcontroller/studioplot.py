@@ -112,7 +112,7 @@ class ResponsePlot(QWidget):
             p.drawText(
                 self.rect(),
                 Qt.AlignCenter,
-                "Import a response, use room takes or open the example.",
+                "Open measurements to plot their response.",
             )
             return
         minimum = min(float(np.min(y)) for y in self.y)

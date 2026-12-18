@@ -69,9 +69,10 @@ def reference():
 
 
 class StereoReview(QWidget):
-    def __init__(self, correction):
+    def __init__(self, correction, *, demo_enabled=True):
         super().__init__()
         self.correction = correction
+        self.pair = self.report = None
         self.before = self.job = None
         self.applied = self.pinned_correction = None
         self.band = QComboBox()
@@ -92,6 +93,7 @@ class StereoReview(QWidget):
         )
         self.pin = button("Set Before", self.set_before)
         self.clear = button("Clear Before", self.clear_before)
+        self.reference = button("Reference", lambda: self.show_pair(reference()))
         self.room = button("Room example", lambda: self.show_pair(room_example()))
         self.load_pair = button("Open pair…", lambda: self.read(False))
         self.load_session = button("Session…", lambda: self.read(True))
@@ -101,7 +103,7 @@ class StereoReview(QWidget):
         layout.setContentsMargins(0, 4, 0, 0)
         layout.addLayout(
             row(
-                button("Reference", lambda: self.show_pair(reference())),
+                self.reference,
                 self.room,
                 self.load_pair,
                 self.load_session,
@@ -119,10 +121,20 @@ class StereoReview(QWidget):
         layout.addWidget(self.plot, 3)
         layout.addWidget(self.grid, 2)
         layout.addWidget(self.notice)
-        self.show_pair(reference())
+        if demo_enabled:
+            self.show_pair(reference())
+        else:
+            for widget in (self.reference, self.room):
+                widget.hide()
+                widget.setEnabled(False)
+            self.title.setText("Open a pair of responses or a saved room session.")
+            for widget in (self.band, self.mic, self.pin, self.clear, self.json, self.html):
+                widget.setEnabled(False)
         self.band.currentIndexChanged.connect(self.change_band)
 
     def change_band(self, index):
+        if self.pair is None:
+            return
         if not self.show_pair(self.pair, self.applied):
             self.band.blockSignals(True)
             self.band.setCurrentIndex(BANDS.index(tuple(self.report["current"]["common_band_hz"])))
@@ -201,6 +213,8 @@ class StereoReview(QWidget):
             self.notice.setText(str(exc) + " Previous review retained.")
             return False
         self.pair, self.report, self.applied = pair, report, applied
+        for widget in (self.band, self.pin, self.json, self.html):
+            widget.setEnabled(True)
         d = report["current"]
         status = "Simulated" if d["simulated"] else "Imported"
         correction = "correction marked" if d["corrected"] else "no correction marked"
@@ -260,6 +274,7 @@ class StereoReview(QWidget):
 class Workbench(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.demo_enabled = getattr(parent, "demo_enabled", True)
         self.setWindowTitle("Calibration workbench  ·  ADAM Controller")
         self.setStyleSheet(STYLE)
         fit_dialog(self, 1000, 710)
@@ -274,16 +289,18 @@ class Workbench(QDialog):
             )
         )
         self.tabs = QTabWidget()
-        self.mic = MicLab()
-        self.stereo = StereoReview(self.mic.selected_correction)
-        self.sub = SubFit()
-        self.rehearsal = Rehearsal()
+        self.mic = MicLab(self)
+        self.stereo = StereoReview(self.mic.selected_correction, demo_enabled=self.demo_enabled)
+        self.sub = SubFit(self)
+        self.rehearsal = Rehearsal() if self.demo_enabled else None
         for title, page in (
             ("Microphone", self.mic),
             ("Stereo && room", self.stereo),
             ("Subwoofer", self.sub),
             ("Recall rehearsal", self.rehearsal),
         ):
+            if page is None:
+                continue
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
             scroll.setWidget(page)

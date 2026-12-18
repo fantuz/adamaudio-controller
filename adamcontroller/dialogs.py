@@ -12,7 +12,9 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
+    QWidget,
 )
 
 from .models import A_SERIES, PROFILES
@@ -114,12 +116,13 @@ class Setup(QDialog):
         self.flip = button("Swap L / R", self.swap)
         self.link = button("Connect read-only", self.connect_pair, "primary")
         layout.addLayout(row(self.flip, None, self.link))
-        self.demo_model = QComboBox()
-        self.demo_model.setAccessibleName("Simulated monitor model")
-        self.demo_model.addItems([p.model for p in PROFILES if p.family == A_SERIES])
-        self.demo_model.setCurrentText(getattr(parent, "demo_model", "A7V"))
-        self.demo_button = button("Use simulated monitors", self.use_demo)
-        layout.addLayout(row(label("Demo model"), self.demo_model, None, self.demo_button))
+        if getattr(parent, "demo_enabled", True):
+            self.demo_model = QComboBox()
+            self.demo_model.setAccessibleName("Simulated monitor model")
+            self.demo_model.addItems([p.model for p in PROFILES if p.family == A_SERIES])
+            self.demo_model.setCurrentText(getattr(parent, "demo_model", "A7V"))
+            self.demo_button = button("Use simulated monitors", self.use_demo)
+            layout.addLayout(row(label("Demo model"), self.demo_model, None, self.demo_button))
         self.single.toggled.connect(self.single_mode)
         if parent.addresses and len(parent.addresses) == 1:
             self.single.setChecked(True)
@@ -194,6 +197,8 @@ class Setup(QDialog):
             self.accept()
 
     def use_demo(self):
+        if not getattr(self.owner, "demo_enabled", True):
+            return
         if self.owner.connect_pair(None, demo_model=self.demo_model.currentText()):
             self.accept()
 
@@ -203,10 +208,30 @@ class Options(QDialog):
         super().__init__(owner)
         self.setWindowTitle("Preferences")
         self.setMinimumWidth(470)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(23, 22, 23, 22)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(20, 18, 20, 18)
+        outer.addWidget(label("Preferences", "heading"))
+        scroll = QScrollArea()
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidgetResizable(True)
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(3, 5, 12, 5)
         layout.setSpacing(10)
-        layout.addWidget(label("Preferences", "heading"))
+        scroll.setWidget(body)
+        # QScrollArea otherwise paints the platform's light base under our light text.
+        scroll.viewport().setAutoFillBackground(False)
+        body.setAutoFillBackground(False)
+        outer.addWidget(scroll, 1)
+        self.demo = QCheckBox("Enable Demo mode with simulated monitors")
+        self.demo.setChecked(getattr(owner, "demo_enabled", False))
+        layout.addWidget(self.demo)
+        layout.addWidget(
+            label(
+                "Start disconnected when off. Saved projects and live speaker connections stay unchanged.",
+                wrap=True,
+            )
+        )
         self.ceiling = QDoubleSpinBox()
         self.ceiling.setRange(-20, 6)
         self.ceiling.setDecimals(1)
@@ -292,9 +317,11 @@ class Options(QDialog):
         self.hide.setChecked(owner.hide_on_close)
         self.hide.setEnabled(owner.tray is not None)
         layout.addWidget(self.hide)
-        layout.addLayout(
+        layout.addStretch()
+        outer.addLayout(
             row(None, button("Cancel", self.reject), button("Save", self.accept, "primary"))
         )
+        self.resize(560, min(760, self.screen().availableGeometry().height() - 48))
 
     def show_key_map(self):
         first = self.key_bank.currentData()

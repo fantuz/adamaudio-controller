@@ -116,6 +116,7 @@ def _menu(text):
 class StudioTab(QWidget):
     def __init__(self, room, parent=None):
         super().__init__(parent)
+        self.demo_enabled = getattr(parent, "demo_enabled", True)
         self.room = room
         self.curves = []
         self.custom = self.result = self.job = None
@@ -259,6 +260,7 @@ class StudioTab(QWidget):
         for field in (self.low, self.high, self.count, self.cut):
             field.valueChanged.connect(self._changed)
         self.match.toggled.connect(self._changed)
+        self.example_button.setVisible(self.demo_enabled)
         self._set([], Settings(), None)
 
     def set_compact(self, compact):
@@ -355,7 +357,8 @@ class StudioTab(QWidget):
             self._append_source(copy, replace(s, match=False))
 
     def example(self):
-        self.add_curves(example())
+        if self.demo_enabled:
+            self.add_curves(example())
 
     def _multi_eq(self):
         from .multiequi import MultiEQDialog
@@ -506,7 +509,8 @@ class StudioTab(QWidget):
         if not has_data:
             self._rows([])
             self.badge.setText("OFFLINE")
-            self.details.setText("Select Example for a silent walkthrough.")
+            if self.demo_enabled:
+                self.details.setText("Select Example for a silent walkthrough.")
             self._message(
                 "Import REW text or an ADAM Controller room report. Use Project to reopen saved work."
             )

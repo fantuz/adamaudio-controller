@@ -53,6 +53,7 @@ class RoomFiles(QMenu):
             self.addAction("Recover last mic session", lambda: self.open(self._path(False))),
             self.addAction("Recover last simulation", lambda: self.open(self._path(True))),
         ]
+        self.recoveries[1].setVisible(room.demo_enabled)
         self.auto = self.addAction("Keep local recovery copies")
         self.auto.setCheckable(True)
         self.auto.setEnabled(self.root is not None)
@@ -76,7 +77,7 @@ class RoomFiles(QMenu):
         for action in (self.save, self.report):
             action.setEnabled(bool(w.history))
         self.clear.setEnabled(bool(w.history) and not w.reviewing)
-        self.mic.setEnabled(not w.reviewing and not w.source[2])
+        self.mic.setEnabled(not w.reviewing and bool(w.source[1]) and not w.source[2])
         for simulated, action in enumerate(self.recoveries):
             action.setEnabled(self.root is not None and self._path(simulated).is_file())
         self.erase.setEnabled(any(a.isEnabled() for a in self.recoveries))

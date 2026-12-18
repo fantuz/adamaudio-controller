@@ -40,7 +40,7 @@ class Automation(QObject):
     def start(self, port, osc_port=None, controls=False):
         if self.gateway:
             raise RuntimeError("Stop the current service first.")
-        if controls and self.window.live:
+        if controls and (self.window.live or not self.window.pair):
             raise ValueError("Commands require a Demo pair.")
         gateway = Gateway(controls)
         http = HttpServer(gateway, port).start()
@@ -213,7 +213,7 @@ class AutomationDialog(QDialog):
         self.port.setEnabled(not running)
         self.enable_osc.setEnabled(not running)
         self.osc_port.setEnabled(not running and self.enable_osc.isChecked())
-        self.allow.setEnabled(not running and not s.window.live)
+        self.allow.setEnabled(not running and not s.window.live and bool(s.window.pair))
         self.copy.setEnabled(running)
         self.export.setEnabled(running)
         self.badge.setText(

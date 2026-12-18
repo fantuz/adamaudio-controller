@@ -29,7 +29,15 @@ Choose a native build from the [latest GitHub release](https://github.com/fantuz
 
 On Windows, run the installer. On macOS, extract the app and move it to Applications. The app is unnotarized. If blocked, [run from source](#run-from-source). On Linux, extract the archive and run `./"ADAM Controller"` inside the extracted folder. Linux builds target Ubuntu 24.04 and compatible distributions.
 
-**Start in Demo.** The app opens with a simulated pair, initially A7V. Choose **Demo model** at the bottom left to switch between A4V, A44H, A7V, A77H and A8H. Confirm with **Switch model**. A new pair starts with fresh temporary history. The app remembers the last simulated model and never reconnects to physical monitors on startup. To return from a connection, use **Connection → Demo model → Use simulated monitors**.
+**The v2.1.0 downloads above open in Demo.** The [unreleased change on main](https://github.com/fantuz/adamaudio-controller/issues/56) makes Demo optional. New builds start **OFFLINE** unless you enable it. Choose **Connect monitors** to enter an address or start a search. Nothing connects or scans automatically.
+
+### Optional Demo on main
+
+- **Windows Setup** offers **Enable Demo mode with simulated monitors** on the **Startup mode** page. It starts unchecked on a new profile. Repair and upgrade use your latest choice. For unattended installs, use `/DEMO=1` or `/DEMO=0` to override it.
+- **In the app**, open **Settings**, select **Enable Demo mode with simulated monitors** and choose **Save**. From OFFLINE the pair appears immediately. Clear the option and save to return to OFFLINE. A live speaker session stays connected when you change this preference.
+- **Standalone builds** use the same per-user setting. An old model choice alone does not turn Demo on. The app includes the simulator code and generates examples on demand. Setup installs no separate sample projects. Turning Demo off clears the temporary pair and its history, and preserves your own saved files and recovery records.
+
+With **DEMO** visible, choose **Demo model** at the bottom left to switch between A4V, A44H, A7V, A77H and A8H. Confirm with **Switch model**. A new pair starts with fresh temporary history. The app remembers the last simulated model, initially A7V. To leave a live connection after enabling Demo, use **Connection → Demo model → Use simulated monitors**.
 
 A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 

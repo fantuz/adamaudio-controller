@@ -14,11 +14,11 @@ import numpy as np
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
 
 from adamcontroller.miclab import (
-    DEMO,
     FORMAT,
     MicLab,
     Profile,
     _Details,
+    example_profile,
     load_library,
     reference_pair,
     save_library,
@@ -58,12 +58,12 @@ class ReferenceTests(unittest.TestCase):
             self.assertLess(np.max(abs(trial.after)), 0.1)
             np.testing.assert_allclose(transfer(out), transfer(ref), atol=1e-10, rtol=0)
             with self.assertRaisesRegex(ValueError, "already"):
-                corrected_copy(out, DEMO.correction)
+                corrected_copy(out, example_profile().correction)
 
     def test_different_bias_and_wrong_sign(self):
         trial, _ = simulate_pair(bias=2.5, tilt=-0.1)
         np.testing.assert_allclose(trial.after, 1 - 0.8 * np.log2(trial.output.hz / 1000))
-        trial, _ = simulate_pair(replace(DEMO, convention="Correction"))
+        trial, _ = simulate_pair(replace(example_profile(), convention="Correction"))
         np.testing.assert_allclose(trial.after, 2 * trial.before)
 
     def test_noise_power_and_repeatability(self):
@@ -168,7 +168,7 @@ class ProfileTests(MicFiles):
         large = replace(self.first, hz=np.geomspace(20, 20000, 60001), db=np.zeros(60001))
         for profiles in (
             [],
-            [DEMO],
+            [example_profile()],
             [self.first, replace(self.first, alias="desk")],
             [replace(self.first, alias=str(n)) for n in range(17)],
             [large, replace(large, alias="Large")],

@@ -133,12 +133,13 @@ class Diagnostics(QDialog):
             for i, addr in enumerate(owner.addresses):
                 side = "Monitor" if len(owner.addresses) == 1 else ("Left", "Right")[i]
                 self.add_target(addr, sides[i] if sides and i < len(sides) else side)
-        for i, name in enumerate(
-            ("Left monitor", "Right monitor", "Sub8 PRO example", "Sub10 PRO example")
-        ):
-            text = f"Demo  ·  {name}"
-            self.targets[text] = i
-            self.target.addItem(text)
+        if getattr(owner, "demo_enabled", True):
+            for i, name in enumerate(
+                ("Left monitor", "Right monitor", "Sub8 PRO example", "Sub10 PRO example")
+            ):
+                text = f"Demo  ·  {name}"
+                self.targets[text] = i
+                self.target.addItem(text)
         self.find = button("Find devices", self.search)
         self.read = button("Read device", self.start, "primary")
         self.stop = button("Cancel", self.cancel.set)

@@ -1,7 +1,7 @@
 """Interactive room map, boundary paths, resonances and idealized crossover planning."""
 
 import csv
-from dataclasses import asdict
+from dataclasses import asdict, fields
 from math import dist, log
 
 from PySide6.QtCore import QPointF, QRectF, QSignalBlocker, Qt
@@ -119,8 +119,9 @@ class Diagram(QWidget):
 
 
 class PlacementTab(QWidget):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.demo_enabled = getattr(parent, "demo_enabled", True)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 0, 4, 6)
         self.fields = {}
@@ -145,7 +146,7 @@ class PlacementTab(QWidget):
         grid = QGridLayout()
         grid.setHorizontalSpacing(10)
         layout.addLayout(grid)
-        defaults = asdict(Plan())
+        defaults = {f.name: f.default for f in fields(Plan)}
         groups = [
             [
                 ("width", "Width"),
@@ -220,7 +221,12 @@ class PlacementTab(QWidget):
         field.setRange(*LIMITS[key])
         field.setDecimals(0 if key == "crossover" else 2)
         field.setSingleStep(1 if key == "crossover" else 0.5 if key == "sub_gain" else 0.05)
-        field.setValue(value)
+        if not self.demo_enabled and key in ("width", "length", "height"):
+            field.setMinimum(field.minimum() - field.singleStep())
+            field.setSpecialValueText(" ")
+            field.setValue(field.minimum())
+        else:
+            field.setValue(value)
         field.setKeyboardTracking(False)
         field.setAccessibleName(title)
         field.setStyleSheet("padding:2px 6px;")
@@ -233,6 +239,8 @@ class PlacementTab(QWidget):
             self.fields[key].setEnabled(self.sub.isChecked())
         self.invert.setEnabled(self.sub.isChecked())
         try:
+            if any(self.fields[k].value() < LIMITS[k][0] for k in ("width", "length", "height")):
+                raise ValueError("Enter width, length and height or open a saved room plan.")
             plan = Plan(
                 **{k: w.value() for k, w in self.fields.items()},
                 sub=self.sub.isChecked(),

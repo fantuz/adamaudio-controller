@@ -2,6 +2,8 @@
 
 ## Try the keyboard in Demo
 
+The published v2.1.0 app starts in Demo. On [newer source builds](../README.md#optional-demo-on-main), open **Settings → Enable Demo mode with simulated monitors → Save** first. If already connected, use **Connection → Use simulated monitors** to switch. When Demo is off, **Checks & recovery** still offers **Installation**. Enable Demo for the synthetic self-test.
+
 Check that **DEMO** appears in the main window. **F1** opens the shortcut guide with your current assignments. Press **Esc** to return to the controller. Use **Tools → Appearance & keys…** to change the level, mute and Dim shortcuts.
 
 ![Controller shortcut guide with the default assignments on Windows](../assets/keys-190.png)

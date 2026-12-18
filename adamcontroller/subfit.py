@@ -204,6 +204,7 @@ class SubFit(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.demo_enabled = getattr(parent, "demo_enabled", True)
         self.job = self.result = None
         box = QVBoxLayout(self)
         box.setContentsMargins(1, 8, 1, 1)
@@ -259,9 +260,18 @@ class SubFit(QWidget):
         )
         self.notice = label("", wrap=True)
         box.addWidget(self.notice)
-        self.reset()
+        if self.demo_enabled:
+            self.reset()
+        else:
+            self.demo.hide()
+            self.demo_active = False
+            self.curves = [None, None]
+            self.source.setText("LOCAL FILES")
+            self.calculate()
 
     def reset(self):
+        if not self.demo_enabled:
+            return
         self.demo_active = True
         self.curves = list(example())
         self.source.setText("DEMO")

@@ -30,6 +30,7 @@ def _selector(name):
 class AudioTools(QWidget):
     def __init__(self, meter, room, tabs, parent=None):
         super().__init__(parent)
+        self.demo_enabled = getattr(parent, "demo_enabled", True)
         self.meter, self.room, self.tabs = meter, room, tabs
         self.stream = AudioStream(self)
         self.devices = None
@@ -38,7 +39,7 @@ class AudioTools(QWidget):
         self.analyzing = False
         self.epoch = 0
         self.mic = _selector("Microphone")
-        self.mic.addItem("Simulation")
+        self.mic.addItem("Simulation" if self.demo_enabled else "Choose microphone…")
         self.channel = QComboBox()
         self.channel.setAccessibleName("Microphone channel")
         self.channel.addItems(["In 1", "In 2"])
@@ -78,9 +79,15 @@ class AudioTools(QWidget):
 
     @property
     def simulated(self):
-        return self.mic.currentIndex() <= 0
+        return self.demo_enabled and self.mic.currentIndex() == 0
+
+    @property
+    def unselected(self):
+        return not self.simulated and self.mic.currentIndex() <= 0
 
     def _source(self):
+        if self.unselected:
+            return ""
         if self.simulated:
             return "Simulation"
         device = self.inputs[self.mic.currentIndex() - 1]
@@ -89,7 +96,8 @@ class AudioTools(QWidget):
     def _room_source(self):
         # Do not mix response curves from different calibration or routing contexts.
         self.revision += 1
-        self.room.reset_source(RATE, f"session-{self.revision}", self.simulated)
+        source = "" if self.unselected else f"session-{self.revision}"
+        self.room.reset_source(RATE, source, self.simulated)
 
     def _attenuate(self, checked):
         self.stream.attenuated = checked
@@ -118,10 +126,12 @@ class AudioTools(QWidget):
         reviewing = self.room.reviewing and self.tabs.currentIndex() == 1
         for w in (self.find, self.mic, self.channel, self.output, self.step):
             w.setEnabled(not locked and not reviewing)
-        self.start.setEnabled(not self.stream.running and not locked and not reviewing)
+        self.start.setEnabled(
+            not self.unselected and not self.stream.running and not locked and not reviewing
+        )
         self.abort.setEnabled(self.stream.running or locked)
-        self.channel.setVisible(not self.simulated)
-        self.output.setVisible(not self.simulated)
+        self.channel.setVisible(self.mic.currentIndex() > 0)
+        self.output.setVisible(self.mic.currentIndex() > 0)
         room_demo = self.simulated and self.tabs.currentIndex() == 1
         self.step.setVisible(self.simulated and not room_demo)
         self.start.setVisible(not room_demo)
@@ -174,6 +184,9 @@ class AudioTools(QWidget):
         self.meter.reset_source(RATE, self._source(), self.simulated)
         self._room_source()
         self._controls()
+        if self.unselected:
+            self.status.setText("Find devices and choose a microphone, or open a saved session.")
+            return
         self.status.setText(
             "Silent simulation   ·   Start demo for the meter, or simulate a room sweep directly."
             if self.simulated
@@ -189,7 +202,8 @@ class AudioTools(QWidget):
 
     def begin(self):
         if (
-            self.stream.running
+            self.unselected
+            or self.stream.running
             or self.analyzing
             or (self.room.reviewing and self.tabs.currentIndex() == 1)
         ):
@@ -243,7 +257,12 @@ class AudioTools(QWidget):
         return prompt.clickedButton() == play
 
     def request(self, side):
-        if self.room.reviewing or self.simulated or self.analyzing or self.stream.sink is not None:
+        if (
+            self.room.reviewing
+            or self.mic.currentIndex() <= 0
+            or self.analyzing
+            or self.stream.sink is not None
+        ):
             return
         try:
             self.stream.check_input()

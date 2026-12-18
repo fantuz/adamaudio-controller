@@ -10,12 +10,15 @@ from .stepcheck import PROFILES, assess, csv_text, load_cycles, simulate
 class StepReview(QDialog):
     def __init__(self, parent=None, recorded=None, target=-0.5):
         super().__init__(parent)
+        self.demo_enabled = getattr(parent, "demo_enabled", True)
+        self.series = None
         self.setWindowTitle("Repeated step check  ·  ADAM Controller")
         fit_dialog(self, 740, 595)
         layout = QVBoxLayout(self)
         self.profile = QComboBox()
         self.profile.setAccessibleName("Synthetic microphone profile")
-        self.profile.addItems(PROFILES)
+        if self.demo_enabled:
+            self.profile.addItems(PROFILES)
         self.target = target
         self.source = label("", "pill")
         self.title = summary()
@@ -39,17 +42,26 @@ class StepReview(QDialog):
             )
         )
         layout.addLayout(row(self.note, None, button("Close", self.accept)))
+        if not self.demo_enabled:
+            self.profile.hide()
+            self.example.hide()
         if recorded:
             self.show_series(recorded)
-        else:
+        elif self.demo_enabled:
             self.demo()
+        else:
+            self.source.setText("LOCAL FILES")
+            self.title.setText("Open a CSV or record complete cycles in the meter.")
+            self.save.setEnabled(False)
 
     def demo(self):
-        self.show_series(simulate(self.profile.currentText(), self.target))
+        if self.demo_enabled:
+            self.show_series(simulate(self.profile.currentText(), self.target))
 
     def show_series(self, series, opened=False):
         result = assess(series)
         self.series = series
+        self.save.setEnabled(True)
         color = "#6be6bc" if result.status == "Consistent" else "#ffcb74"
         self.title.setStyleSheet(f"font-size:15px; font-weight:600; color:{color};")
         self.source.setText(

@@ -20,9 +20,11 @@ from .presets import SIDES
 
 
 class ComparisonPage(QWidget):
-    def __init__(self, firmware=False):
+    def __init__(self, firmware=False, *, demo_enabled=True):
         super().__init__()
         self.firmware = firmware
+        self.demo_enabled = demo_enabled
+        self.example_mode = False
         self.sources = [None, None]
         self.report = None
         layout = QVBoxLayout(self)
@@ -80,7 +82,11 @@ class ComparisonPage(QWidget):
         bottom = row(self.notice, self.save, button("Close", self.close_dialog))
         bottom.setStretch(0, 1)
         layout.addLayout(bottom)
-        self.demo()
+        self.example.setVisible(self.demo_enabled)
+        if self.demo_enabled:
+            self.demo()
+        else:
+            self.render()
 
     def close_dialog(self):
         self.window().close()
@@ -90,6 +96,8 @@ class ComparisonPage(QWidget):
         self.differences.setChecked(self.firmware)
 
     def demo(self):
+        if not self.demo_enabled:
+            return
         self.example_mode = True
         self.sources = list(audit.firmware_example() if self.firmware else audit.profile_example())
         self.reset_filters()
@@ -153,6 +161,8 @@ class ComparisonPage(QWidget):
         self.badge.setText("DEMO EXAMPLE" if self.example_mode else "LOCAL FILES")
         self.badge.setToolTip(
             "Examples use invented settings. Opening a file replaces the example."
+            if self.example_mode
+            else "Choose local files for comparison."
         )
         self.inputs.setText(
             "    /    ".join(
@@ -251,8 +261,9 @@ class AuditDialog(QDialog):
             )
         )
         self.tabs = QTabWidget()
-        self.profiles = ComparisonPage()
-        self.firmware = ComparisonPage(True)
+        demo_enabled = getattr(owner, "demo_enabled", True)
+        self.profiles = ComparisonPage(demo_enabled=demo_enabled)
+        self.firmware = ComparisonPage(True, demo_enabled=demo_enabled)
         self.tabs.addTab(self.profiles, "ADAM Control profiles")
         self.tabs.addTab(self.firmware, "Firmware before / after")
         layout.addWidget(self.tabs, 1)

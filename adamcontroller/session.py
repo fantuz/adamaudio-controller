@@ -385,6 +385,9 @@ class Session(QObject):
 
     def execute(self, action, value=None, ceiling=0, options=ControlOptions()):
         targets = None
+        if action == "disconnect":
+            self.close()
+            return Result(action)
         if action == "inspect":
             return self.inspect(*value)
         if action == "discover":

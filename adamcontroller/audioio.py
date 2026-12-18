@@ -1,5 +1,6 @@
 """Local 48 kHz audio I/O. The only signal that can reach a sink is the fixed sweep."""
 
+from functools import cached_property
 from time import monotonic
 
 import numpy as np
@@ -82,11 +83,14 @@ class AudioStream(QObject):
         self.timer.setInterval(40)
         self.timer.timeout.connect(self._tick)
         self.source = self.reader = self.sink = self.buffer = None
-        self.pink = pink_demo()
         self.attenuated = False
         self.cursor = 0
         self.recent = np.empty(0, dtype=np.float32)
         self.frames = []
+
+    @cached_property
+    def pink(self):
+        return pink_demo()
 
     @property
     def running(self):

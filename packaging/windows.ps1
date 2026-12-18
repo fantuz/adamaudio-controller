@@ -75,6 +75,13 @@ function Invoke-InstallerCheck([string]$Program, [string[]]$Arguments) {
     if ($process.ExitCode -ne 0) { throw "$Program exited with code $($process.ExitCode)" }
 }
 
+function Assert-DemoPreference([int]$Expected) {
+    $value = Get-ItemPropertyValue -LiteralPath $preferences -Name demoEnabled
+    if ($value -isnot [int] -or $value -ne $Expected) {
+        throw "Expected a demoEnabled DWORD of $Expected."
+    }
+}
+
 function Assert-Installation([string]$ExpectedStatus, [int]$ExpectedExit) {
     # An intentional one-file fault must return 1 and name only the missing notice.
     $PSNativeCommandUseErrorActionPreference = $false
@@ -97,6 +104,8 @@ function Assert-Installation([string]$ExpectedStatus, [int]$ExpectedExit) {
 
 $installDir = Join-Path $env:RUNNER_TEMP ('adam-controller-smoke-' + [Guid]::NewGuid().ToString('N'))
 if (Test-Path -LiteralPath $installDir) { throw 'Temporary install directory must be new.' }
+$preferences = 'HKCU:\Software\fantuz\ADAM Controller'
+if (Test-Path -LiteralPath $preferences) { throw 'Installer checks require a fresh hosted profile.' }
 $setup = Join-Path $output "ADAM-Controller-$version-windows-x86_64-setup.exe"
 $gui = Join-Path $installDir 'ADAM Controller.exe'
 $cli = Join-Path $installDir 'adamctl.exe'
@@ -108,14 +117,19 @@ $setupArguments = $silent + @(
 $previousPlatform = $env:QT_QPA_PLATFORM
 try {
     Invoke-InstallerCheck $setup $setupArguments
+    Assert-DemoPreference 0
     if (!(Test-Path -LiteralPath $uninstall -PathType Leaf)) { throw 'Missing uninstaller.' }
     Assert-ExecutableArchitecture $gui $targets.x86_64.Machine
     Assert-ExecutableArchitecture $cli $targets.x86_64.Machine
     $env:QT_QPA_PLATFORM = 'offscreen'
     Invoke-InstallerCheck $gui @('--smoke-test')
+    Assert-DemoPreference 0
     $reported = & $cli --version
     if ($LASTEXITCODE -ne 0 -or $reported -ne $version) { throw 'Installed CLI version mismatch.' }
     Assert-Installation 'ok' 0
+
+    Invoke-InstallerCheck $setup ($setupArguments + '/DEMO=1')
+    Assert-DemoPreference 1
 
     # Only the new, disposable hosted installation is touched. Keep the original notice.
     $notice = Join-Path $installDir '_internal\licenses\Versions.txt'
@@ -129,11 +143,22 @@ try {
     Move-Item -LiteralPath $notice -Destination ($installDir + '-original-Versions.txt')
     Assert-Installation 'damaged' 1
     Invoke-InstallerCheck $setup $setupArguments
+    Assert-DemoPreference 1
     Assert-Installation 'ok' 0
     if ((Get-FileHash -LiteralPath $notice -Algorithm SHA256).Hash -ne $originalHash) {
         throw 'Same-version repair did not restore the notice byte for byte.'
     }
     Invoke-InstallerCheck $gui @('--smoke-test')
+    Assert-DemoPreference 1
+
+    # Simulate a later opt-out in the app. Repair must respect that choice.
+    Set-ItemProperty -LiteralPath $preferences -Name demoEnabled -Value 0
+    Invoke-InstallerCheck $setup $setupArguments
+    Assert-DemoPreference 0
+    Set-ItemProperty -LiteralPath $preferences -Name demoEnabled -Value 1
+    Invoke-InstallerCheck $setup ($setupArguments + '/DEMO=0')
+    Assert-DemoPreference 0
+    Write-Host 'Verified disconnected default, Demo opt-in, repair and opt-out.'
 } finally {
     $env:QT_QPA_PLATFORM = $previousPlatform
     if (Test-Path -LiteralPath $uninstall -PathType Leaf) {

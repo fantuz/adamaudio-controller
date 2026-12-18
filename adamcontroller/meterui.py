@@ -126,6 +126,7 @@ class MeterTab(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.demo_enabled = getattr(parent, "demo_enabled", True)
         self.source = None
         self._correction = self._offset = self.meter = None
         self.file_name = ""
@@ -224,7 +225,7 @@ class MeterTab(QWidget):
             "Repeats…",
             self._review,
             "chip",
-            "Review complete cycles, simulate a microphone or open saved readings.",
+            "Review complete cycles or open saved readings.",
         )
         layout.addLayout(row(self.record, self.repeats))
         self.target.currentIndexChanged.connect(self._reset_cycles)
@@ -271,13 +272,17 @@ class MeterTab(QWidget):
         return frame
 
     def reset_source(self, sample_rate, source_id, simulated):
-        source = (sample_rate, source_id, simulated)
+        source = (sample_rate, source_id, simulated) if source_id or simulated else None
         changed = self.source != source
         self.source = source
         if changed:
             self._correction = self._offset = None
             self.file_name = ""
             self.reference.setValue(self.reference.minimum())
+        if source is None:
+            self._reset_cycles()
+            self.stop()
+            return
         self.meter = Meter(sample_rate, self.weight.currentText(), self._correction)
         self._reset_view()
 

@@ -12,6 +12,9 @@ from .reviewui import fit_dialog, populate, save_text, summary, table
 class HealthDialog(QDialog):
     def __init__(self, parent=None, pair=None, reference=None, *, demo=False):
         super().__init__(parent)
+        self.demo_enabled = getattr(getattr(parent, "owner", parent), "demo_enabled", True)
+        self.pair = self.report = None
+        self.rows = []
         self.setWindowTitle("Stereo health  ·  ADAM Controller")
         fit_dialog(self, 860, 580)
         layout = QVBoxLayout(self)
@@ -61,12 +64,17 @@ class HealthDialog(QDialog):
         layout.addWidget(self.advice)
         layout.addWidget(self.note)
         layout.addLayout(row(self.status, None, button("Close", self.accept)))
+        self.example.setVisible(self.demo_enabled)
         if pair:
             self.set_pair(pair, "Demo pair" if demo else "Pair snapshot", reference)
-        else:
+        elif self.demo_enabled:
             self.demo()
+        else:
+            self.render()
 
     def demo(self):
+        if not self.demo_enabled:
+            return
         _, ref = profile_example()
         pair = ref.copy()
         pair.sides[1].update(input="RCA", presence=1)
@@ -117,6 +125,12 @@ class HealthDialog(QDialog):
             self.status.setText("Previous review retained. " + str(exc))
 
     def render(self):
+        for widget in (self.compare, self.reset, self.attach, self.ignore, self.only, self.save):
+            widget.setEnabled(self.pair is not None)
+        if self.pair is None:
+            self.badge.setText("LOCAL FILES")
+            self.heading.setText("Open a stereo preset to check the pair.")
+            return
         self.badge.setText(self.source.upper())
         checked = {k for k, a in self.allowed.items() if a.isChecked()}
         self.report = inspect_pair(
@@ -158,4 +172,5 @@ class HealthDialog(QDialog):
         )
 
     def export(self, kind):
-        save_text(self, "stereo-health." + kind, self.report.export(kind), self.status)
+        if self.report is not None:
+            save_text(self, "stereo-health." + kind, self.report.export(kind), self.status)

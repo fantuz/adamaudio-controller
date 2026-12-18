@@ -239,6 +239,7 @@ class RoomTab(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.demo_enabled = getattr(parent, "demo_enabled", True)
         self.source = None
         self.job = None
         self.busy = False
@@ -351,7 +352,7 @@ class RoomTab(QWidget):
         for combo in (self.position, self.side, self.view, self.overlay):
             combo.currentTextChanged.connect(self._refresh)
         self._tag_changed()
-        self.reset_source(48000, "", True)
+        self.reset_source(48000, "", self.demo_enabled)
 
     def _tag_changed(self):
         self.overlay.blockSignals(True)
@@ -429,7 +430,10 @@ class RoomTab(QWidget):
         free = not self.busy and self.job is None
         for control in (self.session, self.side, self.position, self.tag):
             control.setEnabled(free)
-        self.measure.setEnabled(free and (self.reviewing or len(self.history) < MAX_TAKES))
+        ready = bool(self.source and (self.source[1] or self.source[2]))
+        self.measure.setEnabled(
+            free and (self.reviewing or ready and len(self.history) < MAX_TAKES)
+        )
         self.repeat.setEnabled(free and self.repeat.count() > 1)
         self.review_eq.setEnabled(free and self._eq_take is not None)
         for action in (self.csv, self.json, self.insights):
@@ -563,6 +567,8 @@ class RoomTab(QWidget):
             self._status(
                 ("Review only · Simulation" if simulated else "Review only · Microphone")
                 if self.reviewing
+                else "Choose a microphone or open a saved session."
+                if not simulated and not self.source[1]
                 else "Session full. Save and start a new session."
                 if len(self.history) >= MAX_TAKES
                 else "Silent simulation. Tags are labels only."

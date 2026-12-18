@@ -141,8 +141,9 @@ def _response(hz, bias, tilt):
     return bias + tilt * np.log2(hz / 1000)
 
 
-_DEMO_HZ = np.array([20, 1000, 20_000])
-DEMO = Profile(DEMO_NAME, ANGLES[0], "Response", _DEMO_HZ, _response(_DEMO_HZ, BIAS, TILT))
+def example_profile():
+    hz = np.array([20, 1000, 20_000])
+    return Profile(DEMO_NAME, ANGLES[0], "Response", hz, _response(hz, BIAS, TILT))
 
 
 def _transfer(hz):
@@ -188,7 +189,7 @@ class Trial:
     snr: float
 
 
-def simulate_pair(profile=DEMO, *, bias=BIAS, tilt=TILT, snr=None):
+def simulate_pair(profile=None, *, bias=BIAS, tilt=TILT, snr=None):
     """Mix fixed-seed complex noise before microphone coloration.
 
     Each channel receives equal noise power. SNR is referenced to Left before
@@ -201,6 +202,8 @@ def simulate_pair(profile=DEMO, *, bias=BIAS, tilt=TILT, snr=None):
     ):
         if type(value) not in (int, float) or not low <= value <= high:
             raise ValueError("Check simulated bias, tilt and signal-to-noise ratio.")
+    if profile is None:
+        profile = example_profile()
     left, right = reference_pair()
     f = left.hz
     noise_rms = 0.0 if snr is None else _rms(10 ** (left.db / 20)) * 10 ** (-snr / 20)
@@ -273,6 +276,7 @@ class MicLab(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.demo_enabled = getattr(parent, "demo_enabled", True)
         self.profiles = []
         self.dirty = False
         self.trials = ()
@@ -294,6 +298,24 @@ class MicLab(QWidget):
         layout.addLayout(tools)
         self.summary = label("")
         layout.addWidget(self.summary)
+        if self.demo_enabled:
+            self._trial_controls(layout)
+        else:
+            layout.addWidget(
+                label(
+                    "Select an imported profile to apply its correction to a pair of "
+                    "measurements on the Stereo & room tab.",
+                    wrap=True,
+                )
+            )
+            layout.addStretch()
+        self.message = label(
+            "Save imported profiles to keep them when the window closes.", wrap=True
+        )
+        layout.addWidget(self.message)
+        self._set_profiles([], None, False)
+
+    def _trial_controls(self, layout):
         self.bias = _spin("Mic bias at 1 kHz", " dB", 12, BIAS)
         self.tilt = _spin("Mic response slope", " dB/oct", 3, TILT)
         self.noise = QComboBox()
@@ -347,12 +369,7 @@ class MicLab(QWidget):
         content.addWidget(frame)
         layout.addLayout(content, 1)
         self.quality = label("", wrap=True)
-        self.message = label(
-            "Save imported profiles to keep them when the window closes.", wrap=True
-        )
         layout.addWidget(self.quality)
-        layout.addWidget(self.message)
-        self._set_profiles([], None, False)
 
     def _set_profiles(self, profiles, selected, dirty=True):
         if profiles:
@@ -361,15 +378,18 @@ class MicLab(QWidget):
         self.dirty = dirty
         with QSignalBlocker(self.profile):
             self.profile.clear()
-            self.profile.addItems([DEMO_NAME] + [p.alias for p in profiles])
-            self.profile.setCurrentText(selected or DEMO_NAME)
+            self.profile.addItem(DEMO_NAME if self.demo_enabled else "Choose a profile…")
+            aliases = [p.alias for p in profiles]
+            self.profile.addItems(aliases)
+            if selected:
+                self.profile.setCurrentIndex(aliases.index(selected) + 1)
         self.save.setEnabled(bool(profiles))
         self.refresh()
 
     def selected_correction(self):
         """Only explicitly imported profiles may correct external responses."""
         if self.profile.currentIndex() < 1:
-            raise ValueError("Select an imported mic profile. The example is for simulation only.")
+            raise ValueError("Select an imported mic profile on the Microphone tab.")
         return self.profiles[self.profile.currentIndex() - 1].correction
 
     def import_file(self):
@@ -480,12 +500,17 @@ class MicLab(QWidget):
 
     def refresh(self):
         index = self.profile.currentIndex() - 1
-        profile = self.profiles[index] if index >= 0 else DEMO
         self.edit.setEnabled(index >= 0)
         self.remove.setEnabled(index >= 0)
+        if index < 0 and not self.demo_enabled:
+            self.summary.setText("Import a microphone file or open a saved library.")
+            return
+        profile = self.profiles[index] if index >= 0 else example_profile()
         self.summary.setText(
             f"{profile.convention}   ·   {profile.angle}   ·   {curve_summary(profile.correction)}"
         )
+        if not self.demo_enabled:
+            return
         self.trials = ()
         try:
             self.trials = simulate_pair(

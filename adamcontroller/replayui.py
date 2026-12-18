@@ -191,6 +191,9 @@ class ReplayDialog(QDialog):
             self.refresh()
 
     def toggle_play(self):
+        if not getattr(self.parent(), "demo_enabled", True):
+            self.note.setText("Enable Demo in Settings to play recordings in the lab.")
+            return
         if self.timer.isActive():
             self.timer.stop()
         else:
@@ -249,7 +252,9 @@ class ReplayDialog(QDialog):
         self.record.setText("Stop recording" if active else "Start recording")
         self.save.setEnabled(bool(n and not active and not self.peers))
         self.load.setEnabled(not active and not self.peers)
-        self.play.setEnabled(bool(n and not active))
+        demo = getattr(self.parent(), "demo_enabled", True)
+        self.play.setEnabled(bool(demo and n and not active))
+        self.play.setToolTip("" if demo else "Enable Demo in Settings for lab playback.")
         self.play.setText(
             "Pause"
             if playing
@@ -260,7 +265,7 @@ class ReplayDialog(QDialog):
             else "Play in lab"
         )
         self.stop.setEnabled(bool(self.peers))
-        self.speed.setEnabled(not playing and not active)
+        self.speed.setEnabled(demo and not playing and not active)
         self.back.setEnabled(not active and self.index > 0)
         self.next.setEnabled(not active and self.index + 1 < n)
         self.addresses.setVisible(bool(self.peers))
@@ -282,9 +287,7 @@ class ReplayDialog(QDialog):
         self.count.setText(f"{self.index + 1} / {n} frames" if n else "Up to 600 frames or 30 min")
         if not n:
             self.title.setText("No recording yet")
-            self.readouts[0].setText(
-                "Start recording, try a few controls in Demo, then stop recording."
-            )
+            self.readouts[0].setText("Start recording, try a few controls, then stop recording.")
             self.readouts[1].setText("You can also open a saved recording to preview it here.")
             return
         frame = self.rec.data["frames"][self.index]

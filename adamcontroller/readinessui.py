@@ -181,11 +181,12 @@ class Readiness(QDialog):
             QTabBar::tab:selected {color:#101318; background:#6be6bc;}
             QTabBar:focus::tab:selected {border-color:#fff;}
         """)
-        self.checks = _Page(True)
         self.install = _Page(False)
-        self.tabs.addTab(self.checks, "Self-test")
+        self.checks = _Page(True) if getattr(parent, "demo_enabled", True) else None
+        if self.checks:
+            self.tabs.addTab(self.checks, "Self-test")
         self.tabs.addTab(self.install, "Installation")
         layout.addWidget(self.tabs, 1)
         layout.addLayout(row(None, button("Close", self.reject)))
         fit_dialog(self, 790, 734)
-        self.checks.run_button.setFocus()
+        self.tabs.currentWidget().run_button.setFocus()

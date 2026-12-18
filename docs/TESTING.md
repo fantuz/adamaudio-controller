@@ -2,6 +2,27 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## Optional Demo · unreleased
+
+[Issue #56](https://github.com/fantuz/adamaudio-controller/issues/56) · [Results](VALIDATION-demo-opt-in.csv) · [Startup choices](../README.md#optional-demo-on-main)
+
+1. Start with an isolated user profile. Run the standalone app without arguments. Expect **OFFLINE**, no discovery, blank readings and disabled level controls. **Connect monitors** and **Settings** remain available. Repeat with only a remembered Demo model. Cancel an attempted opt-in and restart.
+2. In **Settings**, check **Enable Demo mode with simulated monitors** and save. Expect a simulated pair and a model picker. Restart, change model, then clear the option and save. Expect **OFFLINE** again, including on restart. Check that temporary history is released and saved files remain. Use synthetic targets only.
+3. With Demo off, check that Explorer has no example targets and Health, Audit, Analysis and Workbench wait for input. Load a local file. Confirm that no microphone, output, virtual lab or sample project starts by itself. Test the installation check separately. Explicit CLI examples and isolated smoke tests do not change the desktop choice.
+4. In a disposable Windows guest, compare fresh Setup, `/DEMO=1`, repair, an in-app change followed by repair, and `/DEMO=0`. Verify both the preference and normal packaged startup each time. Retain unrelated preferences across uninstall. Check the visible wizard separately from unattended runs.
+
+For focused regression use `python -m unittest -v tests.test_demo_optin tests.test_optin_tools tests.test_demo_session` with Qt offscreen. Keep automatic checks and visible confirmation separate. Historical results below apply to their tagged builds.
+
+### Windows x64 development checks · 18 December 2026
+
+These are source snapshots after v2.1.0. They still report 2.1.0 internally. They do not replace the published download or its validation record.
+
+- On [the first build](https://github.com/fantuz/adamaudio-controller/issues/56#issuecomment-7842053053), the wizard helper missed the Setup child process. Attaching later showed Finish but missed the exit status. A fresh run followed it from startup. Screenshots showed the unchecked default and checked selection. Setup saved 1 and exited 0.
+- On [the second snapshot](https://github.com/fantuz/adamaudio-controller/issues/56#issuecomment-7842104452), simulated connection failures left the controller OFFLINE even with Demo enabled. A screenshot exposed light text over the Windows scroll background in Settings. Removing the viewport and content fills restored the dialog background.
+- On `9c7b8b8cb073`, all **1,030 tests** passed without skips in 133.037 seconds, including a contrast regression. The 15 focused tests passed in 16.920 seconds. Offscreen checks covered both themes at 100%, 125%, 150% and 200% scale. A separate [shortcut selector clipping issue](https://github.com/fantuz/adamaudio-controller/issues/57) remains open.
+- The corrected build passed 80 saved and reopened scenarios, 50,000 linked steps and 60.2 seconds of stable offscreen idle frames. Across 32 simulated peers, 1,000 group commands took 23.31 seconds with 4,000 intended writes, zero unrelated writes, zero drops and original settings verified.
+- [Final package checks](https://github.com/fantuz/adamaudio-controller/issues/56#issuecomment-7842203101) verified 305 files in each of eight unattended installation states. Thirteen fresh processes loaded the GUI modules from the portable and installed executables. They verified Settings contrast and the preference across restarts with no observed network attempts. The actual executables also passed their separate smoke tests.
+
 ## v2.1.0 · Multi-position stereo calibration
 
 [Results sheet](VALIDATION-v2.1.0.csv) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/55) · [Walkthrough](BALANCE.md)
@@ -465,7 +486,7 @@ python -m unittest discover -s tests -p test_searchretry.py -v
 
 ## Start with Demo
 
-The app opens in Demo. Press minus once and check that both readouts decrease by 0.5 dB. Open Rear panel, save a backup and change delay or an LED setting. Apply the simulated change. Load the file, check the preview, apply it and confirm the original values return. Select UNR in the main window to try the EQ controls. Select Ext to try delay. Compare the two channels independently.
+Confirm the **DEMO** badge first. On main, [enable Demo](../README.md#optional-demo-on-main) if needed. Press minus once and check that both readouts decrease by 0.5 dB. Open Rear panel, save a backup and change delay or an LED setting. Apply the simulated change. Load the file, check the preview, apply it and confirm the original values return. Select UNR in the main window to try the EQ controls. Select Ext to try delay. Compare the two channels independently.
 
 ## Check microphone and room tools in silence
 

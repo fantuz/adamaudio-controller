@@ -40,6 +40,10 @@ BACKGROUND_READS = ("poll", "panel_read")
 # and recovery operations have their own modal and safety rules.
 NAVIGABLE_WRITES = Session.writes - {"panel_apply", "panel_restore"}
 
+DISCONNECTED = (
+    "Connect monitors to read their settings, or enable Demo in Settings to try simulated monitors."
+)
+
 
 def _style(widget, value):
     # Assigning even the same Qt style sheet repolishes the widget.
@@ -159,6 +163,9 @@ class Controller(QWidget):
         self.recorder_dialog = None
         self.monitor_log = MonitorLog()
         self.compact = self.loopback = False
+        # Setup writes a DWORD. INI-backed QSettings can return its text form.
+        # A remembered model from an earlier version is not an opt-in.
+        self.demo_enabled = str(self.settings.value("demoEnabled", int(smoke))) == "1"
         self.demo_model = active_model(self.settings.value("demoModel", "A7V")) or "A7V"
         self.light_mode = False
         self.ceiling = 0 if smoke else self.settings.value("ceiling", 0, int)
@@ -203,7 +210,10 @@ class Controller(QWidget):
         self.timer.timeout.connect(self.poll)
         self.timer.start(2200)
         self.paint_controls()
-        self.connect_pair(None, demo_model=self.demo_model)
+        if self.demo_enabled:
+            self.connect_pair(None, demo_model=self.demo_model)
+        else:
+            self.note.setText(DISCONNECTED)
 
     def make_layout(self):
         layout = QVBoxLayout(self)
@@ -211,7 +221,7 @@ class Controller(QWidget):
         layout.setSpacing(13)
         logo = QLabel()
         logo.setPixmap(brand(64).scaled(32, 32, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        self.badge = label("DEMO", "pill")
+        self.badge = label("OFFLINE", "pill")
         self.badge.setMinimumWidth(99)
         self.prefs = button("Settings", self.options, "bar")
         self.explore = button(
@@ -457,7 +467,12 @@ class Controller(QWidget):
             self.fader.setFocus(Qt.ShortcutFocusReason)
 
     def switch_demo(self, model):
-        if self.live or model == self.demo_model or not self.connect_pair(None, demo_model=model):
+        if (
+            not self.demo_enabled
+            or self.live
+            or model == self.demo_model
+            or not self.connect_pair(None, demo_model=model)
+        ):
             self.demo_picker.setCurrentText(self.demo_model)
 
     def apply_desktop(self):
@@ -511,6 +526,9 @@ class Controller(QWidget):
     def open_studio(self):
         from .studiorooms import StudioDialog
 
+        if not self.demo_enabled:
+            self.note.setText("Enable Demo in Settings to open Studio.")
+            return
         if self.live:
             self.note.setText("Switch to Demo before opening Studio.")
             return
@@ -566,6 +584,8 @@ class Controller(QWidget):
     def open_lab(self):
         from .labui import LabDialog
 
+        if not self.demo_enabled:
+            return
         if self.lab is None:
             self.lab = LabDialog(self)
         self.lab.show()
@@ -806,8 +826,36 @@ class Controller(QWidget):
                 ("beep", self.beep),
             ]:
                 self.settings.setValue(k, v)
+            self.set_demo_enabled(dlg.demo.isChecked())
             self.paint_controls()
         dlg.deleteLater()
+
+    def set_demo_enabled(self, enabled):
+        """Change the startup preference without ever attaching to a live target."""
+        if enabled == self.demo_enabled:
+            return
+        if (not self.live or self.loopback) and not self._can_change_target():
+            self.note.setText("Finish the current operation before changing Demo in Settings.")
+            return
+        self.demo_enabled = enabled
+        self.settings.setValue("demoEnabled", int(enabled))
+        self.settings.sync()
+        if not enabled:
+            if self.lab:
+                self.lab.close()
+                self.lab.deleteLater()
+                self.lab = None
+            if self.recorder_dialog:
+                self.recorder_dialog.stop_replay()
+        elif self.recorder_dialog:
+            self.recorder_dialog.refresh()
+        # Changing a startup choice must not interrupt an actual LAN session.
+        if self.live and not self.loopback:
+            self.paint_controls()
+        elif enabled:
+            self.connect_pair(None, demo_model=self.demo_model)
+        else:
+            self._change_target(None, disconnect=True)
 
     def setup(self):
         if self._wait_for_poll(self.setup, navigation=True):
@@ -898,7 +946,7 @@ class Controller(QWidget):
         self.pending = None
         self.explorer = Diagnostics(self)
         try:
-            if not self.live:
+            if self.demo_enabled and not self.live:
                 self.explorer.start()
             self.explorer.exec()
         finally:
@@ -908,21 +956,29 @@ class Controller(QWidget):
             self.poll()
 
     def connect_pair(self, values, use_positions=True, *, demo_model="A7V"):
-        if (
+        if not values and not self.demo_enabled:
+            return False
+        return self._change_target(values, use_positions, demo_model=demo_model)
+
+    def _can_change_target(self):
+        return not (
             self.busy
             or self.presets
             or self.panel
             or self.device_info
             or self.explorer
             or self.layout_open
-        ):
+        )
+
+    def _change_target(self, values, use_positions=True, *, demo_model="A7V", disconnect=False):
+        if not self._can_change_target():
             return False
         self.loopback = bool(
             values and all(addr.partition(":")[0].strip() == "127.0.0.1" for addr in values)
         )
         if self.loopback:
             use_positions = False
-        if not values:
+        if not values and not disconnect:
             self.demo_model = active_model(demo_model) or "A7V"
             self.demo_picker.setCurrentText(self.demo_model)
         self.automation.changing_target()
@@ -950,6 +1006,10 @@ class Controller(QWidget):
         self.pair = self.pending = None
         self.live = bool(values)
         self.enabled = self.dimmed = self.auto_slept = False
+        if disconnect:
+            self.note.setText(DISCONNECTED)
+            self.paint_controls()
+            return self.dispatch("disconnect")
         self.note.setText("Reading monitor settings…" if values else "Starting demo…")
         self.paint_controls()
         if not values:
@@ -1012,6 +1072,10 @@ class Controller(QWidget):
     def dispatch(self, action, value=None):
         if self.closing or self.busy:
             return False
+        if not self.demo_enabled and (
+            action == "demo" or (action == "inspect" and type(value[0]) is int)
+        ):
+            return False
         if self.presets and action not in ("preset_read", "preset_apply"):
             return False
         if self.explorer and action not in ("inspect", "discover"):
@@ -1061,7 +1125,7 @@ class Controller(QWidget):
 
     def sync_text(self):
         if not self.live:
-            return "Demo"
+            return "Demo" if self.demo_enabled else "Disconnected"
         if not self.subscriptions or not any(self.subscriptions):
             return "Polling only"
         return f"{sum(self.subscriptions)}/{7 * len(self.subscriptions)} subscriptions + polling"
@@ -1195,9 +1259,10 @@ class Controller(QWidget):
             m.mute.setText("Unmute channel" if ch and ch.mute else "Mute channel")
             m.mute.setEnabled(bool(active and ch))
             m.solo.setEnabled(bool(active and ch and not ch.mute and awake))
+        demo = self.demo_enabled and not self.live
         self.badge.setText(
             "DEMO"
-            if not self.live
+            if demo
             else "OFFLINE"
             if not pair
             else "LAB"
@@ -1211,8 +1276,10 @@ class Controller(QWidget):
         _style(self.badge, "background:#203a35;color:#6be6bc;" if self.live and active else "")
         self.enable.setVisible(self.live)
         for widget in (self.demo_caption, self.demo_picker):
-            widget.setVisible(not self.live and not self.compact)
-        self.demo_picker.setEnabled(interactive)
+            widget.setVisible(demo and not self.compact)
+        self.demo_picker.setEnabled(demo and interactive)
+        self.studio_action.setVisible(self.demo_enabled)
+        self.lab_action.setVisible(self.demo_enabled)
         self.open_setup.setVisible(not self.compact)
         self.note.setVisible(not self.compact or self.live or not pair)
         self.presets_action.setEnabled(len(pair or ()) == 2)
@@ -1283,7 +1350,8 @@ class Controller(QWidget):
                 b.setEnabled(active and awake)
                 b.setChecked(bool(pair and all(getattr(ch, key) == name for ch in pair)))
         if self.tray:
-            self.tray.setToolTip(f"{family}  ·  {self.badge.text()}  ·  {db(value)} dB")
+            level = f"  ·  {db(value)} dB" if value is not None else ""
+            self.tray.setToolTip(f"{family}  ·  {self.badge.text()}{level}")
             for name, btn in [
                 ("mute", self.mute),
                 ("dim", self.dim),
@@ -1421,7 +1489,9 @@ class Controller(QWidget):
                 for i, addr in enumerate(self.addresses):
                     self.settings.setValue(f"endpoint{i}", addr)
             self.note.setStyleSheet("")
-            if result.feedback_warning or result.history_warning:
+            if result.action == "disconnect":
+                message = DISCONNECTED
+            elif result.feedback_warning or result.history_warning:
                 message = result.feedback_warning or result.history_warning
                 self.note.setStyleSheet(f"color:{GOLD};")
             elif self.loopback:

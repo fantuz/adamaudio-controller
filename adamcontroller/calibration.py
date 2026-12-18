@@ -97,6 +97,7 @@ def _inputs(grid, index, unit, digits, high):
 class Calibration(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.demo_enabled = getattr(parent, "demo_enabled", True)
         self.setWindowTitle("Analysis & calibration  ·  ADAM Controller")
         self.setStyleSheet(STYLE)
         space = self.screen().availableGeometry().size() - QSize(32, 48)
@@ -114,10 +115,10 @@ class Calibration(QDialog):
             )
         )
         self.tabs = QTabWidget()
-        self.meter = MeterTab()
-        self.room = RoomTab()
-        self.placement = PlacementTab()
-        self.studio = StudioTab(self.room)
+        self.meter = MeterTab(self)
+        self.room = RoomTab(self)
+        self.placement = PlacementTab(self)
+        self.studio = StudioTab(self.room, self)
         self.audio = AudioTools(self.meter, self.room, self.tabs, self)
         layout.addWidget(self.audio)
         for page, title in (

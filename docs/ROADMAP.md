@@ -1,5 +1,9 @@
 # ADAM Controller roadmap
 
+## After v2.1.0 · Optional Demo
+
+[Issue #56](https://github.com/fantuz/adamaudio-controller/issues/56) adds a [Windows Setup choice and desktop preference](../README.md#optional-demo-on-main). Fresh profiles start disconnected without creating examples. This change is on `main` and has no release tag.
+
 ## v2.1.0 · Advanced stereo calibration
 
 The [v2.1.0 release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.1.0) extends the one-pair Demo workflow to multiple listening positions. The [milestone](https://github.com/fantuz/adamaudio-controller/milestone/8), [release tracker](https://github.com/fantuz/adamaudio-controller/issues/55), [validation sheet](VALIDATION-v2.1.0.csv) and [coverage matrix](COVERAGE.md) distinguish source tests, packaged checks and deferred physical observations.

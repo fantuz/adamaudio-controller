@@ -48,8 +48,9 @@ class MultiEQDialog(QDialog):
             )
             if curves[settings.source] in group:
                 self.source.setCurrentIndex(index)
-        self.sets.extend((example(), example(conflict=True)))
-        self.source.addItems(("Example · Shared peaks", "Example · Conflicting positions"))
+        if getattr(parent, "demo_enabled", True):
+            self.sets.extend((example(), example(conflict=True)))
+            self.source.addItems(("Example · Shared peaks", "Example · Conflicting positions"))
         self.profile = QComboBox()
         self.profile.setAccessibleName("EQ profile")
         self.profile.addItems((CONSERVATIVE, STANDARD))
@@ -110,6 +111,12 @@ class MultiEQDialog(QDialog):
 
     def refresh(self):
         index = self.source.currentIndex()
+        if index < 0:
+            self.badge.setText("OFFLINE")
+            self.summary.setText("Add two or more clean positions for one side in EQ & compare.")
+            for widget in (self.source, self.profile, self.save):
+                widget.setEnabled(False)
+            return
         group = self.sets[index]
         demo = index >= self.examples
         self.badge.setText("SIMULATION" if group[0].simulated else "OFFLINE")
