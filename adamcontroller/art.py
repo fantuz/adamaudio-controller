@@ -149,23 +149,32 @@ class Fader(QSlider):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
-        accent = (GOLD if self.dimmed else MINT) if self.isEnabled() else "#60697a"
-        p.setBrush(QColor("#353d49"))
+        accent = (
+            ("#88521c" if self.dimmed else "#126450")
+            if self.light
+            else (GOLD if self.dimmed else MINT)
+        )
+        if not self.isEnabled():
+            accent = "#60697a"
+        p.setBrush(QColor("#b3bfca" if self.light else "#353d49"))
         p.drawRoundedRect(QRectF(18, 15, self.width() - 36, 6), 3, 3)
         x = self.position(self.value())
         p.setBrush(QColor(accent))
         p.drawRoundedRect(QRectF(18, 15, x - 18, 6), 3, 3)
-        p.setFont(QFont(self.font().family(), 8))
+        scale_font = QFont(self.font())
+        scale_font.setPixelSize(13)
+        scale_font.setWeight(QFont.Medium)
+        p.setFont(scale_font)
         for n in range(-40, 13, 2):
             x0 = self.position(n)
             major = (n <= 0 and n % 10 == 0) or n == 12
             p.setPen(QPen(QColor("#596579" if n <= self.limit else "#343944"), 1))
             p.drawLine(QPointF(x0, 30), QPointF(x0, 38 if major else 34))
             if major:
-                p.setPen(QColor("#45566a" if self.light else MUTED))
+                p.setPen(QColor("#384b60" if self.light else "#c2cedd"))
                 label = str(n // 2).replace("-", "−") if n <= 0 else "+6"
                 p.drawText(QRectF(x0 - 18, 38, 36, 21), Qt.AlignCenter, label)
-        p.setPen(QPen(QColor(GOLD), 2))
+        p.setPen(QPen(QColor("#995a00" if self.light else GOLD), 2))
         p.drawLine(QPointF(self.position(self.limit), 3), QPointF(self.position(self.limit), 9))
         p.setPen(QPen(QColor(accent if self.hasFocus() else INK), 2.5))
         p.setBrush(QColor("#f0f4fb" if self.isEnabled() else "#a7b2c3"))

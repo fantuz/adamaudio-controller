@@ -1,0 +1,137 @@
+"""The controller's command window should be usable with only a keyboard."""
+
+import os
+import unittest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QPushButton, QWidget
+
+from adamcontroller.theme import STYLE
+from adamcontroller.toolswindow import ToolsWindow
+
+
+class ToolsWindowTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        owner = self.owner = QWidget()
+        self.addCleanup(owner.close)
+        owner.setStyleSheet(STYLE)
+        owner.tools = QPushButton("Tools", owner)
+        owner.show()
+        self.calls = []
+        self.actions = []
+        for title in (
+            "Studio • rooms and groups…",
+            "Virtual speaker lab…",
+            "Appearance && keys…",
+            "Remember current level",
+            "Recall reference",
+        ):
+            action = QAction(title, owner)
+            action.triggered.connect(
+                lambda _, name=title: self.calls.append((name, self.app.activeModalWidget()))
+            )
+            self.actions.append(action)
+        self.actions[1].setVisible(False)
+        self.actions[-1].setEnabled(False)
+        groups = (("Studio", self.actions[:2]), ("Controller", self.actions[2:]))
+        self.dialog = ToolsWindow(owner, groups)
+        self.dialog.open()
+        self.app.processEvents()
+
+    def tearDown(self):
+        if self.app.activeModalWidget() is self.dialog:
+            self.dialog.reject()
+        self.app.processEvents()
+
+    def key(self, key, modifier=Qt.NoModifier):
+        QTest.keyClick(self.app.focusWidget(), key, modifier)
+        self.app.processEvents()
+
+    def test_escape_restores_focus_without_running_commands(self):
+        d = self.dialog
+        self.assertIs(self.app.focusWidget(), d.search)
+        self.key(Qt.Key_Return)
+        self.assertIs(self.app.activeModalWidget(), d)
+        self.key(Qt.Key_Down)
+        self.assertIs(self.app.focusWidget(), d.buttons[self.actions[0]])
+        self.key(Qt.Key_Down)
+        self.assertIs(self.app.focusWidget(), d.buttons[self.actions[2]])
+        self.key(Qt.Key_Up)
+        self.key(Qt.Key_Up)
+        self.assertIs(self.app.focusWidget(), d.buttons[self.actions[3]])
+        self.key(Qt.Key_Escape)
+        self.assertIsNone(self.app.activeModalWidget())
+        self.assertIs(self.app.focusWidget(), self.owner.tools)
+        self.assertEqual(self.calls, [])
+
+    def test_global_search_ignores_case_and_order_and_clears_category(self):
+        d = self.dialog
+        d.categories.setCurrentRow(1)
+        self.assertFalse(d.buttons[self.actions[2]].isVisible())
+        d.search.setText("KEYS  controller")
+        self.assertEqual(d.categories.currentRow(), 0)
+        selected = d.buttons[self.actions[2]]
+        self.assertEqual(selected.accessibleName(), "Appearance & keys")
+        self.assertEqual([b for b in d.buttons.values() if b.isVisible()], [selected])
+        self.key(Qt.Key_Down)
+        self.assertIs(self.app.focusWidget(), selected)
+        self.key(Qt.Key_Return)
+        self.assertEqual(self.calls, [(self.actions[2].text(), None)])
+
+    def test_reload_current_results_when_action_changes(self):
+        d = self.dialog
+        recall = self.actions[-1]
+        entry = d.buttons[recall]
+        d.search.setText("recall")
+        self.assertTrue(entry.isVisible())
+        self.assertFalse(entry.isEnabled())
+        self.key(Qt.Key_Down)
+        self.assertIs(self.app.focusWidget(), d.search)
+        recall.setText("Go to saved level")
+        self.assertTrue(d.empty.isVisible())
+        self.assertFalse(entry.isVisible())
+        recall.setText("Recall −5.0 dB")
+        recall.setEnabled(True)
+        self.assertTrue(entry.isEnabled())
+        self.assertEqual(entry.text(), "Recall −5.0 dB")
+        self.assertFalse(d.empty.isVisible())
+        recall.setVisible(False)
+        self.assertTrue(d.empty.isVisible())
+        self.key(Qt.Key_Return)
+        self.assertEqual(self.calls, [])
+
+    def test_disabled_launch_button_blocks_click_and_double_dispatch(self):
+        d = self.dialog
+        self.owner.tools.setEnabled(False)
+        entry = d.buttons[self.actions[0]]
+        entry.click()
+        self.assertEqual(self.calls, [])
+        self.owner.tools.setEnabled(True)
+        QTest.mouseClick(entry, Qt.LeftButton)
+        entry.click()
+        self.assertEqual(self.calls, [(self.actions[0].text(), None)])
+
+    def test_focus_follows_navigation_on_short_display(self):
+        d = self.dialog
+        self.actions[-1].setEnabled(True)
+        d.resize(368, 300)
+        self.app.processEvents()
+        self.key(Qt.Key_Up)
+        target = d.buttons[self.actions[-1]]
+        self.assertIs(self.app.focusWidget(), target)
+        viewport = d.scroll.viewport()
+        rect = target.rect().translated(target.mapTo(viewport, target.rect().topLeft()))
+        self.assertTrue(viewport.rect().contains(rect))
+        self.assertEqual(d.scroll.horizontalScrollBar().maximum(), 0)
+        self.key(Qt.Key_F, Qt.ControlModifier)
+        self.assertIs(self.app.focusWidget(), d.search)
+        self.key(Qt.Key_Up)
+        self.key(Qt.Key_Space)
+        self.assertEqual(self.calls, [(self.actions[-1].text(), None)])

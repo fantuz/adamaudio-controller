@@ -4,7 +4,6 @@ from datetime import datetime
 
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QFileDialog,
     QFrame,
@@ -21,6 +20,7 @@ from .backplate import SPECS, validate_mode, validate_values
 from .backup import load_backup, save_backup
 from .dialogs import button, card, label, row
 from .historyui import HistoryDialog
+from .selectorwindow import ChoiceButton
 
 WRITES = ("panel_apply", "panel_restore")
 
@@ -46,7 +46,9 @@ class _Field(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(5)
         if key in ("brightness", "delay"):
+            layout.setSpacing(10)
             self.slider = slider = QSlider(Qt.Horizontal)
+            slider.setMinimumHeight(28)
             slider.setRange(spec.minimum, spec.maximum)
             slider.setAccessibleName(spec.label)
             slider.valueChanged.connect(edit)
@@ -55,7 +57,7 @@ class _Field(QWidget):
             self.value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             for symbol, step in (("−", -1), ("+", 1)):
                 btn = button(symbol, lambda n=step: slider.setValue(slider.value() + n), "choice")
-                btn.setFixedWidth(30)
+                btn.setFixedWidth(36)
                 btn.setAccessibleName(f"{spec.label} {symbol}")
                 if step == 1:
                     layout.addWidget(slider, 1)
@@ -122,11 +124,14 @@ class PanelEditor(QDialog):
         layout.setContentsMargins(20, 18, 20, 16)
         layout.setSpacing(11)
         self.flag = label("", "pill")
-        self.target = QComboBox()
+        self.target = ChoiceButton(
+            "Rear panel monitor",
+            "Choose the monitor whose settings you want to review.",
+            "View monitor",
+        )
         self.target.addItems(
             [f"{name}  ·  {model}" for name, model in zip(self.targets, self.models)]
         )
-        self.target.setAccessibleName("Selected monitor")
         self.target.setMinimumWidth(140)
         if delay_preview:
             self.target.setCurrentIndex(self.serials.index(delay_preview.serial))
@@ -215,7 +220,7 @@ class PanelEditor(QDialog):
         self.poll()
 
     def poll(self):
-        if self.busy or self.dialog_open or not self.isVisible() or self.target.view().isVisible():
+        if self.busy or self.dialog_open or not self.isVisible() or self.target.dialog:
             return
         self.send("panel_read", self.target.currentIndex())
 

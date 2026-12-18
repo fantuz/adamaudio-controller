@@ -68,7 +68,15 @@ class KeyboardTests(unittest.TestCase):
             with self.subTest(model=model):
                 w.demo_picker.setFocus()
                 if i:
+                    self.key(Qt.Key_Space)
+                    picker = w.demo_picker.dialog
+                    self.assertIs(self.app.focusWidget(), picker.options)
                     self.key(Qt.Key_Down)
+                    self.assertEqual(picker.options.currentRow(), i)
+                    self.assertNotEqual(w.demo_model, model)
+                    self.key(Qt.Key_Tab)
+                    self.assertIs(self.app.focusWidget(), picker.confirm)
+                    self.key(Qt.Key_Space)
                 self.assertEqual(w.demo_model, model)
                 self.assertFalse(w.live)
                 self.key(Qt.Key_L, Qt.ControlModifier)
@@ -118,27 +126,30 @@ class KeyboardTests(unittest.TestCase):
             self.assertEqual([item for item in stops if item in expected], expected)
             self.assertEqual(len(stops), 8 if compact else 22)
 
-    def test_tools_menu_navigation_reaches_all_enabled_actions(self):
+    def test_tools_window_navigation_reaches_all_enabled_actions(self):
         w = self.w
         w.tools.setFocus()
-        menu = w.tools.menu()
-        reached = set()
-
         self.key(Qt.Key_Space)
-        try:
-            self.assertTrue(menu.isVisible())
-            for _ in range(len(menu.actions()) + 1):
-                QTest.keyClick(menu, Qt.Key_Down)
-                reached.add(menu.activeAction())
-            QTest.keyClick(menu, Qt.Key_Escape)
-            self.assertFalse(menu.isVisible())
-        finally:
-            menu.close()
-        self.assertIn(w.guide_action, reached)
-        self.assertIn(w.readiness_action, reached)
-        for action in menu.actions():
-            if not action.isSeparator() and action.isEnabled() and action.isVisible():
-                self.assertIn(action, reached, action.text())
+        dialog = self.app.activeModalWidget()
+        self.assertIs(self.app.focusWidget(), dialog.search)
+        self.assertEqual(set(w.tools.actions()), set(dialog.buttons))
+        self.assertIn(w.guide_action, dialog.buttons)
+        self.assertIn(w.readiness_action, dialog.buttons)
+        reached = set()
+        for _ in dialog.buttons:
+            self.key(Qt.Key_Down)
+            reached.add(self.app.focusWidget())
+        self.assertEqual(
+            reached,
+            {
+                widget
+                for action, widget in dialog.buttons.items()
+                if action.isEnabled() and action.isVisible()
+            },
+        )
+        self.key(Qt.Key_Escape)
+        self.assertIsNone(self.app.activeModalWidget())
+        self.assertIs(self.app.focusWidget(), w.tools)
         self.assertEqual(self.commands, [])
 
     def test_guide_reflects_remapping_and_keeps_keys_local(self):

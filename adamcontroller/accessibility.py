@@ -53,16 +53,21 @@ class ToolsButton(QPushButton):
     """Open Tools without waiting for platform-specific button animation."""
 
     def __init__(self):
-        super().__init__("Tools")
+        super().__init__("Tools…")
+        self.setAccessibleName("Tools")
+        self.setToolTip("Search tools or browse by category")
         self.setObjectName("bar")
         self.setAutoDefault(False)
         self.setCursor(Qt.PointingHandCursor)
 
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Space and event.modifiers() == Qt.NoModifier:
+        if event.key() in (Qt.Key_Space, Qt.Key_Enter, Qt.Key_Return) and event.modifiers() in (
+            Qt.NoModifier,
+            Qt.KeypadModifier,
+        ):
             event.accept()
-            if not event.isAutoRepeat() and self.menu() is not None:
-                self.menu().popup(self.mapToGlobal(self.rect().bottomLeft()))
+            if not event.isAutoRepeat():
+                self.click()
             return
         super().keyPressEvent(event)
 

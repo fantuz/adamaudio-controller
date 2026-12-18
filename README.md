@@ -27,7 +27,7 @@ Choose a native build from the [latest GitHub release](https://github.com/fantuz
 
 On Windows, run the installer. On macOS, extract the app and move it to Applications. The app is unnotarized. If blocked, [run from source](#run-from-source). On Linux, extract the archive and run `./"ADAM Controller"` inside the extracted folder. Linux builds target Ubuntu 24.04 and compatible distributions.
 
-**Start in Demo.** The app opens with a simulated pair, initially A7V. Choose **Demo model** at the bottom left to switch directly between A4V, A44H, A7V, A77H and A8H. A new pair starts with fresh temporary history. The app remembers the last simulated model and never reconnects to physical monitors on startup. To return from a connection, use **Connection → Demo model → Use simulated monitors**.
+**Start in Demo.** The app opens with a simulated pair, initially A7V. Choose **Demo model** at the bottom left to switch between A4V, A44H, A7V, A77H and A8H. In the development build, confirm with **Switch model**. A new pair starts with fresh temporary history. The app remembers the last simulated model and never reconnects to physical monitors on startup. To return from a connection, use **Connection → Demo model → Use simulated monitors**.
 
 A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 
@@ -35,7 +35,9 @@ A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to sa
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
-![ADAM Controller with the direct Demo model selector and Dashboard](assets/controller-120.png)
+**Development preview** · [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) open in separate windows. The v2.0.0 download still uses the [original menus](assets/controller-120.png).
+
+![Development build with separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
 
 ## Try v2.0.0 without hardware
 
@@ -292,7 +294,7 @@ Connection, Rear panel, Explorer and Tools stay visually steady during ordinary 
 | Level | Adjusts each speaker's Ext trim by the same amount. The readout follows the louder channel. The fader commits on release. Wheel, buttons and arrows move 0.5 dB. |
 | Limit | Defaults to 0 dB. Settings allows −20 through +6 dB. Only limits level commands issued here. Changing the setting alone sends no level command. |
 | Feedback | Front LED pulses default to on. The computer's optional system beep defaults to off. Change either in Settings. |
-| Channels | Open **•••** on a stereo card for ±0.5 dB balance trim, mute or solo. Solo mutes only the opposite speaker. Use its channel menu to unmute it explicitly. |
+| Channels | Choose **Channel…** on a stereo card (**•••** in v2.0.0) for ±0.5 dB balance trim, mute or solo. Solo mutes only the opposite speaker. Open that speaker's channel to unmute it. |
 | Reference | **Tools → Remember current level** stores the master trim for this connection. Recall keeps the current stereo offset and asks before a live change. |
 | Brightness | **Tools → Front LED brightness** reads the current values and asks for one value from 1 to 255 for all connected monitors. The app checks the role, class and bounds, then verifies the change. |
 | Dim | Choose 0.5 to 20 dB in Settings. Default 12 dB, limited by the quieter channel's −20 dB floor. Restore is available while the original state remains valid. |

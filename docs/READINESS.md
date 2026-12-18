@@ -7,11 +7,27 @@ Check that **DEMO** appears in the main window. **F1** opens the shortcut guide 
 ![Controller shortcut guide with the default assignments on Windows](../assets/keys-190.png)
 
 - Press **Ctrl+L** on Windows or Linux, or **⌘L** on macOS, to focus the available level slider. One left or right arrow press changes level by 0.5 dB. On a pair the louder channel sets the displayed value. Both channels move together.
-- Use **Tab** and **Shift+Tab** to visit enabled controls in either direction. **Space** presses a focused button. On **Tools**, use the arrows and Enter to choose an item. **Esc** dismisses a menu.
+- Use **Tab** and **Shift+Tab** to visit enabled controls in either direction. **Space** presses a focused button. In **Tools**, use **↓** or **↑** to focus a command and **Enter** to choose it. **Esc** closes the window.
 - The level description includes dB, the applicable range or the reason the slider is unavailable. Channel controls include the local name and the corresponding channel information. Repeated readings leave unchanged labels alone. The focus outline works in both themes.
 - Shortcuts apply to the current mode. With physical controls enabled a shortcut can change the monitors. A level adjustment cancels Dim restore. The existing editing, Ext and ceiling checks still apply.
 
 The response plot redraws its cursor and values over a saved background. Resizing, a scale change or new traces cause a fresh drawing. Above 4,194,304 device pixels the plot draws directly. Pointer values come from the original response samples even if the graph uses fewer points. In **Projects → Timeline**, selecting a row to review keeps it selected while later cues run. The clock advances without replacing unchanged rows.
+
+## Controller windows
+
+These windows are in the development build. The v2.0.0 download uses a Tools menu, an **ID** button, a **•••** channel menu and direct selection from drop-down lists.
+
+**Find a tool.** Open **Tools…** in full or compact view. Type a name, or choose Studio, Calibration, Diagnostics, Automation or Controller. Search covers all five groups. Press **Ctrl+F** (**⌘F** on macOS) to return to search. The arrow keys skip unavailable commands. In a narrow window the categories collapse into a single searchable list.
+
+![Tools window with search, categories and full-width commands](../assets/tools-window.png)
+
+**Adjust one speaker.** In full view, choose **Channel…** below **Identify** on the Left or Right card. The window shows the selected side, current trim and limits. Each **−0.5 dB**, **+0.5 dB**, mute or solo command takes effect immediately. **Done** or **Esc** closes the window and keeps those changes. Solo mutes only the other speaker. Open that speaker's channel and press **Unmute channel** to hear it again.
+
+![Left channel showing trim, mute and exactly which speaker Solo affects](../assets/channel-window.png)
+
+**Review a choice first.** Open the current value beside **Demo model**, in **Rear panel**, or beside the replay timeline. The current value stays visible while you browse. Select a row and confirm with **Switch model**, **View monitor** or **Set speed**. With the keyboard, use arrows to select, **Enter** to focus the confirmation button and **Enter** again to confirm. **Cancel** or **Esc** keeps the previous value. Switching Demo model resets the simulated pair and its temporary history.
+
+![Demo model window showing the current A7V and five choices](../assets/model-window.png)
 
 ## Run the ten checks
 

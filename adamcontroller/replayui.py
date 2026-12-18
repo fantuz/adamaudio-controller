@@ -4,7 +4,6 @@ from contextlib import ExitStack
 
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QFileDialog,
     QLineEdit,
@@ -17,6 +16,7 @@ from .backplate import SPECS
 from .dialogs import button, card, label, row
 from .lab import LabServer, display
 from .replay import load_recording, save_recording, validate
+from .selectorwindow import ChoiceButton
 
 
 def describe(values):
@@ -61,6 +61,7 @@ class ReplayDialog(QDialog):
         self.title = label("", "heading")
         box.addWidget(self.title)
         self.timeline = QSlider(Qt.Horizontal)
+        self.timeline.setMinimumHeight(30)
         self.timeline.setAccessibleName("Recorded frame")
         self.timeline.valueChanged.connect(self.seek)
         box.addWidget(self.timeline)
@@ -71,8 +72,12 @@ class ReplayDialog(QDialog):
             self.readouts.append(text)
             box.addWidget(text)
         layout.addWidget(panel, 1)
-        self.speed = QComboBox()
-        self.speed.setAccessibleName("Playback speed")
+        self.speed = ChoiceButton(
+            "Playback speed",
+            "Choose how quickly the virtual monitors replay the recorded steps.",
+            "Set speed",
+        )
+        self.speed.setMinimumWidth(78)
         for speed in (0.5, 1, 2, 4):
             self.speed.addItem(f"{speed}×", speed)
         self.speed.setCurrentIndex(1)
@@ -80,7 +85,11 @@ class ReplayDialog(QDialog):
         self.next = button("Next", lambda: self.seek(self.index + 1))
         self.play = button("Play in lab", self.toggle_play, "primary")
         self.stop = button("Stop lab replay", self.stop_replay)
-        layout.addLayout(row(self.back, self.next, self.speed, None, self.play, self.stop))
+        playback = row(
+            self.back, self.next, None, label("Speed", ""), self.speed, None, self.play, self.stop
+        )
+        playback.setSpacing(12)
+        layout.addLayout(playback)
         self.addresses = QLineEdit()
         self.addresses.setReadOnly(True)
         self.addresses.setAccessibleName("Read-only replay peers")

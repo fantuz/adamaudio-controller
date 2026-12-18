@@ -108,6 +108,7 @@ DAY = """
 QWidget#main { background:#eff3f8; }
 QFrame#card[deck="true"] { background:white; border:1px solid #cad3df; }
 QLabel[deck="true"] { color:#193345; }
+QLabel#units[deck="true"] { color:#45566a; }
 QLabel#pill[deck="true"] { background:#ffe8bb; color:#81470b; }
 QPushButton[deck="true"], QComboBox[deck="true"] { background:#e0e9f2; color:#162e40; border-color:#abbcca; }
 QPushButton[deck="true"]:hover { background:#c7deef; }

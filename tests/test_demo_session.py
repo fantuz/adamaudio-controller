@@ -5,6 +5,7 @@ import os
 import tempfile
 import time
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -134,6 +135,91 @@ class DemoSessionTests(unittest.TestCase):
                 self.assertTrue(self.w.dispatch("set_brightness", 128))
                 self.wait()
 
+    def test_channel_window_adjusts_one_side_and_explains_solo(self):
+        w = self.w
+        initial = w.pair
+        self.click(w.monitors[0].more)
+        d = w.channel_window
+        self.assertIs(d, self.app.activeModalWidget())
+        self.assertEqual(d.level.text(), "−9.0 dB")
+        self.assertIn("Right", d.solo.accessibleDescription())
+        w.shortcut("up")
+        self.assertEqual(self.writes, [])
+        self.click(d.down)
+        self.assertEqual(d.level.text(), "−9.5 dB")
+        self.levels(-9.5, -8.5)
+        self.click(d.up)
+        self.levels(-9, -8.5)
+        self.click(d.mute)
+        self.assertFalse(d.solo.isEnabled())
+        self.assertEqual(d.mute.text(), "Unmute channel")
+        self.click(d.mute)
+        self.click(d.solo)
+        self.assertFalse(d.solo.isEnabled())
+        self.assertIn("Muted", d.partner.text())
+        self.assertEqual([c.mute for c in w.pair], [False, True])
+        QTest.keyClick(d, Qt.Key_Escape)
+        self.wait()
+        self.assertIsNone(w.channel_window)
+        self.assertIs(self.app.focusWidget(), w.monitors[0].more)
+        self.click(w.monitors[1].more)
+        self.assertEqual(w.channel_window.level.text(), "−8.5 dB")
+        self.click(w.channel_window.mute)
+        self.click(w.channel_window.done_button)
+        self.assertEqual(w.pair, initial)
+        self.assertEqual(
+            self.writes,
+            [
+                ("trim_channel", (0, -1)),
+                ("trim_channel", (0, 1)),
+                ("channel_mute", (0, True)),
+                ("channel_mute", (0, False)),
+                ("solo", 0),
+                ("channel_mute", (1, False)),
+            ],
+        )
+
+    def test_channel_window_limits_and_stale_pair(self):
+        w = self.w
+        self.click(w.monitors[1].more)
+        d = w.channel_window
+        w.ceiling = w.pair[1].level
+        w.paint_controls()
+        self.assertFalse(d.up.isEnabled())
+        self.assertTrue(d.down.isEnabled())
+        w.dimmed = True
+        w.paint_controls()
+        self.assertFalse(d.down.isEnabled())
+        self.assertIn("Dim", d.limit.text())
+        w.dimmed = False
+        a, b = w.pair
+        w.pair = (replace(a, voicing="Pure"), b)
+        w.paint_controls()
+        self.assertFalse(d.down.isEnabled())
+        self.assertIn("Ext", d.limit.text())
+        w.pair = (a, replace(b, level=-40))
+        w.paint_controls()
+        self.assertFalse(d.down.isEnabled())
+        self.assertTrue(d.up.isEnabled())
+        w.pair = (b, a)
+        d.up.click()
+        self.assertIsNone(w.channel_window)
+        self.assertEqual(self.writes, [])
+
+    def test_channel_window_locks_and_single_monitor(self):
+        w = self.w
+        self.click(w.monitors[0].more)
+        w.enabled = False
+        w.paint_controls()
+        self.assertIsNone(w.channel_window)
+        w.open_channel(0)
+        self.assertIsNone(w.channel_window)
+        w.enabled = True
+        w.pair = w.pair[:1]
+        w.open_channel(0)
+        self.assertIsNone(w.channel_window)
+        self.assertEqual(self.writes, [])
+
     def test_d1_linked_steps_drag_limit_dim_and_mute(self):
         w = self.w
         self.levels(-9, -8.5)
@@ -225,8 +311,10 @@ class DemoSessionTests(unittest.TestCase):
         changes = dict(brightness=32, rear_leds=0, alternate=1)
         temporary = original | changes
         self.assertEqual(panel.reported, original)
-        QTest.keyClick(panel.target, Qt.Key_End)
-        self.wait()
+        self.click(panel.target)
+        QTest.keyClick(panel.target.dialog.options, Qt.Key_End)
+        self.assertEqual(panel.channel.serial, "DEMO-L")
+        self.click(panel.target.dialog.confirm)
         self.assertEqual(panel.channel.serial, "DEMO-R")
         first = self.backup(panel, "original.json", original)
         panel.fields["brightness"].slider.setValue(32)
@@ -298,8 +386,10 @@ class DemoSessionTests(unittest.TestCase):
                 ("Verified restore", original),
             ],
         )
-        QTest.keyClick(panel.target, Qt.Key_Home)
-        self.wait()
+        self.click(panel.target)
+        QTest.keyClick(panel.target.dialog.options, Qt.Key_Home)
+        self.assertEqual(panel.channel.serial, "DEMO-R")
+        self.click(panel.target.dialog.confirm)
         self.assertEqual(panel.channel.serial, "DEMO-L")
         self.assertEqual(panel.reported, original)
         self.assertEqual(history.list("DEMO-L"), [])

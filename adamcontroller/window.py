@@ -7,7 +7,6 @@ from PySide6.QtCore import QSettings, Qt, QThread, QTimer, Signal, Slot
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
-    QComboBox,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -22,6 +21,7 @@ from . import vendor
 from .accessibility import FOCUS_LEVEL, KeyboardGuide, ToolsButton, describe, describe_level
 from .art import GOLD, MINT, MUTED, Fader, Monitor, brand, db
 from .automationui import Automation
+from .channelwindow import ChannelWindow
 from .dashboard import Dashboard, MonitorLog
 from .desktop import DesktopOptions, apply_appearance, load_keys
 from .diagnostics import Diagnostics
@@ -30,7 +30,9 @@ from .midi import MidiController
 from .models import A_SERIES, PROFILES, active_model
 from .platforms import Integrations
 from .positions import SIDES, Positions
+from .selectorwindow import ChoiceButton
 from .session import ControlOptions, Session
+from .toolswindow import ToolsWindow
 
 # These reads leave the previous validated state on screen while the worker runs.
 BACKGROUND_READS = ("poll", "panel_read")
@@ -46,7 +48,7 @@ def _style(widget, value):
 
 
 class MonitorCard:
-    def __init__(self, name, identify):
+    def __init__(self, name, identify, open_channel):
         self.frame, layout = card(True)
         self.picture = Monitor()
         layout.addWidget(self.picture)
@@ -59,12 +61,11 @@ class MonitorCard:
         column.addWidget(self.level)
         column.addWidget(self.state)
         layout.addLayout(column, 1)
-        self.blink = button("ID", identify, "chip", "Flash the monitor LED")
+        self.blink = button("Identify", identify, "monitorAction", "Flash the monitor LED")
         actions = QVBoxLayout()
+        actions.setSpacing(9)
         actions.addWidget(self.blink)
-        self.more = button("•••", lambda: None, "chip", "Channel trim, mute and solo")
-        self.menu = QMenu(self.more)
-        self.more.setMenu(self.menu)
+        self.more = button("Channel…", open_channel, "monitorAction", "Channel trim, mute and solo")
         actions.addWidget(self.more)
         layout.addLayout(actions)
         self.flash_timer = QTimer(self.frame)
@@ -153,6 +154,7 @@ class Controller(QWidget):
         self.explorer = None
         self.panel = None
         self.device_info = None
+        self.channel_window = None
         self.presets = self.lab = self.dashboard = None
         self.recorder_dialog = None
         self.monitor_log = MonitorLog()
@@ -220,8 +222,8 @@ class Controller(QWidget):
         )
         self.rear = button("Rear panel", self.open_panel, "bar", "Live EQ, delay, LEDs and backups")
         self.tools = ToolsButton()
-        tools = QMenu(self.tools)
-        self.tools.setMenu(tools)
+        self.tools.clicked.connect(self.open_tools)
+        tools = self.tools
         self.studio_action = tools.addAction("Studio • rooms and groups…", self.open_studio)
         self.workbench_action = tools.addAction("Calibration workbench…", self.open_workbench)
         self.dashboard_action = tools.addAction("Session dashboard…", self.open_dashboard)
@@ -236,19 +238,51 @@ class Controller(QWidget):
         self.addAction(self.guide_action)
         self.readiness_action = tools.addAction("Checks && recovery…", self.open_readiness)
         self.compact_action = tools.addAction("Compact view", self.toggle_view)
-        tools.addSeparator()
         self.info_action = tools.addAction("Device && firmware info…", self.open_device_info)
         self.layout_action = tools.addAction("Speaker layout && calibration…", self.open_layout)
         self.audit_action = tools.addAction("Profiles and firmware audit…", self.open_audit)
-        tools.addSeparator()
-        tools.addAction("Compare snapshots…", self.compare)
-        tools.addAction("Analysis && calibration…", self.calibrate)
+        compare = tools.addAction("Compare snapshots…", self.compare)
+        analysis = tools.addAction("Analysis && calibration…", self.calibrate)
         self.automation_action = tools.addAction("Local automation…", self.automation.show)
         self.mapping = tools.addAction("MIDI && controllers…", self.midi.configure)
         self.light = tools.addAction("Front LED brightness…", self.read_brightness)
-        tools.addSeparator()
         self.store_ref = tools.addAction("Remember current level", self.save_reference)
         self.recall_ref = tools.addAction("Recall reference", self.restore_reference)
+        self.tool_groups = (
+            (
+                "Studio",
+                (
+                    self.studio_action,
+                    self.dashboard_action,
+                    self.presets_action,
+                    self.stereo_health_action,
+                ),
+            ),
+            ("Calibration", (self.workbench_action, analysis, self.layout_action)),
+            (
+                "Diagnostics",
+                (
+                    self.info_action,
+                    self.audit_action,
+                    compare,
+                    self.lab_action,
+                    self.record_action,
+                    self.readiness_action,
+                ),
+            ),
+            ("Automation", (self.automation_action, self.mapping)),
+            (
+                "Controller",
+                (
+                    self.desktop_action,
+                    self.guide_action,
+                    self.compact_action,
+                    self.light,
+                    self.store_ref,
+                    self.recall_ref,
+                ),
+            ),
+        )
         self.model_heading = label("A Series", "heading")
         self.full = button("Full view", self.toggle_view, "bar")
         self.full.hide()
@@ -266,21 +300,22 @@ class Controller(QWidget):
             )
         )
         self.monitors = [
-            MonitorCard(side, lambda i=i: self.control("identify", i))
+            MonitorCard(
+                side, lambda i=i: self.control("identify", i), lambda i=i: self.open_channel(i)
+            )
             for i, side in enumerate(("LEFT", "RIGHT"))
         ]
         for i, m in enumerate(self.monitors):
-            m.lower = m.menu.addAction(
+            m.lower = m.more.addAction(
                 "Trim −0.5 dB", lambda checked=False, k=i: self.control("trim_channel", (k, -1))
             )
-            m.raise_trim = m.menu.addAction(
+            m.raise_trim = m.more.addAction(
                 "Trim +0.5 dB", lambda checked=False, k=i: self.control("trim_channel", (k, 1))
             )
-            m.menu.addSeparator()
-            m.mute = m.menu.addAction(
+            m.mute = m.more.addAction(
                 "Mute channel", lambda checked=False, k=i: self.toggle_channel(k)
             )
-            m.solo = m.menu.addAction(
+            m.solo = m.more.addAction(
                 "Solo (mute other channel)", lambda checked=False, k=i: self.control("solo", k)
             )
         layout.addLayout(row(*(m.frame for m in self.monitors)))
@@ -293,8 +328,7 @@ class Controller(QWidget):
         self.up = button("+", lambda: self.shortcut("up"), "minus", "Up 0.5 dB")
         for w in (self.up, self.down):
             w.setFixedSize(44, 43)
-        units = label("dB", "heading")
-        units.setStyleSheet("color:#a4b1c3;")
+        units = label("dB", "units")
         box.addLayout(row(self.down, None, self.display, units, None, self.up))
         self.fader = Fader()
         self.fader.step.connect(lambda delta: self.shortcut("up" if delta > 0 else "down"))
@@ -345,12 +379,14 @@ class Controller(QWidget):
         self.enable.hide()
         self.demo_caption = label("Demo model")
         self.demo_caption.setFixedWidth(self.demo_caption.sizeHint().width() + 4)
-        self.demo_picker = QComboBox()
-        self.demo_picker.setAccessibleName("Demo model")
-        self.demo_picker.setToolTip("Start a fresh simulated pair. This resets temporary history.")
+        self.demo_picker = ChoiceButton(
+            "Demo model",
+            "Switching models starts a new simulated pair and resets temporary history.",
+            "Switch model",
+        )
         self.demo_picker.addItems([p.model for p in PROFILES if p.family == A_SERIES])
         self.demo_picker.setCurrentText(self.demo_model)
-        self.demo_picker.setFixedWidth(104)
+        self.demo_picker.setMinimumWidth(104)
         self.demo_picker.textActivated.connect(self.switch_demo)
         self.health = button("Dashboard", self.open_dashboard, "bar")
         self.health.setToolTip("Verified readings, timing, timeouts and recent changes")
@@ -383,6 +419,32 @@ class Controller(QWidget):
             current.setFocusPolicy(Qt.StrongFocus)
             QWidget.setTabOrder(current, following)
         self.health.setFocusPolicy(Qt.StrongFocus)
+
+    def open_tools(self):
+        if not self.closing and not QApplication.activeModalWidget():
+            ToolsWindow(self, self.tool_groups).open()
+
+    def open_channel(self, index):
+        if (
+            self.closing
+            or QApplication.activeModalWidget()
+            or self.channel_window
+            or not self.enabled
+            or len(self.pair or ()) != 2
+            or self.compact
+            or not self.monitors[index].more.isEnabled()
+        ):
+            return
+        window = self.channel_window = ChannelWindow(self, index)
+        window.finished.connect(self.channel_closed)
+        window.open()
+
+    def channel_closed(self):
+        button = self.channel_window.source.more
+        self.channel_window = None
+        if not self.closing and button.isVisible() and button.isEnabled():
+            self.activateWindow()
+            button.setFocus(Qt.OtherFocusReason)
 
     def open_guide(self):
         if not self.closing and not QApplication.activeModalWidget():
@@ -1005,13 +1067,15 @@ class Controller(QWidget):
         return f"{sum(self.subscriptions)}/{7 * len(self.subscriptions)} subscriptions + polling"
 
     def poll(self):
+        # Channel trim stays open for repeated adjustments and needs fresh readings.
+        modal = QApplication.activeModalWidget()
         if (
             self.live
             and not self.panel
             and not self.device_info
             and not self.presets
             and not self.busy
-            and not QApplication.activeModalWidget()
+            and (modal is None or modal is self.channel_window)
             and not self.fader.isSliderDown()
         ):
             self.dispatch("poll")
@@ -1129,7 +1193,8 @@ class Controller(QWidget):
             m.lower.setEnabled(bool(can_trim and ch.level > -40 and ch.level - 1 <= self.ceiling))
             m.raise_trim.setEnabled(bool(can_trim and ch.level < self.ceiling))
             m.mute.setText("Unmute channel" if ch and ch.mute else "Mute channel")
-            m.solo.setEnabled(bool(ch and not ch.mute and awake))
+            m.mute.setEnabled(bool(active and ch))
+            m.solo.setEnabled(bool(active and ch and not ch.mute and awake))
         self.badge.setText(
             "DEMO"
             if not self.live
@@ -1164,6 +1229,8 @@ class Controller(QWidget):
         describe(self.badge, f"Connection, {self.badge.text()}", self.sync_text())
         self.light.setEnabled(active and awake)
         self.max_label.setText("Limit   " + db(self.ceiling) + " dB")
+        if self.channel_window:
+            self.channel_window.refresh()
         previous_scale = self.fader.floor, self.fader.limit, self.fader.dimmed
         self.fader.floor = -40 + value - min(c.level for c in pair) if ready else -40
         self.fader.limit = self.ceiling

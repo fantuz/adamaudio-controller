@@ -81,6 +81,8 @@ class ViewportTests(unittest.TestCase):
                 for monitor in w.monitors:
                     self.assertIn("W" * 10, monitor.side.text())
             self.assertEqual(w.light_mode, light)
+            for launch in (w.tools, w.demo_picker, *(m.more for m in w.monitors)):
+                self.check_window(w, launch)
             for compact in (False, True):
                 if compact:
                     w.toggle_view()
@@ -99,6 +101,38 @@ class ViewportTests(unittest.TestCase):
             self.assertFalse(w.compact)
             self.assertEqual(w.width(), 1024)
             w.resize(720, 630)
+
+    def check_window(self, w, launch):
+        from PySide6.QtTest import QTest
+        from PySide6.QtWidgets import QApplication, QPushButton
+
+        launch.setFocus()
+        launch.click()
+        QTest.qWait(20)
+        dialog = QApplication.activeModalWidget()
+        self.assertIsNotNone(dialog)
+        try:
+            if launch is w.tools:
+                self.assertEqual(dialog.scroll.horizontalScrollBar().maximum(), 0)
+                dialog.buttons[w.studio_action].setFocus()
+            if launch is w.demo_picker:
+                self.assertEqual(dialog.options.horizontalScrollBar().maximum(), 0)
+            for item in dialog.findChildren(QPushButton):
+                if item.isVisible():
+                    self.assertGreaterEqual(
+                        item.width(), item.minimumSizeHint().width(), item.text()
+                    )
+            QTest.qWait(10)
+            before = dialog.grab().toImage()
+            focus = QApplication.focusWidget()
+            w.paint_controls()
+            QTest.qWait(10)
+            self.assertEqual(before, dialog.grab().toImage())
+            self.assertIs(QApplication.focusWidget(), focus)
+        finally:
+            dialog.reject()
+            QTest.qWait(10)
+        self.assertIs(QApplication.focusWidget(), launch)
 
     def check_eq_example(self):
         from PySide6.QtTest import QTest

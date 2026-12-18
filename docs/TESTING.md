@@ -2,6 +2,20 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## Development build · controller windows
+
+[Issue #48](https://github.com/fantuz/adamaudio-controller/issues/48) · [Window guide and screenshots](READINESS.md#controller-windows) · [Results and retests](VALIDATION-windows-48.csv)
+
+On 18 December 2026, the Windows x64 source build passed 989 tests without skips, including the following 25 checks for navigation, selection, Demo controls and rendering. The full run used Python 3.12.16 and PySide6 6.11.3. The development build still reports 2.0.0. The results sheet identifies the source by the first 12 digits of its SHA-256. Hash the Python files under `adamcontroller` and `tests` in relative path order, each as a UTF-8 slash-separated path, NUL, LF-normalized bytes and NUL.
+
+```sh
+python -m unittest tests.test_toolswindow tests.test_selectorwindow tests.test_accessibility tests.test_demo_session tests.test_viewports
+```
+
+The first combined run lost focus after switching models and expected an unconfirmed monitor change. The picker now returns focus to the button. The rear-panel test checks both the unchanged target while browsing and the new target after confirmation. All 11 tests in the two affected modules passed on retest.
+
+At 100%, 125%, 150% and 200% scaling, repeated offscreen draws preserved pixels and keyboard focus in 480 controller, channel and model comparisons and 192 Tools comparisons. The checks included full and compact views, light and dark controller settings, larger text and long channel names. Opening and cancelling the windows sent zero commands. Visible desktop checks, packaged builds and physical equipment remain **NOT RUN** for this change. The installed v2.0.0 results below apply to the earlier interface.
+
 ## v2.0.0 Integrated stereo workflow
 
 **25 checks passed, including [Windows x64 Demo validation](#windows-x64-demo-validation). Eight checks remain deferred.** The [original release record](https://github.com/fantuz/adamaudio-controller/blob/56c773c06fcd142201347c10ec74d3495d55cb43/docs/VALIDATION-v2.0.0.csv) covers the first 24 passes.
