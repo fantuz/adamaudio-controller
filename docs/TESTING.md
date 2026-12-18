@@ -7,7 +7,7 @@ Use the [quality standard](QUALITY.md) to choose the required cases and the [bla
 [Issue #56](https://github.com/fantuz/adamaudio-controller/issues/56) · [Results](VALIDATION-demo-opt-in.csv) · [Startup choices](../README.md#optional-demo-on-main)
 
 1. Start with an isolated user profile. Run the standalone app without arguments. Expect **OFFLINE**, no discovery, blank readings and disabled level controls. **Connect monitors** and **Settings** remain available. Repeat with only a remembered Demo model. Cancel an attempted opt-in and restart.
-2. In **Settings**, check **Enable Demo mode with simulated monitors** and save. Expect a simulated pair and a model picker. Restart, change model, then clear the option and save. Expect **OFFLINE** again, including on restart. Check that temporary history is released and saved files remain. Use synthetic targets only.
+2. In **Settings**, check **Enable Demo mode** and save. Expect a simulated pair and a model picker. Restart, change model, then clear the option and save. Expect **OFFLINE** again, including on restart. Check that temporary history is released and saved files remain. Use synthetic targets only.
 3. With Demo off, check that Explorer has no example targets and Health, Audit, Analysis and Workbench wait for input. Load a local file. Confirm that no microphone, output, virtual lab or sample project starts by itself. Test the installation check separately. Explicit CLI examples and isolated smoke tests do not change the desktop choice.
 4. In a disposable Windows guest, compare fresh Setup, `/DEMO=1`, repair, an in-app change followed by repair, and `/DEMO=0`. Verify both the preference and normal packaged startup each time. Retain unrelated preferences across uninstall. Check the visible wizard separately from unattended runs.
 
@@ -19,9 +19,17 @@ These are source snapshots after v2.1.0. They still report 2.1.0 internally. The
 
 - On [the first build](https://github.com/fantuz/adamaudio-controller/issues/56#issuecomment-7842053053), the wizard helper missed the Setup child process. Attaching later showed Finish but missed the exit status. A fresh run followed it from startup. Screenshots showed the unchecked default and checked selection. Setup saved 1 and exited 0.
 - On [the second snapshot](https://github.com/fantuz/adamaudio-controller/issues/56#issuecomment-7842104452), simulated connection failures left the controller OFFLINE even with Demo enabled. A screenshot exposed light text over the Windows scroll background in Settings. Removing the viewport and content fills restored the dialog background.
-- On `9c7b8b8cb073`, all **1,030 tests** passed without skips in 133.037 seconds, including a contrast regression. The 15 focused tests passed in 16.920 seconds. Offscreen checks covered both themes at 100%, 125%, 150% and 200% scale. A separate [shortcut selector clipping issue](https://github.com/fantuz/adamaudio-controller/issues/57) remains open.
+- On `9c7b8b8cb073`, all **1,030 tests** passed without skips in 133.037 seconds, including a contrast regression. The 15 focused tests passed in 16.920 seconds. Offscreen checks with Windows fonts covered both themes at 100%, 125%, 150% and 200% scale. They also revealed [shortcut selector clipping](https://github.com/fantuz/adamaudio-controller/issues/57).
 - The corrected build passed 80 saved and reopened scenarios, 50,000 linked steps and 60.2 seconds of stable offscreen idle frames. Across 32 simulated peers, 1,000 group commands took 23.31 seconds with 4,000 intended writes, zero unrelated writes, zero drops and original settings verified.
 - [Final package checks](https://github.com/fantuz/adamaudio-controller/issues/56#issuecomment-7842203101) verified 305 files in each of eight unattended installation states. Thirteen fresh processes loaded the GUI modules from the portable and installed executables. They verified Settings contrast and the preference across restarts with no observed network attempts. The actual executables also passed their separate smoke tests.
+
+### Windows font fallback
+
+[Native x64 and Arm64](https://github.com/fantuz/adamaudio-controller/issues/56#issuecomment-7842336678) each failed one Settings test on `c5e411c`. Clearing `QT_QPA_FONTDIR` reproduced the failure in the guest. Long labels forced a 742-pixel form into a 486-pixel viewport. The last checkbox extended past the right edge after scrolling. The shortcut selector could also clip the last key name with Windows fonts.
+
+Snapshot `c7b81d251a24` uses shorter labels, wrapping descriptions and a full row for the shortcut selector. Repeat the preference tests both with the Windows font directory and with Qt fallback metrics. At 540 × 520 the fallback form now fits the 486-pixel viewport. The last checkbox ends at (473, 412) inside 486 × 418 after scrolling. Keep shortcuts disabled while testing all three ranges, Cancel and Save.
+
+The [Windows x64 retest](https://github.com/fantuz/adamaudio-controller/issues/56#issuecomment-7842478878) passed **1,031 tests** in 127.204 seconds without skips. All six fallback checks, 21 focused tests, 48 shortcut combinations and both stress tests passed. The rebuilt package passed all eight installer cases and 13 portable and installed module checks.
 
 ## v2.1.0 · Multi-position stereo calibration
 

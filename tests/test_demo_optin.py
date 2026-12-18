@@ -9,9 +9,9 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QPoint, QSettings
+from PySide6.QtCore import QPoint, QSettings, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QScrollArea
+from PySide6.QtWidgets import QApplication, QScrollArea, QStyle, QStyleOptionComboBox
 
 from adamcontroller.diagnostics import Diagnostics
 from adamcontroller.dialogs import Options, Setup
@@ -116,6 +116,44 @@ class DemoPreferenceTests(unittest.TestCase):
         corner = dialog.hide.mapTo(area.viewport(), dialog.hide.rect().bottomRight())
         self.assertTrue(area.viewport().rect().contains(corner))
         self.assertEqual(area.horizontalScrollBar().maximum(), 0)
+
+    def test_all_shortcut_ranges_fit_and_save_only_when_confirmed(self):
+        w = self.start()
+
+        def edit(dialog):
+            dialog.setStyleSheet(STYLE)
+            dialog.resize(540, 520)
+            dialog.show()
+            box = dialog.key_bank
+            area = dialog.findChild(QScrollArea)
+            box.setFocus()
+            self.app.processEvents()
+            area.ensureWidgetVisible(box)
+            self.assertTrue(box.isVisible())
+            self.assertEqual(box.currentData(), 9)
+            for key, first in ((Qt.Key_Home, 1), (Qt.Key_End, 9), (Qt.Key_Up, 5)):
+                QTest.keyClick(box, key)
+                self.app.processEvents()
+                self.assertEqual(box.currentData(), first)
+                option = QStyleOptionComboBox()
+                box.initStyleOption(option)
+                text_rect = box.style().subControlRect(
+                    QStyle.CC_ComboBox, option, QStyle.SC_ComboBoxEditField, box
+                )
+                self.assertGreaterEqual(
+                    text_rect.width(), box.fontMetrics().horizontalAdvance(box.currentText())
+                )
+                self.assertEqual(area.horizontalScrollBar().maximum(), 0)
+            self.assertFalse(dialog.keys.isChecked())
+            return answer
+
+        with patch.object(Options, "exec", edit):
+            for answer, expected in ((Options.Rejected, 9), (Options.Accepted, 5)):
+                w.options()
+                self.app.processEvents()
+                self.assertEqual(w.first_key, expected)
+                self.assertEqual(w.settings.value("first_key", 9, int), expected)
+                self.assertFalse(w.keys)
 
     def test_old_model_save_restart_and_disconnect(self):
         prefs = QSettings(self.path, QSettings.IniFormat)

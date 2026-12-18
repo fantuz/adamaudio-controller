@@ -223,12 +223,12 @@ class Options(QDialog):
         scroll.viewport().setAutoFillBackground(False)
         body.setAutoFillBackground(False)
         outer.addWidget(scroll, 1)
-        self.demo = QCheckBox("Enable Demo mode with simulated monitors")
+        self.demo = QCheckBox("Enable Demo mode")
         self.demo.setChecked(getattr(owner, "demo_enabled", False))
         layout.addWidget(self.demo)
         layout.addWidget(
             label(
-                "Start disconnected when off. Saved projects and live speaker connections stay unchanged.",
+                "Use simulated monitors and examples. Start disconnected when off. Saved projects and live connections stay unchanged.",
                 wrap=True,
             )
         )
@@ -270,15 +270,15 @@ class Options(QDialog):
                 button("+", self.dim.stepUp),
             )
         )
-        self.blink = QCheckBox("Flash the front LEDs after a verified level change")
+        self.blink = QCheckBox("Flash front LEDs on changes")
         self.blink.setChecked(owner.blink)
         layout.addWidget(self.blink)
-        self.beep = QCheckBox("Also play the computer’s system beep")
+        self.beep = QCheckBox("Also play the system beep")
         self.beep.setChecked(owner.beep)
         layout.addWidget(self.beep)
         layout.addWidget(
             label(
-                "One pulse per confirmed step or fader release. A beep can be audible on your audio outputs. Both options leave speaker brightness unchanged.",
+                "One pulse per confirmed level step or fader release. A beep can be audible on your audio outputs. Both options leave speaker brightness unchanged.",
                 wrap=True,
             )
         )
@@ -292,7 +292,8 @@ class Options(QDialog):
         if type(first) is not int or first not in KEY_BANKS:
             first = 9
         self.key_bank.setCurrentIndex(self.key_bank.findData(first))
-        layout.addLayout(row(self.keys, None, self.key_bank))
+        layout.addWidget(self.keys)
+        layout.addWidget(self.key_bank)
         self.key_map = label("", "", wrap=True)
         self.key_bank.currentIndexChanged.connect(self.show_key_map)
         self.show_key_map()
@@ -303,7 +304,7 @@ class Options(QDialog):
                 wrap=True,
             )
         )
-        self.auto = QCheckBox("Sleep on Windows lock and wake on unlock")
+        self.auto = QCheckBox("Sleep on lock, wake on unlock")
         self.auto.setChecked(owner.auto)
         if sys.platform == "win32":
             layout.addWidget(self.auto)
