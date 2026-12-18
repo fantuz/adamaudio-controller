@@ -29,7 +29,13 @@ All 192 stationary comparisons matched with unchanged focus. The map matched on 
 
 The first snapshot (`25dc1447bf63`) ran 1,137 tests with one error because it lacked the release notes required to prepare the public inventory. The packaging test passed after including the notes. The first installer run also lacked a separate startup probe. After supplying the helper, eight installation and repair paths passed with 329 verified files per installation, 13 startup probes and a successful uninstall. The final packaging change includes the guide screenshots and linked documents in the portable CLI archive.
 
-The full source and packaging snapshot has SHA-256 `939bfc951cb1e2d2ce6ca8697c5677d9dbb92a8a31e50b954995a18f87139103`. Only documentation and validation records may differ at publication. See the release tracker for the final test counts and the separate public upgrade record.
+The [first candidate](https://github.com/fantuz/adamaudio-controller/actions/runs/50360558737) used snapshot `939bfc951cb1e2d2ce6ca8697c5677d9dbb92a8a31e50b954995a18f87139103`. It passed all 1,137 tests locally with the Windows font directory configured. On GitHub, both [Windows x64](https://github.com/fantuz/adamaudio-controller/actions/runs/50360558737/job/155361204849) and [Windows ARM64](https://github.com/fantuz/adamaudio-controller/actions/runs/50360558737/job/155361205059) requested 987 px for a 750 px import test window. Publication stopped before a release was created.
+
+### Windows fallback font retest
+
+To reproduce, run `python -m unittest tests.test_bassimports -v` with `QT_QPA_PLATFORM=offscreen` and `QT_QPA_FONTDIR` unset. Qt used a fixed-width fallback in the Windows guest. The REW confirmation alone required 965 px. Its shorter caption still names the four conditions. A tooltip and accessible description carry the full text. The [corrected minimum](https://github.com/fantuz/adamaudio-controller/issues/73#issuecomment-7849771846) was 707 px including margins. Both the original check and the additional check after loading three traces retain the 750 px limit.
+
+The corrected source and packaging snapshot has SHA-256 `b68a9b481cd8cdbfe4e8b867be0f49c2980d66b36ff65eb841e26e2db6f0a7bd`. Only documentation and validation records may differ at publication. The [release tracker](https://github.com/fantuz/adamaudio-controller/issues/73) records hosted builds and the public upgrade separately.
 
 ## Survey dropdown verification
 

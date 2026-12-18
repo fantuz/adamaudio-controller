@@ -58,9 +58,13 @@ class ReferenceBar(QWidget):
             for i, name in enumerate(("Main REW…", "Sub A…", "Sub B…"))
         ]
         self.clear_button = button("Clear REW", self.clear, "chip")
-        self.check = QCheckBox(
-            "Unfiltered traces with shared timing, level and microphone position"
+        self.check = QCheckBox("Unfiltered · same timing, gain and mic position")
+        reference = (
+            "Confirm that all traces are unfiltered and share a timing reference, "
+            "gain setting and microphone position."
         )
+        self.check.setToolTip(reference)
+        self.check.setAccessibleDescription(reference)
         self.check.toggled.connect(self._confirm)
         self.info = label("", wrap=True)
         box = QVBoxLayout(self)
