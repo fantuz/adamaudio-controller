@@ -1,0 +1,446 @@
+"""Offline-first survey workspace. The phone cannot start playback or reach a speaker."""
+
+from PySide6.QtCore import QObject, QRunnable, QSignalBlocker, Qt, QThreadPool, Signal, Slot
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QFileDialog,
+    QGridLayout,
+    QMessageBox,
+    QScrollArea,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from . import survey, surveyio
+from .dialogs import button, card, label, row
+from .phoneui import PhoneTab
+from .reviewui import fit_dialog
+from .surveymap import SurveyMap
+from .surveyplayer import SurveyPlayer
+
+_HINTS = {
+    "Check": "Keep still for the whole test. Compare the −6 dB reference step and return at the seat. Repeat for each side before recording a stage.",
+    "Guided": "Stay still at ear height. Keep Left connected for the two timing chirps, even when measuring Right. Repeat each side before moving 20 cm.",
+    "Roaming": "Hold still for the first 5 seconds. During steady noise, move slowly around the selected area with consistent mic orientation. Record through the final marker.",
+}
+
+
+class _Events(QObject):
+    finished = Signal(object)
+
+
+class _Analysis(QRunnable):
+    def __init__(self, function, args):
+        super().__init__()
+        self.events = _Events()
+        self.function = function
+        self.args = args
+
+    def run(self):
+        try:
+            result = self.function(*self.args)
+        except (ValueError, OSError, RuntimeError) as exc:
+            result = str(exc) or "Cannot analyze this take."
+        except Exception:
+            result = "Analysis failed. Check the recording and repeat."
+        finally:
+            self.args = ()
+        self.events.finished.emit(result)
+
+
+def _choices(title, options):
+    box = QComboBox()
+    box.setAccessibleName(title)
+    box.addItems(options)
+    box.setMinimumContentsLength(10)
+    box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    return box
+
+
+def _scroll(page):
+    view = QScrollArea()
+    view.setWidgetResizable(True)
+    view.setWidget(page)
+    view.viewport().setAutoFillBackground(False)
+    page.setAutoFillBackground(False)
+    view.setFrameShape(QScrollArea.NoFrame)
+    return view
+
+
+class SurveyDialog(QDialog):
+    def __init__(self, owner):
+        super().__init__(owner)
+        self.setWindowTitle("Room survey  ·  ADAM Controller")
+        self.demo_enabled = getattr(owner, "demo_enabled", False)
+        self.rows = []
+        self.job = None
+        self.dirty = False
+        self.setStyleSheet("""
+            QTabWidget::pane { border:0; margin-top:6px; }
+            QTabBar::tab { background:#1b2029; color:#bac7d7; padding:9px 19px;
+                border-bottom:2px solid #35404f; }
+            QTabBar::tab:selected { color:#6be6bc; border-color:#6be6bc; }
+            QLineEdit, QSpinBox {background:#1b2029; color:#edf2f9; padding:6px; border:1px solid #39424f;}
+        """)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(19, 16, 19, 15)
+        layout.setSpacing(10)
+        self.count = label("", "pill")
+        self.reset = button("New", self.clear)
+        self.load = button("Open…", self.open_file)
+        self.save = button("Save as…", self.save_file)
+        self.export = button("Export…", self.export_file)
+        layout.addLayout(
+            row(
+                label("Room survey", "heading"),
+                self.count,
+                None,
+                self.reset,
+                self.load,
+                self.save,
+                self.export,
+            )
+        )
+        self.tabs = QTabWidget()
+        self.tabs.setAccessibleName("Room survey workflow")
+        self.capture = QWidget()
+        self.phone = PhoneTab()
+        self.review = SurveyMap()
+        self._capture_page()
+        for title, page in (
+            ("Capture", self.capture),
+            ("Phone", self.phone),
+            ("Review", self.review),
+        ):
+            self.tabs.addTab(_scroll(page), title)
+        layout.addWidget(self.tabs, 1)
+        self.status = label(
+            "Start with Check. Pair a phone or import a mono recording. No speaker settings are changed.",
+            wrap=True,
+        )
+        self.status.setMinimumHeight(36)
+        self.done_button = button("Close", self.reject)
+        footer = row(self.status, self.done_button)
+        footer.setStretch(0, 1)
+        layout.addLayout(footer)
+        self.phone.received.connect(self._receive)
+        self.phone.changed.connect(self._refresh)
+        self.player.changed.connect(self._refresh)
+        self.player.message.connect(self.notice)
+        self.mode.currentTextChanged.connect(self._mode)
+        for box in (self.zone, self.side, self.stage):
+            box.currentIndexChanged.connect(self._target)
+        self._mode()
+        self.review.set_rows([])
+        fit_dialog(self, 1000, 723)
+
+    def _capture_page(self):
+        layout = QVBoxLayout(self.capture)
+        layout.setContentsMargins(1, 5, 7, 4)
+        layout.setSpacing(10)
+        self.target_panel, controls = card()
+        self.mode = _choices("Measurement", list(survey.LOCATIONS))
+        self.zone = _choices("Position or area", [])
+        self.side = _choices("Speaker", ["Left", "Right"])
+        self.stage = _choices("Comparison stage", survey.STAGES)
+        fields = QGridLayout()
+        fields.setHorizontalSpacing(14)
+        for i, (name, box) in enumerate(
+            (
+                ("MEASUREMENT", self.mode),
+                ("POSITION OR AREA", self.zone),
+                ("SPEAKER", self.side),
+                ("STAGE", self.stage),
+            )
+        ):
+            fields.addWidget(label(name, "kicker"), 0, i)
+            fields.addWidget(box, 1, i)
+            fields.setColumnStretch(i, 3 if i == 1 else 2)
+        controls.addLayout(fields)
+        self.instructions = label("", "", wrap=True)
+        controls.addWidget(self.instructions)
+        self.coverage = label("", wrap=True)
+        self.next = button("Next missing", self.advance)
+        progress = row(self.coverage, self.next)
+        progress.setStretch(0, 1)
+        controls.addLayout(progress)
+        layout.addWidget(self.target_panel)
+        self.actions, self.operations = card()
+        self.pair = button("Phone setup", lambda: self.tabs.setCurrentIndex(1))
+        self.wav = button("Import WAV…", self.import_file, "primary")
+        self.signal = button("Save test WAV…", self.write_signal)
+        self.example = button("Simulate take", self.simulate)
+        self.example.setVisible(self.demo_enabled)
+        self.operations.addLayout(row(self.pair, self.wav, self.signal, None, self.example))
+        self.operations.addWidget(
+            label(
+                "For live measurements, prepare playback on the computer. Start the phone recorder first, then confirm playback within 5 s. Keep levels and mic orientation fixed.",
+                wrap=True,
+            )
+        )
+        self.player = SurveyPlayer()
+        self.operations.addWidget(self.player)
+        layout.addWidget(self.actions)
+        result, body = card()
+        self.last = label("", "", wrap=True)
+        self.remove = button("Undo last", self.undo)
+        self.show_review = button("Review results", lambda: self.tabs.setCurrentIndex(2))
+        body.addLayout(row(label("LATEST TAKE", "kicker"), None, self.remove, self.show_review))
+        body.addWidget(self.last)
+        self.timing = label("", wrap=True)
+        self.timing.setVisible(False)
+        body.addWidget(self.timing)
+        layout.addWidget(result)
+        layout.addStretch(1)
+
+    def task(self):
+        return surveyio.target(
+            self.mode.currentText(),
+            self.side.currentText(),
+            self.zone.currentText(),
+            self.stage.currentText(),
+        )
+
+    def _mode(self):
+        with QSignalBlocker(self.zone):
+            self.zone.clear()
+            self.zone.addItems(survey.LOCATIONS[self.mode.currentText()])
+        self.zone.setEnabled(self.zone.count() > 1)
+        self._target()
+
+    def _target(self):
+        task = self.task()
+        self.phone.configure(task)
+        self.player.configure(task)
+        mode = task["mode"]
+        self.instructions.setText(f"{surveyio.DURATION[mode]} s  ·  " + _HINTS[mode])
+        self._refresh()
+
+    def _refresh(self):
+        recording = self.player.active
+        busy = self.job is not None or recording
+        demo = bool(self.rows and self.rows[0]["origin"] == "Demo")
+        self.phone.paused = busy
+        self.tabs.tabBar().setEnabled(not recording)
+        self.tabs.setTabEnabled(1, not demo and not busy)
+        self.target_panel.setEnabled(not busy)
+        self.reset.setEnabled(not busy)
+        self.load.setEnabled(not busy)
+        self.save.setEnabled(bool(self.rows) and not busy)
+        self.export.setEnabled(self.save.isEnabled())
+        self.remove.setEnabled(self.save.isEnabled())
+        self.show_review.setEnabled(self.save.isEnabled())
+        self.example.setEnabled(
+            self.demo_enabled and (not self.rows or demo) and not self.phone.server and not busy
+        )
+        self.signal.setEnabled(not busy)
+        self.wav.setEnabled(not busy and not demo)
+        self.pair.setEnabled(not busy and not demo)
+        self.player.setEnabled(not demo and self.job is None)
+        self.done_button.setEnabled(not self.job)
+        n = len(self.rows)
+        prefix = "DEMO" if demo else "SURVEY"
+        self.count.setText(f"{prefix}  ·  {n} / {survey.MAX_ROWS}" + (" *" if self.dirty else ""))
+        left = surveyio.missing(self.rows, self.mode.currentText(), self.stage.currentText())
+        total = 2 * self.zone.count()
+        self.coverage.setText(
+            f"{self.stage.currentText()}  ·  {total - len(left)} / {total} targets without blocking warnings. "
+            + (
+                "Use New to switch to recorded data."
+                if demo
+                else "Repeat at each target for confidence."
+            )
+        )
+        self.next.setEnabled(bool(left))
+        if not n:
+            self.last.setText(
+                "No takes yet. Review will compare matched positions, channels and measurement sources."
+            )
+        else:
+            r = self.rows[-1]
+            parts = [
+                r["origin"],
+                r["stage"],
+                r["mode"],
+                r["zone"],
+                r["side"],
+                f"{r['rate'] / 1000:g} kHz",
+            ]
+            if r["step_error"] is not None:
+                parts.append(f"step error {r['step_error']:+.2f} dB")
+            self.last.setText(
+                "  ·  ".join(parts)
+                + f"\nSNR {r['snr']:.1f} dB     Peak {r['peak']:.1f} dBFS     Marker drift {r['drift']:+.0f} ppm     Processing {r['processing']}"
+            )
+
+    def advance(self):
+        mode = self.mode.currentText()
+        todo = surveyio.missing(self.rows, mode, self.stage.currentText())
+        if todo:
+            with QSignalBlocker(self.zone), QSignalBlocker(self.side):
+                self.zone.setCurrentText(todo[0]["zone"])
+                self.side.setCurrentText(todo[0]["side"])
+            self._target()
+
+    def notice(self, message):
+        self.status.setText(message)
+
+    def _analyze(self, func, *args):
+        if self.job or self.player.active:
+            return
+        self.job = _Analysis(func, args)
+        self.job.events.finished.connect(self._complete, Qt.QueuedConnection)
+        self._refresh()
+        self.notice("Checking the signal, timing and microphone quality…")
+        QThreadPool.globalInstance().start(self.job)
+
+    @Slot(object)
+    def _complete(self, result):
+        self.job = None
+        self._refresh()
+        if isinstance(result, str):
+            self.notice(result + " Previous takes retained.")
+            return
+        try:
+            self._replace([*self.rows, result], True)
+        except ValueError as exc:
+            self.notice(str(exc))
+            return
+        flags = list(dict.fromkeys(result["warnings"] + survey.blockers(result)))
+        self.notice(
+            " ".join(flags)
+            if flags
+            else "Take accepted. Repeat here or select Next missing. Use Review to compare locations."
+        )
+
+    def _replace(self, rows, dirty):
+        clean = survey.validate(rows)
+        self.review.set_rows(clean)
+        self.rows = clean
+        self.dirty = dirty
+        self._refresh()
+
+    def _receive(self, packet):
+        if packet["task"] != self.task() or self.job or self.player.active:
+            self.notice("Target changed. Record the selected target again.")
+            return
+        self.tabs.setCurrentIndex(0)
+        self._timing(packet["timing"])
+        self._analyze(
+            surveyio.record,
+            packet["task"],
+            packet["samples"],
+            packet["rate"],
+            packet["processing"],
+            "Phone",
+        )
+
+    def _timing(self, text=""):
+        self.timing.setText(text)
+        self.timing.setVisible(bool(text))
+
+    def simulate(self):
+        if self.demo_enabled and self.example.isEnabled():
+            self._timing()
+            self._analyze(surveyio.example, self.task())
+
+    def import_file(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Import mono 16-bit phone recording", "", "WAV (*.wav)"
+        )
+        if path:
+            self._timing()
+            self._analyze(surveyio.read_wav, path, self.task())
+
+    def write_signal(self):
+        task = self.task()
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Save 48 kHz stereo test signal",
+            f"{task['mode']}-{task['side']}.wav",
+            "WAV (*.wav)",
+        )
+        if path:
+            try:
+                surveyio.write_signal(path, task)
+                self.notice(
+                    "Reference saved. No playback started. Use a low interface level, check routing and remove headphones before playing."
+                )
+            except ValueError as e:
+                self.notice(str(e))
+
+    def undo(self):
+        if self.rows and not self.job:
+            self._timing()
+            self._replace(self.rows[:-1], True)
+            self.notice("Removed the last take. Saved files remain unchanged.")
+
+    def discard(self):
+        return (
+            not self.dirty
+            or QMessageBox.question(
+                self,
+                "Discard changes?",
+                "Discard unsaved survey changes?",
+                QMessageBox.Yes | QMessageBox.Cancel,
+                QMessageBox.Cancel,
+            )
+            == QMessageBox.Yes
+        )
+
+    def clear(self):
+        if self.discard():
+            self.phone.stop()
+            self._timing()
+            self._replace([], False)
+            self.tabs.setCurrentIndex(0)
+            self.notice("New survey. Start with a stationary microphone check.")
+
+    def open_file(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open a saved survey", "", "Room survey (*.json)"
+        )
+        if path:
+            try:
+                rows = survey.load(path)
+                if not self.discard():
+                    return
+                self.phone.stop()
+                self._timing()
+                self._replace(rows, False)
+                self.tabs.setCurrentIndex(2)
+                self.notice(
+                    "Survey opened for review. Keep the reference setup unchanged for follow-up captures."
+                )
+            except ValueError as e:
+                self.notice(str(e))
+
+    def save_file(self):
+        self._write("Save a new survey", "survey.json", "Survey (*.json)")
+
+    def export_file(self):
+        self._write("Export comparison", "survey.html", "HTML (*.html);;CSV (*.csv)")
+
+    def _write(self, title, filename, filters):
+        path, kind = QFileDialog.getSaveFileName(self, title, filename, filters)
+        if path:
+            if kind == "CSV (*.csv)" and path.lower().endswith(".html"):
+                path = path[:-5] + ".csv"
+            try:
+                survey.save(path, self.rows)
+                if path.lower().endswith(".json"):
+                    self.dirty = False
+                    self._refresh()
+                self.notice("Saved locally. Survey files exclude recordings and network details.")
+            except ValueError as e:
+                self.notice(str(e))
+
+    def reject(self):
+        if self.player.active:
+            self.player.stop()
+            return
+        if not self.job and self.discard():
+            self.phone.stop()
+            super().reject()

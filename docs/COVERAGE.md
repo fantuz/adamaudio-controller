@@ -1,5 +1,18 @@
 # Coverage by model, platform and feature
 
+## v2.2.0 · Room surveys and optional Demo
+
+Use the [validation record](VALIDATION-v2.2.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/64) for the exact build, platform and installer results.
+
+| Area | Software checks | Deferred evidence |
+| --- | --- | --- |
+| Phone capture | Browser simulation, loopback HTTPS, timing, retry and WAV transfer | Real iOS and Android browsers, certificate trust on the device, Wi-Fi, microphone processing |
+| Survey | Stationary and moving signal fixtures, drift and dropout, maps, exports and review | Physical placement, room response, calibrated accuracy and audible playback |
+| Desktop | Offscreen Demo, scale, focus, stress and startup preferences | Visible interaction and perceived flicker |
+| Monitor control | A4V, A44H, A7V, A77H and A8H synthetic profiles and fault plans | Physical control and restoration. Sub PRO remains read-only |
+
+The [survey](SURVEY.md) accepts independent measurements without identifying or writing a physical monitor. It adds no new speaker compatibility claims. The v2.1.0 user observation below applies only to that earlier release.
+
 ## v2.1.0 · Qualification scope
 
 **33 cases passed and eight remain deferred** for [v2.1.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.1.0) at `df1b92e` on 18 December 2026, including the [visible A7V Demo check](TESTING.md#installed-v210-demo-validation). Each of the six native builds passed 1,022 tests. Windows x64 also passed the [isolated upgrade and repair](TESTING.md#published-windows-x64-upgrade), 187 installed-module tests and 960 packaged frame and focus comparisons. Use the [results sheet](VALIDATION-v2.1.0.csv) for individual decisions and the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/55) for evidence. Earlier results apply only to the versions originally tested.

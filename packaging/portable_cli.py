@@ -32,6 +32,15 @@ def smoke_test(executable: Path) -> None:
     )
     if report["version"] != VERSION or report["status"] != "passed":
         raise RuntimeError("The frozen CLI failed its offline self-test.")
+    survey = json.loads(
+        subprocess.check_output(
+            [str(executable), "survey", "--example", "--mode", "Check", "--json"],
+            cwd=WORK,
+            timeout=60,
+        )
+    )
+    if survey["count"] != 4 or not survey["simulated"]:
+        raise RuntimeError("The frozen CLI failed its room survey rehearsal.")
     for flags in ([], ["--interrupt"]):
         match = json.loads(
             subprocess.check_output(
@@ -58,6 +67,7 @@ def smoke_test(executable: Path) -> None:
         b"compare-response",
         b"lab",
         b"scenarios",
+        b"survey",
     )
     if not all(command in help_text for command in commands):
         raise RuntimeError("The frozen CLI help is missing an expected command.")
@@ -92,6 +102,8 @@ def archive(executable: Path, output: Path) -> None:
         zipfile.write(ROOT / "assets" / "recovery-200.png", "adamctl/assets/recovery-200.png")
         zipfile.write(ROOT / "docs" / "EQ.md", "adamctl/docs/EQ.md")
         zipfile.write(ROOT / "docs" / "LAB.md", "adamctl/docs/LAB.md")
+        for guide in ("SURVEY.md", "SURVEY-MAP.md", "MOBILE.md"):
+            zipfile.write(ROOT / "docs" / guide, "adamctl/docs/" + guide)
         zipfile.write(ROOT / "examples" / "response.txt", "adamctl/examples/response.txt")
         for notice in (LICENSES / "numpy").rglob("*"):
             if notice.is_file():

@@ -1,0 +1,60 @@
+# Room survey
+
+Use **Tools → Room survey…** to find out whether a change helped at the listening position and around it. A phone can compare two placements when the mic, device settings and playback chain stay the same. The survey sits alongside [stereo balance](BALANCE.md) and the [calibration workbench](CALIBRATION.md). It has no speaker write, automatic EQ, trim or delay control.
+
+## Try the workflow in silence
+
+1. Enable [Demo](../README.md#optional-demo) and open **Room survey…**. Leave **Check**, **Left**, **Seat** and **Before** selected. Choose **Simulate take**. Review the step error, signal-to-noise ratio, peak and drift.
+2. Use **Next missing** to select Right. Simulate that check, then switch to **Guided**. Each position has a separate Left and Right take. Use **Next missing** after each successful take, or select a position to repeat it. **Undo last** removes the most recent take.
+3. Switch to **After** and repeat the checks and the positions you want to compare. The stage only labels the measurement. The controller never changes a placement or a setting for you.
+4. Open **Review**. Select a side and frequency, then compare **Change** and the individual **Takes**. Try **Roaming** for a wider listening area. The [map guide](SURVEY-MAP.md) explains how to interpret colour, missing readings, repeatability and variation along a route.
+5. **Save as…** retains up to 120 takes as JSON. **Export…** writes a local HTML report or CSV. Use a new filename each time. Files contain derived readings and warnings and omit recordings, addresses and credentials. **New** clears the survey and stops pairing.
+
+A simulated take uses generated samples. The same simulated take repeated twice supplies no additional evidence. Once a survey contains simulated data, pairing, audio playback and recording import are disabled for that survey. An empty survey can still open real tools, even if the controller shows DEMO. For a silent rehearsal use **Simulate take** only.
+
+## Plan a measurement
+
+Start with one change you can reverse, such as moving the listening chair. Select **Before**, mark the starting position and write down the input, voicing and gain. Keep the same phone, browser, orientation, microphone, routing and output level. Measure both channels separately. Make one change and repeat the same path and checks under **After**.
+
+| Capture | Reference | What to do |
+| --- | --- | --- |
+| **Check** | 5 seconds, pink noise at three levels with keyed white-noise markers | Hold still at ear height. The middle segment falls 6 dB, then returns. Check both sides before each stage. |
+| **Guided** | 4.4 seconds, sweep on the selected side with two timing chirps on Left | Keep both monitors connected. Stay still at the seat and 20 cm left, right, forward and back. Record each side at each position. |
+| **Roaming** | 24 seconds, level check and three white-noise markers with an 18-second pink-noise section | Stay still for the first five seconds. Move slowly during steady noise and keep recording through the final marker. Repeat at a similar pace. |
+
+Choose the listening area, room or one of four quadrants for each route. The average weights time spent along the route. One slow section contributes more than a section you pass quickly. The six tiles identify selected areas. No coordinates, absolute sound pressure, phase or time of flight are measured.
+
+## Use a phone or a local file
+
+See the [phone guide](MOBILE.md) for QR pairing over trusted HTTPS and for the standalone web recorder. A paired phone needs a fresh task after a target change. The desktop also accepts a mono 16-bit PCM WAV at 44.1 or 48 kHz, up to 40 seconds. Select the matching mode, side, position and stage **before** importing. Imported files have unknown voice processing.
+
+For an audible test, first lower the interface level, remove headphones, check the selected outputs and disable microphone monitoring. Ext bypasses the rear level knob. The digital peak limit of −36 dBFS does not establish how loud the sound will be in the room.
+
+- **Save test WAV…** writes a stereo 48 kHz reference for separate playback. Keep the original level and channel routing. Start recording first.
+- For desktop playback choose **Audio output…** and **Play test…**. Check the named device and side. Start the recorder, then confirm **Play now** within five seconds. **Stop** or **Esc** interrupts playback on the desktop. Network and microphone warnings cannot stop an audible test.
+- Read the analysis on the desktop before moving. If a take fails, fix the cause and repeat. Earlier takes are preserved. For a repeatability check make two separate recordings at the same target. Do not copy an earlier take.
+
+## What the numbers mean
+
+Timing probes describe the network. Markers in the recorded sound locate the useful signal even if the recording starts early or arrives late. The first two noise markers estimate sample-clock drift while the phone is still. The last roaming marker checks consistency because motion also changes the travel time. Strong drift, a distorted level step, clipping, low signal quality or a lost marker can make a measurement unusable.
+
+Compare relative response over 24 bands from 50 Hz to 10 kHz. A wide spread can indicate that placement matters. A dip at one point alone is a poor basis for changing EQ. Check nearby positions and verify any conclusion with a fixed, calibrated mic before changing a monitor. Physical phone and acoustic validation remain pending.
+
+## Command line
+
+These offline examples require no audio device. The first pair creates and reopens a complete simulated survey. The remaining commands generate a reference and a self-contained web recorder. The reference is a playback file. A measurement requires a separate microphone recording.
+
+```sh
+adamctl survey --example --mode Guided --output seats.json
+adamctl survey --session seats.json --output seats.html
+adamctl survey --mode Roaming --side Right --signal walk-right.wav
+adamctl survey --page recorder.html
+```
+
+For existing recordings, create one file per revision. Keep the originals private.
+
+```sh
+adamctl survey --mode Check --side Right --capture check.wav --output baseline.json
+adamctl survey --session baseline.json --mode Roaming --zone "Listening area" --side Right --stage Before --capture walk.wav --output room.json
+adamctl survey --session room.json --output room.csv --json
+```

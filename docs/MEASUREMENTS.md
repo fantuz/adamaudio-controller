@@ -2,7 +2,9 @@
 
 For a file-only workflow, open the [calibration workbench](CALIBRATION.md). Import a saved room session to review channel balance and early arrivals, or compare two REW exports. The workbench never opens an audio input or output.
 
-Open **Tools → Analysis & calibration**. The controller starts with a simulation independent of the main window’s speaker connection. No audio device opens until you choose a real input and start it. These tools send no monitor commands. A7V LAN readings describe settings. The microphone measures sound at its own location.
+Open **Tools → Analysis & calibration**. Enable [Demo](../README.md#optional-demo) for simulated input. No audio device opens until you choose a real input and start it. These tools send no monitor commands. A7V LAN readings describe settings. The microphone measures sound at its own location.
+
+For a phone or a walk around the room, use the separate [room survey](SURVEY.md). The [phone guide](MOBILE.md) covers recording, pairing and file transfer. A moving average cannot provide stereo arrival times.
 
 ## Try it in silence
 

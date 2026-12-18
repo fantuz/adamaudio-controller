@@ -1,8 +1,19 @@
 # ADAM Controller roadmap
 
-## After v2.1.0 · Optional Demo
+## v2.2.0 · Room surveys
 
-[Issue #56](https://github.com/fantuz/adamaudio-controller/issues/56) adds a [Windows Setup choice and desktop preference](../README.md#optional-demo-on-main). Fresh profiles start disconnected without creating examples. This change is on `main` and has no release tag.
+The [milestone](https://github.com/fantuz/adamaudio-controller/milestone/9) adds a [room survey](SURVEY.md) alongside existing calibration tools. Follow the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/64) and [validation sheet](VALIDATION-v2.2.0.csv) for results and limitations.
+
+| Feature | Scope |
+| --- | --- |
+| [Phone recorder](https://github.com/fantuz/adamaudio-controller/issues/58) | One QR invitation, capture-only HTTPS, TCP timing probes, protected retries and separate WAV transfer |
+| [Guided](https://github.com/fantuz/adamaudio-controller/issues/59) | Five listening positions, two sides, independent repeats, acoustic alignment |
+| [Roaming](https://github.com/fantuz/adamaudio-controller/issues/60) | Pink noise, white-noise timing markers, route average and spread |
+| [Mic checks](https://github.com/fantuz/adamaudio-controller/issues/61) | Level step, clipping, drift, signal quality and processing flags |
+| [Room map](https://github.com/fantuz/adamaudio-controller/issues/62) | Position offsets and matched Before/After comparisons with evidence limits |
+| [Signals and reports](https://github.com/fantuz/adamaudio-controller/issues/63) | Explicit desktop playback, bounded WAV files, offline CLI, JSON, CSV and HTML |
+
+[Optional Demo](https://github.com/fantuz/adamaudio-controller/issues/56) ships with this release. Windows Setup and [desktop settings](../README.md#optional-demo) share a preference. Fresh profiles start disconnected. Future field checks should compare real phones and Wi-Fi against a stationary reference before extending the measurement claims.
 
 ## v2.1.0 · Advanced stereo calibration
 

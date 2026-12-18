@@ -1,0 +1,251 @@
+"""User-started phone recorder, independent of controller automation."""
+
+import ipaddress
+
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QPainter, QPixmap
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .dialogs import button, label, row
+from .phone import PhoneServer
+from .phonecert import make_context, qr_matrix
+from .surveyio import write_page
+
+
+def _qr(url):
+    matrix = qr_matrix(url)
+    cell = max(1, 240 // len(matrix))
+    size = len(matrix) * cell
+    pix = QPixmap(size, size)
+    pix.fill(Qt.white)
+    painter = QPainter(pix)
+    try:
+        for y, line in enumerate(matrix):
+            for x, dark in enumerate(line):
+                if dark:
+                    painter.fillRect(x * cell, y * cell, cell, cell, Qt.black)
+    finally:
+        painter.end()
+    return pix
+
+
+class PhoneTab(QWidget):
+    received = Signal(object)
+    changed = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.server = None
+        self.task = None
+        self.paused = False
+        self.tick = QTimer(self)
+        self.tick.setInterval(400)
+        self.tick.timeout.connect(self.update_session)
+        layout = QHBoxLayout(self)
+        layout.setSpacing(24)
+        form = QVBoxLayout()
+        form.setSpacing(10)
+        layout.addLayout(form, 1)
+        form.addWidget(label("Pair one phone", "heading"))
+        form.addWidget(
+            label(
+                "Choose the computer’s private IPv4 address on trusted Wi-Fi. The phone can send recordings for the selected take only. Closing this survey stops pairing.",
+                wrap=True,
+            )
+        )
+        self.host = QComboBox()
+        self.host.setEditable(True)
+        self.host.setAccessibleName("Private IPv4 address on this computer")
+        self.host.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.host.setMinimumContentsLength(15)
+        self.host.lineEdit().setPlaceholderText("Private IPv4 address")
+        self.host.lineEdit().setMaxLength(15)
+        self.find = button("List local IPs", self.interfaces)
+        self.port = QSpinBox()
+        self.port.setRange(1024, 65535)
+        self.port.setValue(8767)
+        self.port.setAccessibleName("HTTPS port")
+        form.addLayout(row(self.host, self.find, label("Port"), self.port))
+        self.cert = QLineEdit()
+        self.key = QLineEdit()
+        grid = QFormLayout()
+        for edit, name in ((self.cert, "Certificate chain"), (self.key, "Private key")):
+            edit.setAccessibleName(name)
+            edit.setReadOnly(True)
+            edit.setPlaceholderText("Optional PEM")
+            grid.addRow(name, row(edit, button("Browse…", lambda _=False, e=edit: self._browse(e))))
+        self.files = QWidget()
+        grid.setContentsMargins(0, 0, 0, 0)
+        self.files.setLayout(grid)
+        form.addWidget(self.files)
+        self.clear = button("Clear PEM selection", self._clear)
+        self.start = button("Start pairing", self.begin, "primary")
+        self.stop_button = button("Stop", self.stop)
+        self.stop_button.setEnabled(False)
+        form.addLayout(row(self.clear, None, self.start, self.stop_button))
+        form.addWidget(
+            label(
+                "Use a certificate trusted by the phone with this IP in its subject alternative names. Blank fields create a temporary test identity. If the browser cannot verify it, use the file workflow.",
+                wrap=True,
+            )
+        )
+        form.addStretch()
+        self.static = button("Save recorder…", self._page)
+        form.addLayout(
+            row(
+                self.static,
+                label(
+                    "Host this standalone page on trusted HTTPS to save WAV files without pairing.",
+                    wrap=True,
+                ),
+            )
+        )
+        self.note = label("No server is running.", wrap=True)
+        form.addWidget(self.note)
+        info = QVBoxLayout()
+        info.setAlignment(Qt.AlignCenter)
+        layout.addLayout(info)
+        self.code = QLabel("No active invitation")
+        self.code.setAccessibleName("Private pairing QR code")
+        self.code.setAlignment(Qt.AlignCenter)
+        self.code.setFixedSize(256, 256)
+        self.code.setStyleSheet("background:#1b2029; border-radius:10px;")
+        info.addWidget(self.code)
+        self.fingerprint = label("", wrap=True)
+        self.fingerprint.setFixedWidth(260)
+        self.fingerprint.setMinimumHeight(75)
+        self.fingerprint.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        info.addWidget(self.fingerprint)
+        self.state = label("OFF", "pill")
+        info.addWidget(self.state)
+        self.previous_url = ""
+
+    def interfaces(self):
+        from PySide6.QtNetwork import QNetworkInterface
+
+        addresses = set()
+        for entry in QNetworkInterface.allAddresses():
+            if entry.toIPv4Address():
+                ip = ipaddress.IPv4Address(entry.toIPv4Address())
+                if any(
+                    ip in ipaddress.ip_network(s)
+                    for s in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+                ):
+                    addresses.add(str(ip))
+        self.host.clear()
+        self.host.addItems(sorted(addresses))
+        self.host.setCurrentIndex(-1)
+        self.note.setText(
+            "Choose the address shared with your phone."
+            if addresses
+            else "No private IPv4 address found. Use Save recorder for file transfer."
+        )
+
+    def _browse(self, field):
+        path, _ = QFileDialog.getOpenFileName(
+            self, field.accessibleName(), "", "PEM files (*.pem *.crt *.key);;All files (*)"
+        )
+        if path:
+            field.setText(path)
+
+    def _clear(self):
+        self.cert.clear()
+        self.key.clear()
+
+    def _page(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export phone recorder", "recorder.html", "HTML (*.html)"
+        )
+        if path:
+            try:
+                write_page(path)
+                self.note.setText(
+                    "Saved a standalone recorder. Serve it over trusted HTTPS. No credentials included."
+                )
+            except ValueError as e:
+                self.note.setText(str(e))
+
+    def configure(self, task):
+        if self.task != task:
+            self.task = task.copy()
+            if self.server:
+                self.server.configure(task)
+
+    def _toggle(self, running):
+        for w in (self.host, self.port, self.files, self.find, self.start, self.clear):
+            w.setEnabled(not running)
+        self.stop_button.setEnabled(running)
+        self.changed.emit()
+
+    def begin(self):
+        if self.server or not self.task:
+            return
+        try:
+            host = self.host.currentText().strip()
+            context, pin = make_context(host, self.cert.text(), self.key.text())
+            candidate = PhoneServer(host, self.port.value(), context)
+            candidate.configure(self.task)
+            self.server = candidate.start()
+            self.update_session()
+        except (ValueError, OSError, RuntimeError, ImportError) as exc:
+            self.stop()
+            self.note.setText(
+                str(exc)
+                if isinstance(exc, ValueError) and not isinstance(exc, ipaddress.AddressValueError)
+                else "Cannot start pairing. Check the address, free port and matching PEM files."
+            )
+            return
+        self.fingerprint.setText(
+            "Certificate SHA-256\n" + " ".join(pin[i : i + 8] for i in range(0, 64, 8))
+        )
+        self._toggle(True)
+        self.note.setText(
+            "Scan privately. Only pair if the browser trusts the certificate. Select the take on Capture before recording."
+        )
+        self.tick.start()
+
+    def update_session(self):
+        server = self.server
+        if server is None:
+            return
+        status = server.status()
+        if status == "Session ended":
+            self.stop()
+            self.note.setText("Session expired. Start a new session to pair again.")
+            return
+        if self.state.text() != status:
+            self.state.setText(status)
+        url = server.url
+        if self.previous_url != url:
+            self.previous_url = url
+            if url:
+                self.code.setPixmap(_qr(url))
+            else:
+                self.code.setText("Phone paired")
+        if not self.paused and QApplication.activeModalWidget() in (None, self.window()):
+            capture = server.poll()
+            if capture:
+                self.received.emit(capture)
+
+    def stop(self):
+        self.tick.stop()
+        if self.server:
+            self.server.stop()
+            self.server = None
+        self.previous_url = ""
+        self.code.setText("No active invitation")
+        self.fingerprint.clear()
+        self.state.setText("OFF")
+        self.note.setText("No server is running.")
+        self._toggle(False)

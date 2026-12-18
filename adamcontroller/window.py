@@ -236,6 +236,7 @@ class Controller(QWidget):
         tools = self.tools
         self.studio_action = tools.addAction("Studio • rooms and groups…", self.open_studio)
         self.workbench_action = tools.addAction("Calibration workbench…", self.open_workbench)
+        self.survey_action = tools.addAction("Room survey…", self.open_survey)
         self.dashboard_action = tools.addAction("Session dashboard…", self.open_dashboard)
         self.presets_action = tools.addAction("Stereo presets…", self.open_presets)
         self.stereo_health_action = tools.addAction("Stereo health…", self.open_stereo_health)
@@ -268,7 +269,10 @@ class Controller(QWidget):
                     self.stereo_health_action,
                 ),
             ),
-            ("Calibration", (self.workbench_action, analysis, self.layout_action)),
+            (
+                "Calibration",
+                (self.survey_action, self.workbench_action, analysis, self.layout_action),
+            ),
             (
                 "Diagnostics",
                 (
@@ -709,6 +713,23 @@ class Controller(QWidget):
             dialog = Readiness(self)
             dialog.exec()
             dialog.deleteLater()
+        finally:
+            self.layout_open = False
+
+    def open_survey(self):
+        from .surveyui import SurveyDialog
+
+        if self._wait_for_poll(self.open_survey, navigation=True) or self.layout_open:
+            return
+        self.layout_open = True
+        try:
+            dialog = SurveyDialog(self)
+            try:
+                dialog.exec()
+            finally:
+                dialog.player.stop()
+                dialog.phone.stop()
+                dialog.deleteLater()
         finally:
             self.layout_open = False
 
@@ -1709,9 +1730,25 @@ def main():
                 audio_api()
                 lab = Calibration(window)
                 # Ensure new packaged views and their offline dependencies are present.
+                from cryptography import x509
+
                 from .labui import LabDialog
+                from .phonecert import qr_matrix
                 from .presets import execute_preset
                 from .presetui import PresetDialog
+                from .surveyui import SurveyDialog
+
+                survey = SurveyDialog(window)
+                if (
+                    survey.tabs.count() != 3
+                    or survey.phone.server
+                    or survey.player.active
+                    or not qr_matrix("https://127.0.0.1/")
+                    or not x509.CertificateBuilder()
+                ):
+                    app.exit(1)
+                    return
+                survey.deleteLater()
 
                 if not (lab.placement.map.plan and LabDialog and PresetDialog and execute_preset):
                     app.exit(1)

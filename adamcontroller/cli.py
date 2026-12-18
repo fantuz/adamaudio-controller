@@ -318,9 +318,11 @@ def main(argv=None):
     add_analysis_commands(commands, _text)
     from .balancecli import add_balance_command
     from .lab import add_lab_command
+    from .surveycli import add_survey_command
 
     add_balance_command(commands)
     add_lab_command(commands)
+    add_survey_command(commands)
     try:
         args = parser.parse_args(argv)
         return args.run(args)

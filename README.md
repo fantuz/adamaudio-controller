@@ -2,17 +2,17 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v2.1.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.1.0)** compares [stereo balance across listening positions](docs/BALANCE.md). Check bass, midrange and treble, review measurement confidence and keep results in a Studio project. See the [release notes](docs/releases/v2.1.0.md), [coverage matrix](docs/COVERAGE.md) and [roadmap](docs/ROADMAP.md).
+**[v2.2.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.2.0)** adds [room surveys](docs/SURVEY.md). Compare five stationary positions or walk a listening area with a [phone microphone](docs/MOBILE.md). Review [placement changes](docs/SURVEY-MAP.md) across 24 frequency bands. Surveys run independently of [stereo balance](docs/BALANCE.md) and never change monitor settings. See the [release notes](docs/releases/v2.2.0.md), [coverage matrix](docs/COVERAGE.md) and [roadmap](docs/ROADMAP.md).
 
 **Local automation starts off.** HTTP and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
 
 ## Project quality
 
-**[v2.1.0 automated checks](docs/TESTING.md#final-windows-sandbox-verification)** passed on Windows, Linux and macOS for x64 and ARM64. The published Windows x64 installer also passed an isolated upgrade from v2.0.0, file verification and repair.
+**[v2.2.0 verification](docs/TESTING.md#room-survey-verification)** covers synthetic audio, simulated phone capture, HTTPS over loopback, desktop and CLI checks. Real mobile browsers, Wi-Fi, microphones, speakers and acoustic accuracy remain unverified. Treat the phone workflow as experimental.
 
 **[v2.1.0 validated in Windows x64 Demo](docs/TESTING.md#installed-v210-demo-validation)** on the A7V profile. The user confirmed normal operation without visible flicker or Python crashes. Physical speaker tests remain deferred.
 
-The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v2.1.0 results sheet](docs/VALIDATION-v2.1.0.csv) separates automated software and installer checks from visible desktop, hardware, acoustic and interoperability cases. Qualification is internal to this project.
+The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v2.2.0 results sheet](docs/VALIDATION-v2.2.0.csv) separates automated software and installer checks from visible desktop, hardware, acoustic and interoperability cases. Qualification is internal to this project.
 
 ## Downloads
 
@@ -29,9 +29,9 @@ Choose a native build from the [latest GitHub release](https://github.com/fantuz
 
 On Windows, run the installer. On macOS, extract the app and move it to Applications. The app is unnotarized. If blocked, [run from source](#run-from-source). On Linux, extract the archive and run `./"ADAM Controller"` inside the extracted folder. Linux builds target Ubuntu 24.04 and compatible distributions.
 
-**The v2.1.0 downloads above open in Demo.** The [unreleased change on main](https://github.com/fantuz/adamaudio-controller/issues/56) makes Demo optional. New builds start **OFFLINE** unless you enable it. Choose **Connect monitors** to enter an address or start a search. Nothing connects or scans automatically.
+**v2.2.0 starts OFFLINE on a fresh profile.** [Demo is optional](https://github.com/fantuz/adamaudio-controller/issues/56). Choose **Connect monitors** to enter an address or start a search. Nothing connects or scans automatically.
 
-### Optional Demo on main
+### Optional Demo
 
 - **Windows Setup** offers **Enable Demo mode with simulated monitors** on the **Startup mode** page. It starts unchecked on a new profile. Repair and upgrade use your latest choice. For unattended installs, use `/DEMO=1` or `/DEMO=0` to override it.
 - **In the app**, open **Settings**, select **Enable Demo mode** and choose **Save**. From OFFLINE the pair appears immediately. Clear the option and save to return to OFFLINE. A live speaker session stays connected when you change this preference.
@@ -49,7 +49,13 @@ Open [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) in
 
 ![Separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
 
-## Try v2.1.0 without hardware
+## Try v2.2.0 without hardware
+
+With Demo enabled, open **Tools → Room survey…**. Choose **Simulate take** to check one microphone response, then **Next missing** for the other side. Try **Guided** at the seat and **20 cm left** before and after a simulated change. Use **Review** to compare them. For a complete example run `adamctl survey --example --mode Roaming --output walk.json` and open that file in Room survey. These steps keep pairing and playback off.
+
+For recording later, use a [trusted HTTPS connection or a mono WAV](docs/MOBILE.md). Local pairing uses a separate capture-only service that starts on request. The browser needs a trusted certificate for the selected private address. There is no audio over the monitor LAN port.
+
+![Simulated 1 kHz changes across five positions with the left monitor selected](assets/survey-220.png)
 
 In **Demo**, open **Tools → Studio • rooms and groups → Projects → Calibration → Calibrate pair…**. The three-seat example recommends reducing Left by 1.0 dB. It predicts a worst gap of 0.50 dB. Choose **Measurements → Example follow-up** and return to **Review** to compare the separate simulated result of 0.40 dB.
 
@@ -251,7 +257,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v2.1.0 | Hardware evidence |
+| Hardware | Available in v2.2.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

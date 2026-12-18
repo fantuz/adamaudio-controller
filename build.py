@@ -32,6 +32,11 @@ def collect_licenses() -> None:
         "PySide6-Essentials",
         "PySide6-Addons",
         "numpy",
+        "cryptography",
+        "qrcode",
+        "colorama",
+        "cffi",
+        "pycparser",
         "shiboken6",
         "zeroconf",
         "ifaddr",
@@ -127,6 +132,13 @@ def build(smoke_test: bool) -> Path:
                 raise RuntimeError("The bundled CLI did not list all expected commands.")
             for command in ("verify-install", "self-test", "match"):
                 subprocess.run([str(cli), command, "--json"], cwd=DIST, check=True, timeout=60)
+            subprocess.run(
+                [str(cli), "survey", "--example", "--mode", "Check", "--json"],
+                cwd=DIST,
+                check=True,
+                stdout=subprocess.PIPE,
+                timeout=60,
+            )
 
     if system == "macos":
         # Preserve framework symlinks, signatures and Unix permissions.

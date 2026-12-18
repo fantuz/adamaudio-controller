@@ -2,9 +2,43 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
-## Optional Demo · unreleased
+## Room survey verification
 
-[Issue #56](https://github.com/fantuz/adamaudio-controller/issues/56) · [Results](VALIDATION-demo-opt-in.csv) · [Startup choices](../README.md#optional-demo-on-main)
+[v2.2.0 tracker](https://github.com/fantuz/adamaudio-controller/issues/64) · [Results](VALIDATION-v2.2.0.csv) · [Survey](SURVEY.md) · [Phone](MOBILE.md) · [Map](SURVEY-MAP.md)
+
+Use an isolated Windows guest with networking, microphone, camera, clipboard and printer redirection disabled. Run Qt offscreen. Work from a fresh copy, using temporary settings. Use generated PCM, mock output devices and loopback only. Keep the real microphone, browser and network tests separate.
+
+```sh
+python -m unittest -v tests.test_survey_signal tests.test_surveyplayer tests.test_phone tests.test_survey tests.test_surveyui
+node tests/phone_browser.mjs
+python run_cli.py survey --example --mode Guided --output seats.json
+python run_cli.py survey --session seats.json --output seats.html
+```
+
+1. Verify the default is OFFLINE. Open Room survey with Demo off and expect an empty page, no examples, pairing, audio selection or discovery. Enable Demo explicitly and simulate both sides at all five positions. Undo the last take and confirm **Next missing** returns to that target. Try an invalid WAV and retain earlier readings.
+2. Use a disposable TLS identity on loopback. Check one-time pairing, origin, task rotation, sizes, content hash, expiry and duplicate delivery. A matching retry must receive an acknowledgement without adding a second take. Confirm no phone route can control audio or a monitor. The Node harness simulates the page and audio worklet, including delayed or missing probes, interruption, lost acknowledgements, retained WAV and local-only use.
+3. Verify a flat mid-band reading within 0.5 dB, known 350 ppm drift within 100 ppm and 44.1/48 kHz inputs. Check the −6 dB step, clipping, noise, motion, missing markers and dropouts. Confirm route variation is distinct from repeatability. Use mock output only. Check confirmation, stop, device loss and changed selections.
+4. Compare independent measurements and exact duplicates. Exercise the 1 dB limit, invalid evidence, unmatched settings, absent positions, HTML and CSV, JSON reload, size limits, integrity and no-overwrite checks. Verify the CLI result against desktop analysis. Use the [map guide](SURVEY-MAP.md) for expected confidence.
+5. Render the 960 × 680 window with 24 generated rows at 100%, 125%, 150% and 200%. Compare eight frames per view with the baseline and check focus through Capture, Phone, simulated capture, Guided, Roaming and Takes. Repeat with Studio and loopback polling. Keep D3 separate from these offscreen checks.
+
+### Development failures and retests
+
+On 18 December 2026, the [HTTPS checks](https://github.com/fantuz/adamaudio-controller/issues/58) first stopped at TLS setup on `cff51d238611`. The guest runtime lacked a required public trust file. Restoring the matching runtime file exposed two abrupt Windows connection resets on invalid requests (`1a23b5eca10b`). Bounded reads allowed the rejection to reach the client. All 18 tests passed on `f319baf1b1e7`. No trust store changes ship with the app.
+
+On `4e3c1f845745`, two [map tests](https://github.com/fantuz/adamaudio-controller/issues/62) used the wrong comparison group or failed while constructing a malformed input. The fixtures were corrected. All 41 combined checks passed on `a15594cf891f`. One of 42 desktop integration checks then failed on `a8faa18abd34` because the test client omitted the authorization scheme. With the required header and an explicit response check, 42 of 42 passed on `26fc127704b7`.
+
+### Candidate evidence
+
+The Windows Sandbox x64 source archive for v2.2.0 has SHA-256 `9762edc2ca2bff8e8b86343bc824f3aa34791af5f7b84666012b5a19f468e46d`. Only documentation, the results sheet and a Demo screenshot changed after the snapshot. See the [results sheet](VALIDATION-v2.2.0.csv) and [measured results](https://github.com/fantuz/adamaudio-controller/issues/64#issuecomment-7843589776). Physical phone, Wi-Fi, microphone, monitor, audible playback and human display checks are **NOT RUN**.
+
+- The isolated guest passed all 1,073 tests in 135.664 seconds, including 42 phone and room survey tests. The browser simulation passed on the host and again inside Windows Sandbox with Node 24.24.0. Both used in-memory requests and generated samples.
+- All 80 model scenario runs passed. Endurance covered 50,000 half-steps and 60.2 seconds of idle observation. Traced heap grew by 5,820 bytes. The 32-peer run verified 4,000 writes, zero outside the target and no dropped commands.
+- All 192 survey and 192 Studio comparisons preserved pixels and focus. These observations apply to the offscreen renders only.
+- The guest built the x64 desktop, both CLIs and a test installer. All eight Setup runs verified 329 manifest entries each. Thirteen packaged startup probes covered the fresh default, opt-in, repair, app changes, opt-out, invalid input and portable launches. Removal preserved unrelated settings. These are candidate results. The published installer requires an independent upgrade check.
+
+## Optional Demo · v2.2.0
+
+[Issue #56](https://github.com/fantuz/adamaudio-controller/issues/56) · [Results](VALIDATION-demo-opt-in.csv) · [Startup choices](../README.md#optional-demo)
 
 1. Start with an isolated user profile. Run the standalone app without arguments. Expect **OFFLINE**, no discovery, blank readings and disabled level controls. **Connect monitors** and **Settings** remain available. Repeat with only a remembered Demo model. Cancel an attempted opt-in and restart.
 2. In **Settings**, check **Enable Demo mode** and save. Expect a simulated pair and a model picker. Restart, change model, then clear the option and save. Expect **OFFLINE** again, including on restart. Check that temporary history is released and saved files remain. Use synthetic targets only.
@@ -494,7 +528,7 @@ python -m unittest discover -s tests -p test_searchretry.py -v
 
 ## Start with Demo
 
-Confirm the **DEMO** badge first. On main, [enable Demo](../README.md#optional-demo-on-main) if needed. Press minus once and check that both readouts decrease by 0.5 dB. Open Rear panel, save a backup and change delay or an LED setting. Apply the simulated change. Load the file, check the preview, apply it and confirm the original values return. Select UNR in the main window to try the EQ controls. Select Ext to try delay. Compare the two channels independently.
+Confirm the **DEMO** badge first. In v2.2.0, [enable Demo](../README.md#optional-demo) if needed. Press minus once and check that both readouts decrease by 0.5 dB. Open Rear panel, save a backup and change delay or an LED setting. Apply the simulated change. Load the file, check the preview, apply it and confirm the original values return. Select UNR in the main window to try the EQ controls. Select Ext to try delay. Compare the two channels independently.
 
 ## Check microphone and room tools in silence
 
