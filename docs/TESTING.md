@@ -2,6 +2,29 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## Published v2.4.0 and v2.5.0 software checks
+
+| Release | Windows Sandbox x64 | Native workflow | Public Windows x64 upgrade | Results |
+| --- | --- | --- | --- | --- |
+| [v2.4.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.4.0) · [c81eee7f](https://github.com/fantuz/adamaudio-controller/commit/c81eee7fa9c06f98617122f2e90914d905fabf92) | [1184 source tests](https://github.com/fantuz/adamaudio-controller/issues/83#issuecomment-7854715550), 71 locally packaged tests | [All six builds](https://github.com/fantuz/adamaudio-controller/actions/runs/50400948015) | [2.3.0 → 2.4.0](https://github.com/fantuz/adamaudio-controller/issues/83#issuecomment-7855458164), 378 files, 215 tests on 103 installed modules in 34.36 s | [43 passed, nine deferred](VALIDATION-v2.4.0.csv) |
+| [v2.5.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.5.0) · [9c3c4170](https://github.com/fantuz/adamaudio-controller/commit/9c3c4170ea59429feb298f52259126cd1278f8b0) | [1221 source tests](https://github.com/fantuz/adamaudio-controller/issues/88#issuecomment-7854790816), 206 locally packaged tests | [All six builds](https://github.com/fantuz/adamaudio-controller/actions/runs/50404396889) | [2.4.0 → 2.5.0](https://github.com/fantuz/adamaudio-controller/issues/88#issuecomment-7855739795), 378 files, 339 tests on 105 installed modules in 43.36 s | [48 passed, nine deferred](VALIDATION-v2.5.0.csv) |
+
+Each release has 14 versioned packages, 14 matching aliases and two metadata files. The [v2.4.0 record](https://github.com/fantuz/adamaudio-controller/issues/83#issuecomment-7855458164) and [v2.5.0 record](https://github.com/fantuz/adamaudio-controller/issues/88#issuecomment-7855739795) link the tag and workflow to the checksums. We verified all 30 GitHub asset digests and the 29 checksum entries for each version. We downloaded and hashed the two metadata files, the Windows x64 installer, desktop ZIP and CLI ZIP independently.
+
+Both Windows installers built. Only x64 ran the installation tests. The guest started with the public v2.3.0 installer and upgraded through both versions. At each step the installed files matched the desktop ZIP. We checked registration, Demo startup, preferences, the prior project and survey, and installed and portable CLI results. Tests loaded application modules from the installed archives with source fallback blocked. Three popup cases ran at 100%, then again at 125%, 150% and 200%.
+
+### Failures and repeat checks
+
+[Issue #74](https://github.com/fantuz/adamaudio-controller/issues/74) tracks both Windows observations. The first v2.4.0 publication workflow stopped before tagging when the Preferences background measured 239. After correcting the fallback, two ARM64 jobs exposed black text. [Individual label and checkbox palette checks](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7854602026) preserved the dark background and restored readable text. The same fix is in both releases. The first and settled samples and the zero-overflow assertion remain in the regression suite.
+
+On the corrected v2.4.0 release commit, the [first Windows x64 run](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7855131879) passed Preferences and missed two A8H rehearsal deadlines. The worker reached the first save at 8,000 ms in the ordinary case. A separate guest test inserted 8.15 seconds of delay before the first save. The original timeout fired, then both simulated channels matched their baselines, both locks cleared and the temporary folder disappeared. The [unchanged hosted retry](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7855415911) passed all 1,184 tests in 219.745 seconds. The intermittent slowdown remains unexplained.
+
+The [v2.4.0](https://github.com/fantuz/adamaudio-controller/issues/83#issuecomment-7854061469) and [v2.5.0](https://github.com/fantuz/adamaudio-controller/issues/88#issuecomment-7854129817) feature runs cover the library, automation and unchanged display paths. Later runs repeated full discovery, Preferences, install and package checks on each revised build. The sections below retain the earlier failures and the separate [shutdown correction](https://github.com/fantuz/adamaudio-controller/issues/90).
+
+### Deferred checks
+
+Nine checks for each release remain **NOT RUN**. These cover human desktop observation, Windows ARM64 Setup execution, physical monitors and subs, separate left and right restoration, live playback and microphone input, a real phone on Wi-Fi, MIDI hardware and a deployed Home Assistant instance. Frame comparisons and simulated readbacks do not establish physical behavior.
+
 ## Local automation verification
 
 [Tracker](https://github.com/fantuz/adamaudio-controller/issues/88) · [Results](VALIDATION-v2.5.0.csv) · [Release notes](releases/v2.5.0.md)
