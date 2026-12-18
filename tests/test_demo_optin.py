@@ -127,10 +127,15 @@ class DemoPreferenceTests(unittest.TestCase):
     def test_settings_contrast_with_light_viewport_fill(self):
         self.check_preferences(light_fill=True)
 
-    def check_preferences(self, *, light_fill=False):
+    def test_settings_without_stylesheet_with_light_viewport_fill(self):
+        self.check_preferences(light_fill=True, styled=False)
+
+    def check_preferences(self, *, light_fill=False, styled=True):
         w = self.start()
         dialog = Options(w)
-        dialog.setStyleSheet(STYLE)
+        self.addCleanup(dispose_window, dialog)
+        if styled:
+            dialog.setStyleSheet(STYLE)
         dialog.resize(540, 520)
         area = dialog.findChild(QScrollArea)
         viewport, body = area.viewport(), area.widget()
@@ -167,6 +172,8 @@ class DemoPreferenceTests(unittest.TestCase):
                 "image": image.size().toTuple(),
                 "dpr": image.devicePixelRatio(),
                 "font": dialog.demo.fontInfo().family(),
+                "styled": body.testAttribute(Qt.WA_StyleSheetTarget),
+                "foreground": dialog.demo.palette().color(QPalette.WindowText).lightness(),
                 "color": color.name(),
                 "lightness": color.lightness(),
             }
@@ -184,6 +191,7 @@ class DemoPreferenceTests(unittest.TestCase):
                 sample = observations[stage]
                 self.assertTrue(sample["visible"] and sample["in_view"], report)
                 self.assertLess(sample["lightness"], 64, report)
+                self.assertGreater(sample["foreground"], 180, report)
             self.assertTrue(viewport.rect().contains(corner), report)
             self.assertEqual(area.horizontalScrollBar().maximum(), 0, report)
         except AssertionError:
