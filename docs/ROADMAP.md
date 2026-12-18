@@ -2,7 +2,7 @@
 
 ## v2.1.0 · Advanced stereo calibration
 
-The [v2.1.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/8) extends the one-pair Demo workflow to multiple listening positions. The [release tracker](https://github.com/fantuz/adamaudio-controller/issues/55), [validation sheet](VALIDATION-v2.1.0.csv) and [coverage matrix](COVERAGE.md) distinguish source tests, packaged checks and deferred physical observations.
+The [v2.1.0 release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.1.0) extends the one-pair Demo workflow to multiple listening positions. The [milestone](https://github.com/fantuz/adamaudio-controller/milestone/8), [release tracker](https://github.com/fantuz/adamaudio-controller/issues/55), [validation sheet](VALIDATION-v2.1.0.csv) and [coverage matrix](COVERAGE.md) distinguish source tests, packaged checks and deferred physical observations.
 
 | Work | What to verify |
 | --- | --- |

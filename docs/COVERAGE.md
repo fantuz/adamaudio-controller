@@ -2,7 +2,7 @@
 
 ## v2.1.0 · Qualification scope
 
-Use the [v2.1.0 results sheet](VALIDATION-v2.1.0.csv) for individual decisions and the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/55) for evidence. The following table describes the intended checks. Earlier results apply only to the versions originally tested.
+**32 required cases passed and nine deferred cases remain unrun** for [v2.1.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.1.0) at `df1b92e` on 18 December 2026. Each of the six native builds passed 1,022 tests. Windows x64 also passed the [isolated upgrade and repair](TESTING.md#published-windows-x64-upgrade), 187 installed-module tests and 960 packaged frame and focus comparisons. Use the [results sheet](VALIDATION-v2.1.0.csv) for individual decisions and the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/55) for evidence. Earlier results apply only to the versions originally tested.
 
 | Scope | Required evidence | Limits |
 | --- | --- | --- |

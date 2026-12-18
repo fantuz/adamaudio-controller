@@ -8,7 +8,9 @@ An independent, open-source desktop remote for **one ADAM Audio A Series monitor
 
 ## Project quality
 
-**[v2.0.0 validated in Windows x64 Demo](docs/TESTING.md#windows-x64-demo-validation)** on 18 December 2026. The user confirmed normal operation with no visible flicker on the A7V profile. Physical speaker tests remain deferred.
+**[v2.1.0 automated checks](docs/TESTING.md#final-windows-sandbox-verification)** passed on Windows, Linux and macOS for x64 and ARM64. The published Windows x64 installer also passed an isolated upgrade from v2.0.0, file verification and repair.
+
+The last [visible Windows x64 Demo check](docs/TESTING.md#windows-x64-demo-validation) covered v2.0.0 on the A7V profile. The user reported no visible flicker. Visible review of v2.1.0 and physical speaker tests remain deferred.
 
 The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v2.1.0 results sheet](docs/VALIDATION-v2.1.0.csv) separates automated software and installer checks from visible desktop, hardware, acoustic and interoperability cases. Qualification is internal to this project.
 

@@ -14,12 +14,34 @@ The generated three-seat example returned the expected 1.0 dB Left cut. The maxi
 
 The [first setup](https://github.com/fantuz/adamaudio-controller/issues/55#issuecomment-7828029608) imported a temporary runner named `tests.py` twice. The second process hit file-overwrite protection. That guest was discarded and the helper renamed. The [first independent suite](https://github.com/fantuz/adamaudio-controller/issues/55#issuecomment-7828110256) then reported two errors. The new CLI loaded NumPy for help and the versioned release notes were missing. Imports now wait until analysis, and the notes are included. Three targeted retests and the full suite passed. Export and rehearsal controls moved to the footer after the first layout required scrolling.
 
-Ruff, startup, CLI version, Home Assistant templates and all 80 saved and reopened fault scenarios passed. Across 50 sessions, 50,000 half-steps passed. Idle focus and image stayed stable for 60.2 seconds with +5,728 bytes of traced Python heap change. The 32-peer test completed 1,000 group commands in 22.86 seconds. All 4,000 writes went to the four intended members, with no drops and original values restored.
+### Final Windows Sandbox verification
+
+The [final source run](https://github.com/fantuz/adamaudio-controller/issues/55#issuecomment-7828404619) used Python 3.12.16 and PySide6 6.11.3 on Windows x64. Archive `925b112aab7e` matches [df1b92e](https://github.com/fantuz/adamaudio-controller/commit/df1b92e3ea5db7c1e49554a43804a01104749a0b) except for this guide. All **1,022 tests** passed in 118.740 seconds without skips, plus 85 focused checks and a separate 187-test run with a v2.0.0 project migration rehearsal. All test processes exited cleanly.
+
+The import dialog accepted six generated baseline pairs and three follow-ups with microphone correction. It rejected a duplicate. Apply and undo preserved the other A7V pair. At the same four display scales, 1,152 idle comparisons passed across Studio (192), single-pair matching (96), calibration (192), controller and selectors (480) and Tools (192). All 20 available commands remained reachable in light and dark, full and compact layouts. Visible desktop flicker and screen reader speech remain untested.
+
+Ruff, startup, CLI version, Home Assistant templates and all 80 saved and reopened fault scenarios passed. Across 50 sessions, 50,000 half-steps passed. Idle focus and image stayed stable for 60.2 seconds with +4,992 bytes of traced Python heap change. The 32-peer test completed 1,000 group commands in 22.36 seconds. All 4,000 writes went to the four intended members, with no drops and original values restored.
 
 ```sh
 python -X faulthandler -m unittest tests.test_balance tests.test_balancereport tests.test_balanceui tests.test_calibrationlog tests.test_calibrationlog_ui tests.test_selectorwindow tests.test_toolswindow tests.test_matchcycle tests.test_matchplan tests.test_matchui tests.test_workflow
 python -X faulthandler -m unittest discover -s tests -v
 ```
+
+### Native builds and release downloads
+
+The [six native jobs](https://github.com/fantuz/adamaudio-controller/actions/runs/50211243841) each passed all 1,022 tests without skips and smoke-tested the desktop and standalone CLI packages. Windows and Linux passed on x64 and ARM64. macOS passed on Intel and Apple silicon. Both Windows installers built. The [x64 installer check](https://github.com/fantuz/adamaudio-controller/issues/55#issuecomment-7828577914) covered a clean install, GUI and CLI startup, a missing notice, same-version repair and uninstall. ARM64 installer execution remains deferred.
+
+The [public release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.1.0) points to `df1b92e`. The release inventory matched 14 packages, 14 stable aliases, the manifest and the checksum file. All 29 checksum entries matched. The [independent downloads](https://github.com/fantuz/adamaudio-controller/issues/55#issuecomment-7828600281) covered Windows x64 Setup, both x64 ZIPs, the manifest and SHA256SUMS. Other packages were checked against GitHub metadata.
+
+### Published Windows x64 upgrade
+
+Windows Sandbox started with a verified v2.0.0 installation, a Studio workspace and a portable project with two scenes and two cues. Setup registered v2.1.0 and all 352 payload files matched the published desktop ZIP. Both CLI packages verified 351 entries. Removing a notice and altering a license in the guest produced exactly one missing and one changed entry. Running Setup again restored all 352 hashes, Demo startup and a clean CLI report.
+
+The installed and standalone CLI passed ten self-checks each, eight fault scenarios, five profiles in normal and interrupted matching, and stereo analysis. They produced byte-identical three-seat HTML, CSV and JSON exports. Both withheld the trim on conflicting imported measurements.
+
+An isolated Python 3.12.16 test runner loaded 103 application modules directly from the installed archives. All 187 focused tests passed in 32.312 seconds without skips. The original v2.0.0 projects stayed byte-identical. Saved review, application and follow-up records survived reopening, including room identities, stopped cues, previous scenes and undo. Undo restored the original Studio settings.
+
+The [installed module checks](https://github.com/fantuz/adamaudio-controller/issues/55#issuecomment-7828642916) also passed 960 offscreen comparisons at 100%, 125%, 150% and 200%. Calibration accounted for 192, single-pair matching 96, the controller and selectors 480 and Tools 192. All 16 processes exited successfully. The main Windows installation was unchanged.
 
 ## Controller windows before v2.1.0
 
