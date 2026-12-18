@@ -3,6 +3,7 @@
 import sys
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPainter, QPalette
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -203,10 +204,29 @@ class Setup(QDialog):
             self.accept()
 
 
+class _PreferencesBody(QWidget):
+    def paintEvent(self, event):
+        # A platform fill can precede stylesheet polish, including on the first frame.
+        with QPainter(self) as painter:
+            painter.fillRect(event.rect(), QColor("#101318"))
+
+
+def _level_row(title, spin):
+    # Native dialog buttons can request 80 px each, even for a single symbol.
+    minus, plus = button("−", spin.stepDown), button("+", spin.stepUp)
+    for step in (minus, plus):
+        step.setFixedWidth(48)
+    return row(label(title, ""), None, minus, spin, plus)
+
+
 class Options(QDialog):
     def __init__(self, owner):
         super().__init__(owner)
         self.setWindowTitle("Preferences")
+        palette = self.palette()
+        palette.setColor(QPalette.Window, QColor("#101318"))
+        palette.setColor(QPalette.WindowText, QColor("#edf2f9"))
+        self.setPalette(palette)
         self.setMinimumWidth(470)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(20, 18, 20, 18)
@@ -214,7 +234,7 @@ class Options(QDialog):
         scroll = QScrollArea()
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.setWidgetResizable(True)
-        body = QWidget()
+        body = _PreferencesBody()
         layout = QVBoxLayout(body)
         layout.setContentsMargins(3, 5, 12, 5)
         layout.setSpacing(10)
@@ -241,15 +261,7 @@ class Options(QDialog):
         self.ceiling.setSuffix(" dB")
         self.ceiling.setValue(owner.ceiling / 2)
         self.ceiling.setFixedWidth(116)
-        layout.addLayout(
-            row(
-                label("Maximum level", ""),
-                None,
-                button("−", self.ceiling.stepDown),
-                self.ceiling,
-                button("+", self.ceiling.stepUp),
-            )
-        )
+        layout.addLayout(_level_row("Maximum level", self.ceiling))
         layout.addWidget(
             label(
                 "Limits level commands to the louder monitor in 0.5 dB steps. It won’t change the current level or limit other controllers.",
@@ -263,15 +275,7 @@ class Options(QDialog):
         self.dim.setSuffix(" dB")
         self.dim.setValue(owner.dim_steps / 2)
         self.dim.setFixedWidth(116)
-        layout.addLayout(
-            row(
-                label("Dim attenuation", ""),
-                None,
-                button("−", self.dim.stepDown),
-                self.dim,
-                button("+", self.dim.stepUp),
-            )
-        )
+        layout.addLayout(_level_row("Dim attenuation", self.dim))
         self.blink = QCheckBox("Flash front LEDs on changes")
         self.blink.setChecked(owner.blink)
         layout.addWidget(self.blink)
@@ -325,6 +329,21 @@ class Options(QDialog):
             row(None, button("Cancel", self.reject), button("Save", self.accept, "primary"))
         )
         self.resize(560, min(760, self.screen().availableGeometry().height() - 48))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # Native controls can retain black text across a stylesheet polish. Use the
+        # final control palettes, including the inactive window and disabled states.
+        for field in self.findChildren(QCheckBox) + self.findChildren(QLabel):
+            palette = field.palette()
+            changed = False
+            for group in (QPalette.Active, QPalette.Inactive, QPalette.Disabled):
+                if palette.color(group, QPalette.WindowText).lightness() <= 180:
+                    color = "#a8b5c6" if group == QPalette.Disabled else "#edf2f9"
+                    palette.setColor(group, QPalette.WindowText, QColor(color))
+                    changed = True
+            if changed:
+                field.setPalette(palette)
 
     def show_key_map(self):
         first = self.key_bank.currentData()

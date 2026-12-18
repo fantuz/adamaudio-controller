@@ -803,6 +803,16 @@ adamctl inspect 192.0.2.10 --json > after.json
 adamctl diff before.json after.json
 ```
 
+## Preferences rendering fallback
+
+[Issue #74](https://github.com/fantuz/adamaudio-controller/issues/74) recurred on the first v2.4.0 [publication run](https://github.com/fantuz/adamaudio-controller/actions/runs/50394878504/job/155482147211) after successful PR checks. The x64 Windows job failed one of 1,183 tests. No release was published by that run. Both first and settled samples had lightness 239 at (500, 42), and a 495 px body in a 486 px viewport required 9 px of horizontal scroll.
+
+Repeat `python -m unittest -v tests.test_demo_optin tests.test_workbench tests.test_libraryui tests.test_midiprofiles` in the isolated guest. At 540 × 520 check first and settled frames with normal styling, light fill and light fill without a stylesheet. Check text lightness above 180, background below 64, reachable final control and zero horizontal scroll. Repeat with Windows fonts and offscreen fallback metrics. Empty font directories cannot establish text legibility.
+
+The [controlled comparison](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7854405168) reproduced the failing background and overflow without styling. Native step buttons requested 80 px each. Preferences now sizes them to 48 px and supplies its own background and foreground palette. The corrected build passed 52 focused checks and 100 repetitions across both font configurations. All 120 background samples measured 20. This establishes a fallback for the observed rendering state. The events that originally led to the missing styling and delayed A8H journal remain uncertain.
+
+The [next Windows ARM64 jobs](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7854538124) passed the original checks but reported text lightness 0 on a control with its own palette. Forcing black checkbox text reproduced that separate failure on Windows x64 in 0.196 seconds. On show, Preferences now checks the label and checkbox palettes after Qt applies styles, including inactive and disabled states. The test supplies black native text in the unstyled case and keeps both foreground and background thresholds.
+
 ## Coverage
 
 The right A7V confirmed discovery, identity, the Identify flash, physical selector and EQ reporting, and remote switching between UNR and Ext. All eight panel settings passed individual write and restore checks. Separate read-only sessions reproduced the original backup byte for byte. The UNR knob sweep produced no change in raw gain. The left A7V confirmed [application build, speaker matching and event registration](A7V-HARDWARE.md#application-firmware-and-speaker-positions).
