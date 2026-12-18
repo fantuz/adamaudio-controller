@@ -1,5 +1,20 @@
 # ADAM Controller roadmap
 
+## v2.3.0 · Bass management
+
+The [bass planner](BASS.md) lets you compare layouts before moving equipment. The [milestone](https://github.com/fantuz/adamaudio-controller/milestone/11) covers six offline features. [Release checks](https://github.com/fantuz/adamaudio-controller/issues/73) and the [results sheet](VALIDATION-v2.3.0.csv) separate synthetic results from future field work.
+
+| Feature | Scope |
+| --- | --- |
+| [Layouts](https://github.com/fantuz/adamaudio-controller/issues/67) | Stereo, one sub, two independent subs or one shared sub signal |
+| [Crossover](https://github.com/fantuz/adamaudio-controller/issues/68) | Independent high-pass and low-pass filters, summation and relative levels |
+| [Phase and timing](https://github.com/fantuz/adamaudio-controller/issues/69) | Cancellation, group delay and a separate preview of time-referenced REW responses |
+| [Optimisation](https://github.com/fantuz/adamaudio-controller/issues/70) | Five listening points, three priorities and sensitivity to small changes |
+| [Room map](https://github.com/fantuz/adamaudio-controller/issues/71) | Predicted bass at ear height and optional Guided readings, shown separately |
+| [Comparisons](https://github.com/fantuz/adamaudio-controller/issues/72) | Named layouts, undo, recovery, offline reports and CLI |
+
+Real subwoofer behaviour, measured improvement and live control remain outside this milestone.
+
 ## v2.2.1 · Room survey dropdowns
 
 The [v2.2.1 release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.2.1) fixed [clipped choices](https://github.com/fantuz/adamaudio-controller/issues/65) in all four Capture selectors. The [patch milestone](https://github.com/fantuz/adamaudio-controller/milestone/10) includes the [four-scale menu tests and Windows upgrade](TESTING.md#survey-dropdown-verification). With the [installed A7V Demo validation](TESTING.md#installed-v221-demo-validation) on Windows x64, the [results](VALIDATION-v2.2.1.csv) now show 28 passes and eight deferred checks. Hardware and acoustic testing remain deferred. See the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/66).
@@ -52,8 +67,6 @@ The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/
 
 | Version | Focus |
 | --- | --- |
-| 2.2 | Room acoustics, reflection analysis and placement comparisons |
-| 2.3 | Bass management and simulated multi-subwoofer crossover and phase comparisons |
 | 2.4 | Project library, configuration comparisons, versions and recovery |
 | 2.5 | MIDI, conditional automation, OSC feedback and Home Assistant |
 | 2.6 | Local browser controls for a tablet or phone, initially in Demo |

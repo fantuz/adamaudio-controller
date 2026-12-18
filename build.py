@@ -133,6 +133,13 @@ def build(smoke_test: bool) -> Path:
             for command in ("verify-install", "self-test", "match"):
                 subprocess.run([str(cli), command, "--json"], cwd=DIST, check=True, timeout=60)
             subprocess.run(
+                [str(cli), "bass", "--example", "2.2", "--json"],
+                cwd=DIST,
+                check=True,
+                stdout=subprocess.PIPE,
+                timeout=60,
+            )
+            subprocess.run(
                 [str(cli), "survey", "--example", "--mode", "Check", "--json"],
                 cwd=DIST,
                 check=True,

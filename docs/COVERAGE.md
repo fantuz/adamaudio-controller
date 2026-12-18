@@ -1,5 +1,18 @@
 # Coverage by model, platform and feature
 
+## v2.3.0 · Bass management
+
+The [release tracker](https://github.com/fantuz/adamaudio-controller/issues/73) records the [qualification checks](TESTING.md#bass-management-verification). The [results sheet](VALIDATION-v2.3.0.csv) distinguishes 34 required software and package checks from nine deferred cases.
+
+| Evidence | What the test establishes | Boundary |
+| --- | --- | --- |
+| BASS1–2 | A stereo pair with zero, one or two virtual subs, shared controls, filter maths and previous room layouts | Ideal filters and point sources only |
+| BASS3 | Known delay, inversion, cancellation and phase-referenced REW input | A shared acoustic reference requires user confirmation |
+| BASS4–5 | Repeatable ranking, local sensitivity, five positions, map sampling and separate Guided offsets | Predictions do not establish in-room accuracy |
+| BASS6–7 | Draft recovery, named alternatives, interchange, desktop input, rendering and focus | Automatic rendering checks cannot establish human perception |
+
+[Bass management](BASS.md) runs offline. A7V, Sub8 PRO and Sub10 PRO labels do not imply measured loudspeaker responses. [Subwoofer exploration](SUBWOOFERS.md) remains read-only. Device writes, playback, microphone capture and radio performance have no additional qualification.
+
 ## v2.2.1 · Room survey dropdowns
 
 **28 required checks passed and eight remain deferred** for [v2.2.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.2.1) at `8d2d327` on 18 December 2026. The [installed Windows x64 A7V Demo check](TESTING.md#installed-v221-demo-validation) passed after the user confirmed that the dropdowns rendered correctly and reported no flicker or Python crashes.

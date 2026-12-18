@@ -237,6 +237,7 @@ class Controller(QWidget):
         self.studio_action = tools.addAction("Studio • rooms and groups…", self.open_studio)
         self.workbench_action = tools.addAction("Calibration workbench…", self.open_workbench)
         self.survey_action = tools.addAction("Room survey…", self.open_survey)
+        self.bass_action = tools.addAction("Bass management…", self.open_bass)
         self.dashboard_action = tools.addAction("Session dashboard…", self.open_dashboard)
         self.presets_action = tools.addAction("Stereo presets…", self.open_presets)
         self.stereo_health_action = tools.addAction("Stereo health…", self.open_stereo_health)
@@ -271,7 +272,13 @@ class Controller(QWidget):
             ),
             (
                 "Calibration",
-                (self.survey_action, self.workbench_action, analysis, self.layout_action),
+                (
+                    self.survey_action,
+                    self.bass_action,
+                    self.workbench_action,
+                    analysis,
+                    self.layout_action,
+                ),
             ),
             (
                 "Diagnostics",
@@ -729,6 +736,21 @@ class Controller(QWidget):
             finally:
                 dialog.player.stop()
                 dialog.phone.stop()
+                dialog.deleteLater()
+        finally:
+            self.layout_open = False
+
+    def open_bass(self):
+        from .bassui import BassDialog
+
+        if self._wait_for_poll(self.open_bass, navigation=True) or self.layout_open:
+            return
+        self.layout_open = True
+        try:
+            dialog = BassDialog(self)
+            try:
+                dialog.exec()
+            finally:
                 dialog.deleteLater()
         finally:
             self.layout_open = False
@@ -1732,12 +1754,17 @@ def main():
                 # Ensure new packaged views and their offline dependencies are present.
                 from cryptography import x509
 
+                from .bassui import BassDialog
                 from .labui import LabDialog
                 from .phonecert import qr_matrix
                 from .presets import execute_preset
                 from .presetui import PresetDialog
                 from .surveyui import SurveyDialog
 
+                bass = BassDialog(window)
+                if bass.tabs.count() != 6:
+                    raise RuntimeError("Bass Management tabs are missing.")
+                bass.deleteLater()
                 survey = SurveyDialog(window)
                 if (
                     survey.tabs.count() != 3

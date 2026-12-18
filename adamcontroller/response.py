@@ -10,11 +10,13 @@ import json
 import math
 import re
 from dataclasses import dataclass, replace
+from itertools import combinations
 from numbers import Real
 from pathlib import Path
 
 import numpy as np
 
+from .alignment import BAND
 from .roominsights import screened
 from .roomreport import averages
 
@@ -99,6 +101,51 @@ class Curve:
             raise ValueError(
                 "Select one speaker for EQ. Combined Both curves are for comparison only."
             )
+
+
+def alignment_pressure(curve):
+    """Complex pressure on the alignment grid for one unfiltered REW trace."""
+    if not isinstance(curve, Curve) or curve.phase is None:
+        raise ValueError("Include frequency, level and phase in degrees on every REW row.")
+    if curve.warnings:
+        raise ValueError("Repeat the flagged measurement before alignment.")
+    if curve.side or curve.position or curve.tag or curve.clear_takes:
+        # The app's room sweep phase is relative to each trace's own peak.
+        raise ValueError(
+            "Use separate REW traces. Room reports remove the shared timing reference."
+        )
+    if curve.hz[0] > BAND[0] or curve.hz[-1] < BAND[-1]:
+        raise ValueError("Each trace must span 30–160 Hz.")
+    lo = np.searchsorted(curve.hz, BAND[0], side="right") - 1
+    hi = np.searchsorted(curve.hz, BAND[-1]) + 1
+    hz, phase = curve.hz[lo:hi], curve.phase[lo:hi]
+    if np.max(np.diff(hz)) > 8 or np.max(np.abs(phase)) > 1e6:
+        raise ValueError("Check phase units and export with gaps no wider than 8 Hz in the band.")
+    radians = np.unwrap(np.deg2rad(phase))
+    if np.max(np.abs(np.diff(radians))) >= np.deg2rad(170):
+        raise ValueError("Ambiguous phase steps. Export with finer frequency spacing.")
+    # Phase of a pure delay is linear in Hz. Interpolating wrapped angles would erase it.
+    db = np.interp(BAND, hz, curve.db[lo:hi])
+    return 10 ** (db / 20) * np.exp(1j * np.interp(BAND, hz, radians))
+
+
+def alignment_pressures(curves, *, shared_reference=False):
+    """Require a level and timing reference for every independent source."""
+    if shared_reference is not True:
+        raise ValueError("Confirm common timing, level and microphone position for all traces.")
+    if not isinstance(curves, (tuple, list)) or len(curves) not in (2, 3):
+        raise ValueError("Choose one main and one or two subwoofer responses.")
+    pressures = tuple(alignment_pressure(c) for c in curves)
+    if len({(c.simulated, c.corrected) for c in curves}) != 1:
+        raise ValueError("Use matching sources and the same microphone correction for all traces.")
+    for a, b in combinations(pressures, 2):
+        if np.array_equal(a, b):
+            raise ValueError("Two responses are identical. Choose separate source traces.")
+        if np.median(abs(20 * np.log10(abs(a / b)))) > 24:
+            raise ValueError(
+                "Large level mismatch. Check the common gain reference and usable overlap."
+            )
+    return pressures
 
 
 def comparison_warnings(a: Curve, b: Curve) -> list[str]:

@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QV
 from .alignment import BAND
 from .art import GOLD, MINT
 from .dialogs import button, label, row
-from .response import Curve, load_curves
+from .response import Curve, alignment_pressure, alignment_pressures, load_curves
 from .reviewui import populate, summary, table
 from .studioplot import ResponsePlot
 
@@ -102,46 +102,13 @@ def example():
     )
 
 
-def _response(curve):
-    if not isinstance(curve, Curve) or curve.phase is None:
-        raise ValueError("Include frequency, level and phase in degrees on every REW row.")
-    if curve.warnings:
-        raise ValueError("Repeat the flagged measurement before alignment.")
-    if curve.side or curve.position or curve.tag or curve.clear_takes:
-        # The app's room sweep phase is relative to each trace's own peak.
-        raise ValueError(
-            "Use separate REW traces. Room reports remove the shared timing reference."
-        )
-    if curve.hz[0] > BAND[0] or curve.hz[-1] < BAND[-1]:
-        raise ValueError("Each trace must span 30–160 Hz.")
-    lo = np.searchsorted(curve.hz, BAND[0], side="right") - 1
-    hi = np.searchsorted(curve.hz, BAND[-1]) + 1
-    hz, phase = curve.hz[lo:hi], curve.phase[lo:hi]
-    if np.max(np.diff(hz)) > 8 or np.max(np.abs(phase)) > 1e6:
-        raise ValueError("Check phase units and export with gaps no wider than 8 Hz in the band.")
-    radians = np.unwrap(np.deg2rad(phase))
-    if np.max(np.abs(np.diff(radians))) >= np.deg2rad(170):
-        raise ValueError("Ambiguous phase steps. Export with finer frequency spacing.")
-    # Phase of a pure delay is linear in Hz. Interpolating wrapped angles would erase it.
-    db = np.interp(BAND, hz, curve.db[lo:hi])
-    return 10 ** (db / 20) * np.exp(1j * np.interp(BAND, hz, radians))
-
-
 def search(main, sub, *, shared_reference=False, allowed_delay="Either"):
     """Rank one delay per crossover and polarity. Negative relative delay delays the main."""
     if shared_reference is not True:
         raise ValueError("Confirm the same timing, level and microphone position for both traces.")
     if allowed_delay not in LEGS:
         raise ValueError("Choose which output can be delayed.")
-    a, b = _response(main), _response(sub)
-    if main.simulated != sub.simulated or main.corrected != sub.corrected:
-        raise ValueError("Use matching sources and the same microphone correction for both traces.")
-    if np.array_equal(a, b):
-        raise ValueError("The two responses are identical. Choose separate main and sub traces.")
-    if np.median(abs(20 * np.log10(abs(a / b)))) > 24:
-        raise ValueError(
-            "Large level mismatch. Check the common gain reference and usable overlap."
-        )
+    a, b = alignment_pressures((main, sub), shared_reference=shared_reference)
 
     delays = np.arange(-LIMIT_MS, LIMIT_MS + STEP_MS, STEP_MS)
     if allowed_delay == "Main only":
@@ -193,7 +160,7 @@ class _Import(QRunnable):
             if len(traces) != 1:
                 raise ValueError("Choose a single measurement per file.")
             value = traces[0]
-            _response(value)
+            alignment_pressure(value)
         except Exception as exc:
             value = str(exc) or "Could not read this trace."
         self.events.loaded.emit(self, value)

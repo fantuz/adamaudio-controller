@@ -2,17 +2,17 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v2.2.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.2.1)** fixes clipped choices in all four [Room survey](docs/SURVEY.md) Capture menus. Compare five stationary positions or walk a listening area with a [phone microphone](docs/MOBILE.md). Review [placement changes](docs/SURVEY-MAP.md) across 24 frequency bands. Surveys run independently of [stereo balance](docs/BALANCE.md) and never change monitor settings. See the [release notes](docs/releases/v2.2.1.md), [coverage matrix](docs/COVERAGE.md) and [roadmap](docs/ROADMAP.md).
+**[v2.3.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.3.0)** adds [Bass management](docs/BASS.md). Compare a stereo pair with one or two virtual subwoofers. See where the bass changes across five seats, try different crossovers and explore a room map. All six tools work offline. See the [release notes](docs/releases/v2.3.0.md), [coverage matrix](docs/COVERAGE.md) and [roadmap](docs/ROADMAP.md).
 
 **Local automation starts off.** HTTP and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
 
 ## Project quality
 
-**[v2.2.1 validated in Windows x64 Demo](docs/TESTING.md#installed-v221-demo-validation)** on the A7V profile. The user confirmed normal operation, correctly rendered dropdowns and no visible flicker or Python crashes.
+**v2.3.0 software checks** are tracked in [release verification](https://github.com/fantuz/adamaudio-controller/issues/73). The last [user-confirmed Windows x64 Demo check](docs/TESTING.md#installed-v221-demo-validation) covers v2.2.1.
 
-**[28 checks passed](docs/TESTING.md#survey-dropdown-verification)** including the installed Demo check. Six native builds passed 1,076 tests each. The [Windows x64 upgrade](docs/TESTING.md#published-v221-windows-x64-upgrade) preserved the v2.2.0 survey, project and Demo preferences. All 83 installed-module tests passed. Eight checks remain deferred, including physical speakers, acoustic measurements and real phones over Wi-Fi. Treat the phone workflow as experimental.
+The bass planner uses a simplified acoustic model. Simulation cannot establish physical subwoofer compatibility or a measured improvement in your room. Real speakers, microphones and phones over Wi-Fi remain untested for this release.
 
-The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v2.2.1 results sheet](docs/VALIDATION-v2.2.1.csv) separates automated software and installer checks from visible desktop, hardware, acoustic and interoperability cases. Qualification is internal to this project.
+The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v2.3.0 results sheet](docs/VALIDATION-v2.3.0.csv) separates automated software and installer checks from visible desktop, hardware, acoustic and interoperability cases. Qualification is internal to this project.
 
 ## Downloads
 
@@ -29,7 +29,7 @@ Choose a native build from the [latest GitHub release](https://github.com/fantuz
 
 On Windows, run the installer. On macOS, extract the app and move it to Applications. The app is unnotarized. If blocked, [run from source](#run-from-source). On Linux, extract the archive and run `./"ADAM Controller"` inside the extracted folder. Linux builds target Ubuntu 24.04 and compatible distributions.
 
-**v2.2.1 starts OFFLINE on a fresh profile.** [Demo is optional](https://github.com/fantuz/adamaudio-controller/issues/56). Choose **Connect monitors** to enter an address or start a search. Nothing connects or scans automatically.
+**v2.3.0 starts OFFLINE on a fresh profile.** [Demo is optional](https://github.com/fantuz/adamaudio-controller/issues/56). Choose **Connect monitors** to enter an address or start a search. Nothing connects or scans automatically.
 
 ### Optional Demo
 
@@ -49,7 +49,13 @@ Open [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) in
 
 ![Separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
 
-## Try v2.2.1 without hardware
+## Try v2.3.0 without hardware
+
+Open **Tools → Bass management…**. Start in **2.0** with the pair alone, then try **2.2**. Set **Room map** to 80 Hz. Move the listening position by 20 cm and compare the five readings. In **Optimisation**, choose **Balanced listening area** and **Find layouts**. Review the worst seat before adopting a candidate in the draft. Nothing is sent to a device.
+
+![Simulated bass at 145 Hz with two virtual subwoofers and five listening positions](assets/bass-map-230.png)
+
+Keep named alternatives in **Compare & export** or run `adamctl bass --example 2.2 --optimise --move --output room.html`. The [guide](docs/BASS.md) explains how to use separate REW traces or compare a [Guided survey](docs/SURVEY-MAP.md).
 
 With Demo enabled, open **Tools → Room survey…**. Choose **Simulate take** to check one microphone response, then **Next missing** for the other side. Try **Guided** at the seat and **20 cm left** before and after a simulated change. Use **Review** to compare them. For a complete example run `adamctl survey --example --mode Roaming --output walk.json` and open that file in Room survey. These steps keep pairing and playback off.
 
@@ -257,7 +263,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v2.2.1 | Hardware evidence |
+| Hardware | Available in v2.3.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

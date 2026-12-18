@@ -1,5 +1,7 @@
 # Room and subwoofer planner
 
+To compare two subwoofers or see how a crossover affects five listening positions, open your saved layout in [Bass management](BASS.md). Save the comparison as a new workspace to keep the original layout.
+
 Open **Tools → Analysis & calibration → Room planner**. This tab runs entirely on geometry and generated data. It makes no monitor, sound card or microphone requests. **S** marks an optional simulated subwoofer. It does not require an ADAM subwoofer or change its settings.
 
 ![Top view of a 4 by 5 metre room and two predicted response curves](../assets/room-planner.png)

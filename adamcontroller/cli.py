@@ -317,10 +317,12 @@ def main(argv=None):
         command.set_defaults(run=handler)
     add_analysis_commands(commands, _text)
     from .balancecli import add_balance_command
+    from .basscli import add_bass_command
     from .lab import add_lab_command
     from .surveycli import add_survey_command
 
     add_balance_command(commands)
+    add_bass_command(commands)
     add_lab_command(commands)
     add_survey_command(commands)
     try:

@@ -68,9 +68,17 @@ def smoke_test(executable: Path) -> None:
         b"lab",
         b"scenarios",
         b"survey",
+        b"bass",
     )
     if not all(command in help_text for command in commands):
         raise RuntimeError("The frozen CLI help is missing an expected command.")
+    bass = json.loads(
+        subprocess.check_output(
+            [str(executable), "bass", "--example", "2.2", "--json"], cwd=WORK, timeout=60
+        )
+    )
+    if len(bass["plans"][0]["layout"]["subs"]) != 2:
+        raise RuntimeError("Bass planner example failed.")
     # Exercise NumPy and the offline exchange modules in a standalone package.
     example = ROOT / "examples" / "response.txt"
     subprocess.run(
@@ -100,9 +108,19 @@ def archive(executable: Path, output: Path) -> None:
         zipfile.write(ROOT / "docs" / "MATCH.md", "adamctl/docs/MATCH.md")
         zipfile.write(ROOT / "assets" / "match-200.png", "adamctl/assets/match-200.png")
         zipfile.write(ROOT / "assets" / "recovery-200.png", "adamctl/assets/recovery-200.png")
+        for image in ("bass-map-230.png", "bass-search-230.png"):
+            zipfile.write(ROOT / "assets" / image, "adamctl/assets/" + image)
         zipfile.write(ROOT / "docs" / "EQ.md", "adamctl/docs/EQ.md")
         zipfile.write(ROOT / "docs" / "LAB.md", "adamctl/docs/LAB.md")
-        for guide in ("SURVEY.md", "SURVEY-MAP.md", "MOBILE.md"):
+        for guide in (
+            "SURVEY.md",
+            "SURVEY-MAP.md",
+            "MOBILE.md",
+            "BASS.md",
+            "PLACEMENT.md",
+            "SUBWOOFERS.md",
+            "CALIBRATION.md",
+        ):
             zipfile.write(ROOT / "docs" / guide, "adamctl/docs/" + guide)
         zipfile.write(ROOT / "examples" / "response.txt", "adamctl/examples/response.txt")
         for notice in (LICENSES / "numpy").rglob("*"):

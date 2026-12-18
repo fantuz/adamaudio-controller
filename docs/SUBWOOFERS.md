@@ -1,5 +1,7 @@
 # Inspecting Sub8 PRO and Sub10 PRO
 
+For an offline crossover or placement experiment, use [Bass management](BASS.md). It uses illustrative labels and ideal filters. It cannot identify a connected sub or write a setting.
+
 **Explorer is read-only.** It can show which AES70 objects a recognized subwoofer advertises and which standard getters answer. Both models have been tested with synthetic responses. A physical Sub PRO may report a different object list, use other class versions, or expose none of these settings.
 
 ## Try both examples offline

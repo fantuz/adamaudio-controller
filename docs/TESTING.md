@@ -2,6 +2,35 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## Bass management verification
+
+[v2.3.0 tracker](https://github.com/fantuz/adamaudio-controller/issues/73) · [Results](VALIDATION-v2.3.0.csv) · [User guide](BASS.md)
+
+Use Windows Sandbox x64 with external networking, audio input, camera, clipboard and printer redirection disabled. Keep the main installation untouched. Test with generated inputs, offscreen Qt and local loopback only. The separate native menu check requires the guest viewer to stay connected.
+
+```text
+python -m unittest tests.test_bass tests.test_bassimports tests.test_bassopt tests.test_bassio tests.test_bassui tests.test_subfit tests.test_survey -v
+python -m unittest discover -s tests -v
+adamctl bass --example 2.2 --optimise --move --output room.json
+adamctl bass --session room.json --output curves.csv
+adamctl bass --session room.json --output comparison.html
+```
+
+1. Compare legacy plans with the previous single-sub calculation. Check bypass, filter poles, polarity, shared output constraints, coincident sources and deep nulls. At 80 Hz, 6.25 ms is a half-cycle. The synthetic alignment case must recover 3.5 ms to within 0.25 ms.
+2. Require a common reference for the REW preview. Reject unconfirmed timing, missing phase and incompatible traces. Check that stale background reads cannot replace a newer selection. Compare the map grid with point evaluations and leave missing Guided observations blank.
+3. Rank the same plan twice under each priority. Include the starting layout, test swapped subs and cancel a running search. Check sensitivity, named alternatives, undo, recovery and opening an old room plan. Compare the desktop and CLI outputs. Reject damaged workspaces and preserve existing files.
+4. At 960 × 680 and 100%, 125%, 150% and 200%, visit all six tabs. Check full-height menus and focus, compare eight stationary frames per tab, then keep the map idle for 60 seconds. Change frequency by keyboard and confirm an updated map. Fail on audio, pairing, discovery or speaker access.
+
+### Windows Sandbox observations
+
+The [focused and installer checks](https://github.com/fantuz/adamaudio-controller/issues/73#issuecomment-7849536594) cover the same application and test code as the release candidate. The 80 focused tests passed in 4.105 s. In the first visual driver, repeated waits caused a 40 s timeout for optimisation at 125%. Processing events and giving the worker time between polls fixed the driver on the same code. A separate preview in Segoe UI revealed a one-pixel vertical scrollbar on Compare. After adjusting spacing, the six tabs had zero horizontal and vertical overflow at all four scales.
+
+All 192 stationary comparisons matched with unchanged focus. The map matched on 59 further comparisons over 60.078 s and responded to a change from 145 to 155 Hz. The two-sub search returned ten alternatives in 1.14–1.30 s on these runs. These are automated observations on this guest. Human validation remains **NOT RUN**.
+
+The first snapshot (`25dc1447bf63`) ran 1,137 tests with one error because it lacked the release notes required to prepare the public inventory. The packaging test passed after including the notes. The first installer run also lacked a separate startup probe. After supplying the helper, eight installation and repair paths passed with 329 verified files per installation, 13 startup probes and a successful uninstall. The final packaging change includes the guide screenshots and linked documents in the portable CLI archive.
+
+The full source and packaging snapshot has SHA-256 `939bfc951cb1e2d2ce6ca8697c5677d9dbb92a8a31e50b954995a18f87139103`. Only documentation and validation records may differ at publication. See the release tracker for the final test counts and the separate public upgrade record.
+
 ## Survey dropdown verification
 
 [Issue #65](https://github.com/fantuz/adamaudio-controller/issues/65) · [v2.2.1 qualification](https://github.com/fantuz/adamaudio-controller/issues/66) · [Results](VALIDATION-v2.2.1.csv)
