@@ -1,5 +1,6 @@
 """Normal desktop startup, upgrades and the Settings opt-in, with no network."""
 
+import json
 import os
 import tempfile
 import time
@@ -10,6 +11,7 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPoint, QSettings, Qt
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QScrollArea, QStyle, QStyleOptionComboBox
 
@@ -48,6 +50,27 @@ class DemoPreferenceTests(unittest.TestCase):
         w.show()
         self.wait(w)
         return w
+
+    def test_deferred_layout_does_not_outlive_the_controller(self):
+        # Closing Tools immediately can destroy the native window before the next event turn.
+        observed = []
+        original = Controller.fit_controls
+
+        def record(window):
+            observed.append(window)
+            original(window)
+
+        with patch.object(Controller, "fit_controls", record):
+            w = self.start()
+            observed.clear()
+            w.apply_desktop()
+            self.app.processEvents()
+            self.assertEqual(observed, [w, w])
+            observed.clear()
+            w.apply_desktop()
+            dispose_window(w)
+            QTest.qWait(20)
+            self.assertEqual(observed, [w])
 
     def wait(self, w):
         deadline = time.monotonic() + 5
@@ -99,23 +122,77 @@ class DemoPreferenceTests(unittest.TestCase):
             virtual.assert_not_called()
 
     def test_settings_contrast_and_scrolling_at_short_height(self):
+        self.check_preferences()
+
+    def test_settings_contrast_with_light_viewport_fill(self):
+        self.check_preferences(light_fill=True)
+
+    def check_preferences(self, *, light_fill=False):
         w = self.start()
         dialog = Options(w)
         dialog.setStyleSheet(STYLE)
         dialog.resize(540, 520)
+        area = dialog.findChild(QScrollArea)
+        viewport, body = area.viewport(), area.widget()
+        if light_fill:
+            # Exercise the light platform fill independently of the CI machine's theme.
+            for widget in (viewport, body):
+                palette = widget.palette()
+                for role in (QPalette.Window, QPalette.Base):
+                    palette.setColor(role, QColor(239, 239, 239))
+                widget.setPalette(palette)
+                widget.setAutoFillBackground(True)
         dialog.show()
         self.app.processEvents()
-        area = dialog.findChild(QScrollArea)
-        self.assertTrue(dialog.demo.isVisible())
-        # Sample the padding beside the opt-in label, in physical pixels.
-        image = dialog.grab().toImage()
-        point = dialog.demo.mapTo(dialog, QPoint(dialog.demo.width() - 3, 1))
-        self.assertLess(image.pixelColor(point * image.devicePixelRatio()).lightness(), 64)
+        frames, observations = {}, {}
+        for stage in ("first", "settled"):
+            if stage == "settled":
+                QTest.qWait(50)
+                self.app.processEvents()
+            # Keep the original padding point beside the opt-in label, in physical pixels.
+            image = frames[stage] = dialog.grab().toImage()
+            point = dialog.demo.mapTo(dialog, QPoint(dialog.demo.width() - 3, 1))
+            pixel = point * image.devicePixelRatio()
+            color = image.pixelColor(pixel)
+            observations[stage] = {
+                "size": dialog.size().toTuple(),
+                "viewport": viewport.geometry().getRect(),
+                "body": body.geometry().getRect(),
+                "auto_fill": [viewport.autoFillBackground(), body.autoFillBackground()],
+                "demo": dialog.demo.geometry().getRect(),
+                "visible": dialog.demo.isVisible(),
+                "point": point.toTuple(),
+                "in_view": viewport.rect().contains(viewport.mapFrom(dialog, point)),
+                "pixel": pixel.toTuple(),
+                "image": image.size().toTuple(),
+                "dpr": image.devicePixelRatio(),
+                "font": dialog.demo.fontInfo().family(),
+                "color": color.name(),
+                "lightness": color.lightness(),
+            }
         area.ensureWidgetVisible(dialog.hide)
         self.app.processEvents()
-        corner = dialog.hide.mapTo(area.viewport(), dialog.hide.rect().bottomRight())
-        self.assertTrue(area.viewport().rect().contains(corner))
-        self.assertEqual(area.horizontalScrollBar().maximum(), 0)
+        corner = dialog.hide.mapTo(viewport, dialog.hide.rect().bottomRight())
+        observations["bottom_right"] = corner.toTuple()
+        observations["horizontal_max"] = area.horizontalScrollBar().maximum()
+        report = json.dumps(observations)
+        output = os.environ.get("ADAM_TEST_DIAGNOSTICS")
+        if output:
+            print(self._testMethodName, report)
+        try:
+            for stage in frames:
+                sample = observations[stage]
+                self.assertTrue(sample["visible"] and sample["in_view"], report)
+                self.assertLess(sample["lightness"], 64, report)
+            self.assertTrue(viewport.rect().contains(corner), report)
+            self.assertEqual(area.horizontalScrollBar().maximum(), 0, report)
+        except AssertionError:
+            # Opt in locally. Capture only the synthetic Preferences dialog, never the desktop.
+            if output and Path(output).is_dir():
+                prefix = f"{self._testMethodName}-{time.time_ns()}"
+                for stage, frame in frames.items():
+                    frame.save(str(Path(output) / f"{prefix}-{stage}.png"))
+            raise
 
     def test_all_shortcut_ranges_fit_and_save_only_when_confirmed(self):
         w = self.start()

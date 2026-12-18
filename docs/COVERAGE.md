@@ -1,5 +1,11 @@
 # Coverage by model, platform and feature
 
+## v2.4.0 · Project library
+
+The [results](VALIDATION-v2.4.0.csv) and [tracker](https://github.com/fantuz/adamaudio-controller/issues/83) cover the [library](LIBRARY.md) separately from the controller. LIB1–3 cover indexed files, versions and comparisons. LIB4 covers calibration evidence and setup changes. LIB5–6 cover copy recovery, damaged inputs, private reports and complete archive imports. LIB7 covers interface checks. Read [the test procedure](TESTING.md#project-library-verification) for the limits of the generated inputs.
+
+A file restore creates an offline copy. It cannot establish either speaker's settings. No model gains new live controls. Physical checks and listening remain deferred.
+
 ## v2.3.0 · Bass management
 
 The [results sheet](VALIDATION-v2.3.0.csv) for [v2.3.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.3.0) records **35 passes and eight deferred checks**. The user confirmed the [installed A7V Demo](TESTING.md#installed-v230-demo-validation) after all 34 software and package checks passed. Six native jobs passed 1,137 tests each. The [public Windows x64 upgrade](TESTING.md#published-v230-windows-x64-upgrade) passed 144 installed tests including all 61 bass tests. See the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/73), [verification guide](TESTING.md#bass-management-verification) and [intermittent test follow-up](https://github.com/fantuz/adamaudio-controller/issues/74).

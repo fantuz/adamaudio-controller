@@ -13,6 +13,10 @@ Projects simulate trim, mute and Dim on A Series pairs. Subwoofers stay read-onl
 3. On **Timeline**, click **Start from zero**. Expect **Reference** immediately, **Evening** at five seconds and **Reference** at ten seconds. Check **Complete** and **3 of 3 cues**.
 4. On **A/B comparison**, choose **Reference** for A and **Evening** for B. With the default levels, **B − A** shows −3.0 / −3.0 dB on each row. Try **Switch to B**, **Switch to A**, then **Restore start**.
 
+## Recover a draft
+
+After an edit, the Studio project editor schedules a local draft save. Use **Keep draft & close** to save the draft before leaving. Next time choose **Recover** to reopen with cues stopped. **Start fresh** lets the next edit replace the earlier draft. Save a permanent copy before replacing a project. If a file changed on disk, choose another name. Add the saved JSON to the [Project library](LIBRARY.md) to keep independent checkpoints.
+
 ## Keep a portable copy
 
 Choose **Save as…** and give the project its own local JSON file. Save again after edits. **From Studio** and **Example** start fresh copies from Studio. Save any work you want to keep before replacing the current project.

@@ -183,6 +183,9 @@ class Controller(QWidget):
         self.midi.shortcut.connect(self.midi_shortcut)
         self.automation = Automation(self)
         self.make_layout()
+        self.fit_timer = QTimer(self)
+        self.fit_timer.setSingleShot(True)
+        self.fit_timer.timeout.connect(self.fit_controls)
         self.apply_desktop()
         self.midi.changed.connect(self.midi_status)
         self.worker_thread = QThread(self)
@@ -235,6 +238,7 @@ class Controller(QWidget):
         self.tools.clicked.connect(self.open_tools)
         tools = self.tools
         self.studio_action = tools.addAction("Studio • rooms and groups…", self.open_studio)
+        self.library_action = tools.addAction("Project library…", self.open_library)
         self.workbench_action = tools.addAction("Calibration workbench…", self.open_workbench)
         self.survey_action = tools.addAction("Room survey…", self.open_survey)
         self.bass_action = tools.addAction("Bass management…", self.open_bass)
@@ -265,6 +269,7 @@ class Controller(QWidget):
                 "Studio",
                 (
                     self.studio_action,
+                    self.library_action,
                     self.dashboard_action,
                     self.presets_action,
                     self.stereo_health_action,
@@ -490,7 +495,8 @@ class Controller(QWidget):
         apply_appearance(self)
         self.fit_controls()
         # Font and channel alias metrics settle after Qt repolishes the controls.
-        QTimer.singleShot(0, self.fit_controls)
+        # A subsequent change supersedes this pass. Never outlive the native window.
+        self.fit_timer.start(0)
         for s in self.shortcuts:
             s.setEnabled(False)
             s.deleteLater()
@@ -737,6 +743,23 @@ class Controller(QWidget):
                 dialog.player.stop()
                 dialog.phone.stop()
                 dialog.deleteLater()
+        finally:
+            self.layout_open = False
+
+    def open_library(self):
+        from .libraryui import LibraryDialog
+
+        if self._wait_for_poll(self.open_library, navigation=True) or self.layout_open:
+            return
+        self.layout_open = True
+        try:
+            dialog = LibraryDialog(self, demo=self.demo_enabled and not self.live)
+            try:
+                dialog.exec()
+            finally:
+                dialog.deleteLater()
+        except (OSError, ValueError):
+            QMessageBox.warning(self, "Project library", "Cannot open the local library. Check storage and access.")
         finally:
             self.layout_open = False
 
@@ -1630,6 +1653,7 @@ class Controller(QWidget):
         if self.closing:
             return
         self.closing = True
+        self.fit_timer.stop()
         self.automation.stop()
         if self.dashboard:
             self.dashboard.close()

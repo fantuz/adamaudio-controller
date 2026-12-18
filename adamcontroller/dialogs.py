@@ -219,7 +219,9 @@ class Options(QDialog):
         layout.setContentsMargins(3, 5, 12, 5)
         layout.setSpacing(10)
         scroll.setWidget(body)
-        # QScrollArea otherwise paints the platform's light base under our light text.
+        # Keep the dark fill explicit even if Qt re-enables a platform background.
+        scroll.viewport().setObjectName("preferencesViewport")
+        body.setObjectName("preferencesBody")
         scroll.viewport().setAutoFillBackground(False)
         body.setAutoFillBackground(False)
         outer.addWidget(scroll, 1)
