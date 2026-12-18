@@ -2,7 +2,7 @@
 
 ## v2.3.0 · Bass management
 
-The [release tracker](https://github.com/fantuz/adamaudio-controller/issues/73) records the [qualification checks](TESTING.md#bass-management-verification). The [results sheet](VALIDATION-v2.3.0.csv) distinguishes 34 required software and package checks from nine deferred cases.
+All **34 required software and package checks passed** for [v2.3.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.3.0). Nine cases are deferred in the [results sheet](VALIDATION-v2.3.0.csv). Six native jobs passed 1,137 tests each. The [public Windows x64 upgrade](TESTING.md#published-v230-windows-x64-upgrade) passed 144 installed tests including all 61 bass tests. See the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/73), [verification guide](TESTING.md#bass-management-verification) and [intermittent test follow-up](https://github.com/fantuz/adamaudio-controller/issues/74).
 
 | Evidence | What the test establishes | Boundary |
 | --- | --- | --- |

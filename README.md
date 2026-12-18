@@ -8,7 +8,7 @@ An independent, open-source desktop remote for **one ADAM Audio A Series monitor
 
 ## Project quality
 
-**v2.3.0 software checks** are tracked in [release verification](https://github.com/fantuz/adamaudio-controller/issues/73). The last [user-confirmed Windows x64 Demo check](docs/TESTING.md#installed-v221-demo-validation) covers v2.2.1.
+**[All 34 required v2.3.0 checks passed](https://github.com/fantuz/adamaudio-controller/issues/73).** Six native builds passed 1,137 tests each. The [Windows x64 upgrade](docs/TESTING.md#published-v230-windows-x64-upgrade) preserved the project, survey and Demo settings. All 144 installed tests passed. [Two intermittent Windows checks](https://github.com/fantuz/adamaudio-controller/issues/74) passed on retest and remain under investigation. The last [user-confirmed Windows x64 Demo check](docs/TESTING.md#installed-v221-demo-validation) covers v2.2.1.
 
 The bass planner uses a simplified acoustic model. Simulation cannot establish physical subwoofer compatibility or a measured improvement in your room. Real speakers, microphones and phones over Wi-Fi remain untested for this release.
 
