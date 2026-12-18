@@ -6,6 +6,17 @@ Use the running desktop app as a local source of monitor status. Try HTTP, [Open
 
 ![Local automation ready for read-only HTTP and OSC requests](../assets/automation-150.png)
 
+## Try a level rule in Demo
+
+1. Choose the simulated A7V pair. Open **Tools → Local automation… → Demo rules…**. Leave the server stopped. The editor watches the app's simulated Ext trim and has no microphone, network or hardware access.
+2. With the default pair, check the preview for Left −9.0 dB and Right −8.5 dB. The first rule watches **Either** channel and requests **Cut 0.5 dB** at −8.0 dB. Editing and previewing do not change levels.
+3. Choose **Arm rules**, leave the editor open and press **+** once in the controller. Right reaches −8.0 dB. Expect one linked cut, returning both channels to their starting values. Check the status and the levels. The status records requests, while the main controls show the result.
+4. Choose **Disarm** to edit or **Close** to finish. Reopening always requires arming again. Switching targets, opening Studio, starting or stopping the server and quitting the app also end the session. Rules stay in memory only.
+
+Select up to four different combinations of channel and threshold. Use 0.5 dB increments from −19.5 dB through the configured limit. **Either** follows the louder channel. A threshold already met when arming must first fall below, then reach or exceed the selected value. These levels cannot measure acoustic SPL.
+
+All rules act on the linked pair. On simultaneous crossings **Mute** takes priority over **Dim**, then **Cut 0.5 dB**. Dim uses the controller's chosen attenuation. Rules never increase levels, restore Dim or unmute. The shared cooldown is 1–60 seconds and defaults to three. A busy controller, an unavailable control or a crossing during cooldown drops that request. There is no delayed retry. Changes to the level limit, missing Ext levels, stale data or readback taking 500 ms or longer disarm the rules when evaluated. Live, loopback lab and Studio sessions cannot arm these rules.
+
 ## Start a local session
 
 1. Start the desktop app. Check for **DEMO** and choose a model before starting automation.

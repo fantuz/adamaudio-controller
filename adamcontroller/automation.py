@@ -121,30 +121,44 @@ class Gateway:
         history.append(now)
         return True
 
+    def _authorized(self, token):
+        return (
+            isinstance(token, str) and token.isascii() and secrets.compare_digest(self.token, token)
+        )
+
+    def _status(self, now):
+        age = now - self._read_at
+        if self._closed or not self._data or not 0 <= age < FRESH_SECONDS:
+            return 503, {"error": "no current readback"}
+        return 200, dict(
+            self._data,
+            controls=self.controls
+            and self._data["mode"] == "demo"
+            and self._ready
+            and self._queued is None,
+            age_ms=int(age * 1000),
+        )
+
+    def feedback_status(self, token):
+        """One internal snapshot per OSC tick. Client requests still use the shared budget."""
+        with self._lock:
+            if self._closed or not self._authorized(token):
+                return 401, {}
+            return self._status(self._clock())
+
     def request(self, token, action, value=None):
-        if (
-            not isinstance(token, str)
-            or not token.isascii()
-            or not secrets.compare_digest(self.token, token)
-        ):
+        if not self._authorized(token):
             return 401, {"error": "unauthorized"}
         with self._lock:
             now = self._clock()
-            age = now - self._read_at
             if not self._permit(self._traffic, 40, now):
                 return 429, {"error": "rate limited"}
-            if self._closed or not self._data or not 0 <= age < FRESH_SECONDS:
-                return 503, {"error": "no current readback"}
-            allowed = self.controls and self._data["mode"] == "demo"
-            if action == "status" and value is None:
-                return 200, dict(
-                    self._data,
-                    controls=allowed and self._ready and self._queued is None,
-                    age_ms=int(age * 1000),
-                )
+            code, data = self._status(now)
+            if code != 200 or (action == "status" and value is None):
+                return code, data
             if not valid_command(action, value):
                 return 400, {"error": "invalid command"}
-            if not allowed:
+            if not self.controls or self._data["mode"] != "demo":
                 return 403, {"error": "read only"}
             if not self._ready or self._queued:
                 return 409, {"error": "busy"}

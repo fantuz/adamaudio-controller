@@ -241,7 +241,10 @@ class StudioClients(unittest.TestCase):
                 w.export.click()
             package = path.read_text(encoding="utf-8")
         prefix = "adam_studio_" + self.primary.id
-        self.assertEqual(package.count(f"unique_id: {prefix}_"), 8)
+        self.assertEqual(package.count(f"unique_id: {prefix}_"), 11)
+        for field in ("difference_db", "pair_known", "aging"):
+            self.assertIn(f"unique_id: {prefix}_{field}", package)
+        self.assertIn(f"value_json.get('target_id') == '{self.primary.id}'", package)
         self.assertEqual(package.count(f"!secret {prefix}_authorization"), 7)
         self.assertNotIn(w.gateway.token, package)
         self.assertNotIn(MASTER, package)

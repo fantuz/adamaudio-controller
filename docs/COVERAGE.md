@@ -1,5 +1,9 @@
 # Coverage by model, platform and feature
 
+## v2.5.0 · Local automation
+
+Use the [results](VALIDATION-v2.5.0.csv), [procedure](TESTING.md#local-automation-verification) and [tracker](https://github.com/fantuz/adamaudio-controller/issues/88) together. AT1 covers simulated input, bank persistence and preview. AT2 covers the session-only Demo rules. AT3 exercises loopback status updates and target isolation. AT4 checks generated packages and the dashboard using synthetic responses. AT5 covers automated display checks. These results do not establish compatibility with a physical MIDI controller, a deployed Home Assistant instance or a monitor.
+
 ## v2.4.0 · Project library
 
 The [results](VALIDATION-v2.4.0.csv) and [tracker](https://github.com/fantuz/adamaudio-controller/issues/83) cover the [library](LIBRARY.md) separately from the controller. LIB1–3 cover indexed files, versions and comparisons. LIB4 covers calibration evidence and setup changes. LIB5–6 cover copy recovery, damaged inputs, private reports and complete archive imports. LIB7 covers interface checks. Read [the test procedure](TESTING.md#project-library-verification) for the limits of the generated inputs.

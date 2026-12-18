@@ -10,6 +10,9 @@ from time import monotonic
 
 _HOST = "127.0.0.1"
 _LIMIT = 32  # Maximum calls into the shared gateway in a rolling second.
+_WATCHERS = 4
+_LEASE = 60
+_INTERVAL = 0.25
 _TOKEN = re.compile(rb"([0-9a-f]{48})\0{4}")
 
 
@@ -22,7 +25,7 @@ def _prefixes(base):
     # Require the exact address, type tags and padding. No wildcard or bundle expansion.
     return {
         action: _string(base + "/" + action) + _string(",s" if action == "status" else ",si")
-        for action in ("status", "step", "mute", "dim")
+        for action in ("status", "step", "mute", "dim", "watch")
     }
 
 
@@ -41,7 +44,10 @@ def _decode(packet, prefixes=_PREFIXES):
         value = None
         if action != "status":
             (value,) = unpack("!i", packet[token.end() :])
-            if action == "step":
+            if action == "watch":
+                if not 0 <= value <= _LEASE:
+                    return None
+            elif action == "step":
                 if value not in (-1, 1):
                     return None
             elif value in (0, 1):
@@ -86,11 +92,78 @@ def _reply(action, code, payload, base):
     if code == 200 and action == "status":
         return _state(payload, base)
     # Do not echo credentials, free-form error messages, identifiers or endpoints.
-    if code in (400, 403, 409, 429, 503) or (
-        code == 202 and action != "status" and payload.get("accepted") is True
+    if (
+        code in (400, 403, 409, 429, 503)
+        or (code == 200 and action == "watch")
+        or (code == 202 and action in ("step", "mute", "dim") and payload.get("accepted") is True)
     ):
         return _string(base + "/result") + _string(",si") + _string(action) + pack("!i", code)
     return None
+
+
+class _Feedback:
+    """One short-lived set of leases owned exclusively by this server's UDP worker."""
+
+    def __init__(self, gateway, base):
+        self.gateway, self.base = gateway, base
+        self.peers = {}
+        self._token = None
+        self._next = 0
+
+    def watch(self, peer, token, seconds, now):
+        # An opt-in, renewal or cancellation costs a normal authenticated status request.
+        code, data = self.gateway.request(token, "status")
+        if seconds == 0 and code in (200, 503):
+            self.peers.pop(peer, None)
+            if not self.peers:
+                self._token = None
+            return _reply("watch", 200, {}, self.base)
+        if code != 200:
+            return _reply("watch", code, data, self.base)
+        if self._token != token:
+            self.peers.clear()
+        if peer not in self.peers and len(self.peers) >= _WATCHERS:
+            return _reply("watch", 429, {}, self.base)
+        packet = _state(data, self.base)
+        if not self.peers:
+            self._next = now + _INTERVAL
+        self._token = token
+        # Compare the exact wire state except the final age_ms float.
+        self.peers[peer] = (now + seconds, packet[:-4])
+        return packet
+
+    def tick(self, sock, stop, now):
+        for peer, (until, _) in list(self.peers.items()):
+            if now >= until:
+                del self.peers[peer]
+        if not self.peers:
+            self._token = None
+            return
+        if now < self._next:
+            return
+        self._next = now + _INTERVAL
+        code, data = self.gateway.feedback_status(self._token)
+        if code == 200:
+            packet = _state(data, self.base)
+            signature = packet[:-4]
+        elif code == 503:
+            packet = _reply("watch", 503, {}, self.base)
+            signature = None  # Announce loss of freshness once, then wait for a fresh sample.
+        else:
+            self.peers.clear()
+            self._token = None
+            return
+        for peer, (until, previous) in list(self.peers.items()):
+            if previous == signature or stop.is_set():
+                continue
+            try:
+                sock.sendto(packet, peer)
+            except OSError:
+                del self.peers[peer]
+            else:
+                self.peers[peer] = (until, signature)
+        if not self.peers:
+            self._token = None
 
 
 class OscServer:
@@ -139,8 +212,15 @@ class OscServer:
 
     def _serve(self, sock, stop):
         admitted = deque()
+        feedback = _Feedback(self._gateway, self._base)
         received = 0
         while not stop.is_set():
+            if feedback.peers:
+                try:
+                    feedback.tick(sock, stop, monotonic())
+                except Exception:
+                    # Invalid snapshots cannot take down request processing or resume old leases.
+                    feedback = _Feedback(self._gateway, self._base)
             try:
                 # One extra byte distinguishes overlong datagrams from a valid prefix.
                 packet, peer = sock.recvfrom(self._max_size + 1)
@@ -150,7 +230,7 @@ class OscServer:
                 # Includes oversized UDP packets on Windows and closed client ports.
                 stop.wait(0.005)
                 continue
-            if peer[0] != _HOST or peer[1] == self.port or stop.is_set():
+            if peer[0] != _HOST or peer[1] in (0, self.port) or stop.is_set():
                 continue
             received += 1
             if received % 32 == 0 and stop.wait(0.001):
@@ -165,8 +245,12 @@ class OscServer:
                 continue
             admitted.append(now)
             try:
-                code, payload = self._gateway.request(*request)
-                response = _reply(request[1], code, payload, self._base)
+                token, action, value = request
+                if action == "watch":
+                    response = feedback.watch(peer, token, value, now)
+                else:
+                    code, payload = self._gateway.request(*request)
+                    response = _reply(action, code, payload, self._base)
                 if response and not stop.is_set():
                     sock.sendto(response, peer)
             except Exception:

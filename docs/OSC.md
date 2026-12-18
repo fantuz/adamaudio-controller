@@ -14,11 +14,12 @@ A new start normally generates a new token. To keep the same token across restar
 
 ## Wire format
 
-Send one OSC 1.0 message per UDP datagram. Each request below is exactly 72 bytes. Strings (`s`) are ASCII with a terminating NUL and zero padding to a multiple of four bytes. Integers (`i`) are signed 32-bit and floats (`f`) are 32-bit, both big-endian. The first argument is always the 48-character token string, without any prefix.
+Send one OSC 1.0 message per UDP datagram. Each single-pair request below is exactly 72 bytes. Strings (`s`) are ASCII with a terminating NUL and zero padding to a multiple of four bytes. Integers (`i`) are signed 32-bit and floats (`f`) are 32-bit, both big-endian. The first argument is always the 48-character token string, without any prefix.
 
 | Address | Type tags | Arguments in order |
 | --- | --- | --- |
 | `/adam/status` | `,s` | token |
+| `/adam/watch` | `,si` | token, lifetime in whole seconds from `1` to `60`. Send `0` to cancel. |
 | `/adam/step` | `,si` | token, `-1` or `1` to lower or raise both channels by one 0.5 dB step |
 | `/adam/mute` | `,si` | token, `1` to mute or `0` to unmute |
 | `/adam/dim` | `,si` | token, `1` for Dim on or `0` for Dim off |
@@ -38,20 +39,33 @@ A successful status request returns `/adam/state` with tags `,sisffiiif`. Its ni
 
 For example, a missing left trim yields `,sisNfiiif`. Clients without support for the optional Nil tag can read the HTTP status endpoint instead. Trim is a digital setting. It cannot establish acoustic SPL or the rear knob position.
 
-Commands and status errors return `/adam/result` with tags `,si`, the bare action name (`status`, `step`, `mute` or `dim`) and a numeric code.
+Commands, watch cancellations and errors return `/adam/result` with tags `,si`, the bare action name (`status`, `watch`, `step`, `mute` or `dim`) and a numeric code.
 
 | Code | Meaning |
 | --- | --- |
+| 200 | Watch cancelled for this client socket |
 | 202 | Queued for Demo. Check a later status for the result. |
 | 400 | Invalid command rejected by the controller |
 | 403 | Read-only session |
 | 409 | Busy or another command pending |
-| 429 | Shared request or command limit reached |
+| 429 | Shared request or command limit reached, or four other clients are already watching |
 | 503 | No fresh snapshot, including live readback at least seven seconds old |
 
 The server silently drops unknown addresses, malformed packets, wildcards, bundles, failed authentication and traffic above 32 well-formed packets per rolling second across OSC clients. HTTP and OSC share a further limit of 40 authenticated requests and six accepted commands per second. They share one pending command slot. Commands expire after 500 ms and may be discarded if the interface becomes busy.
 
 UDP delivery and ordering are not guaranteed. Wait for each response, poll status sparingly and check state after a timeout before deciding whether to send another step. Repeating a step can change the level twice.
+
+## Watch for changes
+
+A meter or control surface can receive feedback without continuously requesting status. Watching starts only when a client sends `/adam/watch`. It grants no control permissions. Use a dedicated UDP socket bound to loopback, keep it open, and read replies there. The server accepts no forwarding address or destination port.
+
+1. Send the current token and a lifetime, for example 30 seconds. A fresh `/adam/state` confirms the watch. Up to four local sockets can watch at once.
+2. Handle subsequent `/adam/state` messages with the same parser. Each socket receives up to four unsolicited updates per second. Rapid changes are combined into the latest snapshot. Changes to `age_ms` alone produce no traffic. This feed is unsuitable for recording every intermediate step.
+3. A `watch` result of `503` means the display should indicate unavailable data. An existing watch receives one warning per stale period and resumes on the next fresh snapshot if the watch is still active. A new request that gets `503` has not renewed or started a watch.
+4. Renew from the same socket before expiry, for example after 20 seconds on a 30-second watch. Each renewal returns a current snapshot and counts toward the normal request limits. Silence alone cannot confirm that the server is still running.
+5. Send lifetime `0` before closing the socket to release the slot immediately. If the cancellation is lost, the lease expires automatically. Until then the local port could be reused by a different process. Stopping the service clears all watches, including when restarting with the same token and port.
+
+For Studio, use the exact target prefix shown by the service, for example `/adam/<target-id>/watch`. Replies have the matching prefix. Use the selected target's own token and start a new watch after switching targets. A token for another target or an earlier selection with different members cannot authorize this watch.
 
 ## Python 3 status check
 
@@ -105,3 +119,9 @@ print(address, dict(zip(fields, values)) if address == "/adam/state" else values
 ```
 
 See the [wire fixtures and loopback tests](../tests/test_osc.py) for byte-level examples.
+
+To subscribe from the example above, replace the status send with the following call. Keep the socket open for subsequent messages and parse each datagram independently. Use `0` in place of `30` when cancelling.
+
+```python
+client.send(string("/adam/watch") + string(",si") + string(token) + struct.pack("!i", 30))
+```

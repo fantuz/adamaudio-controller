@@ -2,6 +2,31 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## Local automation verification
+
+[Tracker](https://github.com/fantuz/adamaudio-controller/issues/88) · [Results](VALIDATION-v2.5.0.csv) · [Release notes](releases/v2.5.0.md)
+
+Run the full offline procedure in the same isolated guest configuration as the library. For the focused checks, make PyYAML and Jinja2 available offline and use a temporary settings directory.
+
+```text
+python -m unittest -v tests.test_midi tests.test_midiprofiles tests.test_midibanks tests.test_autorules tests.test_automation tests.test_automationui tests.test_studioauto tests.test_osc tests.test_homeassistant
+python -m tests.check_homeassistant
+```
+
+1. Load a legacy [MIDI profile](MIDI.md), switch banks while holding a key and drain delayed input. Expect no action until release and a new press. Compare assignments and dial values after export. Reject a duplicate key or a concurrent settings edit.
+2. In [Demo rules](AUTOMATION.md#try-a-level-rule-in-demo), check zero preview writes, one action on crossing, shared cooldown and disarm on stop or target change. With simultaneous crossings, mute wins. Never test rules on a real pair.
+3. Check [OSC feedback](OSC.md#watch-for-changes) with four local sockets, then one extra. Test the current token, rate cap, expiry, cancellation, stale state and target isolation. Verify that no credential appears in replies.
+4. Render both [Home Assistant](HOME_ASSISTANT.md) variants for desktop and Studio, including missing, malformed and stale readings. Check signed difference, both trims known, the aging boundary at five seconds and expiry at seven. Review the dashboard without deploying it.
+5. Check focus, idle content and the four automation windows at 100%, 125%, 150% and 200%. Hold the rules window for at least 60 seconds. After publication repeat the focused feature tests with installed modules. Record human, deployed and physical checks separately.
+
+### v2.5.0 candidate runs
+
+The [initial MIDI test](https://github.com/fantuz/adamaudio-controller/issues/84) compared JSON strings with different key order. All mappings and dial values matched. An intermediate snapshot combined the new export button with an old generator and failed to import. A clean repeat with the corrected comparison passed 154 tests. After the dashboard changes all 158 focused tests passed.
+
+The first complete candidate `303a1884d641` passed 1,219 source tests. A separate frozen-module run reported the [shutdown error](#closing-a-controller-during-layout) in one of 197 tests. The first native popup check failed 23 visibility assertions. The guest session was later found disconnected. After reconnection the same files passed at all four scales.
+
+The [replacement run](https://github.com/fantuz/adamaudio-controller/issues/88#issuecomment-7854129817) on `313dc9100820` passed all 1,220 source tests, all 158 focused cases and 205 tests using 84 locally built application modules. The rules view matched 316 samples in 60.141 seconds at 100%. Native keyboard and pointer checks passed at all four scales. The [sheet](VALIDATION-v2.5.0.csv) separates these results from published downloads, human review and hardware.
+
 ## Project library verification
 
 [Tracker](https://github.com/fantuz/adamaudio-controller/issues/83) · [Results](VALIDATION-v2.4.0.csv) · [Walkthrough](LIBRARY.md)
@@ -30,6 +55,10 @@ For [the two intermittent observations](https://github.com/fantuz/adamaudio-cont
 [Issue #90](https://github.com/fantuz/adamaudio-controller/issues/90#issuecomment-7853905278) tracks a separate shutdown error. After the initial [1,182-test pass](https://github.com/fantuz/adamaudio-controller/issues/83#issuecomment-7853712478), a combined library and MIDI run on the next development build found a pending layout call after window deletion. On v2.4.0, snapshot `61f666e9d6a7` reproduced the deleted Controller exception in 0.172 seconds by applying desktop preferences, immediately disposing the window and processing events. A window-owned timer now stops during shutdown. Snapshot `8635c3d87817` passed the isolated case, ten fresh repetitions and 44 library, MIDI, preferences and viewport tests in 22.645 seconds. The regression also checks that an open window still receives its second layout pass.
 
 Repeat `python -m unittest tests.test_libraryui tests.test_midiprofiles tests.test_demo_optin tests.test_viewports -v` and exercise the library and MIDI editor in the same process with packaged modules. Keep D4 open until both paths pass.
+
+### v2.4.0 replacement run
+
+The [new candidate](https://github.com/fantuz/adamaudio-controller/issues/83#issuecomment-7854061469) passed 1,183 source tests and 70 tests on 81 locally built application modules, including the library to MIDI transition. Native dropdown checks initially failed 23 visibility assertions twice at 100%. The guest desktop was disconnected. Reconnecting the display and running unchanged tests produced two passes at each of four scales. Check the guest session is active before native input tests. None of these automated runs establish that a user saw a flicker-free desktop.
 
 ## Bass management verification
 
