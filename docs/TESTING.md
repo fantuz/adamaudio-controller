@@ -25,7 +25,7 @@ An early test with the default theme missed the defect. With the application the
 
 Two v2.2.1 native attempts failed the visibility check at 100% while the desktop viewer was disconnected. After reconnecting, the same code passed 52 opening and cancellation cases and 40 mouse and keyboard selections across all four scales. The separate offscreen scale suite also passed.
 
-The v2.2.1 source snapshot has SHA-256 `2152bf9643d218d0a7291dcc9fc6a60eae0ff1f3e8a9d1374467bfefd0c9fc2b`. Only documentation and the results sheet changed after staging. Networking, audio input, camera, clipboard and printer redirection were disabled. Human display, hardware, mobile and acoustic checks remain **NOT RUN**.
+The v2.2.1 source snapshot has SHA-256 `2152bf9643d218d0a7291dcc9fc6a60eae0ff1f3e8a9d1374467bfefd0c9fc2b`. Only documentation and the results sheet changed after staging. Networking, audio input, camera, clipboard and printer redirection were disabled. This isolated run excluded human observation, hardware, real phones and acoustic measurements.
 
 All [1,076 source tests](https://github.com/fantuz/adamaudio-controller/issues/66#issuecomment-7845774413) passed in 237.872 seconds. The guest also passed the five-model recovery plans, loopback isolation, synthetic phone recorder and both CLI builds. In 50 Demo sessions, 50,000 linked half-steps completed. Idle pixels and focus held for 60.2 seconds. Survey and Studio each passed 192 static frame comparisons across four scales.
 
@@ -41,7 +41,17 @@ The [isolated upgrade](https://github.com/fantuz/adamaudio-controller/issues/66#
 
 All 83 focused tests passed in 22.427 seconds using 81 application modules loaded from the installed archives. Application source fallback was disabled. The two menu tests passed on both offscreen Qt and the native Windows desktop at all four scales. No external network attempts were recorded in these tests.
 
-**27 required checks passed. Nine deferred checks remain NOT RUN.** The [completed sheet](VALIDATION-v2.2.1.csv) on main includes the release and upgrade evidence. The tag retains the pre-publication record.
+The [original release and upgrade record](https://github.com/fantuz/adamaudio-controller/blob/8d6450a8f4d6782e53e534039de96b46d77a15a8/docs/VALIDATION-v2.2.1.csv) lists 27 passes and nine deferred checks before the installed Demo sign-off. The tag retains the pre-publication record.
+
+### Installed v2.2.1 Demo validation
+
+**D3 passed on 18 December 2026.** After the Windows x64 upgrade from v2.2.0 to v2.2.1 (`8d2d327`), the [user confirmed](https://github.com/fantuz/adamaudio-controller/issues/66#issuecomment-7848941226) normal operation on the A7V Demo profile. The dropdowns rendered correctly, with no visible flicker or Python crashes. The [results sheet](VALIDATION-v2.2.1.csv) now records **28 passes and eight deferred checks**.
+
+The [installed application checks](https://github.com/fantuz/adamaudio-controller/issues/66#issuecomment-7848916291) covered all four Capture selectors. The final rows were visible without scrolling, including **Roaming**, **20 cm back** and **Rear right**. Mouse selection, keyboard navigation, Escape and reopening at the last choice worked.
+
+The open menus and survey content stayed stable across 54 Guided samples over 65.9 seconds and 16 Roaming samples over 5.8 seconds. The dashboard content stayed stable across 54 samples over 65.5 seconds. Sampling can miss brief changes between frames. The same process responded after 254 seconds, and Windows logged no matching application or Python crashes or hangs during the check.
+
+Windows ARM64 Setup execution, physical monitors and left and right restores, microphone and playback, physical MIDI, deployed Home Assistant and real phones over Wi-Fi remain **NOT RUN**.
 
 ## Room survey verification
 

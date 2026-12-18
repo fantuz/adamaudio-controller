@@ -8,9 +8,9 @@ An independent, open-source desktop remote for **one ADAM Audio A Series monitor
 
 ## Project quality
 
-**[v2.2.1 verification](docs/TESTING.md#survey-dropdown-verification)** passed all 27 required checks. Six native builds passed 1,076 tests each. The [Windows x64 upgrade](docs/TESTING.md#published-v221-windows-x64-upgrade) preserved the v2.2.0 survey, project and Demo preferences. All 83 installed-module tests passed. Real mobile browsers, Wi-Fi, microphones, speakers and acoustic accuracy remain unverified. Treat the phone workflow as experimental.
+**[v2.2.1 validated in Windows x64 Demo](docs/TESTING.md#installed-v221-demo-validation)** on the A7V profile. The user confirmed normal operation, correctly rendered dropdowns and no visible flicker or Python crashes.
 
-**[v2.1.0 validated in Windows x64 Demo](docs/TESTING.md#installed-v210-demo-validation)** on the A7V profile. The user confirmed normal operation without visible flicker or Python crashes. Physical speaker tests remain deferred.
+**[28 checks passed](docs/TESTING.md#survey-dropdown-verification)** including the installed Demo check. Six native builds passed 1,076 tests each. The [Windows x64 upgrade](docs/TESTING.md#published-v221-windows-x64-upgrade) preserved the v2.2.0 survey, project and Demo preferences. All 83 installed-module tests passed. Eight checks remain deferred, including physical speakers, acoustic measurements and real phones over Wi-Fi. Treat the phone workflow as experimental.
 
 The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v2.2.1 results sheet](docs/VALIDATION-v2.2.1.csv) separates automated software and installer checks from visible desktop, hardware, acoustic and interoperability cases. Qualification is internal to this project.
 
