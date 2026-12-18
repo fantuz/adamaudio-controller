@@ -1,6 +1,6 @@
 # v2.0.0 coverage by model, platform and feature
 
-For [v2.0.0 at f869834](https://github.com/fantuz/adamaudio-controller/commit/f86983472c8f1dd5587e2ed722682a1c6165f2f7), **all 24 required checks passed**. The eight deferred checks remain **NOT RUN**. The [results sheet](VALIDATION-v2.0.0.csv) links each outcome to the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/46), feature evidence or a native job. The tables below show what the results cover. Simulation cannot establish physical compatibility.
+**[v2.0.0 at f869834](https://github.com/fantuz/adamaudio-controller/commit/f86983472c8f1dd5587e2ed722682a1c6165f2f7) passed 25 checks.** The 24 release checks and the [Windows x64 Demo follow-up](TESTING.md#windows-x64-demo-validation) are recorded in the [results sheet](VALIDATION-v2.0.0.csv). The user confirmed normal operation without visible flicker on the A7V profile. Eight checks remain **NOT RUN**, including screen reader speech, now tracked separately from visible interaction. Simulation cannot establish physical compatibility.
 
 ## Models
 
@@ -8,7 +8,7 @@ For [v2.0.0 at f869834](https://github.com/fantuz/adamaudio-controller/commit/f8
 | --- | --- | --- | --- | --- | --- |
 | A4V | Reference, limits and eight faults | Both Windows x64 CLIs, complete and interrupted match | Experimental, deferred | Deferred | Simulated queue only |
 | A44H | Reference, limits and eight faults | Both Windows x64 CLIs, complete and interrupted match | Experimental, deferred | Deferred | Simulated queue only |
-| A7V | Two independent pairs, eight faults, rehearsal and undo | Windows x64 GUI modules, both CLIs and project upgrade | [Prior observations](A7V-HARDWARE.md), deferred for v2.0.0 | Deferred | Loopback and simulated queue |
+| A7V | Two independent pairs, eight faults, rehearsal and undo | Visible Windows x64 Demo validated, GUI modules, both CLIs and project upgrade | [Prior observations](A7V-HARDWARE.md), deferred for v2.0.0 | Deferred | Loopback and simulated queue |
 | A77H | Reference, limits and eight faults | Both Windows x64 CLIs, complete and interrupted match | Experimental, deferred | Deferred | Simulated queue only |
 | A8H | Reference, limits and eight faults | Both Windows x64 CLIs, complete and interrupted match | Experimental, deferred | Deferred | Simulated queue only |
 | Sub8 PRO | Read-only AES70 and target exclusion | Self-test boundary and rejected control profile | Read-only, deferred | Deferred | Deferred |
@@ -21,7 +21,7 @@ The native jobs use packaged entry points. Only Windows x64 has a dedicated Setu
 
 | Platform | Simulation | Installed or packaged software | Physical control | Acoustics | External integration |
 | --- | --- | --- | --- | --- | --- |
-| Windows x64 | Full suite, four display scales, endurance, 32 peers | Clean setup and uninstall, v1.9.0 upgrade, damage and repair, installed modules, both CLI builds | Deferred | Deferred | Local HTTP, OSC, synthetic MIDI and Home Assistant templates |
+| Windows x64 | Full suite, four display scales, endurance, 32 peers | Clean setup and uninstall, v1.8.0 upgrade and visible Demo, v1.9.0 upgrade in Windows Sandbox, repair, installed modules and both CLIs | Deferred | Deferred | Local HTTP, OSC, synthetic MIDI and Home Assistant templates |
 | Windows ARM64 | Native suite | Desktop startup, file inventory, bundled and standalone CLI, Setup build only | Deferred | Deferred | Simulations and loopback |
 | Linux x64 | Native suite | Desktop startup, file inventory, bundled and standalone CLI | Deferred | Deferred | Simulations and loopback |
 | Linux ARM64 | Native suite | Desktop startup, file inventory, bundled and standalone CLI | Deferred | Deferred | Simulations and loopback |

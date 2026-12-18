@@ -4,13 +4,15 @@ Use the [quality standard](QUALITY.md) to choose the required cases and the [bla
 
 ## v2.0.0 Integrated stereo workflow
 
-**24 required checks passed. Eight deferred checks remain NOT RUN.** [Release v2.0.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.0.0) points to [f869834](https://github.com/fantuz/adamaudio-controller/commit/f86983472c8f1dd5587e2ed722682a1c6165f2f7). All [six x64 and ARM64 jobs](https://github.com/fantuz/adamaudio-controller/actions/runs/50188812618) passed 976 tests each without skips, along with startup and packaged command checks. Both Windows installers built. Clean installation, damage detection, repair and uninstall passed on Windows x64.
+**25 checks passed, including [Windows x64 Demo validation](#windows-x64-demo-validation). Eight checks remain deferred.** The [original release record](https://github.com/fantuz/adamaudio-controller/blob/56c773c06fcd142201347c10ec74d3495d55cb43/docs/VALIDATION-v2.0.0.csv) covers the first 24 passes.
+
+[Release v2.0.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.0.0) points to [f869834](https://github.com/fantuz/adamaudio-controller/commit/f86983472c8f1dd5587e2ed722682a1c6165f2f7). All [six x64 and ARM64 jobs](https://github.com/fantuz/adamaudio-controller/actions/runs/50188812618) passed 976 tests each without skips, along with startup and packaged command checks. Both Windows installers built. Clean installation, damage detection, repair and uninstall passed on Windows x64.
 
 [Public download checks](https://github.com/fantuz/adamaudio-controller/issues/46#issuecomment-7825512061) matched GitHub metadata for all 30 assets, including 14 versioned packages, 14 aliases and two metadata files. All 29 checksum entries agreed. We independently downloaded and hashed the x64 Windows installer, desktop ZIP, CLI ZIP, manifest and checksum list.
 
 [Windows Sandbox upgrade](https://github.com/fantuz/adamaudio-controller/issues/46#issuecomment-7825549164) from v1.9.0 preserved the Studio workspace and portable project byte for byte. The older project reopened without running its saved cue. The new matched project reopened with no cues. Both command-line builds agreed on both paths across all five A Series profiles. With synthetic response files they recommended a 1.5 dB cut on Right, predicted −0.16 dB and reported the separate +0.40 dB follow-up. They rejected missing reference confirmation and refused to overwrite an existing project.
 
-The installed verifier detected one missing notice and one altered license. Reinstalling restored all 352 payload files. Demo startup passed before and after repair. In a separate Python and Qt process, 42 focused tests ran against 79 application modules loaded from the installed package. Four scales passed another 96 offscreen frame and focus comparisons. Visible display and screen reader observations, ARM64 Setup execution, physical speakers, restoration, acoustics, physical MIDI and deployed Home Assistant remain deferred.
+The installed verifier detected one missing notice and one altered license. Reinstalling restored all 352 payload files. Demo startup passed before and after repair. In a separate Python and Qt process, 42 focused tests ran against 79 application modules loaded from the installed package. Four scales passed another 96 offscreen frame and focus comparisons.
 
 The [v2.0.0 results sheet](VALIDATION-v2.0.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/46) record qualification from source through public downloads. See the [coverage matrix](COVERAGE.md) for the separate simulation, installation, hardware, acoustics and integration scopes.
 
@@ -25,6 +27,16 @@ Run `python -m unittest tests.test_matchplan tests.test_matchcycle tests.test_ma
 3. At 100%, 125%, 150% and 200% display scale compare settled frames and focus on Measurement and both rehearsal states. Export both formats, compare CLI results, confirm a change, reload the saved Studio, undo and reload again. Separately check all six Studio tabs with polling active.
 4. Save a workspace and a stopped project with a pending cue in the verified v1.9.0 Windows x64 package. In Windows Sandbox upgrade, check registration, compare the payload with the public ZIP and run both CLIs in both modes on all five profiles. Exercise the same controlled damage and repair procedure as v1.9.0.
 5. Verify the original file hashes. Reopen the old files with preserved IDs and no automatic change. Create a matched project from the upgraded pair, reload it, apply and undo on a separate copy. Repeat the focused suite and display checks with modules loaded from the installed archives.
+
+### Windows x64 Demo validation
+
+**Passed on 18 December 2026.** After upgrading from v1.8.0 to v2.0.0, the [user confirmed normal operation and no visible flicker](https://github.com/fantuz/adamaudio-controller/issues/46#issuecomment-7826819973) in the installed A7V Demo. This completes D3 in the [results sheet](VALIDATION-v2.0.0.csv).
+
+- **Visible interaction.** [Linked level, mute and keyboard controls](https://github.com/fantuz/adamaudio-controller/issues/46#issuecomment-7826794843) responded. Interrupted and completed rehearsals both restored Left to −9.0 dB and Right to −8.5 dB. Cancelling the final transfer preserved the saved Studio and its history.
+- **Display sampling.** A continuous capture lost its connection. After reconnecting, samples spanning more than a minute showed a stable control area. Differences were confined to the title bar and outer edge. Sampling can miss changes between frames.
+- **Isolated tests.** The installed modules passed 42 focused tests and 1,417 offscreen frame and focus comparisons. Temporary workspaces covered export, apply, undo and reload for six Demo pairs across five models.
+
+The original D3 also included screen reader speech. D3-SR records that check separately as **NOT RUN**. Windows ARM64 Setup execution, physical controls, independent Left and Right restoration, acoustics, physical MIDI and a deployed Home Assistant instance also remain deferred.
 
 ## v1.9.0 Offline checks and recovery
 

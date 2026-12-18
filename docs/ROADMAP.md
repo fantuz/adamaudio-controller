@@ -15,7 +15,7 @@ The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/
 | Remaining validation | Work | Verification |
 | --- | --- | --- |
 | Physical and acoustic | Verify individual monitors, independent restoration and room measurements when authorized. | Record device readback separately from observed LEDs and calibrated measurements. |
-| Platform and interoperability | Check visible rendering, assistive speech, ARM64 Setup, MIDI hardware and a deployed Home Assistant instance. | Record each environment and result separately. Keep deferred claims open until tested. |
+| Platform and interoperability | Extend [Windows x64 Demo validation](TESTING.md#windows-x64-demo-validation) to other displays and platforms. Check screen reader speech, Windows ARM64 Setup, MIDI hardware and a deployed Home Assistant instance. | Record each environment and result separately. Keep deferred claims open until tested. |
 
 ## How to track a change
 
