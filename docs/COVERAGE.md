@@ -2,6 +2,8 @@
 
 ## v2.2.1 · Room survey dropdowns
 
+**27 required checks passed and nine remain deferred** for [v2.2.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.2.1) at `8d2d327` on 18 December 2026. The six [platform builds](https://github.com/fantuz/adamaudio-controller/actions/runs/50332848177) passed 1,076 tests each. Both Windows installers built. The [published Windows x64 upgrade](TESTING.md#published-v221-windows-x64-upgrade) and 83 tests against installed modules passed. ARM64 Setup execution, human display, physical equipment, live integrations and acoustic checks remain **NOT RUN**. See [release evidence](https://github.com/fantuz/adamaudio-controller/issues/66).
+
 Case [S8](VALIDATION-v2.2.1.csv) covers the open Capture menus in [Room survey](SURVEY.md). It checks all four selectors and both sets of positions at 100%, 125%, 150% and 200%. [Verification](TESTING.md#survey-dropdown-verification) separates row bounds, focus, cancellation and target selection from static frame checks and human observations. Device and acoustic coverage is unchanged.
 
 ## v2.2.0 · Room surveys and optional Demo

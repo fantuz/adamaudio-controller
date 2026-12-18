@@ -2,7 +2,7 @@
 
 ## v2.2.1 · Room survey dropdowns
 
-The [patch milestone](https://github.com/fantuz/adamaudio-controller/milestone/10) covers [clipped choices](https://github.com/fantuz/adamaudio-controller/issues/65) in all four Capture selectors. Test the open menus at four scales, check keyboard and mouse selection, then repeat against the published Windows upgrade. See the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/66) and [results](VALIDATION-v2.2.1.csv). The scope excludes changes to measurement processing and physical monitor controls.
+The [v2.2.1 release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.2.1) fixed [clipped choices](https://github.com/fantuz/adamaudio-controller/issues/65) in all four Capture selectors. The [patch milestone](https://github.com/fantuz/adamaudio-controller/milestone/10) includes the [four-scale menu tests and Windows upgrade](TESTING.md#survey-dropdown-verification). All 27 required checks passed. The [release tracker](https://github.com/fantuz/adamaudio-controller/issues/66) and [results](VALIDATION-v2.2.1.csv) list nine deferred checks. Measurement processing and physical monitor controls are unchanged.
 
 ## v2.2.0 · Room surveys
 

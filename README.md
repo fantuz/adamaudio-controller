@@ -8,7 +8,7 @@ An independent, open-source desktop remote for **one ADAM Audio A Series monitor
 
 ## Project quality
 
-**[v2.2.1 verification](docs/TESTING.md#survey-dropdown-verification)** covers menu layout, mouse and keyboard input, cancellation and focus at four display scales. Real mobile browsers, Wi-Fi, microphones, speakers and acoustic accuracy remain unverified. Treat the phone workflow as experimental.
+**[v2.2.1 verification](docs/TESTING.md#survey-dropdown-verification)** passed all 27 required checks. Six native builds passed 1,076 tests each. The [Windows x64 upgrade](docs/TESTING.md#published-v221-windows-x64-upgrade) preserved the v2.2.0 survey, project and Demo preferences. All 83 installed-module tests passed. Real mobile browsers, Wi-Fi, microphones, speakers and acoustic accuracy remain unverified. Treat the phone workflow as experimental.
 
 **[v2.1.0 validated in Windows x64 Demo](docs/TESTING.md#installed-v210-demo-validation)** on the A7V profile. The user confirmed normal operation without visible flicker or Python crashes. Physical speaker tests remain deferred.
 

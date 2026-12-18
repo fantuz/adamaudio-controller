@@ -14,6 +14,13 @@ Use the isolated guest described below with the controller theme. Run `python -m
 
 ### Windows Sandbox x64 observations
 
+In these Windows captures at 100% scale, the highlighted row is the starting choice. Look at the bottom edge of each menu before moving the highlight.
+
+| Capture selector | v2.2.0 | v2.2.1 |
+| --- | --- | --- |
+| Measurement | ![Roaming is cut off](../assets/survey-mode-220.png) | ![Roaming fits in full](../assets/survey-mode-221.png) |
+| Guided position | ![The bottom of 20 cm back is missing](../assets/survey-guided-220.png) | ![All five positions are visible](../assets/survey-guided-221.png) |
+
 An early test with the default theme missed the defect. With the application theme, v2.2.0 failed all 13 opening cases. At the top of each list, the bottom 12 logical pixels of the last row were hidden. For example, Guided needed 135 pixels and had 123. With the list popup, the five Guided rows occupy 140 pixels and all fit. The [comparison and retest](https://github.com/fantuz/adamaudio-controller/issues/65#issuecomment-7845713555) cover all four controls.
 
 Two v2.2.1 native attempts failed the visibility check at 100% while the desktop viewer was disconnected. After reconnecting, the same code passed 52 opening and cancellation cases and 40 mouse and keyboard selections across all four scales. The separate offscreen scale suite also passed.
@@ -23,6 +30,18 @@ The v2.2.1 source snapshot has SHA-256 `2152bf9643d218d0a7291dcc9fc6a60eae0ff1f3
 All [1,076 source tests](https://github.com/fantuz/adamaudio-controller/issues/66#issuecomment-7845774413) passed in 237.872 seconds. The guest also passed the five-model recovery plans, loopback isolation, synthetic phone recorder and both CLI builds. In 50 Demo sessions, 50,000 linked half-steps completed. Idle pixels and focus held for 60.2 seconds. Survey and Studio each passed 192 static frame comparisons across four scales.
 
 The local x64 installer passed eight Setup runs with 329 files checked each time, 13 application probes and uninstall. A clean profile started offline. Opt-in survived repair, subsequent Setup respected the in-app setting, malformed preferences defaulted to off and uninstall preserved unrelated preferences.
+
+### Published v2.2.1 Windows x64 upgrade
+
+All six [native builds](https://github.com/fantuz/adamaudio-controller/actions/runs/50332848177) passed 1,076 tests per target, desktop startup and packaging for the app and CLI. GitHub could not assign an Apple silicon runner on the [first attempt](https://github.com/fantuz/adamaudio-controller/actions/runs/50332848177/job/155264809653). The [retry](https://github.com/fantuz/adamaudio-controller/actions/runs/50332848177/job/155275200162) passed on the same commit. [Windows Setup](https://github.com/fantuz/adamaudio-controller/actions/runs/50332848177/job/155278425753) built for both architectures and passed installation, repair and removal on x64. ARM64 installer execution remains **NOT RUN**.
+
+The [release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.2.1), tag and manifest matched `8d2d3279615ea3f7873561371f76afaa77524a91`. The [public file check](https://github.com/fantuz/adamaudio-controller/issues/66#issuecomment-7846490070) verified all 14 packages and 14 aliases against GitHub metadata, 30 digests and 29 checksum entries. Five independent downloads covered Windows x64 Setup, desktop and CLI archives, the manifest and checksum list.
+
+The [isolated upgrade](https://github.com/fantuz/adamaudio-controller/issues/66#issuecomment-7846552140) preserved the v2.2.0 Demo choice, A7V profile, unrelated preference, two-scene project with calibration and 20-take Guided survey. Registration, CLI version and offscreen startup passed for both versions. All 378 installed files matched the ZIP. Only the uninstaller and its data file were additional. The installed and standalone CLIs agreed on 377 integrity checks, ten self-tests, eight scenarios, balance, simulated Check, the previous survey and recorder export.
+
+All 83 focused tests passed in 22.427 seconds using 81 application modules loaded from the installed archives. Application source fallback was disabled. The two menu tests passed on both offscreen Qt and the native Windows desktop at all four scales. No external network attempts were recorded in these tests.
+
+**27 required checks passed. Nine deferred checks remain NOT RUN.** The [completed sheet](VALIDATION-v2.2.1.csv) on main includes the release and upgrade evidence. The tag retains the pre-publication record.
 
 ## Room survey verification
 
