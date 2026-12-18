@@ -2,7 +2,7 @@
 
 ## v2.1.0 · Qualification scope
 
-**32 required cases passed and nine deferred cases remain unrun** for [v2.1.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.1.0) at `df1b92e` on 18 December 2026. Each of the six native builds passed 1,022 tests. Windows x64 also passed the [isolated upgrade and repair](TESTING.md#published-windows-x64-upgrade), 187 installed-module tests and 960 packaged frame and focus comparisons. Use the [results sheet](VALIDATION-v2.1.0.csv) for individual decisions and the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/55) for evidence. Earlier results apply only to the versions originally tested.
+**33 cases passed and eight remain deferred** for [v2.1.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.1.0) at `df1b92e` on 18 December 2026, including the [visible A7V Demo check](TESTING.md#installed-v210-demo-validation). Each of the six native builds passed 1,022 tests. Windows x64 also passed the [isolated upgrade and repair](TESTING.md#published-windows-x64-upgrade), 187 installed-module tests and 960 packaged frame and focus comparisons. Use the [results sheet](VALIDATION-v2.1.0.csv) for individual decisions and the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/55) for evidence. Earlier results apply only to the versions originally tested.
 
 | Scope | Required evidence | Limits |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 | [Studio projects](PROJECTS.md) | Migrate v2.0.0 projects with scenes, stopped cues and undo. Reopen history without applying settings. | Project changes stay in the selected Demo workspace. |
 | Comparisons and exports | Compare interactive views and exported HTML, CSV and JSON. Separate predictions from independent follow-ups. | Local reports only. |
 | [Controller windows](READINESS.md#controller-windows) | Exercise keyboard focus, per-channel edits, selector confirmation, four scales, widget cleanup and process exits. | Offscreen rendering cannot establish flicker on a physical display. |
-| Windows x64 | Offline Windows Sandbox, clean installer tests, v2.0.0 upgrade, installed files, repair, CLI and packaged checks. | Main PC installation, visible interaction and screen reader speech deferred. |
+| Windows x64 | Offline Windows Sandbox, clean installer tests, v2.0.0 upgrade, installed files, repair, CLI and packaged checks. Main PC upgrade and visible A7V Demo passed. | Screen reader speech deferred. |
 | Native packages | Windows, macOS and Linux on x64 and ARM64. Check both Windows installer builds. | Windows ARM64 Setup execution deferred. |
 
 Physical monitors, microphone and playback, external MIDI hardware and a deployed Home Assistant instance remain **NOT RUN** for v2.1.0.

@@ -18,7 +18,7 @@ The [first setup](https://github.com/fantuz/adamaudio-controller/issues/55#issue
 
 The [final source run](https://github.com/fantuz/adamaudio-controller/issues/55#issuecomment-7828404619) used Python 3.12.16 and PySide6 6.11.3 on Windows x64. Archive `925b112aab7e` matches [df1b92e](https://github.com/fantuz/adamaudio-controller/commit/df1b92e3ea5db7c1e49554a43804a01104749a0b) except for this guide. All **1,022 tests** passed in 118.740 seconds without skips, plus 85 focused checks and a separate 187-test run with a v2.0.0 project migration rehearsal. All test processes exited cleanly.
 
-The import dialog accepted six generated baseline pairs and three follow-ups with microphone correction. It rejected a duplicate. Apply and undo preserved the other A7V pair. At the same four display scales, 1,152 idle comparisons passed across Studio (192), single-pair matching (96), calibration (192), controller and selectors (480) and Tools (192). All 20 available commands remained reachable in light and dark, full and compact layouts. Visible desktop flicker and screen reader speech remain untested.
+The import dialog accepted six generated baseline pairs and three follow-ups with microphone correction. It rejected a duplicate. Apply and undo preserved the other A7V pair. At the same four display scales, 1,152 idle comparisons passed across Studio (192), single-pair matching (96), calibration (192), controller and selectors (480) and Tools (192). All 20 available commands remained reachable in light and dark, full and compact layouts. These checks used offscreen rendering.
 
 Ruff, startup, CLI version, Home Assistant templates and all 80 saved and reopened fault scenarios passed. Across 50 sessions, 50,000 half-steps passed. Idle focus and image stayed stable for 60.2 seconds with +4,992 bytes of traced Python heap change. The 32-peer test completed 1,000 group commands in 22.36 seconds. All 4,000 writes went to the four intended members, with no drops and original values restored.
 
@@ -42,6 +42,16 @@ The installed and standalone CLI passed ten self-checks each, eight fault scenar
 An isolated Python 3.12.16 test runner loaded 103 application modules directly from the installed archives. All 187 focused tests passed in 32.312 seconds without skips. The original v2.0.0 projects stayed byte-identical. Saved review, application and follow-up records survived reopening, including room identities, stopped cues, previous scenes and undo. Undo restored the original Studio settings.
 
 The [installed module checks](https://github.com/fantuz/adamaudio-controller/issues/55#issuecomment-7828642916) also passed 960 offscreen comparisons at 100%, 125%, 150% and 200%. Calibration accounted for 192, single-pair matching 96, the controller and selectors 480 and Tools 192. All 16 processes exited successfully. The main Windows installation was unchanged.
+
+### Installed v2.1.0 Demo validation
+
+**D3 passed on 18 December 2026.** After upgrading Windows x64 from v2.0.0 to [v2.1.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.1.0), the [user confirmed normal operation without visible flicker or Python crashes](https://github.com/fantuz/adamaudio-controller/issues/55#issuecomment-7841661950) on the A7V Demo profile. This brings the [results sheet](VALIDATION-v2.1.0.csv) to 33 passes and eight deferrals. The [original release record](https://github.com/fantuz/adamaudio-controller/blob/b6abf06aee76c15ddd23d940eac5c6ede2ccdce8/docs/VALIDATION-v2.1.0.csv) preserves the initial 32 passes.
+
+- **Installed controls.** The [interactive checks](https://github.com/fantuz/adamaudio-controller/issues/55#issuecomment-7829168958) covered linked steps, independent trim, both channel windows, cancelling model selection, Tools search and keyboard navigation. The controller returned to −9.0 dB Left and −8.5 dB Right.
+- **Calibration.** Three positions and three bands produced a 1 dB Left cut at Moderate confidence. The largest gap was 1.50 dB before, 0.50 dB predicted and 0.40 dB in the simulated follow-up. Reopening the separate project preserved both scenes, a stopped timeline and the history entry. All nine readings matched the CLI export. The HTML, CSV and JSON files matched the earlier release checks.
+- **Stability.** After reconnecting the desktop capture tool, 12 samples of the 722 × 678 dashboard over 80.8 seconds showed changes only at the outer top and right edges. The last ten were identical over 60.7 seconds. Sampling can miss brief changes. Windows recorded no Controller, CLI or Python crashes or hangs during the check.
+
+Screen reader speech, Windows ARM64 Setup execution, physical monitors and restoration, audio, external MIDI and deployed Home Assistant remain **NOT RUN**.
 
 ## Controller windows before v2.1.0
 
