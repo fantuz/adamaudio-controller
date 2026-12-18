@@ -23,6 +23,7 @@ from adamcontroller.historyui import HistoryDialog
 from adamcontroller.panelui import PanelEditor
 from adamcontroller.session import VirtualSpeaker
 from adamcontroller.window import Controller
+from tests.qt_helpers import dispose_window
 
 
 class DemoSessionTests(unittest.TestCase):
@@ -45,7 +46,7 @@ class DemoSessionTests(unittest.TestCase):
             guard = self.enterContext(patch(target, side_effect=AssertionError(target)))
             self.addCleanup(guard.assert_not_called)
         self.w = Controller(smoke=True, settings=settings)
-        self.addCleanup(self.w.close)
+        self.addCleanup(dispose_window, self.w)
         self.w.timer.stop()
         self.w.show()
         self.wait()

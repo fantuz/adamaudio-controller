@@ -2,6 +2,7 @@
 
 import os
 import unittest
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QPushButton, QWidget
 
 from adamcontroller.theme import STYLE
 from adamcontroller.toolswindow import ToolsWindow
+from tests.qt_helpers import dispose_window, press_focused
 
 
 class ToolsWindowTests(unittest.TestCase):
@@ -20,7 +22,7 @@ class ToolsWindowTests(unittest.TestCase):
 
     def setUp(self):
         owner = self.owner = QWidget()
-        self.addCleanup(owner.close)
+        self.addCleanup(dispose_window, owner)
         owner.setStyleSheet(STYLE)
         owner.tools = QPushButton("Tools", owner)
         owner.show()
@@ -51,8 +53,15 @@ class ToolsWindowTests(unittest.TestCase):
         self.app.processEvents()
 
     def key(self, key, modifier=Qt.NoModifier):
-        QTest.keyClick(self.app.focusWidget(), key, modifier)
+        press_focused(key, modifier)
         self.app.processEvents()
+
+    def test_lost_focus_fails_before_native_key_delivery(self):
+        with patch("tests.qt_helpers.QApplication") as app, patch("tests.qt_helpers.QTest") as qt:
+            app.focusWidget.return_value = None
+            with self.assertRaisesRegex(AssertionError, "keyboard target"):
+                self.key(Qt.Key_Return)
+            qt.keyClick.assert_not_called()
 
     def test_escape_restores_focus_without_running_commands(self):
         d = self.dialog

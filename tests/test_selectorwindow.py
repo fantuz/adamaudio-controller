@@ -7,10 +7,11 @@ from types import SimpleNamespace
 from unittest.mock import Mock, call
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
+from shiboken6 import isValid
 
 from adamcontroller.backplate import demo_defaults
 from adamcontroller.dashboard import MonitorLog
@@ -19,6 +20,7 @@ from adamcontroller.replayui import ReplayDialog
 from adamcontroller.selectorwindow import ChoiceButton
 from adamcontroller.stereo import Channel
 from adamcontroller.theme import STYLE
+from tests.qt_helpers import dispose_window, press_focused
 
 
 class ChoiceTests(unittest.TestCase):
@@ -28,7 +30,7 @@ class ChoiceTests(unittest.TestCase):
 
     def setUp(self):
         self.parent = QWidget()
-        self.addCleanup(self.parent.close)
+        self.addCleanup(dispose_window, self.parent)
         self.parent.setStyleSheet(STYLE)
         self.parent.live = False
         self.parent.enabled = True
@@ -36,9 +38,6 @@ class ChoiceTests(unittest.TestCase):
         self.parent.pair = tuple(
             Channel("A7V", slot, -18, False, False, "XLR", "Ext") for slot in ("L", "R")
         )
-
-    def tearDown(self):
-        QTest.qWait(5)
 
     def models(self):
         trigger = ChoiceButton("Demo model", "Switch simulated pair.", "Switch model")
@@ -104,6 +103,29 @@ class ChoiceTests(unittest.TestCase):
         trigger.setCurrentText("A8H")
         self.assertIsNone(trigger.dialog)
         self.assertEqual(trigger.currentText(), "A8H")
+
+    def test_repeated_keyboard_close_deletes_dialog_before_next_open(self):
+        trigger = self.models()
+        for cycle in range(12):
+            previous = trigger.currentIndex()
+            dialog = self.open(trigger)
+            self.assertIs(self.app.focusWidget(), dialog.options)
+            next_row = len(trigger.choices) - 1 if previous == 0 else 0
+            press_focused(Qt.Key_Home if next_row == 0 else Qt.Key_End)
+            if cycle % 2:
+                press_focused(Qt.Key_Escape)
+            else:
+                press_focused(Qt.Key_Return)
+                self.assertIs(self.app.focusWidget(), dialog.confirm)
+                self.assertEqual(trigger.currentIndex(), previous)
+                press_focused(Qt.Key_Return)
+            self.assertIsNone(trigger.dialog)
+            self.assertIsNone(self.app.activeModalWidget())
+            QCoreApplication.sendPostedEvents(dialog, QEvent.DeferredDelete)
+            self.assertFalse(isValid(dialog))
+            self.app.processEvents()
+            self.assertIs(self.app.focusWidget(), trigger)
+            self.assertEqual(trigger.currentIndex(), previous if cycle % 2 else next_row)
 
     def panel(self):
         d = PanelEditor(self.parent)

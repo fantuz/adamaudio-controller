@@ -16,6 +16,19 @@ The first combined run lost focus after switching models and expected an unconfi
 
 At 100%, 125%, 150% and 200% scaling, repeated offscreen draws preserved pixels and keyboard focus in 480 controller, channel and model comparisons and 192 Tools comparisons. The checks included full and compact views, light and dark controller settings, larger text and long channel names. Opening and cancelling the windows sent zero commands. Visible desktop checks, packaged builds and physical equipment remain **NOT RUN** for this change. The installed v2.0.0 results below apply to the earlier interface.
 
+### Python crash follow-up
+
+Windows recorded two invalid reads in Python during early selector tests. A separate preview tried to send another keystroke after focus disappeared. No crash dump was available to establish the exact native cause. A later Windows resource warning was a separate observation. The earlier 989-test pass did not cover these early development failures.
+
+For offscreen keyboard tests use [press_focused and dispose_window](../tests/qt_helpers.py). Stop if there is no usable focus target. Close the test window and flush its deferred deletion before the next case. Run each display scale in a new process. Check both the test summary and the process exit code. Preserve any Windows crash report even when the last line of the test log says `OK`.
+
+```sh
+python -X faulthandler -m unittest -v tests.test_selectorwindow tests.test_toolswindow
+python -X faulthandler -m unittest discover -s tests -v
+```
+
+The [Windows Sandbox retest](https://github.com/fantuz/adamaudio-controller/issues/48#issuecomment-7827820993) on 18 December 2026 passed **991 tests** and exited normally. Across eight fresh processes, all 192 repeated selector and Tools checks passed. Opening and closing the windows 400 times left one main window, no surviving test dialogs and no commands. The final Windows checks found no Python errors or lingering Python processes in the guest. The results sheet records the failure, separate memory observations and retests.
+
 ## v2.0.0 Integrated stereo workflow
 
 **25 checks passed, including [Windows x64 Demo validation](#windows-x64-demo-validation). Eight checks remain deferred.** The [original release record](https://github.com/fantuz/adamaudio-controller/blob/56c773c06fcd142201347c10ec74d3495d55cb43/docs/VALIDATION-v2.0.0.csv) covers the first 24 passes.

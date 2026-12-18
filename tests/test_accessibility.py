@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication, QLabel
 from adamcontroller.accessibility import KeyboardGuide
 from adamcontroller.theme import STYLE
 from adamcontroller.window import Controller
+from tests.qt_helpers import dispose_window, press_focused
 
 
 class KeyboardTests(unittest.TestCase):
@@ -42,7 +43,7 @@ class KeyboardTests(unittest.TestCase):
         settings.setValue("desktop/name1", "R" * 10)
         settings.setValue("blink", False)
         self.w = w = Controller(smoke=True, settings=settings)
-        self.addCleanup(w.close)
+        self.addCleanup(dispose_window, w)
         w.timer.stop()
         w.show()
         self.wait()
@@ -58,8 +59,7 @@ class KeyboardTests(unittest.TestCase):
         self.app.processEvents()
 
     def key(self, key, modifier=Qt.NoModifier):
-        self.assertIsNotNone(self.app.focusWidget())
-        QTest.keyClick(self.app.focusWidget(), key, modifier)
+        press_focused(key, modifier)
         self.wait()
 
     def test_all_demo_profiles_announce_level_and_channel_changes(self):
