@@ -136,6 +136,11 @@ class DemoPreferenceTests(unittest.TestCase):
         self.addCleanup(dispose_window, dialog)
         if styled:
             dialog.setStyleSheet(STYLE)
+        else:
+            # A partially styled control may keep its own dark native text palette.
+            foreground = dialog.demo.palette()
+            foreground.setColor(QPalette.WindowText, QColor(0, 0, 0))
+            dialog.demo.setPalette(foreground)
         dialog.resize(540, 520)
         area = dialog.findChild(QScrollArea)
         viewport, body = area.viewport(), area.widget()

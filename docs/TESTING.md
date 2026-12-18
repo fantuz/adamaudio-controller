@@ -811,6 +811,8 @@ Repeat `python -m unittest -v tests.test_demo_optin tests.test_workbench tests.t
 
 The [controlled comparison](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7854405168) reproduced the failing background and overflow without styling. Native step buttons requested 80 px each. Preferences now sizes them to 48 px and supplies its own background and foreground palette. The corrected build passed 52 focused checks and 100 repetitions across both font configurations. All 120 background samples measured 20. This establishes a fallback for the observed rendering state. The events that originally led to the missing styling and delayed A8H journal remain uncertain.
 
+The [next Windows ARM64 jobs](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7854538124) passed the original checks but reported text lightness 0 on a control with its own palette. Forcing black checkbox text reproduced that separate failure on Windows x64 in 0.196 seconds. On show, Preferences now checks the label and checkbox palettes after Qt applies styles, including inactive and disabled states. The test supplies black native text in the unstyled case and keeps both foreground and background thresholds.
+
 ## Coverage
 
 The right A7V confirmed discovery, identity, the Identify flash, physical selector and EQ reporting, and remote switching between UNR and Ext. All eight panel settings passed individual write and restore checks. Separate read-only sessions reproduced the original backup byte for byte. The UNR knob sweep produced no change in raw gain. The left A7V confirmed [application build, speaker matching and event registration](A7V-HARDWARE.md#application-firmware-and-speaker-positions).

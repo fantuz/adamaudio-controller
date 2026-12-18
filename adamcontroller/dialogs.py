@@ -330,6 +330,21 @@ class Options(QDialog):
         )
         self.resize(560, min(760, self.screen().availableGeometry().height() - 48))
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        # Native controls can retain black text across a stylesheet polish. Use the
+        # final control palettes, including the inactive window and disabled states.
+        for field in self.findChildren(QCheckBox) + self.findChildren(QLabel):
+            palette = field.palette()
+            changed = False
+            for group in (QPalette.Active, QPalette.Inactive, QPalette.Disabled):
+                if palette.color(group, QPalette.WindowText).lightness() <= 180:
+                    color = "#a8b5c6" if group == QPalette.Disabled else "#edf2f9"
+                    palette.setColor(group, QPalette.WindowText, QColor(color))
+                    changed = True
+            if changed:
+                field.setPalette(palette)
+
     def show_key_map(self):
         first = self.key_bank.currentData()
         self.key_map.setText(
