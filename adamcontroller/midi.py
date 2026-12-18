@@ -9,7 +9,7 @@ from contextlib import suppress
 from hashlib import sha256
 from time import monotonic
 
-from PySide6.QtCore import QObject, QTimer, Signal, Slot
+from PySide6.QtCore import QObject, QSettings, QTimer, Signal, Slot
 from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QGridLayout, QVBoxLayout
 
 from .dialogs import button, card, label, row
@@ -25,6 +25,7 @@ ACTIONS = {
 # One relative message gives one half-step. Avoid interpreting arbitrary
 # absolute fader values or acceleration codes as large changes in gain.
 DIALS = ((1, 127), (65, 63), (1, 65))
+BANKS = ("A", "B", "C", "D")
 _QUEUE = 32
 
 
@@ -54,26 +55,50 @@ def _describe(key):
     return f"Ch {(status & 15) + 1}   ·   {kind} {number}"
 
 
+def _unique(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Repeated field or action in MIDI profile.")
+    return result
+
+
+def _input_key(name):
+    return "midi/" + sha256(name.encode("utf-8")).hexdigest()
+
+
 class Bindings:
     """The only persisted values are action mappings and the dial format."""
 
     def __init__(self, saved=""):
         self.commands = {}
         self.held = set()
+        self.wait_for_release = set()
         self.dial = 0
         if not saved:
             return
         try:
-            data = json.loads(saved)
-            dial = data["dial"]
-            if type(dial) is not int or dial not in range(len(DIALS)):
-                return
-            for action, pair in data["commands"].items():
-                status, number = pair
-                self.assign(action, status, number)
-            self.dial = dial
-        except (ValueError, KeyError, AttributeError, TypeError, RecursionError):
-            self.commands.clear()
+            restored = self.from_data(json.loads(saved, object_pairs_hook=_unique))
+        except (ValueError, TypeError, RecursionError):
+            return
+        self.commands, self.dial = restored.commands, restored.dial
+
+    @classmethod
+    def from_data(cls, data):
+        if (
+            not isinstance(data, dict)
+            or set(data) != {"dial", "commands"}
+            or not isinstance(data["commands"], dict)
+            or type(data["dial"]) is not int
+            or data["dial"] not in range(len(DIALS))
+        ):
+            raise ValueError("Invalid saved MIDI mappings.")
+        result = cls()
+        for action, pair in data["commands"].items():
+            if not isinstance(pair, list) or len(pair) != 2:
+                raise ValueError("Invalid saved MIDI assignment.")
+            result.assign(action, *pair)
+        result.dial = data["dial"]
+        return result
 
     def assign(self, action, status, number):
         """Validate learned, manually assigned and imported keys identically."""
@@ -87,8 +112,11 @@ class Bindings:
                 raise ValueError(f"Already assigned to {ACTIONS[other]}. Clear that mapping first.")
         self.commands[action] = key
 
+    def data(self):
+        return {"commands": self.commands, "dial": self.dial}
+
     def save(self):
-        return json.dumps({"commands": self.commands, "dial": self.dial})
+        return json.dumps(self.data())
 
     def receive(self, message, learning=None):
         """Return one action, or bind a fresh button press or relative dial tick."""
@@ -104,6 +132,12 @@ class Bindings:
             return None
         key = status, number
         bound = next((a for a, k in self.commands.items() if k == key), None)
+        # A press spanning a switch cannot become another action or dial tick.
+        # Release the old button first, consuming that message too.
+        if key in self.wait_for_release:
+            if value < (64 if status >= 0xB0 else 1):
+                self.wait_for_release.discard(key)
+            return None
         if learning == "dial" or (not learning and bound == "dial"):
             up, down = DIALS[self.dial]
             if status < 0xB0 or value not in (up, down):
@@ -123,6 +157,57 @@ class Bindings:
         return learning
 
 
+class MappingBanks:
+    """Local bank selection stays separate from the portable assignments."""
+
+    def __init__(self):
+        self.slots = {key: Bindings() for key in BANKS}
+        self.active = BANKS[0]
+
+    @property
+    def current(self):
+        return self.slots[self.active]
+
+    @classmethod
+    def load(cls, saved):
+        result = cls()
+        if not saved:
+            return result
+        try:
+            data = json.loads(saved, object_pairs_hook=_unique)
+            if not isinstance(data, dict) or "banks" not in data:
+                result.slots[result.active] = Bindings.from_data(data)
+                return result
+            if (
+                set(data) != {"version", "active", "banks"}
+                or type(data["version"]) is not int
+                or data["version"] != 2
+                or data["active"] not in BANKS
+                or not isinstance(data["banks"], dict)
+                or set(data["banks"]) != set(BANKS)
+            ):
+                raise ValueError("Invalid MIDI banks.")
+            result.slots = {k: Bindings.from_data(data["banks"][k]) for k in BANKS}
+            result.active = data["active"]
+            return result
+        except (ValueError, TypeError, RecursionError) as exc:
+            raise ValueError("Invalid saved MIDI banks. No input enabled.") from exc
+
+    def save(self):
+        # Retain the original on-disk format for a single layout in A.
+        if self.active == BANKS[0] and all(
+            not b.commands and not b.dial for k, b in self.slots.items() if k != self.active
+        ):
+            return self.current.save()
+        return json.dumps(
+            {
+                "version": 2,
+                "active": self.active,
+                "banks": {key: b.data() for key, b in self.slots.items()},
+            }
+        )
+
+
 class MidiController(QObject):
     shortcut = Signal(str)
     changed = Signal(str)
@@ -132,7 +217,8 @@ class MidiController(QObject):
         self.settings = settings
         self.port = None
         self.name = ""
-        self.bindings = Bindings()
+        self.banks = MappingBanks()
+        self.saved_setting = None
         self.offline_draft = ""
         self.learning = None
         self.editing = False
@@ -144,10 +230,19 @@ class MidiController(QObject):
 
     @property
     def key(self):
-        return "midi/" + sha256(self.name.encode("utf-8")).hexdigest()
+        return _input_key(self.name)
+
+    @property
+    def bindings(self):
+        return self.banks.current
 
     def attach(self, name):
         self.close()
+        self.settings.sync()
+        if self.settings.status() != QSettings.NoError:
+            raise OSError("Cannot read MIDI settings. No input enabled.")
+        saved = self.settings.value(_input_key(name))
+        banks = MappingBanks.load(saved)
         port = _open_input()
         try:
             names = port.get_ports()
@@ -160,7 +255,8 @@ class MidiController(QObject):
                 port.close_port()
             raise
         self.name, self.port = name, port
-        self.bindings = Bindings(self.settings.value(self.key, ""))
+        self.banks = banks
+        self.saved_setting = saved
         self._last_poll = monotonic()
         self._quiet_until = self._last_poll + 0.35
         self.timer.start()
@@ -175,23 +271,68 @@ class MidiController(QObject):
         self.port = None
         self.name = ""
         self.learning = None
-        self.bindings = Bindings()
+        self.banks = MappingBanks()
+        self.saved_setting = None
         if connected:
             self.changed.emit("Disconnected. Mappings are saved for this input.")
 
+    def persist(self, saved):
+        # Compare against the version loaded at attach or last successful write.
+        # A fresh read when opening the editor could already be stale relative
+        # to the connected input, including banks that are not displayed.
+        self.settings.sync()
+        if self.settings.status() != QSettings.NoError:
+            raise OSError("Cannot save mappings. Check local settings.")
+        if self.port is None or self.settings.value(self.key) != self.saved_setting:
+            raise ValueError("Stored MIDI mappings changed. Reconnect the input and review again.")
+        self.settings.setValue(self.key, saved)
+        self.settings.sync()
+        if self.settings.status() != QSettings.NoError:
+            if self.saved_setting is None:
+                self.settings.remove(self.key)
+            else:
+                self.settings.setValue(self.key, self.saved_setting)
+            raise OSError("Cannot save mappings. Check local settings.")
+        self.saved_setting = saved
+
     def save(self):
-        if self.port is not None:
-            self.settings.setValue(self.key, self.bindings.save())
+        if self.port is None:
+            return False
+        try:
+            self.persist(self.banks.save())
+        except (ValueError, OSError) as exc:
+            # Learn and Clear edit live bindings first. Never use an unsaved edit.
+            self.close()
+            self.changed.emit(str(exc))
+            return False
+        return True
+
+    def install(self, banks):
+        """Activate an already reviewed, successfully persisted snapshot."""
+        previous = self.bindings
+        switching = self.banks.active != banks.active
+        self.learning = None
+        self.banks = banks
+        self.bindings.wait_for_release.update(previous.wait_for_release)
+        if switching:
+            self.bindings.wait_for_release.update(previous.held)
+            self._quiet_until = monotonic() + 0.35
+        else:
+            self.bindings.held.update(previous.held)
+            dial = self.bindings.commands.get("dial")
+            if dial in self.bindings.held:
+                self.bindings.held.remove(dial)
+                self.bindings.wait_for_release.add(dial)
 
     @Slot()
     def _poll(self):
         if self.port is None:
             return
         now = monotonic()
-        # A suspended computer or stalled GUI can leave old gestures in
-        # RtMidi's queue. Drain those messages without applying or learning them.
-        ready = now >= self._quiet_until and now - self._last_poll < 0.5
-        self._last_poll = now
+        # The first tick after a quiet period can still contain older gestures.
+        # Observe an empty queue beyond the boundary before accepting actions.
+        # During the drain, track presses and releases without firing or learning.
+        ready = self._quiet_until <= self._last_poll <= now and now - self._last_poll < 0.5
         for _ in range(_QUEUE):
             try:
                 packet = self.port.get_message()
@@ -200,6 +341,7 @@ class MidiController(QObject):
                 self.changed.emit("MIDI input unavailable. Scan and connect again.")
                 return
             if packet is None:
+                self._last_poll = now
                 return
             try:
                 action = self.bindings.receive(packet[0], self.learning if ready else None)
@@ -210,7 +352,8 @@ class MidiController(QObject):
                 continue
             if self.learning:
                 self.learning = None
-                self.save()
+                if not self.save():
+                    return
                 self.changed.emit(f"Mapped {ACTIONS[action]}.")
             elif not self.editing and not QApplication.activeModalWidget():
                 self.shortcut.emit(action)
@@ -263,7 +406,8 @@ class MidiDialog(QDialog):
         for up, down in DIALS:
             self.dial.addItem(f"+ {up}   /   − {down}")
         self.dial.currentIndexChanged.connect(self.set_dial)
-        box.addLayout(row(label("Relative dial CC format", ""), None, self.dial))
+        self.bank_label = label("", "kicker")
+        box.addLayout(row(self.bank_label, None, label("Relative dial CC format", ""), self.dial))
         self.lines = {}
         grid = QGridLayout()
         for i, (action, title) in enumerate(ACTIONS.items()):
@@ -317,6 +461,7 @@ class MidiDialog(QDialog):
     def refresh(self, text):
         c = self.controller
         connected = c.port is not None
+        self.bank_label.setText(f"ACTIVE BANK   {c.banks.active}" if connected else "NO INPUT")
         self.devices.setEnabled(not connected)
         self.scan.setEnabled(not connected)
         self.connect_button.setText("Disconnect" if connected else "Connect")
@@ -370,5 +515,5 @@ class MidiDialog(QDialog):
     def clear(self, action):
         self.controller.learning = None
         self.controller.bindings.commands.pop(action, None)
-        self.controller.save()
-        self.refresh("Mapping cleared.")
+        if self.controller.save():
+            self.refresh("Mapping cleared.")

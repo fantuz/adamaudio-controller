@@ -1,5 +1,18 @@
 # ADAM Controller roadmap
 
+## v2.5.0 · Local automation
+
+[Milestone 13](https://github.com/fantuz/adamaudio-controller/milestone/13) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/88) · [Verification](TESTING.md#local-automation-verification) · [Results](VALIDATION-v2.5.0.csv)
+
+| Workflow | Scope |
+| --- | --- |
+| [MIDI #84](https://github.com/fantuz/adamaudio-controller/issues/84) | Switch between four [mapping banks](MIDI.md) and preview a sequence offline |
+| [Rules #85](https://github.com/fantuz/adamaudio-controller/issues/85) | Preview and arm [threshold actions](AUTOMATION.md) on a simulated pair |
+| [OSC #86](https://github.com/fantuz/adamaudio-controller/issues/86) | Follow [status changes](OSC.md#watch-for-changes) with expiring local subscriptions |
+| [Home Assistant #87](https://github.com/fantuz/adamaudio-controller/issues/87) | Export a [read-only dashboard](HOME_ASSISTANT.md), trim difference and status indicators |
+
+HTTP and OSC stay on loopback. Live network commands remain disabled. Test physical MIDI and deployed Home Assistant separately.
+
 ## v2.4.0 · Project library
 
 The [library](LIBRARY.md) brings six workflows together in [milestone 12](https://github.com/fantuz/adamaudio-controller/milestone/12). See [verification](TESTING.md#project-library-verification), the [results](VALIDATION-v2.4.0.csv) and the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/83).
@@ -82,7 +95,6 @@ The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/
 
 | Version | Focus |
 | --- | --- |
-| [2.5](https://github.com/fantuz/adamaudio-controller/milestone/13) | MIDI, conditional automation, OSC feedback and Home Assistant |
 | 2.6 | Local browser controls for a tablet or phone, initially in Demo |
 | 2.7 | Protocol compatibility, firmware inventory and network fault replay |
 | 3.0 | Authorized device qualification and evidence-based expansion of live controls |

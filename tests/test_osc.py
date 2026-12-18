@@ -8,7 +8,7 @@ from threading import Event, current_thread
 from unittest.mock import Mock, patch
 
 from adamcontroller.automation import Gateway as SharedGateway
-from adamcontroller.osc import OscServer, _decode
+from adamcontroller.osc import OscServer, _decode, _Feedback
 
 TOKEN = "0123456789abcdef" * 3
 KEY = TOKEN.encode() + bytes(4)
@@ -16,6 +16,8 @@ STATUS = b"/adam/status\0\0\0\0,s\0\0" + KEY
 STEP = b"/adam/step\0\0,si\0" + KEY
 MUTE = b"/adam/mute\0\0,si\0" + KEY
 DIM = b"/adam/dim\0\0\0,si\0" + KEY
+WATCH = b"/adam/watch\0,si\0" + KEY
+WATCH_NAME = b"watch\0\0\0"
 STATE = b"/adam/state\0"
 RESULT = b"/adam/result\0\0\0\0,si\0"
 
@@ -54,6 +56,8 @@ class StrictWireFormat(unittest.TestCase):
             (STEP + pack("!i", -1), "step", -1),
             (MUTE + pack("!i", 0), "mute", False),
             (DIM + pack("!i", 1), "dim", True),
+            (WATCH + pack("!i", 60), "watch", 60),
+            (WATCH + pack("!i", 0), "watch", 0),
         ):
             self.assertEqual(len(message), 72)
             decoded = _decode(message)
@@ -61,11 +65,17 @@ class StrictWireFormat(unittest.TestCase):
             self.assertIs(type(decoded[2]), type(value))
 
     def test_all_truncations_and_trailing_data(self):
-        for message in (STATUS, STEP + pack("!i", 1)):
+        for message in (STATUS, STEP + pack("!i", 1), WATCH + pack("!i", 1)):
             for i in range(len(message)):
                 self.assertIsNone(_decode(message[:i]))
             self.assertIsNone(_decode(message + bytes(4)))
             self.assertIsNone(_decode(message + message))
+
+    def test_watch_has_only_a_bounded_integer_lease(self):
+        for bad in (-1, 61, 9000, 2**31 - 1, -(2**31)):
+            self.assertIsNone(_decode(WATCH + pack("!i", bad)))
+        self.assertIsNone(_decode(WATCH.replace(b",si", b",sf") + pack("!f", 1)))
+        self.assertIsNone(_decode(WATCH + pack("!ii", 1, 9000)))
 
     def test_exact_address_and_type_tags_only(self):
         for packet in (
@@ -270,14 +280,15 @@ class LoopbackOSC(unittest.TestCase):
         # No packet is sent outside loopback. A fake socket exercises the peer filter.
         sock = Mock()
         stop = Event()
-        peers = iter((("192.0.2.1", 1000), ("127.0.0.1", self.server.port)))
+        peers = iter((("192.0.2.1", 1000), ("127.0.0.1", self.server.port), ("127.0.0.1", 0)) * 2)
+        packets = iter([STATUS] * 3 + [WATCH + pack("!i", 60)] * 3)
 
         def receive(_size):
             peer = next(peers, None)
             if peer is None:
                 stop.set()
                 raise TimeoutError
-            return STATUS, peer
+            return next(packets), peer
 
         sock.recvfrom.side_effect = receive
         self.server._serve(sock, stop)
@@ -353,3 +364,140 @@ class SharedGatewayOSC(unittest.TestCase):
         self.result(DIM + pack("!i", 1), b"dim\0", 202)
         self.assertEqual(self.gateway.take(), ("dim", True))
         self.assertIsNone(self.gateway.take())
+
+    def silence(self):
+        self.client.settimeout(0.15)
+        try:
+            with self.assertRaises(TimeoutError):
+                self.client.recv(1024)
+        finally:
+            self.client.settimeout(2)
+
+    def test_watch_live_redaction_changes_and_cancellation(self):
+        with patch("adamcontroller.osc.monotonic", side_effect=lambda: self.now):
+            state = dict(self.state, mode="live", private=TOKEN, left_db=None)
+            self.gateway.publish(state, self.now, ready=True)
+            self.client.send(WATCH + pack("!i", 30))
+            start = self.client.recv(1024)
+            self.assertIn(b",sisNfiiif\0\0live", start)
+            self.assertNotIn(TOKEN.encode(), start)
+            self.now += 0.25
+            self.silence()  # Age alone never generates a packet.
+            self.gateway.publish(dict(state, muted=True), self.now)
+            self.now += 0.25
+            update = self.client.recv(1024)
+            self.assertTrue(update.startswith(STATE))
+            self.assertEqual(update[-16:-4], pack("!iii", 1, 0, 0))
+            self.assertNotIn(TOKEN.encode(), update)
+            self.result(WATCH + pack("!i", 0), WATCH_NAME, 200)
+            self.gateway.publish(state, self.now)
+            self.now += 1
+            self.silence()
+            self.assertIsNone(self.gateway.take())
+
+    def test_bad_token_and_stop_leave_no_lease_on_same_port(self):
+        with patch("adamcontroller.osc.monotonic", side_effect=lambda: self.now):
+            self.client.send(WATCH.replace(KEY, b"0" * 48 + bytes(4)) + pack("!i", 30))
+            self.silence()
+            self.gateway.publish(dict(self.state, left_db=-5), self.now)
+            self.now += 1
+            self.silence()
+            self.client.send(WATCH + pack("!i", 30))
+            self.assertTrue(self.client.recv(1024).startswith(STATE))
+            self.server.close()
+            replacement = OscServer(self.gateway, self.server.port).start()
+            self.addCleanup(replacement.close)
+            self.gateway.publish(self.state, self.now)
+            self.now += 1
+            self.client.send(STATUS)
+            self.assertTrue(self.client.recv(1024).startswith(STATE))
+            self.silence()
+
+    def test_watch_is_scoped_to_studio_target_and_members(self):
+        target = "a" * 32
+        with patch.dict("os.environ", ADAM_CONTROLLER_TOKEN=TOKEN):
+            first = SharedGateway(target=target, members=("old",))
+            active = SharedGateway(target=target, members=("new",), clock=lambda: self.now)
+        self.addCleanup(first.close)
+        self.addCleanup(active.close)
+        server = OscServer(active).start()
+        self.addCleanup(server.close)
+        active.publish(self.state, self.now)
+        self.client.connect(("127.0.0.1", server.port))
+        address = b"/adam/" + target.encode() + b"/watch" + bytes(4)
+        valid = address + b",si\0" + active.token.encode() + bytes(4) + pack("!i", 15)
+        for packet in (
+            WATCH + pack("!i", 15),
+            valid.replace(target.encode() + b"/", b"b" * 32 + b"/"),
+            valid.replace(active.token.encode(), first.token.encode()),
+        ):
+            self.client.send(packet)
+            self.silence()
+        self.client.send(valid)
+        initial = self.client.recv(1024)
+        prefix = active.osc_base.encode() + b"/state"
+        self.assertTrue(initial.startswith(prefix))
+        active.publish(dict(self.state, dimmed=True), self.now)
+        changed = self.client.recv(1024)
+        self.assertTrue(changed.startswith(prefix))
+        self.assertNotIn(active.token.encode(), changed)
+
+    def test_feedback_capacity_rate_renewal_and_exact_expiry(self):
+        feed = _Feedback(self.gateway, "/adam")
+        peers = [("127.0.0.1", port) for port in range(5000, 5005)]
+        sock, stop = Mock(), Event()
+        for peer in peers[:4]:
+            self.assertTrue(feed.watch(peer, TOKEN, 1, self.now).startswith(STATE))
+        self.assertEqual(
+            feed.watch(peers[4], TOKEN, 1, self.now), RESULT + WATCH_NAME + pack("!i", 429)
+        )
+        self.assertTrue(feed.watch(peers[0], TOKEN, 2, self.now).startswith(STATE))
+        with patch.object(
+            self.gateway, "feedback_status", wraps=self.gateway.feedback_status
+        ) as read:
+            for i in range(1, 33):
+                self.gateway.publish(dict(self.state, right_db=-i), self.now)
+                feed.tick(sock, stop, self.now + i / 32)
+            self.assertEqual(read.call_count, 4)
+        self.assertEqual(sock.sendto.call_count, 3 * 4 + 1)
+        self.assertEqual(sock.sendto.call_args.args[1], peers[0])
+        self.assertIn(pack("!ff", -9, -32), sock.sendto.call_args.args[0])
+        self.assertNotIn(TOKEN, repr(feed.peers))
+        feed.tick(sock, stop, self.now + 2)
+        self.assertFalse(feed.peers)
+        self.assertEqual(len(self.gateway._traffic), 6)
+
+    def test_watch_stale_once_recovery_and_revocation(self):
+        peer = ("127.0.0.1", 5000)
+        feed = _Feedback(self.gateway, "/adam")
+        sock, stop = Mock(), Event()
+        feed.watch(peer, TOKEN, 60, self.now)
+        self.now += 7
+        feed.tick(sock, stop, self.now)
+        feed.tick(sock, stop, self.now + 1)
+        stale = RESULT + WATCH_NAME + pack("!i", 503)
+        sock.sendto.assert_called_once_with(stale, peer)
+        self.assertEqual(feed.watch(peer, TOKEN, 60, self.now), stale)
+        self.gateway.publish(self.state, self.now, ready=True)
+        feed.tick(sock, stop, self.now + 2)
+        self.assertTrue(sock.sendto.call_args.args[0].startswith(STATE))
+        self.gateway.close()
+        feed.tick(sock, stop, self.now + 3)
+        self.assertFalse(feed.peers)
+        self.assertEqual(sock.sendto.call_count, 2)
+
+    def test_watch_cancellation_requires_original_socket_and_current_token(self):
+        owner, other = ("127.0.0.1", 5000), ("127.0.0.1", 5001)
+        feed = _Feedback(self.gateway, "/adam")
+        sock, stop = Mock(), Event()
+        feed.watch(owner, TOKEN, 60, self.now)
+        self.assertIsNone(feed.watch(owner, "0" * 48, 0, self.now))
+        feed.watch(other, TOKEN, 0, self.now)
+        self.gateway.publish(dict(self.state, muted=True), self.now)
+        feed.tick(sock, stop, self.now + 1)
+        self.assertEqual(sock.sendto.call_args.args[1], owner)
+        self.gateway.token = "0" * 48
+        self.gateway.publish(self.state, self.now)
+        feed.tick(sock, stop, self.now + 2)
+        self.assertFalse(feed.peers)
+        self.assertEqual(sock.sendto.call_count, 1)

@@ -14,8 +14,9 @@ from PySide6.QtWidgets import (
 )
 
 from .automation import Gateway, HttpServer, snapshot
+from .autorulesui import RuleDialog
 from .dialogs import button, card, label, row
-from .homeassistant import home_assistant_yaml
+from .homeassistant import home_assistant_dashboard, home_assistant_yaml
 from .osc import OscServer
 
 
@@ -23,7 +24,7 @@ class Automation(QObject):
     def __init__(self, window):
         super().__init__(window)
         self.window = window
-        self.dialog = self.http = self.osc = self.gateway = None
+        self.dialog = self.http = self.osc = self.gateway = self.rules = None
         self.read_at = None
         self.timer = QTimer(self)
         self.timer.setInterval(75)
@@ -42,6 +43,8 @@ class Automation(QObject):
             raise RuntimeError("Stop the current service first.")
         if controls and (self.window.live or not self.window.pair):
             raise ValueError("Commands require a Demo pair.")
+        if self.rules:
+            self.rules.close()
         gateway = Gateway(controls)
         http = HttpServer(gateway, port).start()
         try:
@@ -59,6 +62,8 @@ class Automation(QObject):
 
     def stop(self):
         self.timer.stop()
+        if self.rules:
+            self.rules.close()
         if self.gateway:
             self.gateway.close()
             if self.osc:
@@ -83,12 +88,24 @@ class Automation(QObject):
             self.read_at = None
         if self.gateway:
             self.publish()
+        if self.rules and self.rules.isVisible():
+            self.rules.observed(result)
+
+    def show_rules(self):
+        if not self.rules:
+            self.rules = RuleDialog(self)
+        self.rules.refresh()
+        self.rules.show()
+        self.rules.raise_()
+        self.rules.activateWindow()
 
     def ready(self):
+        return bool(self.gateway and self.gateway.controls and self.demo_ready())
+
+    def demo_ready(self):
         w = self.window
         return bool(
-            self.gateway
-            and self.gateway.controls
+            w.demo_enabled
             and not w.live
             and not w.addresses
             and not w.loopback
@@ -185,7 +202,9 @@ class AutomationDialog(QDialog):
         box.addWidget(label("CLIENT ACCESS", "kicker"))
         self.copy = button("Copy token", self.copy_token, "bar")
         self.export = button("Export Home Assistant…", self.export_yaml, "bar")
-        box.addLayout(row(self.copy, self.export, None))
+        self.dashboard = button("Export dashboard…", self.export_dashboard, "bar")
+        self.dashboard.setToolTip("Read-only Home Assistant dashboard for the desktop package")
+        box.addLayout(row(self.copy, self.export, self.dashboard, None))
         box.addWidget(
             label(
                 "Keep the token private. Store it in Home Assistant’s secrets.yaml. "
@@ -194,6 +213,10 @@ class AutomationDialog(QDialog):
             )
         )
         layout.addWidget(frame)
+        self.rules = button("Demo rules…", service.show_rules, "bar")
+        layout.addLayout(
+            row(self.rules, label("Try local level thresholds without starting a server."), None)
+        )
         self.message = label("", wrap=True)
         self.message.setMinimumHeight(34)
         layout.addWidget(self.message)
@@ -216,6 +239,15 @@ class AutomationDialog(QDialog):
         self.allow.setEnabled(not running and not s.window.live and bool(s.window.pair))
         self.copy.setEnabled(running)
         self.export.setEnabled(running)
+        self.dashboard.setEnabled(running)
+        self.rules.setEnabled(
+            bool(
+                s.window.demo_enabled
+                and not s.window.live
+                and not s.window.addresses
+                and s.window.pair
+            )
+        )
         self.badge.setText(
             "STOPPED" if not running else "DEMO CONTROL" if s.gateway.controls else "READ ONLY"
         )
@@ -261,15 +293,41 @@ class AutomationDialog(QDialog):
         s = self.service
         if not s.gateway:
             return
-        text = home_assistant_yaml(s.http.port, s.gateway.controls)
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Export Home Assistant package", "adam_controller.yaml", "YAML (*.yaml)"
+        self._save_yaml(
+            "package",
+            "adam_controller.yaml",
+            home_assistant_yaml(s.http.port, s.gateway.controls),
+            "Package saved. Set adam_controller_authorization in secrets.yaml.",
         )
-        if path:
-            try:
-                Path(path).write_text(text, encoding="utf-8")
-                self.message.setText(
-                    "Package saved. Set adam_controller_authorization in secrets.yaml."
-                )
-            except OSError:
-                self.message.setText("Could not save the package. Choose a writable folder.")
+
+    def export_dashboard(self):
+        if self.service.gateway:
+            self._save_yaml(
+                "dashboard",
+                "adam_dashboard.yaml",
+                home_assistant_dashboard(),
+                "Read-only dashboard saved. Check entity IDs against your desktop package.",
+            )
+
+    def _save_yaml(self, kind, filename, text, message):
+        gateway = self.service.gateway
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            f"Export Home Assistant {kind}",
+            filename,
+            "YAML (*.yaml)",
+            options=QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if not path:
+            return
+        if self.service.gateway is not gateway:
+            self.message.setText("Session changed. Start a fresh export.")
+            return
+        try:
+            with Path(path).open("x", encoding="utf-8") as output:
+                output.write(text)
+            self.message.setText(message)
+        except FileExistsError:
+            self.message.setText("File already exists. Choose a new name.")
+        except OSError:
+            self.message.setText(f"Could not save the {kind}. Choose a writable folder.")

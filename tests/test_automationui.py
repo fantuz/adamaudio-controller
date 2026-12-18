@@ -16,7 +16,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog
 
-from adamcontroller.homeassistant import home_assistant_yaml
+from adamcontroller.homeassistant import home_assistant_dashboard, home_assistant_yaml
 from adamcontroller.session import Result
 from adamcontroller.window import Controller
 from tests.test_automation import http_call
@@ -62,6 +62,7 @@ class DesktopAutomation(unittest.TestCase):
         d = s.dialog
         self.assertFalse(d.allow.isChecked())
         self.assertFalse(d.export.isEnabled())
+        self.assertFalse(d.dashboard.isEnabled())
         self.assertFalse(d.enable_osc.isChecked())
         self.assertFalse(d.osc_port.isEnabled())
         with socket.socket() as sock:
@@ -87,10 +88,51 @@ class DesktopAutomation(unittest.TestCase):
         d.start.click()
         self.assertFalse(s.timer.isActive())
         self.assertFalse(d.copy.isEnabled())
+        self.assertFalse(d.dashboard.isEnabled())
         self.assertIsNone(s.gateway)
         self.assertNotIn(token, self.w.settings.allKeys())
         s.start(0)
         self.assertNotEqual(token, s.gateway.token)
+
+    def test_export_read_only_dashboard_and_preserve_existing_yaml(self):
+        s = self.service
+        s.show()
+        s.start(0, controls=True)
+        d = s.dialog
+        self.assertTrue(d.dashboard.isEnabled())
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "dashboard.yaml"
+            with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
+                d.dashboard.click()
+                self.assertIn("Read-only dashboard saved", d.message.text())
+                text = path.read_text(encoding="utf-8")
+                self.assertEqual(text, home_assistant_dashboard())
+                self.assertNotIn(s.gateway.token, text)
+                self.assertNotIn("rest_command", text)
+                path.write_bytes(b"keep my configuration")
+                for button in (d.dashboard, d.export):
+                    button.click()
+                    self.assertIn("already exists", d.message.text())
+                    self.assertEqual(path.read_bytes(), b"keep my configuration")
+            with patch.object(QFileDialog, "getSaveFileName", return_value=("", "")):
+                d.dashboard.click()
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_cancel_export_if_desktop_service_changes_during_save_dialog(self):
+        s = self.service
+        s.show()
+        s.start(0)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "dashboard.yaml"
+
+            def stop_during_dialog(*args, **kwargs):
+                s.stop()
+                return str(path), ""
+
+            with patch.object(QFileDialog, "getSaveFileName", side_effect=stop_during_dialog):
+                s.dialog.dashboard.click()
+            self.assertFalse(path.exists())
+            self.assertIn("Session changed", s.dialog.message.text())
 
     def test_completed_readback_visible_without_an_extra_event_loop_turn(self):
         self.service.start(0, controls=True)

@@ -2,13 +2,15 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v2.4.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.4.0)** adds a [Project library](docs/LIBRARY.md) for Studio projects, EQ and bass plans, surveys, presets and speaker backups. Compare two versions, check calibration history and recover an earlier copy. Choose a private summary or a full portable archive. See the [release notes](docs/releases/v2.4.0.md), [coverage matrix](docs/COVERAGE.md) and [roadmap](docs/ROADMAP.md).
+**[v2.5.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.5.0)** adds four [MIDI banks](docs/MIDI.md), [Demo rules](docs/AUTOMATION.md#try-a-level-rule-in-demo), [OSC status updates](docs/OSC.md#watch-for-changes) and a [Home Assistant dashboard](docs/HOME_ASSISTANT.md). See the [release notes](docs/releases/v2.5.0.md), [coverage matrix](docs/COVERAGE.md) and [roadmap](docs/ROADMAP.md).
+
+The [v2.4.0 project library](docs/LIBRARY.md) keeps local versions of Studio projects, EQ and bass plans, surveys, presets and backups. Compare two versions, check calibration history and recover an earlier copy. Choose a private summary or a full portable archive.
 
 **Local automation starts off.** HTTP and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
 
 ## Project quality
 
-The [v2.4.0 results](docs/VALIDATION-v2.4.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/83) distinguish offline testing from installed software, human review and physical observations. The library runs locally and never recalls a setup on a monitor.
+The [v2.5.0 results](docs/VALIDATION-v2.5.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/88) distinguish offline testing from installed software, human review and physical observations. See also the [v2.4.0 results](docs/VALIDATION-v2.4.0.csv) and [library tracker](https://github.com/fantuz/adamaudio-controller/issues/83).
 
 **[v2.3.0 passed the A7V Demo check on Windows x64](docs/TESTING.md#installed-v230-demo-validation).** All six bass management tabs responded, and the user confirmed normal operation with no visible flicker or Python crashes. The [results sheet](docs/VALIDATION-v2.3.0.csv) records 35 passes and eight deferred checks.
 
@@ -53,7 +55,9 @@ Open [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) in
 
 ![Separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
 
-## Try v2.4.0 without hardware
+## Try v2.5.0 without hardware
+
+Enable Demo and select A7V. Open **Tools → Local automation… → Demo rules…**. Preview the first rule, choose **Arm rules** and press **+** once in the controller. The right trim crosses −8 dB and the rule cuts both trims by 0.5 dB. Closing the rules window disarms it. The server can stay off.
 
 With Demo enabled, open **Tools → Project library… → Example**. Select **Desk bass** and compare the 80 Hz and 100 Hz revisions. See [the walkthrough](docs/LIBRARY.md#try-a-two-version-comparison) for linked surveys, archives and recovery.
 
@@ -123,7 +127,9 @@ Studio saves changes locally. Its group controls cannot reach real speakers. The
 | --- | --- |
 | Read the controller from a script | **Tools → Local automation… → Start → Copy token**. Run the [Python status example](docs/AUTOMATION.md#python-example). |
 | Try an OSC message | Check **Enable OSC** before starting. Use the [OSC example](docs/OSC.md#python-3-status-check). |
-| Build a Home Assistant dashboard | Choose **Export Home Assistant…**. Configure the [eight entities](docs/HOME_ASSISTANT.md) using the separate token. |
+| Build a Home Assistant dashboard | Choose **Export Home Assistant…** and **Export dashboard…**. Configure the [eleven entities](docs/HOME_ASSISTANT.md) using the separate token. |
+| Follow changes over OSC | Subscribe with [`/adam/watch`](docs/OSC.md#watch-for-changes) from a local socket for up to 60 seconds. |
+| Test MIDI before connecting a device | In the [mapping editor](docs/MIDI.md), load **Example** in a bank, choose a row and open **Sequence…**. |
 | Map buttons or a relative dial | **Tools → MIDI & controllers → Mapping editor… → Example**. Select a mapping and choose **Test message**. No device is required. |
 
 ![Local automation window with HTTP and OSC enabled in read-only mode](assets/automation-150.png)
@@ -269,7 +275,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v2.4.0 | Hardware evidence |
+| Hardware | Available in v2.5.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |
