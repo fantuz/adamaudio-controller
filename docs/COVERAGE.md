@@ -2,7 +2,7 @@
 
 ## v2.2.0 · Room surveys and optional Demo
 
-Use the [validation record](VALIDATION-v2.2.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/64) for the exact build, platform and installer results.
+**26 required checks passed and nine remain deferred** for [v2.2.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.2.0) at `3377c78` on 18 December 2026. Each of the six [native builds](https://github.com/fantuz/adamaudio-controller/actions/runs/50317443950) passed all 1,073 tests. Both Windows installers built. Windows x64 passed the [published upgrade from v2.1.0](TESTING.md#published-v220-windows-x64-upgrade) and 81 installed-module tests. Windows ARM64 installer execution remains **NOT RUN**. See the [validation record](VALIDATION-v2.2.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/64).
 
 | Area | Software checks | Deferred evidence |
 | --- | --- | --- |

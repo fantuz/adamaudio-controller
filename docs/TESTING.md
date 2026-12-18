@@ -36,6 +36,32 @@ The Windows Sandbox x64 source archive for v2.2.0 has SHA-256 `9762edc2ca2bff8e8
 - All 192 survey and 192 Studio comparisons preserved pixels and focus. These observations apply to the offscreen renders only.
 - The guest built the x64 desktop, both CLIs and a test installer. All eight Setup runs verified 329 manifest entries each. Thirteen packaged startup probes covered the fresh default, opt-in, repair, app changes, opt-out, invalid input and portable launches. Removal preserved unrelated settings. These are candidate results. The published installer requires an independent upgrade check.
 
+### Extended phone session
+
+The [accelerated loopback exercise](https://github.com/fantuz/adamaudio-controller/issues/58#issuecomment-7843697305) used a single TLS session. For each stage, run Check, Guided and Roaming for every position and side. Generate the Left channel at 44.1 kHz and Right at 48 kHz. Pad to 10 or 34 seconds with 1–4 seconds of leading silence. Offset the client clock, vary the delay on each of five probes and resend every upload once before polling. Verify both acknowledgements, one delivery and exact PCM equality before analysis.
+
+The guest processed 97,257,600 unique PCM bytes in 32.20 seconds. All 96 uploads resulted in exactly 48 delivered takes. There were 240 timing probes and 576 matched comparisons across 24 locations and 24 bands. This exercise used generated audio and simulated timing variation. It does not measure real-time recording or Wi-Fi performance.
+
+### Native workflow history
+
+On commit [3377c78](https://github.com/fantuz/adamaudio-controller/commit/3377c782ba7d7f89efd1476bfc1795f84b9bc6a3), the first five native jobs completed. GitHub reported macOS ARM64 runner capacity constraints. The [first](https://github.com/fantuz/adamaudio-controller/actions/runs/50317443950/job/155211132727) and [second](https://github.com/fantuz/adamaudio-controller/actions/runs/50317443950/job/155221303080) Apple silicon jobs each expired after 15 minutes without a runner. Both were **BLOCKED** before testing. Both skipped installer production and publication. The [third attempt](https://github.com/fantuz/adamaudio-controller/actions/runs/50317443950/job/155231180595) obtained a runner on the same commit and retained the other five successful builds.
+
+### Public release and downloads
+
+The [native workflow](https://github.com/fantuz/adamaudio-controller/actions/runs/50317443950) completed on 18 December 2026. All six platforms passed 1,073 tests each without skips. Desktop builds and standalone CLIs passed on x64 and ARM64 for Windows, Linux and macOS. Both Windows installers built. The [hosted x64 check](https://github.com/fantuz/adamaudio-controller/actions/runs/50317443950/job/155233698488) verified installation, startup, CLI, preferences, a missing notice, same-version repair and removal.
+
+The public [v2.2.0 tag and release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.2.0) matched `3377c782ba7d7f89efd1476bfc1795f84b9bc6a3`. All 14 versioned downloads, 14 aliases, links, sizes, 30 GitHub digests and 29 checksum entries agreed. The [independently downloaded files and SHA-256 values](https://github.com/fantuz/adamaudio-controller/issues/64#issuecomment-7844641540) cover the Windows x64 installer, desktop ZIP, standalone CLI ZIP, manifest and checksum list. The other files were checked against release metadata.
+
+### Published v2.2.0 Windows x64 upgrade
+
+The [upgrade rehearsal](https://github.com/fantuz/adamaudio-controller/issues/64#issuecomment-7844677994) used the two public x64 installers in Windows Sandbox. Both registered the correct version and passed installed CLI and offscreen Demo startup. A v2.1.0 schema-2 project with two scenes and one calibration reopened unchanged. Setup preserved the remembered model and an unrelated setting and left Demo off for a profile without an opt-in preference.
+
+All 378 payload files matched the desktop ZIP byte for byte. The only extras were Setup's two uninstaller files. The installed and standalone CLIs each verified 377 manifest entries and agreed on 10 self-tests, eight fault scenarios, stereo balance, a four-take Check survey and a byte-identical standalone recorder.
+
+An isolated loader ran 81 Studio, survey and phone tests in 16.573 seconds. It used 81 application modules from the installed archives and the guest runtime for dependencies. No application module fell back to checkout code. No test was skipped and there were no non-loopback attempts. The payload, project and preferences still matched after the run. These checks establish software behaviour only.
+
+**26 required checks passed. Nine deferred cases remain NOT RUN.** The [v2.2.0 sheet](VALIDATION-v2.2.0.csv) records these separately. The tag contains the pre-publication snapshot. The completed record lives on the main branch.
+
 ## Optional Demo · v2.2.0
 
 [Issue #56](https://github.com/fantuz/adamaudio-controller/issues/56) · [Results](VALIDATION-demo-opt-in.csv) · [Startup choices](../README.md#optional-demo)

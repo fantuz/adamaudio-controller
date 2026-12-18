@@ -2,7 +2,7 @@
 
 ## v2.2.0 · Room surveys
 
-The [milestone](https://github.com/fantuz/adamaudio-controller/milestone/9) adds a [room survey](SURVEY.md) alongside existing calibration tools. Follow the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/64) and [validation sheet](VALIDATION-v2.2.0.csv) for results and limitations.
+The [v2.2.0 release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.2.0) adds a [room survey](SURVEY.md) alongside existing calibration tools. The [milestone](https://github.com/fantuz/adamaudio-controller/milestone/9) covered six features and the published upgrade. All 26 required software and packaging checks passed. See the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/64) and [validation sheet](VALIDATION-v2.2.0.csv) for results and nine deferred checks.
 
 | Feature | Scope |
 | --- | --- |
