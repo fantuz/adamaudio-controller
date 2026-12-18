@@ -10,7 +10,6 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QSettings
-from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from adamcontroller.presets import OPTIONS
@@ -53,7 +52,11 @@ class RecoveryDialogTests(unittest.TestCase):
     def wait(self):
         end = time.monotonic() + 6
         while self.w.busy and time.monotonic() < end:
-            QTest.qWait(5)
+            # The journal writer is a Python worker. Give it a scheduling
+            # opportunity between event passes, including on busy Windows hosts.
+            self.app.processEvents()
+            time.sleep(0.005)
+        self.app.processEvents()
         self.assertFalse(self.w.busy)
 
     def apply(self, button=QMessageBox.Yes):

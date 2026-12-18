@@ -1,6 +1,6 @@
 """A searchable, keyboard-accessible home for the controller's existing actions."""
 
-from PySide6.QtCore import QEvent, QSignalBlocker, Qt
+from PySide6.QtCore import QEvent, QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QDialog,
@@ -85,6 +85,10 @@ class ToolsWindow(QDialog):
         listing.setContentsMargins(0, 0, 8, 0)
         listing.setSpacing(8)
         self.buttons = {}
+        self.reveal = QTimer(self)
+        self.reveal.setSingleShot(True)
+        self.reveal.timeout.connect(self._reveal_focus)
+        self.scroll.viewport().installEventFilter(self)
         self.sections = []
         for name, actions in groups:
             self.categories.addItem(name)
@@ -113,10 +117,13 @@ class ToolsWindow(QDialog):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self._fit_columns()
+
+    def _fit_columns(self):
         # A narrow window keeps every group in a single searchable column.
         rail = self.categories
         rail.setFixedWidth(rail.sizeHintForColumn(0) + 20)
-        wide = self.width() >= rail.width() + 365
+        wide = self.width() >= rail.width() + max(365, self.minimumWidth() + 12)
         if not wide:
             rail.setCurrentRow(0)
         self.layout().setSpacing(14 if wide else 8)
@@ -167,8 +174,42 @@ class ToolsWindow(QDialog):
             heading.setVisible(count > previous)
         self.empty.setVisible(count == 0)
         self.count.setText(f"{count} tool" + ("" if count == 1 else "s"))
+        # Reserve the longest available caption even while filtering. Font
+        # metrics can differ substantially between native and offscreen Qt.
+        widest = max(
+            (b.sizeHint().width() for a, b in self.buttons.items() if a.isVisible()), default=0
+        )
+        margins = self.layout().contentsMargins()
+        gutter = self.scroll.widget().layout().contentsMargins().right()
+        scrollbar = self.scroll.verticalScrollBar().sizeHint().width()
+        self.setMinimumWidth(
+            margins.left()
+            + margins.right()
+            + widest
+            + gutter
+            + scrollbar
+            + 2 * self.scroll.frameWidth()
+        )
+        self._fit_columns()
+
+    def _reveal_focus(self):
+        # A resize can hide the category rail and add a scrollbar in two
+        # separate layout passes. Use the final viewport and the current focus.
+        target = self.focusWidget()
+        if target not in self.buttons.values() or not target.isVisible():
+            return
+        view = self.scroll.viewport()
+        rect = target.rect().translated(target.mapTo(view, target.rect().topLeft()))
+        bar = self.scroll.verticalScrollBar()
+        if rect.bottom() >= view.height():
+            bar.setValue(bar.value() + rect.bottom() - view.height() + 1)
+        elif rect.top() < 0:
+            bar.setValue(bar.value() + rect.top())
 
     def eventFilter(self, widget, event):
+        if event.type() in (QEvent.FocusIn, QEvent.Resize, QEvent.Move):
+            if widget is self.scroll.viewport() or widget.hasFocus():
+                self.reveal.start(0)
         if event.type() == QEvent.KeyPress and not event.modifiers():
             if event.key() in (Qt.Key_Up, Qt.Key_Down):
                 targets = [b for b in self.buttons.values() if b.isVisible() and b.isEnabled()]

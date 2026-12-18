@@ -82,6 +82,9 @@ class ToolsWindowTests(unittest.TestCase):
 
     def test_global_search_ignores_case_and_order_and_clears_category(self):
         d = self.dialog
+        d.resize(800, 500)
+        self.app.processEvents()
+        self.assertTrue(d.categories.isVisible())
         d.categories.setCurrentRow(1)
         self.assertFalse(d.buttons[self.actions[2]].isVisible())
         d.search.setText("KEYS  controller")
@@ -136,9 +139,18 @@ class ToolsWindowTests(unittest.TestCase):
         target = d.buttons[self.actions[-1]]
         self.assertIs(self.app.focusWidget(), target)
         viewport = d.scroll.viewport()
-        rect = target.rect().translated(target.mapTo(viewport, target.rect().topLeft()))
-        self.assertTrue(viewport.rect().contains(rect))
-        self.assertEqual(d.scroll.horizontalScrollBar().maximum(), 0)
+        for width, height in ((368, 300), (590, 330), (368, 275)):
+            d.resize(width, height)
+            # Check after the native scrollbar and the category rail have settled.
+            QTest.qWait(40)
+            self.assertIs(self.app.focusWidget(), target)
+            rect = target.rect().translated(target.mapTo(viewport, target.rect().topLeft()))
+            bar = d.scroll.verticalScrollBar()
+            self.assertTrue(
+                viewport.rect().contains(rect),
+                (viewport.rect(), rect, bar.value(), bar.maximum(), d.size()),
+            )
+            self.assertEqual(d.scroll.horizontalScrollBar().maximum(), 0)
         self.key(Qt.Key_F, Qt.ControlModifier)
         self.assertIs(self.app.focusWidget(), d.search)
         self.key(Qt.Key_Up)
