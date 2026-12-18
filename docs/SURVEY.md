@@ -4,6 +4,8 @@ Use **Tools → Room survey…** to find out whether a change helped at the list
 
 ## Try the workflow in silence
 
+On **Capture**, open **Measurement**, **Position or area**, **Speaker** or **Stage** to see all available choices. Click a row or use the arrow keys and Enter. Escape closes the list and keeps the previous value. **Check** fixes the position at **Seat**. Choose **Guided** for the five positions or **Roaming** for the six areas.
+
 1. Enable [Demo](../README.md#optional-demo) and open **Room survey…**. Leave **Check**, **Left**, **Seat** and **Before** selected. Choose **Simulate take**. Review the step error, signal-to-noise ratio, peak and drift.
 2. Use **Next missing** to select Right. Simulate that check, then switch to **Guided**. Each position has a separate Left and Right take. Use **Next missing** after each successful take, or select a position to repeat it. **Undo last** removes the most recent take.
 3. Switch to **After** and repeat the checks and the positions you want to compare. The stage only labels the measurement. The controller never changes a placement or a setting for you.

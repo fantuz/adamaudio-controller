@@ -1,5 +1,9 @@
 # ADAM Controller roadmap
 
+## v2.2.1 · Room survey dropdowns
+
+The [patch milestone](https://github.com/fantuz/adamaudio-controller/milestone/10) covers [clipped choices](https://github.com/fantuz/adamaudio-controller/issues/65) in all four Capture selectors. Test the open menus at four scales, check keyboard and mouse selection, then repeat against the published Windows upgrade. See the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/66) and [results](VALIDATION-v2.2.1.csv). The scope excludes changes to measurement processing and physical monitor controls.
+
 ## v2.2.0 · Room surveys
 
 The [v2.2.0 release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.2.0) adds a [room survey](SURVEY.md) alongside existing calibration tools. The [milestone](https://github.com/fantuz/adamaudio-controller/milestone/9) covered six features and the published upgrade. All 26 required software and packaging checks passed. See the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/64) and [validation sheet](VALIDATION-v2.2.0.csv) for results and nine deferred checks.

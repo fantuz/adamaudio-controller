@@ -52,6 +52,13 @@ class _Analysis(QRunnable):
 
 def _choices(title, options):
     box = QComboBox()
+    # Fusion's menu scrollers consume part of the last row. Use a list popup
+    # for these short selectors, before Qt creates the item view and delegate.
+    box.setStyleSheet("""
+        QComboBox { combobox-popup: 0; }
+        QComboBox QAbstractItemView::item { min-height: 28px; padding: 0 8px; }
+        QComboBox QAbstractItemView::item:selected { background: #334c53; color: #edf2f9; }
+    """)
     box.setAccessibleName(title)
     box.addItems(options)
     box.setMinimumContentsLength(10)

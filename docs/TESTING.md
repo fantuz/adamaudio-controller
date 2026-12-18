@@ -2,6 +2,28 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## Survey dropdown verification
+
+[Issue #65](https://github.com/fantuz/adamaudio-controller/issues/65) · [v2.2.1 qualification](https://github.com/fantuz/adamaudio-controller/issues/66) · [Results](VALIDATION-v2.2.1.csv)
+
+Use the isolated guest described below with the controller theme. Run `python -m unittest -v tests.test_popup_scales` for separate offscreen processes. For native Windows, keep the guest desktop connected, set `QT_QPA_PLATFORM=windows` and repeat `python -m unittest -v tests.test_survey_popups` in fresh processes with `QT_SCALE_FACTOR` and `SURVEY_TEST_SCALE` both set to 1, 1.25, 1.5 and 2 in turn. The latter variable checks the effective pixel ratio.
+
+1. In Demo, open **Tools → Room survey… → Capture**. **Check** locks Position at Seat. Open Measurement, both Guided and Roaming position lists, Speaker and Stage. Start on the first, middle and last choices where distinct. Check all labels and both edges of every row before scrolling.
+2. Move the highlight with Home or End, then press Escape. Verify the earlier choice and keyboard focus. Select the last item once with End and Enter and once with the mouse. Verify the survey, phone and playback targets agree without creating any take, pairing, playing audio or contacting speakers.
+3. Repeat against the installed application modules. Separately check idle frames, visible human interaction and device behavior. Synthetic rendering alone provides no human or acoustic evidence.
+
+### Windows Sandbox x64 observations
+
+An early test with the default theme missed the defect. With the application theme, v2.2.0 failed all 13 opening cases. At the top of each list, the bottom 12 logical pixels of the last row were hidden. For example, Guided needed 135 pixels and had 123. With the list popup, the five Guided rows occupy 140 pixels and all fit. The [comparison and retest](https://github.com/fantuz/adamaudio-controller/issues/65#issuecomment-7845713555) cover all four controls.
+
+Two v2.2.1 native attempts failed the visibility check at 100% while the desktop viewer was disconnected. After reconnecting, the same code passed 52 opening and cancellation cases and 40 mouse and keyboard selections across all four scales. The separate offscreen scale suite also passed.
+
+The v2.2.1 source snapshot has SHA-256 `2152bf9643d218d0a7291dcc9fc6a60eae0ff1f3e8a9d1374467bfefd0c9fc2b`. Only documentation and the results sheet changed after staging. Networking, audio input, camera, clipboard and printer redirection were disabled. Human display, hardware, mobile and acoustic checks remain **NOT RUN**.
+
+All [1,076 source tests](https://github.com/fantuz/adamaudio-controller/issues/66#issuecomment-7845774413) passed in 237.872 seconds. The guest also passed the five-model recovery plans, loopback isolation, synthetic phone recorder and both CLI builds. In 50 Demo sessions, 50,000 linked half-steps completed. Idle pixels and focus held for 60.2 seconds. Survey and Studio each passed 192 static frame comparisons across four scales.
+
+The local x64 installer passed eight Setup runs with 329 files checked each time, 13 application probes and uninstall. A clean profile started offline. Opt-in survived repair, subsequent Setup respected the in-app setting, malformed preferences defaulted to off and uninstall preserved unrelated preferences.
+
 ## Room survey verification
 
 [v2.2.0 tracker](https://github.com/fantuz/adamaudio-controller/issues/64) · [Results](VALIDATION-v2.2.0.csv) · [Survey](SURVEY.md) · [Phone](MOBILE.md) · [Map](SURVEY-MAP.md)
