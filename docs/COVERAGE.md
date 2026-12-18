@@ -1,6 +1,6 @@
 # v2.0.0 coverage by model, platform and feature
 
-This matrix defines the v2.0.0 qualification scope. The [results sheet](VALIDATION-v2.0.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/46) record actual outcomes. A row describes the checks required for that scope. A planned check stays **NOT RUN** until it has evidence.
+For [v2.0.0 at f869834](https://github.com/fantuz/adamaudio-controller/commit/f86983472c8f1dd5587e2ed722682a1c6165f2f7), **all 24 required checks passed**. The eight deferred checks remain **NOT RUN**. The [results sheet](VALIDATION-v2.0.0.csv) links each outcome to the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/46), feature evidence or a native job. The tables below show what the results cover. Simulation cannot establish physical compatibility.
 
 ## Models
 
