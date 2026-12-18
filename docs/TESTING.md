@@ -2,7 +2,24 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
-## Development build · controller windows
+## v2.1.0 · Multi-position stereo calibration
+
+[Results sheet](VALIDATION-v2.1.0.csv) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/55) · [Walkthrough](BALANCE.md)
+
+The [Windows Sandbox source retest](https://github.com/fantuz/adamaudio-controller/issues/55#issuecomment-7828122803) on 18 December 2026 passed **1,022 tests** in 131.648 seconds without skips. The 85 focused tests also passed in a separate process. The guest had no external networking, clipboard, camera or microphone input. Source archive `fb4ebdc16d99` supplied the tested application and tests. Release notes were added separately before the package test. Subsequent differences concern guides, screenshots and qualification records.
+
+The generated three-seat example returned the expected 1.0 dB Left cut. The maximum absolute band imbalance was 1.50 dB before, 0.50 dB predicted and 0.40 dB in an independent simulated follow-up. At 100%, 125%, 150% and 200%, 192 comparisons covered the plot, seat filter, measurement controls, follow-up, rehearsal and history. The review pages fit at 940 × 662 and history at 960 × 670. Studio and single-position matching passed 288 additional comparisons. These are offscreen results.
+
+The [first setup](https://github.com/fantuz/adamaudio-controller/issues/55#issuecomment-7828029608) imported a temporary runner named `tests.py` twice. The second process hit file-overwrite protection. That guest was discarded and the helper renamed. The [first independent suite](https://github.com/fantuz/adamaudio-controller/issues/55#issuecomment-7828110256) then reported two errors. The new CLI loaded NumPy for help and the versioned release notes were missing. Imports now wait until analysis, and the notes are included. Three targeted retests and the full suite passed. Export and rehearsal controls moved to the footer after the first layout required scrolling.
+
+Ruff, startup, CLI version, Home Assistant templates and all 80 saved and reopened fault scenarios passed. Across 50 sessions, 50,000 half-steps passed. Idle focus and image stayed stable for 60.2 seconds with +5,728 bytes of traced Python heap change. The 32-peer test completed 1,000 group commands in 22.86 seconds. All 4,000 writes went to the four intended members, with no drops and original values restored.
+
+```sh
+python -X faulthandler -m unittest tests.test_balance tests.test_balancereport tests.test_balanceui tests.test_calibrationlog tests.test_calibrationlog_ui tests.test_selectorwindow tests.test_toolswindow tests.test_matchcycle tests.test_matchplan tests.test_matchui tests.test_workflow
+python -X faulthandler -m unittest discover -s tests -v
+```
+
+## Controller windows before v2.1.0
 
 [Issue #48](https://github.com/fantuz/adamaudio-controller/issues/48) · [Window guide and screenshots](READINESS.md#controller-windows) · [Results and retests](VALIDATION-windows-48.csv)
 

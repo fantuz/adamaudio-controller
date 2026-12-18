@@ -527,6 +527,16 @@ class StudioDialog(QDialog):
 
         self._open_tool(MatchDialog)
 
+    def open_balance(self):
+        from .projectui import ProjectDialog
+
+        def calibration_project(owner):
+            dialog = ProjectDialog(owner)
+            dialog.tabs.setCurrentIndex(3)
+            return dialog
+
+        self._open_tool(calibration_project)
+
     def _open_tool(self, dialog_type):
         self.automation.stop()
         self.lab.stop()
@@ -616,7 +626,13 @@ class StudioDialog(QDialog):
 
     def calibration(self):
         view, layout = page()
-        layout.addWidget(label("Stereo balance preview", "heading"))
+        layout.addLayout(
+            row(
+                label("Stereo balance preview", "heading"),
+                None,
+                button("Multi-position calibration…", self.open_balance),
+            )
+        )
         layout.addWidget(
             label(
                 "Enter distances to the seat in metres. Delay estimates assume 343 m/s. Trims can only be compared in dB.",

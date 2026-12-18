@@ -1,4 +1,4 @@
-# Studio projects · v1.8.0
+# Studio projects and calibration history
 
 The [v2.0.0 Match workflow](MATCH.md) creates a compatible, stopped project containing Original and Matched scenes for one pair. Open it here to compare the scenes or build a timeline.
 
@@ -20,6 +20,16 @@ Choose **Save as…** and give the project its own local JSON file. Save again a
 **Open…** checks the file and keeps your current project if loading fails. Reopen the saved example and check that **Timeline** shows **Stopped**, even if it includes a cue at zero seconds.
 
 Files contain room and group names, local IDs, pair settings, up to 24 undo entries per pair, scenes and cue definitions. Keep names private when sharing. The file limit is 2 MiB. Use a separate file from Studio’s automatic `studio.json` and from [EQ projects](EQ.md).
+
+## Calibrate a pair in an existing project
+
+1. Open a Studio project or start with **Example**. Stop the timeline if it is running. Go to **Calibration → Calibrate pair…** and select one A Series pair. Check the room and pair, especially when two rooms have identical models.
+2. Review the [three bands for each position](BALANCE-ENGINE.md). In the generated example, the largest gap falls from 1.50 dB to a predicted 0.50 dB with a 1.0 dB cut on Left. Try **Measurements → Example follow-up** for a separate simulated observation of 0.40 dB. Export a [standalone report](BALANCE-REPORT.md) from **Review**.
+3. Use **Rehearse → Record result** for a history entry only. For a proposed correction, choose **Rehearse cut** and then **Add scenes** or **Apply in project…**. Both choices add **Original** and **Matched** together. If either name already exists, both new names receive a common free suffix. Existing scenes, cues and undo entries stay in place. Applying the correction adds a normal undo entry to the selected project pair only. Use **Scenes → Undo pair** to reverse it.
+4. Return to **Calibration** and choose a history row. Newer records appear first, with the recording time in UTC. The top table shows the pair, event, confidence and recommended Left and Right cuts. The lower table breaks down the signed Left minus Right gap for each seat and band in dB. The summary reports the largest absolute gap. A dash indicates that a value is unavailable.
+5. Choose **Save as…** to retain the history. Keep an older copy if you need to reopen the file in v2.0.0. Projects without recorded calibrations keep schema 1. Recording a calibration adds a schema 2 history that requires v2.1.0 or later.
+
+The project can hold 64 calibration records. The app checks both the scene and history limits before committing changes. Each record keeps the pair ID, model, relative band measurements, repeat counts, simulation and microphone correction flags, confidence, warnings and the recommendation or reason for withholding it. Raw measurements and filenames stay outside the history. Keep the original files to repeat an analysis. Loading a project never applies recorded actions or starts the timeline.
 
 ## Capture and review a scene
 

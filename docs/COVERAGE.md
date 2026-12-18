@@ -1,8 +1,28 @@
-# v2.0.0 coverage by model, platform and feature
+# Coverage by model, platform and feature
+
+## v2.1.0 · Qualification scope
+
+Use the [v2.1.0 results sheet](VALIDATION-v2.1.0.csv) for individual decisions and the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/55) for evidence. The following table describes the intended checks. Earlier results apply only to the versions originally tested.
+
+| Scope | Required evidence | Limits |
+| --- | --- | --- |
+| A4V, A44H, A7V, A77H and A8H | Synthetic measurements, selected-pair checks, stale data and recovery. Include both A7V pairs. | No physical response or calibrated SPL claim. |
+| Sub8 PRO and Sub10 PRO | Reject selection as a correction target. | Read-only inspection. No physical tests. |
+| Listening positions and bands | Compare signed Left minus Right gaps per seat and band. Check the largest absolute residual before and after the proposed cut. | A single trim cannot correct conflicting bands or positions. |
+| Measurement confidence | Exercise repeatability, noise, clipping, drift and microphone correction. Flag unavailable metadata. | File-based and simulated evidence only. |
+| [Studio projects](PROJECTS.md) | Migrate v2.0.0 projects with scenes, stopped cues and undo. Reopen history without applying settings. | Project changes stay in the selected Demo workspace. |
+| Comparisons and exports | Compare interactive views and exported HTML, CSV and JSON. Separate predictions from independent follow-ups. | Local reports only. |
+| [Controller windows](READINESS.md#controller-windows) | Exercise keyboard focus, per-channel edits, selector confirmation, four scales, widget cleanup and process exits. | Offscreen rendering cannot establish flicker on a physical display. |
+| Windows x64 | Offline Windows Sandbox, clean installer tests, v2.0.0 upgrade, installed files, repair, CLI and packaged checks. | Main PC installation, visible interaction and screen reader speech deferred. |
+| Native packages | Windows, macOS and Linux on x64 and ARM64. Check both Windows installer builds. | Windows ARM64 Setup execution deferred. |
+
+Physical monitors, microphone and playback, external MIDI hardware and a deployed Home Assistant instance remain **NOT RUN** for v2.1.0.
+
+## v2.0.0 · Historical evidence
 
 **[v2.0.0 at f869834](https://github.com/fantuz/adamaudio-controller/commit/f86983472c8f1dd5587e2ed722682a1c6165f2f7) passed 25 checks.** The 24 release checks and the [Windows x64 Demo follow-up](TESTING.md#windows-x64-demo-validation) are recorded in the [results sheet](VALIDATION-v2.0.0.csv). The user confirmed normal operation without visible flicker on the A7V profile. Eight checks remain **NOT RUN**, including screen reader speech, now tracked separately from visible interaction. Simulation cannot establish physical compatibility.
 
-## Models
+### Models
 
 | Model | Simulation | Installed software | Physical control | Acoustic evidence | External integration |
 | --- | --- | --- | --- | --- | --- |
@@ -15,7 +35,7 @@
 | Sub10 PRO | Read-only AES70 and target exclusion | Self-test boundary | Read-only, deferred | Deferred | Deferred |
 | Other or conflicting identity | No model-specific writes | No dedicated profile | Unsupported | Deferred | Deferred |
 
-## Platforms
+### Platforms
 
 The native jobs use packaged entry points. Only Windows x64 has a dedicated Setup execution and saved-data upgrade exercise. A package build alone cannot confirm visible desktop behaviour, assistive speech or physical compatibility.
 
@@ -28,7 +48,7 @@ The native jobs use packaged entry points. Only Windows x64 has a dedicated Setu
 | macOS Intel | Native suite | Packaged startup and standalone CLI | Deferred | Deferred | Simulations and loopback |
 | macOS Apple silicon | Native suite | Packaged startup and standalone CLI | Deferred | Deferred | Simulations and loopback |
 
-## Features and limits
+### Features and limits
 
 | Feature | Simulation | Installed software | Physical control | Acoustics | External integration |
 | --- | --- | --- | --- | --- | --- |

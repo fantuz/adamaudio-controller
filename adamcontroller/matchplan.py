@@ -30,6 +30,7 @@ class MatchPlan:
     actual_db: float | None
     after_source: str | None
     _review: str = field(default="", repr=False)
+    balance_key: str = field(default="", repr=False)
 
 
 def reference() -> Pair:
@@ -45,7 +46,8 @@ def reference() -> Pair:
 def _review_key(plan):
     # Bind the exact reviewed numbers, source flags and target together without
     # retaining any samples or private labels. This is an internal consistency check.
-    if type(plan.band) is not tuple or plan.band not in BANDS:
+    allowed = ((40, 12000),) if plan.balance_key else BANDS
+    if type(plan.band) is not tuple or plan.band not in allowed:
         raise ValueError("Use a supported matching band.")
     try:
         record = asdict(plan)
@@ -111,6 +113,43 @@ def build_plan(
         predicted_db=row["predicted_residual_db"],
         actual_db=observed["left_minus_right_db"] if observed else None,
         after_source=observed["source"] if observed else None,
+    )
+    return replace(plan, _review=_review_key(plan))
+
+
+def build_balance_plan(studio: Studio, pair_id: str, samples, after=()) -> MatchPlan:
+    """Bind the computed result and one exact pair to a cut-only rehearsal."""
+    from statistics import median
+
+    from .balance import analyze
+
+    before = scenes.capture(studio, pair_id, "Original")
+    if len(before.members) != 1 or before.members[0].pair_id != pair_id:
+        raise ValueError("Select a single project pair.")
+    report = analyze(samples, after)
+    if report["blocked"]:
+        raise ValueError(report["blocked"])
+    left = report["suggested_db"]["left"]
+    right = report["suggested_db"]["right"]
+    member = _adjust(before.members[0], left, right)
+    matched = scenes.Scene(uuid4().hex, "Matched", pair_id, (member,))
+    scenes.validate(studio, matched)
+    rows = report["seats"]
+    gap = median(row["gap_db"] for row in rows)
+    plan = MatchPlan(
+        before=before,
+        matched=matched,
+        band=(40, 12000),
+        source="balance",
+        simulated=report["simulated"],
+        corrected=report["corrected"],
+        gap_db=gap,
+        left_db=left,
+        right_db=right,
+        predicted_db=round(gap + left - right, 4),
+        actual_db=median(row["actual_db"] for row in rows) if after else None,
+        after_source="balance" if after else None,
+        balance_key=_checksum(report),
     )
     return replace(plan, _review=_review_key(plan))
 

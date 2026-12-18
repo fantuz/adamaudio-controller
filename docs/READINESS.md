@@ -15,7 +15,7 @@ The response plot redraws its cursor and values over a saved background. Resizin
 
 ## Controller windows
 
-These windows are in the development build. The v2.0.0 download uses a Tools menu, an **ID** button, a **•••** channel menu and direct selection from drop-down lists.
+These windows are available in v2.1.0. The older v2.0.0 download uses a Tools menu, an **ID** button, a **•••** channel menu and direct selection from drop-down lists.
 
 **Find a tool.** Open **Tools…** in full or compact view. Type a name, or choose Studio, Calibration, Diagnostics, Automation or Controller. Search covers all five groups. Press **Ctrl+F** (**⌘F** on macOS) to return to search. The arrow keys skip unavailable commands. In a narrow window the categories collapse into a single searchable list.
 

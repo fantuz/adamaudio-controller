@@ -2,7 +2,7 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v2.0.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.0.0)** connects [stereo measurements, trim planning and recovery](docs/MATCH.md) in one Studio workflow. Review a generated or imported pair, rehearse a change and save a reversible project. See the [release notes](docs/releases/v2.0.0.md), [coverage matrix](docs/COVERAGE.md) and [roadmap](docs/ROADMAP.md).
+**[v2.1.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.1.0)** compares [stereo balance across listening positions](docs/BALANCE.md). Check bass, midrange and treble, review measurement confidence and keep results in a Studio project. See the [release notes](docs/releases/v2.1.0.md), [coverage matrix](docs/COVERAGE.md) and [roadmap](docs/ROADMAP.md).
 
 **Local automation starts off.** HTTP and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
 
@@ -10,7 +10,7 @@ An independent, open-source desktop remote for **one ADAM Audio A Series monitor
 
 **[v2.0.0 validated in Windows x64 Demo](docs/TESTING.md#windows-x64-demo-validation)** on 18 December 2026. The user confirmed normal operation with no visible flicker on the A7V profile. Physical speaker tests remain deferred.
 
-The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v2.0.0 results sheet](docs/VALIDATION-v2.0.0.csv) separates verified software and installer checks from deferred hardware, acoustic and interoperability cases. Qualification is internal to this project.
+The [quality standard](docs/QUALITY.md) defines how changes are tracked, tested and qualified. The [v2.1.0 results sheet](docs/VALIDATION-v2.1.0.csv) separates automated software and installer checks from visible desktop, hardware, acoustic and interoperability cases. Qualification is internal to this project.
 
 ## Downloads
 
@@ -27,7 +27,7 @@ Choose a native build from the [latest GitHub release](https://github.com/fantuz
 
 On Windows, run the installer. On macOS, extract the app and move it to Applications. The app is unnotarized. If blocked, [run from source](#run-from-source). On Linux, extract the archive and run `./"ADAM Controller"` inside the extracted folder. Linux builds target Ubuntu 24.04 and compatible distributions.
 
-**Start in Demo.** The app opens with a simulated pair, initially A7V. Choose **Demo model** at the bottom left to switch between A4V, A44H, A7V, A77H and A8H. In the development build, confirm with **Switch model**. A new pair starts with fresh temporary history. The app remembers the last simulated model and never reconnects to physical monitors on startup. To return from a connection, use **Connection → Demo model → Use simulated monitors**.
+**Start in Demo.** The app opens with a simulated pair, initially A7V. Choose **Demo model** at the bottom left to switch between A4V, A44H, A7V, A77H and A8H. Confirm with **Switch model**. A new pair starts with fresh temporary history. The app remembers the last simulated model and never reconnects to physical monitors on startup. To return from a connection, use **Connection → Demo model → Use simulated monitors**.
 
 A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to save, change and restore a simulated setting.
 
@@ -35,11 +35,19 @@ A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to sa
 
 The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
 
-**Development preview** · [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) open in separate windows. The v2.0.0 download still uses the [original menus](assets/controller-120.png).
+Open [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) in separate windows. Search Tools by name or category. Adjust one channel with the level and limits in view.
 
-![Development build with separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
+![Separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
 
-## Try v2.0.0 without hardware
+## Try v2.1.0 without hardware
+
+In **Demo**, open **Tools → Studio • rooms and groups → Projects → Calibration → Calibrate pair…**. The three-seat example recommends reducing Left by 1.0 dB. It predicts a worst gap of 0.50 dB. Choose **Measurements → Example follow-up** and return to **Review** to compare the separate simulated result of 0.40 dB.
+
+![Three bands across three listening positions](assets/balance-210.png)
+
+**Rehearse cut** checks the change on a copy. **Add scenes** keeps existing cues and settings. Choose **Save as…** to retain the [calibration history](docs/PROJECTS.md#calibrate-a-pair-in-an-existing-project) in a new file. Use the [calibration guide](docs/BALANCE.md) for REW imports, repeat measurements, mic correction and [interactive exports](docs/BALANCE-REPORT.md). The standalone command is `adamctl balance --example-after --output review.html`.
+
+## Single-position matching
 
 In **DEMO**, open **Tools → Studio • rooms and groups… → Match…**. The A7V reference has Left 1.50 dB louder. The plan reduces Left by 1.5 dB and predicts a zero gap. **Test interruption** checks recovery on a private copy. Then choose **Back to review → Rehearse** to check both planned levels and restore the starting point.
 
@@ -233,7 +241,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v2.0.0 | Hardware evidence |
+| Hardware | Available in v2.1.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

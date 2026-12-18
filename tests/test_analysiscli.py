@@ -258,8 +258,10 @@ import sys
 from adamcontroller.cli import main
 assert 'numpy' not in sys.modules
 assert main(['plan', '--help']) == 0
+assert main(['balance', '--help']) == 0
 assert 'numpy' not in sys.modules
 assert main(['plan', sys.argv[1]]) == 0
+assert main(['balance', '--example-after', '--json']) == 0
 assert 'PySide6' not in sys.modules
 """,
                 str(self.rew),

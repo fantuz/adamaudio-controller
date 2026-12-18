@@ -53,7 +53,7 @@ class ChoiceDialog(QDialog):
         self.setTabOrder(self.confirm, self.cancel)
         self.options.setFocus()
         self.ensurePolished()
-        height = self.options.sizeHintForRow(0) * self.options.count()
+        height = self.options.sizeHintForRow(0) * min(6, self.options.count())
         self.resize(410, self.sizeHint().height() - self.options.sizeHint().height() + height)
 
     def keyPressEvent(self, event):
@@ -96,6 +96,13 @@ class ChoiceButton(QPushButton):
     def addItems(self, labels):
         for text in labels:
             self.addItem(text)
+
+    def reset_choices(self, choices):
+        if self.dialog:
+            self.dialog.reject()
+        self.choices = list(choices)
+        self._index = -1
+        self.setCurrentIndex(0)
 
     def currentIndex(self):
         return self._index

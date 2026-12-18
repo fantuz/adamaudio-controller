@@ -1,4 +1,21 @@
-# Roadmap to v2.0.0
+# ADAM Controller roadmap
+
+## v2.1.0 · Advanced stereo calibration
+
+The [v2.1.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/8) extends the one-pair Demo workflow to multiple listening positions. The [release tracker](https://github.com/fantuz/adamaudio-controller/issues/55), [validation sheet](VALIDATION-v2.1.0.csv) and [coverage matrix](COVERAGE.md) distinguish source tests, packaged checks and deferred physical observations.
+
+| Work | What to verify |
+| --- | --- |
+| [Multiple listening positions](https://github.com/fantuz/adamaudio-controller/issues/49) | Minimize the largest seat and band imbalance with one half-dB stepped cut on one side. Keep identical pairs independent. |
+| [Three-band review](https://github.com/fantuz/adamaudio-controller/issues/50) | Compare bass, midrange and treble together. Withhold a common trim when bands or seats conflict. |
+| [Confidence](https://github.com/fantuz/adamaudio-controller/issues/51) | Explain the effects of repeats, correction, noise, clipping, clock drift and missing data. |
+| [Existing projects](https://github.com/fantuz/adamaudio-controller/issues/52) | Preserve previous scenes, cue times, settings and undo when attaching a review. Reopen stopped. |
+| [Calibration history](https://github.com/fantuz/adamaudio-controller/issues/53) | Distinguish review, applied Demo correction and subsequent observations in the [project history](PROJECTS.md#calibrate-a-pair-in-an-existing-project). |
+| [Interactive reports](https://github.com/fantuz/adamaudio-controller/issues/54) | Select seats and compare predictions with observed results. Export portable HTML, CSV and JSON. |
+
+The [controller window work](https://github.com/fantuz/adamaudio-controller/issues/48) accompanies this milestone. It covers searchable Tools, separate channel controls, explicit selector confirmation, keyboard focus and Python test cleanup. Keep live group control and physical recall disabled. Subwoofer access stays read-only.
+
+## Earlier milestones
 
 [v2.0.0](https://github.com/fantuz/adamaudio-controller/milestone/7) connects [stereo measurement and planning](MATCH.md), guarded one-pair Demo control, automation, interruption recovery and export through Studio and the CLI. The [coverage matrix](COVERAGE.md) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/46) record the scope of the integrated tests and the upgrade from v1.9.0.
 
@@ -10,7 +27,19 @@
 
 [v1.6.0](https://github.com/fantuz/adamaudio-controller/milestone/3) introduces [Studio](STUDIO.md) for multiple simulated rooms, speaker groups, device status, a 32-device lab, capability profiles and scoped automation. [Release verification](https://github.com/fantuz/adamaudio-controller/issues/21) includes identical-model isolation, fault handling and unselected write counts.
 
-The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/2) covers [local automation](AUTOMATION.md), [OSC](OSC.md), [Home Assistant](HOME_ASSISTANT.md), [MIDI mappings](MIDI.md) and [release checks](https://github.com/fantuz/adamaudio-controller/issues/13). Live HTTP and OSC access stays read-only. The [previous milestone](https://github.com/fantuz/adamaudio-controller/milestone/1) covered six [offline workflows](OFFLINE.md). The following milestones describe proposed scope.
+The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/2) covers [local automation](AUTOMATION.md), [OSC](OSC.md), [Home Assistant](HOME_ASSISTANT.md), [MIDI mappings](MIDI.md) and [release checks](https://github.com/fantuz/adamaudio-controller/issues/13). Live HTTP and OSC access stays read-only. The [previous milestone](https://github.com/fantuz/adamaudio-controller/milestone/1) covered six [offline workflows](OFFLINE.md).
+
+## Proposed next milestones
+
+| Version | Focus |
+| --- | --- |
+| 2.2 | Room acoustics, reflection analysis and placement comparisons |
+| 2.3 | Bass management and simulated multi-subwoofer crossover and phase comparisons |
+| 2.4 | Project library, configuration comparisons, versions and recovery |
+| 2.5 | MIDI, conditional automation, OSC feedback and Home Assistant |
+| 2.6 | Local browser controls for a tablet or phone, initially in Demo |
+| 2.7 | Protocol compatibility, firmware inventory and network fault replay |
+| 3.0 | Authorized device qualification and evidence-based expansion of live controls |
 
 | Remaining validation | Work | Verification |
 | --- | --- | --- |

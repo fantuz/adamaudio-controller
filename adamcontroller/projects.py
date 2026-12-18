@@ -2,9 +2,11 @@
 
 import json
 import stat
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
+from uuid import uuid4
 
+from . import calibrationlog
 from .presets import _checksum, _save_json, _unique
 from .scenes import Member, Scene, validate
 from .studio import MAX_ROOMS, Studio, _array, _fields, _Levels
@@ -45,6 +47,7 @@ class Project:
     studio: Studio
     scenes: tuple[Scene, ...] = ()
     cues: tuple[Cue, ...] = ()
+    calibrations: tuple[calibrationlog.Calibration, ...] = ()
 
     def __post_init__(self):
         self._check(self.scenes, self.cues)
@@ -71,6 +74,7 @@ class Project:
             names.add(scene.name.casefold())
             ids.add(scene.id)
         validate_cues(scenes, cues)
+        calibrationlog.validate(self.studio, self.calibrations)
 
     def scene(self, scene_id):
         for scene in self.scenes:
@@ -95,16 +99,70 @@ class Project:
         self._check(self.scenes, cues)
         self.cues = cues
 
+    def record_calibration(self, pair_id, report, plan=None, *, apply=False):
+        """Attach only reviewed scenes to this project. A history-only entry never writes levels."""
+        from .matchplan import apply_plan, validate_plan
+
+        pair = self.studio.pair(pair_id)
+        entry = calibrationlog.summarize(pair, report, apply)
+        new_scenes = self.scenes
+        if plan is not None:
+            validate_plan(self.studio, plan)
+            if (
+                plan.before.target_id != pair_id
+                or plan.balance_key != entry.balance_key
+                or entry.blocked
+                or (plan.left_db, plan.right_db) != (entry.left_db, entry.right_db)
+            ):
+                raise ValueError("This review belongs to a different pair or measurement.")
+            names = {s.name.casefold() for s in self.scenes}
+            suffix = ""
+            index = 1
+            while any((name + suffix).casefold() in names for name in ("Original", "Matched")):
+                index += 1
+                suffix = f" {index}"
+            new_scenes += tuple(
+                replace(scene, id=uuid4().hex, name=name + suffix)
+                for scene, name in ((plan.before, "Original"), (plan.matched, "Matched"))
+            )
+        elif apply:
+            raise ValueError("Review a correction before applying it.")
+        # Validate capacity, identity and the complete scene pair before applying anything.
+        candidate = Project(self.studio, new_scenes, self.cues, (*self.calibrations, entry))
+        if any(
+            getattr(entry, key) != report.get(key)
+            for key in ("worst_db", "predicted_worst_db", "after_worst_db")
+        ):
+            raise ValueError("The measurement summary changed. Repeat the review.")
+        candidate.document()
+        if apply:
+            # The new undo checkpoint can grow a project near the file limit.
+            previous = pair.current, pair.checkpoints.copy()
+            try:
+                apply_plan(self.studio, plan)
+                candidate.document()
+            except Exception:
+                pair.current, pair.checkpoints[:] = previous
+                raise
+        self.scenes, self.calibrations = candidate.scenes, candidate.calibrations
+        return entry
+
     def document(self):
         """Return the validated project payload, without a checksum."""
         self._check(self.scenes, self.cues)
-        return {
+        doc = {
             "format": FORMAT,
             "schema": 1,
             "studio": self.studio.document(),
             "scenes": [asdict(s) for s in self.scenes],
             "cues": [asdict(c) for c in self.cues],
         }
+        if self.calibrations:
+            doc.update(schema=2, calibrations=[asdict(c) for c in self.calibrations])
+            # Match the exact pretty-printed, checksummed payload _save_json writes.
+            if len(json.dumps(dict(doc, sha256=_checksum(doc)), indent=2)) + 1 > MAX_BYTES:
+                raise ValueError("Studio projects must be at most 2 MiB.")
+        return doc
 
     def save(self, path):
         doc = self.document()
@@ -133,19 +191,24 @@ class Project:
             raise ValueError("Studio projects must be at most 2 MiB.")
         try:
             doc = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
-            _fields(doc, "format schema studio scenes cues sha256")
+            with_log = type(doc) is dict and doc.get("schema") == 2
+            _fields(
+                doc,
+                "format schema studio scenes cues sha256" + (" calibrations" if with_log else ""),
+            )
             if (
                 doc["format"] != FORMAT
                 or type(doc["schema"]) is not int
-                or doc["schema"] != 1
+                or doc["schema"] not in (1, 2)
                 or doc.pop("sha256") != _checksum(doc)
             ):
                 raise ValueError
             studio = Studio._decode(doc["studio"])
             scenes = tuple(_read_scene(s) for s in _array(doc["scenes"], MAX_SCENES))
             cues = tuple(Cue(**c) for c in _array(doc["cues"], MAX_CUES))
-            return cls(studio, scenes, cues)
+            log = calibrationlog.decode(doc["calibrations"]) if with_log else ()
+            return cls(studio, scenes, cues, log)
         except (ValueError, TypeError, RecursionError, OverflowError):
             raise ValueError(
-                "Invalid or damaged Studio project. Open an intact schema 1 copy."
+                "Invalid or damaged Studio project. Open an intact schema 1 or 2 copy."
             ) from None

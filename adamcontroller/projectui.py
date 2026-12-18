@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QScrollArea,
+    QSizePolicy,
     QTabWidget,
     QVBoxLayout,
 )
@@ -115,6 +116,7 @@ class ProjectDialog(QDialog):
             ("Scenes", self.build_scenes()),
             ("Timeline", self.build_schedule()),
             ("A/B comparison", self.build_ab()),
+            ("Calibration", self.build_calibration()),
         ):
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
@@ -281,6 +283,116 @@ class ProjectDialog(QDialog):
         layout.addLayout(row(None, self.switch_a, self.switch_b, self.restore))
         return w
 
+    def build_calibration(self):
+        w, layout = page()
+        self.calibrate = button("Calibrate pair…", self.guarded(self.open_calibration), "primary")
+        self.calibration_count = label("Calibration history", "heading")
+        layout.addLayout(row(self.calibration_count, None, self.calibrate))
+        self.log = Grid("Project pair", "Recorded · UTC", "Event", "Confidence", "Left / Right dB")
+        self.log.setAccessibleName("Calibration history, newest first")
+        self.log.setMinimumHeight(112)
+        self.log.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
+        self.log.currentCellChanged.connect(self.show_calibration)
+        layout.addWidget(self.log, 1)
+        self.calibration_summary = summary()
+        layout.addWidget(self.calibration_summary)
+        self.readings = Grid("Seat", "Band", "Takes", "Before", "Predicted", "Observed")
+        self.readings.setAccessibleName("Left minus right per seat and band in dB")
+        self.readings.setMinimumHeight(124)
+        self.readings.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
+        layout.addWidget(self.readings, 1)
+        self.calibration_detail = label("", wrap=True)
+        layout.addWidget(self.calibration_detail)
+        return w
+
+    def open_calibration(self):
+        from .balanceui import BalanceDialog
+
+        if self.run and self.run.running:
+            raise ValueError("Stop the timeline before calibrating.")
+        previous = self.project.calibrations
+        review = BalanceDialog(self, self.project)
+        try:
+            review.exec()
+        finally:
+            review.deleteLater()
+        if self.project.calibrations != previous:
+            key = self.project.calibrations[-1].pair_id
+            with QSignalBlocker(self.target):
+                self.target.setCurrentIndex(self.target.findData(key))
+            self.changed()
+            self.rebuild()
+            self.refresh_calibrations()
+            self.notice.setText(
+                "Calibration recorded in this project. Choose Save as… to keep the history."
+            )
+
+    def refresh_calibrations(self):
+        records = self.project.calibrations
+        self.calibration_count.setText(f"Calibration history   ·   {len(records)}")
+        rows = []
+        for index in reversed(range(len(records))):
+            entry = records[index]
+            rows.append(
+                (
+                    index,
+                    self.names[entry.pair_id],
+                    entry.when[:-1].replace("T", " "),
+                    entry.event.capitalize(),
+                    entry.confidence,
+                    "—" if entry.blocked else f"{entry.left_db:+.1f} / {entry.right_db:+.1f}",
+                )
+            )
+        with QSignalBlocker(self.log):
+            self.log.update_rows(rows, len(records) - 1)
+            if rows:
+                self.log.selectRow(0)
+        self.show_calibration()
+
+    def show_calibration(self):
+        key = self.log.key()
+        if key is None:
+            self.calibration_summary.setText("Start a calibration to compare listening positions.")
+            self.readings.update_rows([])
+            self.calibration_detail.setText(
+                "Only recorded reviews appear here. Viewing them never applies a correction."
+            )
+            return
+        entry = self.project.calibrations[key]
+
+        def level(value):
+            return "—" if value is None else f"{value:+.2f}"
+
+        self.calibration_summary.setText(
+            f"Worst gap in dB   ·   Before {entry.worst_db:.2f}   /   Predicted {level(entry.predicted_worst_db)}   /   Observed {level(entry.after_worst_db)}"
+        )
+        rows = []
+        for reading in entry.readings:
+            for i, name in enumerate(("Bass", "Midrange", "Treble")):
+                gap = reading.gaps[i]
+                predicted = None if entry.blocked else gap + entry.left_db - entry.right_db
+                actual = None if reading.observed is None else reading.observed[i]
+                rows.append(
+                    (
+                        (reading.seat, i),
+                        reading.seat,
+                        name,
+                        str(reading.repeats),
+                        level(gap),
+                        level(predicted),
+                        level(actual),
+                    )
+                )
+        self.readings.update_rows(rows)
+        parts = [
+            "Simulated" if entry.simulated else "Imported",
+            "Mic correction" if entry.corrected else "Uncorrected",
+            "Left − Right in dB",
+            entry.blocked,
+            *entry.warnings,
+        ]
+        self.calibration_detail.setText("   ·   ".join(filter(None, parts)))
+
     def confirm_discard(self):
         return (
             not self.dirty
@@ -318,6 +430,7 @@ class ProjectDialog(QDialog):
         self.tabs.setCurrentIndex(0)
         self.tabs.blockSignals(False)
         self.rebuild(example=example)
+        self.refresh_calibrations()
         self.notice.setText(
             "Working on a separate copy. The timeline is stopped. Only Copy to Studio can change Studio."
         )
@@ -384,7 +497,7 @@ class ProjectDialog(QDialog):
         self.dirty = False
         self.file_status()
         self.notice.setText(
-            "Saved locally. Project files contain room names, local IDs, settings and undo history."
+            "Saved locally. Project files contain room names, local IDs, settings, undo and any calibration history."
         )
 
     def rebuild(self, example=False):
@@ -568,11 +681,14 @@ class ProjectDialog(QDialog):
             self.render_preview()
         elif index == 2:
             self.rebuild_ab()
+        elif index == 3:
+            self.refresh_calibrations()
         self.notice.setText(
             (
                 "Only Copy to Studio changes the local Demo Studio.",
                 "Cues run once at the listed times. Start from zero to begin.",
                 "Temporary comparison. Project levels and undo history stay unchanged.",
+                "History belongs to this project. Predicted gaps are estimates. Only observed gaps use follow-up readings.",
             )[index]
         )
 
@@ -631,7 +747,7 @@ class ProjectDialog(QDialog):
         total = len(self.project.cues)
         for widget in (self.new, self.example, self.open, self.save, self.offset, self.cue_scene):
             widget.setEnabled(not active)
-        for i in (0, 2):
+        for i in (0, 2, 3):
             self.tabs.setTabEnabled(i, not active)
         self.stop.setEnabled(active)
         self.skip.setEnabled(active)
