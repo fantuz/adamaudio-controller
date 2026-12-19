@@ -1,5 +1,9 @@
 # Coverage by model, platform and feature
 
+## v2.6.2 · Shared Qt dialogs
+
+The [patch results](VALIDATION-v2.6.2.csv) cover file and input dialogs shared across models. F1 checks contrast, keyboard focus and selection on the source build. F2 repeats the picker tests against installed Windows modules. [Original failure and fix](VALIDATION-file-dialogs.csv) · [Release tracking](https://github.com/fantuz/adamaudio-controller/issues/114). No model capability or live control changed.
+
 ## v2.6.1 · Listener startup and phone pairing
 
 **58 passes and ten deferred checks.** The [published build](https://github.com/fantuz/adamaudio-controller/actions/runs/50439101300) passed 1,271 tests per target. The [x64 upgrade](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860514544) passed 387 tests against 110 installed modules. Physical phones and Wi-Fi, human Demo observation, Windows ARM64 installation, audio, monitors and external integrations remain **NOT RUN**.

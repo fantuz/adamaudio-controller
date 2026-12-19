@@ -1,5 +1,11 @@
 # ADAM Controller roadmap
 
+## v2.6.2 · Readable file and input dialogs
+
+[Milestone 17](https://github.com/fantuz/adamaudio-controller/milestone/17) · [Tracker #114](https://github.com/fantuz/adamaudio-controller/issues/114) · [Results](VALIDATION-v2.6.2.csv)
+
+The [dialog fix](https://github.com/fantuz/adamaudio-controller/pull/113) covers Open, Save and folder selection across the desktop. [Repeat the contrast and keyboard checks](TESTING.md#file-and-input-dialog-contrast) with a light desktop. The [firmware inventory and replay work](INVENTORY-PREVIEW.md) belongs to the next milestone.
+
 ## v2.6.1 · Listener startup and phone pairing
 
 The [published patch](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.1) passed [automated software verification](TESTING.md#published-v261-software-checks). Device, phone and acoustic checks remain separate from the [v2.7.0 preparation](INVENTORY-PREVIEW.md).
