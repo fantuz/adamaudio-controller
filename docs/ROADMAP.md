@@ -2,6 +2,8 @@
 
 ## v2.6.0 · Browser remote
 
+The [v2.6.0 release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0) passed the [automated software checks](TESTING.md#published-v260-software-checks), including a Windows x64 upgrade from v2.5.0. The [v2.7.0 preparation](INVENTORY-PREVIEW.md) introduces offline examples only.
+
 [Milestone 14](https://github.com/fantuz/adamaudio-controller/milestone/14) · [Tracker #101](https://github.com/fantuz/adamaudio-controller/issues/101) · [Guide](REMOTE.md) · [Results](VALIDATION-v2.6.0.csv)
 
 | Workflow | Acceptance |

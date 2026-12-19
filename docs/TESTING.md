@@ -2,6 +2,20 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## Published v2.6.0 software checks
+
+[Release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0) · [Commit ffc8e1e](https://github.com/fantuz/adamaudio-controller/commit/ffc8e1e058c65961cbc19ec69eaebffbd96e12ae) · [Test results](VALIDATION-v2.6.0.csv) · [Tracker #101](https://github.com/fantuz/adamaudio-controller/issues/101)
+
+The [final Windows Sandbox run](https://github.com/fantuz/adamaudio-controller/issues/101#issuecomment-7859047940) passed all 1,264 tests in 257.658 seconds with the fallback font. The local package passed 247 tests on 90 frozen modules. The browser manager passed 32 native checks at four scales and 63 tab and font checks without horizontal scrolling. At 100%, 227 identical samples in 60.172 seconds retained focus through 114 client polls. No human observation is inferred from these results.
+
+Both [branch](https://github.com/fantuz/adamaudio-controller/actions/runs/50429652428) and [PR](https://github.com/fantuz/adamaudio-controller/actions/runs/50429658614) checks passed after the compact layout fix. The [release workflow](https://github.com/fantuz/adamaudio-controller/actions/runs/50431176081) passed 1,264 tests on each Windows, macOS and Linux build for x64 and ARM64. It built both installers and exercised install, repair and removal on Windows x64.
+
+[Public artifact checks](https://github.com/fantuz/adamaudio-controller/issues/101#issuecomment-7859388191) matched the tag, notes, manifest, 14 versioned files, 14 aliases, 30 asset digests and 29 checksum entries. Independent downloads covered the manifest, checksum file, Windows x64 installer, desktop ZIP and CLI ZIP. We compared the other package hashes against GitHub metadata.
+
+The isolated Windows x64 upgrade verified 378 files from v2.5.0 and all 378 files from v2.6.0. Preferences, Demo opt-in, model, stereo project and guided survey survived. Both CLI copies passed the same checks. The installed archives passed 380 tests on 109 modules in 48.23 seconds, including 3 popup cases repeated at each additional scale. The host installation was untouched.
+
+The current [results sheet](VALIDATION-v2.6.0.csv) records 55 passes and ten **NOT RUN** cases. These include hands-on Demo review, ARM64 installer execution, physical speakers, mobile devices, audio, acoustics, hardware MIDI and deployed Home Assistant. The earlier v2.5.0 Demo verdict applies to that version alone.
+
 ## Browser remote verification
 
 [Guide](REMOTE.md) · [Results](VALIDATION-v2.6.0.csv) · [Tracker #101](https://github.com/fantuz/adamaudio-controller/issues/101)

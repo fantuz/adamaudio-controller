@@ -12,6 +12,8 @@ The [v2.4.0 project library](docs/LIBRARY.md) keeps local versions of Studio pro
 
 ## Project quality
 
+**[v2.6.0 software verification passed](docs/TESTING.md#published-v260-software-checks).** All 1,264 tests passed on each of the six build targets. The isolated Windows x64 upgrade from v2.5.0 passed 380 installed-package tests. [Results](docs/VALIDATION-v2.6.0.csv) cover 55 passes and ten deferred checks. Human review of the installed v2.6.0 app and physical tests remain pending.
+
 **[v2.5.0 passed the A7V Demo check on Windows x64](docs/TESTING.md#installed-v250-demo-validation).** The user confirmed normal operation without visible flicker or Python crashes. The [results sheet](docs/VALIDATION-v2.5.0.csv) records 49 passes and eight deferred checks. Physical and acoustic testing remains deferred.
 
 See the [v2.5.0 release tracker](https://github.com/fantuz/adamaudio-controller/issues/88) for the verification history and the separate [v2.4.0 results](docs/VALIDATION-v2.4.0.csv) and [library tracker](https://github.com/fantuz/adamaudio-controller/issues/83) for the earlier release.
