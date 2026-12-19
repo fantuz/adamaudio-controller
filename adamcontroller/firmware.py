@@ -1,5 +1,6 @@
 """The A7V application build reported to ADAM Control during a normal connection."""
 
+import re
 from datetime import datetime
 from struct import Struct
 
@@ -37,3 +38,35 @@ def build_time(build: int) -> datetime:
     except ValueError as exc:
         raise ValueError("Invalid A7V application build timestamp") from exc
     return timestamp
+
+
+def application_version(fields, model):
+    """Validate both decoded fields before using an application observation."""
+    build = fields.get("Application firmware")
+    identifier = fields.get("Firmware ID")
+    if not build and not identifier:
+        return None, None
+    if (
+        model != "A7V"
+        or not re.fullmatch(r"0x[0-9a-fA-F]{8}", identifier or "")
+        or build_time(int(identifier, 16)).isoformat(" ") != build
+    ):
+        raise ValueError("Inconsistent application build date and ID.")
+    return build, f"0x{int(identifier, 16):08X}"
+
+
+def component_versions(fields):
+    components = fields.get("Firmware components")
+    versions = {}
+    if components and components != "Empty list":
+        if len(components) > 4096:
+            raise ValueError("Oversized firmware component list.")
+        for part in components.split(","):
+            match = re.fullmatch(r"\s*#([0-9]{1,5})\s+([0-9]{1,10}(?:\.[0-9]{1,10}){2})\s*", part)
+            if not match:
+                raise ValueError("Invalid firmware component version.")
+            number = int(match[1])
+            if number in versions:
+                raise ValueError("Duplicate firmware component.")
+            versions[number] = match[2]
+    return versions

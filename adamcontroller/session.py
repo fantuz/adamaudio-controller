@@ -104,6 +104,7 @@ class Result:
     timeouts: int = 0
     read_retries: int = 0
     panels: tuple = ()
+    inspect_token: object | None = None
 
 
 @dataclass(frozen=True)
@@ -236,7 +237,7 @@ class Session(QObject):
         ):
             last = self.stereo.last_trim[side]
             snapshot.last_trim = last.copy() if last else None
-        return Result("inspect", snapshot=snapshot)
+        return Result("inspect", snapshot=snapshot, inspect_token=cancel)
 
     def _device_info(self, index, cancel=None):
         if type(index) is not int or index not in range(len(self.clients)) or not self.known_pair:
@@ -582,6 +583,8 @@ class Session(QObject):
             result = Result(
                 action, error=str(exc) or type(exc).__name__, live=self.live, recovery=recovery
             )
+            if action == "inspect" and isinstance(value, tuple) and len(value) == 2:
+                result.inspect_token = value[1]
         # Copy counters on the owning thread. No additional reads or retries.
         for client in self.clients:
             for key in ("timeouts", "read_retries"):

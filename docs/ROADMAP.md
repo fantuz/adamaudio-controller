@@ -123,7 +123,7 @@ The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/
 
 | Version | Focus |
 | --- | --- |
-| 2.7 | [Protocol compatibility, firmware inventory and network fault replay](INVENTORY-PREVIEW.md). The [preparation issue](https://github.com/fantuz/adamaudio-controller/issues/102) covers synthetic fixtures only. |
+| 2.7 | [Firmware inventory and fault replay](INVENTORY-PREVIEW.md) in development under [#102](https://github.com/fantuz/adamaudio-controller/issues/102). Compare profile support, per-slot age and separate application and bootloader readings. Replay faults in Demo and export anonymous evidence. |
 | 3.0 | Authorized device qualification and evidence-based expansion of live controls |
 
 | Remaining validation | Work | Verification |

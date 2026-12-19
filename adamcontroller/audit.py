@@ -10,7 +10,7 @@ from pathlib import Path
 from . import backup, presets, reports, vendor
 from .backplate import demo_defaults
 from .explorer import CONTROLS, EXTRA_CONTROLS
-from .firmware import build_time
+from .firmware import application_version, component_versions
 from .models import profile_for
 from .oca import class_name
 from .subwoofer import properties
@@ -202,30 +202,13 @@ _REPLIES = ("OK", "Unsupported", "Timeout", "Invalid", "Rejected", "Network erro
 
 
 def _firmware(fields, model, values):
-    build = fields.get("Application firmware")
-    identifier = fields.get("Firmware ID")
-    if build or identifier:
-        if (
-            model != "A7V"
-            or not re.fullmatch(r"0x[0-9a-fA-F]{8}", identifier or "")
-            or build_time(int(identifier, 16)).isoformat(" ") != build
-        ):
-            raise ValueError("Inconsistent application build date and ID.")
+    build, identifier = application_version(fields, model)
+    if build:
         values["Firmware", "Application build"] = build
-        values["Firmware", "Build ID"] = f"0x{int(identifier, 16):08X}"
-    components = fields.get("Firmware components")
-    if components and components != "Empty list":
-        if len(components) > 4096:
-            raise ValueError("Oversized firmware component list.")
-        for part in components.split(","):
-            match = re.fullmatch(r"\s*#([0-9]{1,5})\s+([0-9]{1,10}(?:\.[0-9]{1,10}){2})\s*", part)
-            if not match:
-                raise ValueError("Invalid firmware component version.")
-            number = int(match[1])
-            key = ("Firmware", "Bootloader #0" if not number else f"Component #{number}")
-            if key in values:
-                raise ValueError("Duplicate firmware component.")
-            values[key] = match[2]
+        values["Firmware", "Build ID"] = identifier
+    for number, version in component_versions(fields).items():
+        key = "Bootloader #0" if not number else f"Component #{number}"
+        values["Firmware", key] = version
 
 
 def _settings(fields, values):

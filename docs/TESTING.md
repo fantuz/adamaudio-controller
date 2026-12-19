@@ -807,6 +807,15 @@ The [Phase 1 report](VALIDATION-v1.0.0.md#phase-1-results) compares the [v1.0.0 
 
 See the [earlier hardware results](A7V-HARDWARE.md) for tested values, LED observations, voicing changes and independent restoration checks.
 
+## Firmware inventory and replay
+
+Run `python -m unittest tests.test_inventory_preview tests.test_inventory tests.test_inventory_ui tests.test_deviceinfo tests.test_diagnostics tests.test_audit tests.test_auditui -v` with `QT_QPA_PLATFORM=offscreen`. [Issue #102](https://github.com/fantuz/adamaudio-controller/issues/102) tracks this development work separately from the v2.6 series.
+
+1. In Demo, open **Tools → Device & firmware info…**. Read both positions and open **Inventory…**. Check that each column retains its own model, support, age and values. Reopen the inventory without refreshing. At 60 seconds the expired build, ID and bootloader must all be unknown.
+2. Follow the [replay timeline](INVENTORY-PREVIEW.md#replay-faults-in-demo). Check each slot after every step. Expect zero additional session requests, zero writes and no change in the original pair. Verify the two simultaneous A7V slots independently. No reply may update a different slot or revive an expired ticket.
+3. In Explorer, read the Sub PRO examples. Open **Firmware → Inventory…** and confirm read-only scope with unknown application firmware. Selecting a different target must clear the inventory. The automated fixtures also exercise all five A Series profiles, an unknown model and an unrecognized manufacturer.
+4. Export to a new temporary JSON file. Confirm the source and replay flag, anonymized slots and absent private data. Repeat with the same path and verify the original bytes are intact. Keep hardware, LAN interoperability, acoustic tests and comparisons with the vendor utility **NOT RUN** unless separately authorized.
+
 ## Multi-model LAN tests
 
 On 16 December 2026 the Windows x64 v1.1.0 preflight passed all 396 offline tests, Ruff and the offscreen GUI smoke test. The following tests use synthetic replies, loopback sockets, temporary files and the offscreen GUI. They need no monitors, subwoofer, microphone or sound output.

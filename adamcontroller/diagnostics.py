@@ -28,6 +28,8 @@ from .art import GOLD, MINT, MUTED
 from .dialogs import button, card, label, row
 from .explorer import EXTRA_CONTROLS, ROOT
 from .firmware import FIRMWARE_FIELDS
+from .inventory import Inventory
+from .inventoryui import show_inventory
 from .oca import format_byte_count
 from .searchretry import SearchRetry
 from .tcpreader import inspection_endpoint
@@ -142,7 +144,7 @@ class Diagnostics(QDialog):
                 self.target.addItem(text)
         self.find = button("Find devices", self.search)
         self.read = button("Read device", self.start, "primary")
-        self.stop = button("Cancel", self.cancel.set)
+        self.stop = button("Cancel", lambda: self.cancel.set())
         self.stop.hide()
         select = QHBoxLayout()
         select.addWidget(self.target, 1)
@@ -212,7 +214,12 @@ class Diagnostics(QDialog):
         self.changes = button(
             "Official change log", lambda: self.open_link(CHANGE_LOG), "chip", CHANGE_LOG
         )
-        guide.addLayout(row(self.downloads, self.changes, None))
+        self.inventory_button = button(
+            "Inventory…",
+            lambda: show_inventory(self, self.inventory, demo=self.inventory_demo),
+            "chip",
+        )
+        guide.addLayout(row(self.downloads, self.changes, None, self.inventory_button))
         guide.addStretch()
         self.tabs.addTab(firmware, "Firmware")
         self.bass = table(
@@ -267,7 +274,17 @@ class Diagnostics(QDialog):
         return text
 
     def reset(self):
+        if self.running == "inspect":
+            self.cancel.set()
+            self.working("")
+        self.inspect_ticket = None
+        self.inventory = None
+        self.inventory_demo = False
+        self._clear_report()
+
+    def _clear_report(self):
         self.report = None
+        self.inventory_button.setEnabled(False)
         self.save.setEnabled(False)
         self.compare.setEnabled(False)
         self.detail.clear()
@@ -360,6 +377,8 @@ class Diagnostics(QDialog):
             self.retry.begin(retry)
 
     def start(self):
+        if self.running:
+            return
         self.retry.cancel()
         text = self.target.currentText().strip()
         value = self.targets.get(text, text)
@@ -371,13 +390,46 @@ class Diagnostics(QDialog):
                     "Choose a device or enter IPv4[:port] for UDP or tcp://IPv4:port for TCP."
                 )
                 return
-        self.cancel.clear()
-        if self.owner.dispatch("inspect", (value, self.cancel)):
-            self.reset()
-            self.working("inspect")
-            self.notice.setText("Reading device settings, object membership and available sensors…")
+        # Changing the target calls reset(). A refresh keeps the prior observation's
+        # age but hides its version fields before the worker starts.
+        self._clear_report()
+        # The worker echoes this unique cancellation event on both success and error.
+        self.cancel = Event()
+        if self.inventory is None:
+            self.inventory = Inventory(1)
+        self.inventory_demo = type(value) is int
+        self.inspect_ticket = self.inventory.begin(0)
+        self.working("inspect")
+        self.notice.setText("Reading device settings, object membership and available sensors…")
+        if not self.owner.dispatch("inspect", (value, self.cancel)):
+            self.inventory.finish(self.inspect_ticket)
+            self.inspect_ticket = None
+            self.working("")
+            self.inventory_button.setEnabled(True)
+            self.notice.setText("Controller busy. Select Read device to try again.")
 
     def results(self, result):
+        if result.action == "inspect":
+            if self.inspect_ticket is None or result.inspect_token is not self.cancel:
+                return
+            ticket, self.inspect_ticket = self.inspect_ticket, None
+            self.working("")
+            self.inventory_button.setEnabled(True)
+            snapshot = result.snapshot
+            if result.error or not snapshot or snapshot.simulated != self.inventory_demo:
+                self.inventory.finish(ticket)
+                self.notice.setText(
+                    result.error or "No matching reply. Select Read device to retry."
+                )
+                return
+            if not snapshot.fields:
+                # A failed scan can still carry a useful log of timed-out requests.
+                self.inventory.finish(ticket)
+            elif not self.inventory.finish(ticket, snapshot):
+                self.notice.setText("The reading expired. Select Read device to try again.")
+                return
+            self.show_snapshot(snapshot)
+            return
         self.working("")
         if result.action == "discover":
             self.retry.finish(
@@ -396,8 +448,6 @@ class Diagnostics(QDialog):
                 self.notice.setText(
                     f"Found {len(result.found)} OCA endpoint(s). Choose one and select Read device."
                 )
-        elif result.snapshot:
-            self.show_snapshot(result.snapshot)
 
     def show_snapshot(self, s):
         self.report = s
