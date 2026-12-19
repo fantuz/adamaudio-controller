@@ -2,6 +2,8 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
+**[v2.8.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.8.0)** adds [offline firmware comparison](docs/INVENTORY-PREVIEW.md#compare-firmware-reports). Compare reports exported before and after an update, or check a saved report against your current readings. Each slot shows application and bootloader changes separately. [Release notes](docs/releases/v2.8.0.md) · [Verification record](docs/VALIDATION-v2.8.0.csv)
+
 **Using A7Vs with Demo off?** Open **Tools → Calibration** for microphone measurements, phone surveys and REW comparison. See [A7V calibration with Demo off](docs/CALIBRATION.md#calibrate-an-a7v-with-demo-off) for prerequisites and the difference between analysis and applying speaker settings.
 
 **[v2.7.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.7.0)** adds [firmware inventory and fault replay](docs/INVENTORY-PREVIEW.md). Compare two readings, see when they expire and save an anonymous JSON report. The inventory is read-only. [Release notes](docs/releases/v2.7.0.md) · [Verification record](docs/VALIDATION-v2.7.0.csv) · [Roadmap](docs/ROADMAP.md)
@@ -73,7 +75,9 @@ Open [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) in
 
 ![Separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
 
-## Try v2.7.0 without hardware
+## Try v2.8.0 without hardware
+
+In **Tools → Device & firmware info… → Inventory…**, export a Demo reading. Select **Compare… → Open before…** and load that file. The comparison uses the current inventory for **After**. Wait for a reading to expire and see the result change to **Unknown**. To work entirely from files, open **Tools → Diagnostics → Compare firmware reports…** with or without Demo enabled.
 
 Enable **Demo** in Settings and select **A7V**. Open **Tools → Device & firmware info…**, select each monitor once, then choose **Inventory…**. Use **Replay faults → Next event** to follow missing and duplicate replies. **Back to readings** returns to the original pair. This exercise uses simulated devices and needs no audio.
 
@@ -303,7 +307,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v2.7.0 | Hardware evidence |
+| Hardware | Available in v2.8.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |
@@ -424,6 +428,13 @@ adamctl inspect 192.0.2.10 --json > baseline.json
 adamctl panel 192.0.2.10 --seconds 60
 adamctl inspect 192.0.2.10 --json > current.json
 adamctl diff baseline.json current.json --json
+```
+
+For [firmware inventory exports](docs/INVENTORY-PREVIEW.md#compare-firmware-reports) from the desktop, use the separate offline command below. It compares slots in the supplied order. Check the monitor order yourself because serials are excluded. Exit status 0 means comparison completed, including changed or unknown values. Invalid input or a failed save returns 2.
+
+```sh
+adamctl inventory-diff before.json after.json
+adamctl inventory-diff before.json after.json --json --save comparison.json
 ```
 
 `models` lists supported profiles offline. Discovery lists addresses and ports. TCP results have a `tcp://` prefix in text or a `"transport": "tcp"` field in JSON. Unmarked addresses use UDP. Inspection redacts names, addresses, serials, roles and raw replies. Diff runs offline and compares advertised values by object number and class. Exit code 0 means success, 1 means no candidates, no readable A7V controls or no usable preview inventory, and 2 indicates a usage or I/O error. No command opens a remote-control server.

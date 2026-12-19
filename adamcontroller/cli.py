@@ -155,6 +155,31 @@ def _diff(args):
     return 0
 
 
+def _inventory_diff(args):
+    from . import inventorydiff
+    from .inventoryfile import load_report
+
+    try:
+        before = load_report(args.before)
+        after = load_report(args.after)
+        report = inventorydiff.compare_reports(before, after)
+    except (ValueError, OSError):
+        raise ValueError("Open two valid firmware inventory reports, each up to 64 KiB.") from None
+    if args.save is not None:
+        try:
+            inventorydiff.save_comparison(args.save, report)
+        except FileExistsError:
+            raise ValueError("Choose a new output file. Existing files are protected.") from None
+        except (ValueError, OSError):
+            raise ValueError("Could not save the comparison. Choose another location.") from None
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        for line in inventorydiff.format_comparison(report).splitlines():
+            print(_text(line))
+    return 0
+
+
 def _match(args):
     from .workflow import demo_match, describe_report
 
@@ -292,6 +317,19 @@ def main(argv=None):
     diff = commands.add_parser("diff", help="Compare two exported JSON snapshots offline.")
     diff.add_argument("before", type=Path)
     diff.add_argument("after", type=Path)
+    inventory = commands.add_parser(
+        "inventory-diff",
+        help="Compare two anonymous firmware inventories offline.",
+        description=(
+            "Compare firmware inventory exports by slot. Anonymous reports cannot "
+            "confirm monitor identity or current firmware. Match the slot order first."
+        ),
+    )
+    inventory.add_argument("before", metavar="BEFORE", type=Path, help="Earlier inventory JSON.")
+    inventory.add_argument("after", metavar="AFTER", type=Path, help="Later inventory JSON.")
+    inventory.add_argument(
+        "--save", type=Path, metavar="NEW_FILE", help="Write comparison JSON to a new file."
+    )
     panel = commands.add_parser(
         "panel", help="Observe A Series mode, input, raw gain and EQ changes."
     )
@@ -311,6 +349,7 @@ def main(argv=None):
         (find, _discover),
         (read, _inspect),
         (diff, _diff),
+        (inventory, _inventory_diff),
         (panel, _panel),
     ):
         command.add_argument("--json", action="store_true", help="Print JSON for automation.")

@@ -2,6 +2,22 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v2.8.0 firmware comparison
+
+[Release tracker](https://github.com/fantuz/adamaudio-controller/issues/124) · [Results](VALIDATION-v2.8.0.csv) · [Comparison guide](INVENTORY-PREVIEW.md#compare-firmware-reports)
+
+Run `python -m unittest -v tests.test_inventoryfile tests.test_inventorydiff tests.test_inventory_cli tests.test_inventory_compare_ui` in the isolated test environment. Repeat the UI cases at 100%, 125%, 150% and 200%.
+
+1. Read v2.7 inventory files for single slots and pairs. Accept valid input padded to 65,536 bytes. Reject one more byte, duplicate fields, malformed data, unsupported fields or a date inconsistent with its ID. Recover with a valid file.
+2. Compare two synthetic A7V slots. Change only the second application and check that Slot 1 still matches and both bootloaders match. Try a missing slot, an unknown profile, a Sub PRO bootloader, different sources and fault replay. Never infer identity from a matching model.
+3. Check **Open before…**, **Open after…**, **Use current**, keyboard switching, narrow layout and protected export. Keep the original selection on cancellation or rejected input. Check both tab states and the summary on a light desktop for at least 4.5:1 text contrast.
+4. Advance the current observation to 60 seconds while choosing a save path. The exported comparison must hide expired versions and retain the earlier file unchanged. Confirm matching output from the CLI for two saved files.
+5. After upgrading Windows x64 from v2.7.0, repeat with actual v2.7 inventory exports and compare the two packaged CLIs and desktop. Keep human observations and physical firmware checks separate.
+
+The [initial Windows display failure](https://github.com/fantuz/adamaudio-controller/issues/123#issuecomment-7870809087) was visible in captured frames despite passing interaction checks. The first regression sampled a near-white selected tab on a light desktop. With explicit dark surfaces and focus styling, 78 focused tests and 51 additional interface checks passed. Both standard and narrow windows passed the scripted workflow at all four scales.
+
+The [bootloader boundary test](https://github.com/fantuz/adamaudio-controller/issues/123#issuecomment-7870875526) caught an out-of-range component and a secondary error in the test helper. Each component now follows the decoder’s unsigned 32-bit range and decimal format. The focused retest passed all 26 cases. Keep zero, maximum, overflow and leading-zero examples in the reader tests.
+
 ## v2.7.0 inventory verification
 
 On 19 December 2026 the [published build](https://github.com/fantuz/adamaudio-controller/actions/runs/50504793036) at `a228f97` passed all 1,295 tests on each of the six Windows, Linux and macOS x64 and ARM64 targets. Both Windows installers built. Only x64 installation was exercised. The [public inventory](https://github.com/fantuz/adamaudio-controller/issues/119#issuecomment-7869950280) matched 14 versioned packages, 14 aliases, the manifest and 29 checksum entries. Independent downloads covered Windows x64 Setup, desktop ZIP, CLI ZIP and both metadata files.

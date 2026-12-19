@@ -5,6 +5,7 @@ import os
 import platform
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from runpy import run_path
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -14,6 +15,47 @@ WORK = ROOT / "build" / "portable-cli"
 LICENSES = ROOT / "build" / "licenses"
 DIST = ROOT / "dist"
 VERSION = run_path(str(ROOT / "adamcontroller" / "__init__.py"))["__version__"]
+
+
+def smoke_inventory(executable: Path) -> None:
+    """Exercise the frozen reader and writer with a v2.7 Demo export."""
+    slot = {
+        "slot": 1,
+        "model": "A7V",
+        "profile": "A Series",
+        "support": "A7V controls",
+        "source": "Demo",
+        "age_seconds": 1,
+        "status": "Reported",
+        "application": "2024-01-02 03:04:05",
+        "build_id": "0x10443105",
+        "bootloader": None,
+        "comparison": None,
+        "reference": None,
+    }
+    report = {
+        "format": "adam-controller/firmware-inventory-1",
+        "replay": False,
+        "expires_after_seconds": 60,
+        "slots": [slot],
+    }
+    with tempfile.TemporaryDirectory(dir=WORK) as folder:
+        source = Path(folder) / "inventory.json"
+        output = Path(folder) / "comparison.json"
+        source.write_text(json.dumps(report), encoding="utf8")
+        result = json.loads(
+            subprocess.check_output(
+                [executable, "inventory-diff", source, source, "--json", "--save", output],
+                cwd=WORK,
+                timeout=60,
+            )
+        )
+        if (
+            result != json.loads(output.read_text(encoding="utf8"))
+            or result["slots"][0]["application"] != "match"
+            or result["slots"][0]["bootloader"] != "unknown"
+        ):
+            raise RuntimeError("The frozen CLI failed its inventory comparison.")
 
 
 def smoke_test(executable: Path) -> None:
@@ -61,6 +103,7 @@ def smoke_test(executable: Path) -> None:
         b"discover",
         b"inspect",
         b"diff",
+        b"inventory-diff",
         b"panel",
         b"curves",
         b"plan",
@@ -72,6 +115,7 @@ def smoke_test(executable: Path) -> None:
     )
     if not all(command in help_text for command in commands):
         raise RuntimeError("The frozen CLI help is missing an expected command.")
+    smoke_inventory(executable)
     bass = json.loads(
         subprocess.check_output(
             [str(executable), "bass", "--example", "2.2", "--json"], cwd=WORK, timeout=60
@@ -113,6 +157,7 @@ def archive(executable: Path, output: Path) -> None:
         zipfile.write(ROOT / "docs" / "EQ.md", "adamctl/docs/EQ.md")
         zipfile.write(ROOT / "docs" / "LAB.md", "adamctl/docs/LAB.md")
         for guide in (
+            "INVENTORY-PREVIEW.md",
             "SURVEY.md",
             "SURVEY-MAP.md",
             "MOBILE.md",

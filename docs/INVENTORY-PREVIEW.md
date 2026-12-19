@@ -1,5 +1,33 @@
 # Firmware inventory and replay
 
+## Compare firmware reports
+
+From v2.8.0, **Tools → Diagnostics → Compare firmware reports…** works without a connection or Demo. Choose **Open before…** and **Open after…**. Use inventory JSON files exported by v2.7.0 or later. The order is yours to choose. A firmware build date describes the software and cannot tell you which reading came first.
+
+To use observations already in Device information or Explorer, open **Inventory… → Compare…**. Load the earlier file with **Open before…**. **Open after…** switches to a second saved file. **Use current** returns to the inventory behind the window. Opening the comparison sends no query and never refreshes a monitor. Close the comparison and inventory before refreshing in the original panel.
+
+Check the monitor order. The app compares Slot 1 to Slot 1 and Slot 2 to Slot 2, even for identical models. Anonymous reports cannot prove identity. Select a tab to see both readings. Use Ctrl+Tab to switch between two slots, Space to activate a focused button and Escape to close.
+
+| Result | Interpretation for each component |
+| --- | --- |
+| Match | Both readings contain the same validated application ID or bootloader version. |
+| Changed | The values differ. This alone cannot confirm an upgrade or identify a newer release. |
+| Unknown | An observation, model or value is unavailable. Two missing values never count as a match. |
+| Incompatible | The models or sources differ, or one source is fault replay. LAN UDP, LAN TCP and Demo are separate sources. |
+
+A saved report is historical. Its age is fixed at export. Current readings keep aging in the comparison and are checked again after the save chooser closes. A simulated replay follows its own timeline. At 60 seconds, the inventory hides expired versions. The bootloader and application are compared independently. A package verdict recorded in an older file describes the original package check only.
+
+**Export comparison…** creates a separate JSON file. It includes both anonymous readings and the result for each slot. Review the models and builds before sharing. Comparison files use `adam-controller/firmware-comparison-1` and cannot be opened as inventory baselines. The reader accepts only UTF-8 `adam-controller/firmware-inventory-1` files up to 65,536 bytes with the expected fields. Unknown fields, repeated keys and conflicting evidence are rejected. If a file fails to open, the previous selection stays in place. Choose a fresh name if the destination exists.
+
+```sh
+adamctl inventory-diff before.json after.json
+adamctl inventory-diff before.json after.json --json --save comparison.json
+```
+
+The CLI uses the same rules. It returns 0 on a completed comparison and 2 on bad input or a failed save. Inspect the per-slot results to decide what changed. The CLI's separate `diff` command accepts Explorer snapshots.
+
+## Collect an inventory
+
 [Milestone 15](https://github.com/fantuz/adamaudio-controller/milestone/15) · [Work item #102](https://github.com/fantuz/adamaudio-controller/issues/102)
 
 The v2.7.0 inventory reads observations collected by Device information or Explorer. Opening the inventory, watching the age change, replaying faults and exporting a report send no requests. Current model permissions stay in force.

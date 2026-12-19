@@ -1,5 +1,9 @@
 # Coverage by model, platform and feature
 
+## v2.8.0 · Offline firmware comparison
+
+The [release sheet](VALIDATION-v2.8.0.csv) separates reader and CLI checks (I1), scripted Windows interaction (T1) and installed comparison checks (I2). Fixtures cover the five A Series models, both Sub PRO profiles, unknown devices, single slots, pairs and Demo replay. A7V application results require independently valid evidence on both sides. Sub PRO remains read-only. [Verification procedure](TESTING.md#v280-firmware-comparison)
+
 ## v2.7.0 · Firmware inventory and fault replay
 
 **22 passes and nine deferred checks.** The [release build](https://github.com/fantuz/adamaudio-controller/actions/runs/50504793036) passed all 1,295 tests per target across six platforms. The [isolated Windows x64 upgrade](https://github.com/fantuz/adamaudio-controller/issues/119#issuecomment-7869983106) verified 378 payload files and passed 413 tests against 115 installed modules. Human observation, ARM64 Setup execution and physical integrations remain **NOT RUN**.

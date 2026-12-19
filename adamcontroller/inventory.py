@@ -143,13 +143,17 @@ class Inventory:
                 self._readings[slot] = self._readings[slot].unavailable("No reply")
         return [reading.public(index, now) for index, reading in enumerate(self._readings)]
 
-    def save(self, path):
-        doc = {
+    def report(self):
+        """Capture a detached public snapshot, including expiry at this instant."""
+        return {
             "format": "adam-controller/firmware-inventory-1",
             "replay": self._replay,
             "expires_after_seconds": FRESH_SECONDS,
             "slots": self.rows(),
         }
+
+    def save(self, path):
+        doc = self.report()
         with Path(path).open("x", encoding="utf-8") as output:
             output.write(json.dumps(doc, indent=2) + "\n")
 
