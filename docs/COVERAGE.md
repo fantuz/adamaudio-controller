@@ -1,5 +1,11 @@
 # Coverage by model, platform and feature
 
+## v2.7.0 · Firmware inventory and fault replay
+
+The [release sheet](VALIDATION-v2.7.0.csv) separates source checks (I1, T1) from the installed inventory workflow (I2). The [inventory results](VALIDATION-inventory.csv) retain earlier failures and retests. Two simulated A7V slots exercise the replay timeline. Fixtures cover all five A Series models, Sub8 PRO, Sub10 PRO and unknown devices. The package comparison requires consistent A7V application evidence and a known package source. A bootloader alone leaves the application unknown.
+
+[Brightness timing](TESTING.md#demo-brightness-and-history-timing) covers five Demo profiles. No additional live capabilities are claimed. Hardware, acoustic measurements and comparison with a running vendor utility remain **NOT RUN**.
+
 ## v2.6.2 · Shared Qt dialogs
 
 The [release build](https://github.com/fantuz/adamaudio-controller/actions/runs/50490786312) passed 1,275 tests on each of six platforms. The [Windows x64 upgrade](https://github.com/fantuz/adamaudio-controller/issues/114#issuecomment-7867833493) passed 391 tests against 110 installed modules. The final release has 21 passing checks and ten deferrals. The sheet also retains the superseded archive failure. System file pickers, human observation, ARM64 installation and physical testing remain **NOT RUN**.

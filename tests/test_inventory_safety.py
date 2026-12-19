@@ -173,6 +173,11 @@ class InventorySafety(unittest.TestCase):
                     dialog = controller.explorer = Diagnostics(controller)
                 else:
                     dialog = controller.device_info = DeviceInfo(controller)
+                stats = controller.monitor_log
+                before = (stats.completed, stats.errors)
+                if action == "device_info":
+                    stats.firmware[0] = {"build": BUILD}
+                    stats.timeouts, stats.retries = 3, 2
                 entered, release = Event(), Event()
 
                 def blocked(*args):
@@ -198,4 +203,11 @@ class InventorySafety(unittest.TestCase):
                         release.set()
                     self.wait_for(lambda: not controller.busy)
                 self.assertFalse(controller.read_timer.isActive())
+                if action == "device_info":
+                    self.assertEqual(stats.firmware, {})
+                    self.assertTrue(stats.stale)
+                    self.assertEqual((stats.completed, stats.errors), (before[0] + 1, before[1] + 1))
+                    self.assertEqual((stats.timeouts, stats.retries), (3, 2))
+                else:
+                    self.assertEqual((stats.completed, stats.errors), before)
                 dispose_window(dialog)

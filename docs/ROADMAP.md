@@ -1,12 +1,20 @@
 # ADAM Controller roadmap
 
+## v2.7.0 · Firmware inventory and fault replay
+
+[Milestone 15](https://github.com/fantuz/adamaudio-controller/milestone/15) · [Release checks](https://github.com/fantuz/adamaudio-controller/issues/119) · [Results](VALIDATION-v2.7.0.csv)
+
+The [inventory](INVENTORY-PREVIEW.md) shows separate application and bootloader evidence, profile scope and the age of each observation. A late reply cannot update a new request. Demo replay and anonymous export use local data. Package comparisons apply only to supported A7V evidence. Firmware installation stays in ADAM Control. [Scope and regression history](https://github.com/fantuz/adamaudio-controller/issues/102).
+
+The [brightness test](TESTING.md#demo-brightness-and-history-timing) records time spent in the worker, history and GUI. Its timeout recovery check preserves both channel histories. [Original Windows ARM64 timeout](https://github.com/fantuz/adamaudio-controller/issues/118).
+
 ## v2.6.2 · Readable file and input dialogs
 
 The [published patch](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.2) passed [software verification](TESTING.md#v262-dialog-verification), including the Windows x64 upgrade from v2.6.1. Hardware and acoustic tests remain deferred.
 
 [Milestone 17](https://github.com/fantuz/adamaudio-controller/milestone/17) · [Tracker #114](https://github.com/fantuz/adamaudio-controller/issues/114) · [Results](VALIDATION-v2.6.2.csv)
 
-The [dialog fix](https://github.com/fantuz/adamaudio-controller/pull/113) covers Open, Save and folder selection across the desktop. [Repeat the contrast and keyboard checks](TESTING.md#file-and-input-dialog-contrast) with a light desktop. The [firmware inventory and replay work](INVENTORY-PREVIEW.md) belongs to the next milestone.
+The [dialog fix](https://github.com/fantuz/adamaudio-controller/pull/113) covers Open, Save and folder selection across the desktop. [Repeat the contrast and keyboard checks](TESTING.md#file-and-input-dialog-contrast) with a light desktop. The inventory followed in v2.7.0.
 
 ## v2.6.1 · Listener startup and phone pairing
 
@@ -19,7 +27,7 @@ The [published patch](https://github.com/fantuz/adamaudio-controller/releases/ta
 
 ## v2.6.0 · Browser remote
 
-The [v2.6.0 release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0) passed the [automated software checks](TESTING.md#published-v260-software-checks), including a Windows x64 upgrade from v2.5.0. The [v2.7.0 preparation](INVENTORY-PREVIEW.md) introduces offline examples only.
+The [v2.6.0 release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0) passed the [automated software checks](TESTING.md#published-v260-software-checks), including a Windows x64 upgrade from v2.5.0. That release included the first offline inventory examples.
 
 [Milestone 14](https://github.com/fantuz/adamaudio-controller/milestone/14) · [Tracker #101](https://github.com/fantuz/adamaudio-controller/issues/101) · [Guide](REMOTE.md) · [Results](VALIDATION-v2.6.0.csv)
 
@@ -131,7 +139,6 @@ The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/
 
 | Version | Focus |
 | --- | --- |
-| 2.7 | [Firmware inventory and fault replay](INVENTORY-PREVIEW.md) in development under [#102](https://github.com/fantuz/adamaudio-controller/issues/102). Compare profile support, per-slot age and separate application and bootloader readings. Replay faults in Demo and export anonymous evidence. |
 | 3.0 | Authorized device qualification and evidence-based expansion of live controls |
 
 | Remaining validation | Work | Verification |
