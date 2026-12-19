@@ -1,5 +1,13 @@
 # Coverage by model, platform and feature
 
+## v2.6.0 · Browser remote
+
+[Results](VALIDATION-v2.6.0.csv) · [Procedure](TESTING.md#browser-remote-verification) · [Tracker](https://github.com/fantuz/adamaudio-controller/issues/101)
+
+WEB1–WEB6 cover responsive layouts, one-use pairing, simulated stereo readback, interrupted connections, Studio selection and permissions. Desktop and Studio use separate in-memory targets. D6 exercises A8H backup timing and recovery. [#74](https://github.com/fantuz/adamaudio-controller/issues/74) remains open for the intermittent pre-save delay.
+
+Automated Edge and Qt results cover emulated viewports and loopback. D3 and WEB7 require separate human and physical mobile checks. Existing device support is unchanged.
+
 ## v2.5.0 · Local automation
 
 **49 passes and eight deferred checks.** D3 covers the [user’s confirmation of the installed A7V Demo](TESTING.md#installed-v250-demo-validation) on Windows x64. The user reported normal operation without visible flicker or Python crashes.

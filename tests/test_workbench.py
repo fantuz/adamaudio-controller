@@ -6,7 +6,7 @@ import tempfile
 import threading
 import time
 import unittest
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
@@ -17,7 +17,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
-from adamcontroller import recovery, rehearsal
+from adamcontroller import presets, recovery, rehearsal
 from adamcontroller.miclab import Profile, reference_pair
 from adamcontroller.response import rew_text
 from adamcontroller.stereoreview import Pair, assessment, file_pair, room_example
@@ -94,9 +94,13 @@ class WorkbenchTests(unittest.TestCase):
 
     def test_slow_journal_failed_wait_drains_and_restores(self):
         self.w.tabs.setCurrentIndex(3)
-        self.rehearse_a8h(stall=True)
+        self.rehearse_a8h(stall="journal")
 
-    def rehearse_a8h(self, *, stall=False):
+    def test_slow_backup_failed_wait_drains_and_restores(self):
+        self.w.tabs.setCurrentIndex(3)
+        self.rehearse_a8h(stall="backup")
+
+    def rehearse_a8h(self, *, stall=None):
         """Trace the real worker. Never let a missed deadline race fixture teardown."""
         r = self.w.rehearsal
         r.model.setCurrentText("A8H")
@@ -108,6 +112,25 @@ class WorkbenchTests(unittest.TestCase):
 
         def mark(stage):
             trace.append((stage, round(1000 * (time.monotonic() - started))))
+
+        def gate(stage):
+            if stall == stage and not entered.is_set():
+                entered.set()
+                if not release.wait(8):
+                    raise TimeoutError("Rehearsal test gate was not released")
+
+        def timed(fn, stage):
+            def call(*args, **kwargs):
+                mark(stage)
+                cpu = time.thread_time()
+                try:
+                    gate(stage)
+                    return fn(*args, **kwargs)
+                finally:
+                    ms = round(1000 * (time.thread_time() - cpu))
+                    mark(f"{stage} returned (CPU {ms} ms)")
+
+            return call
 
         def make_job(*args):
             job = run(*args)
@@ -133,10 +156,7 @@ class WorkbenchTests(unittest.TestCase):
 
         def slow_save(path, entry):
             mark(f"saving {entry.phase}")
-            if stall and not entered.is_set():
-                entered.set()
-                if not release.wait(8):
-                    raise TimeoutError("Journal test gate was not released")
+            gate("journal")
             save(path, entry)
             mark(f"saved {entry.phase}")
 
@@ -145,7 +165,18 @@ class WorkbenchTests(unittest.TestCase):
             patch.object(rehearsal, "rehearse", worker),
             patch.object(recovery, "writer_lock", journal),
             patch.object(recovery, "save_journal", slow_save),
+            ExitStack() as probes,
         ):
+            # Preserve the real work. A long wall interval with little thread CPU
+            # is compatible with either blocking I/O or a descheduled worker.
+            for owner, name, label in (
+                (presets, "_read", "read"),
+                (presets, "_capture", "capture"),
+                (rehearsal.Session, "_record", "history"),
+                (presets, "save_preset", "backup"),
+                (presets, "load_preset", "verify"),
+            ):
+                probes.enter_context(patch.object(owner, name, timed(getattr(owner, name), label)))
             try:
                 mark("requested")
                 r.run_button.click()
@@ -168,6 +199,15 @@ class WorkbenchTests(unittest.TestCase):
                     print("A8H rehearsal elapsed ms", trace)
 
         stages = [stage for stage, _ in trace]
+        first = stages[stages.index("locked") : stages.index("verify") + 1]
+        self.assertEqual(
+            [s for s in first if "returned" not in s and s not in ("forced timeout", "draining")],
+            ["locked", "read", "capture", "history", "history", "backup", "verify"],
+            trace,
+        )
+        if stall == "backup":
+            self.assertLess(stages.index("backup"), stages.index("forced timeout"), trace)
+            self.assertLess(stages.index("forced timeout"), stages.index("verify"), trace)
         self.assertEqual(stages.count("unlocked"), 2, trace)
         self.assertEqual(stages.count("signal"), 1, trace)
         self.assertFalse(any(lock.parent.parent.exists() for lock in locks), trace)

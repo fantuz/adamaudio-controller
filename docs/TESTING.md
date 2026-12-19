@@ -2,6 +2,29 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## Browser remote verification
+
+[Guide](REMOTE.md) · [Results](VALIDATION-v2.6.0.csv) · [Tracker #101](https://github.com/fantuz/adamaudio-controller/issues/101)
+
+Use an isolated Windows guest with external networking, microphone, camera, clipboard and printer redirection disabled. Use Demo and loopback only. Close the browser remote before leaving the test.
+
+1. Run `python -m unittest -v tests.test_remote tests.test_remoteui tests.test_remotebridge`. Check four browsers and refusal of a fifth, one-use pairing, expiry, permissions, revocation, endpoint isolation, strict origins, TLS and redaction. Require 10,000 simulated commands without a duplicate action or final drift.
+2. Run `node tests/remote_browser.mjs` and `node tests/phone_browser.mjs`. Check stable updates, keyboard repeats, stale status, hidden tabs, uncertain responses, sequence cancellation and a separate recorder session.
+3. With Edge installed in the guest, run `python -m tests.check_remote_browser --loopback`. Verify 12 viewports in three states, touch targets, rotation, focus, exact-origin pairing, approval, a mute readback and leaving. These are browser simulations. Do not count them as camera or Wi-Fi tests.
+4. In A7V Demo, expect −9 and −8.5 dB initially. One linked increase gives −8.5 and −8 dB. On a fresh pair, Dim stops at −20 and −19.5 dB. Restore must reproduce both originals. Check a lowered limit and reject a one-channel mismatch. Change the model and confirm the original client loses access.
+5. In Studio, target one of two A7V rooms. Check the other remains unchanged, then test a single pair and a group. Change a member while readings differ. Reject the previous request even if the on-screen summary stayed the same. Switching targets must end access.
+6. At 100%, 125%, 150% and 200% inspect Pairing, Browsers and Activity, including the Automatic port label. Sample 60 seconds of idle frames at 100% with polling. Record focus, frame count and differences. Keep visible human observations under D3.
+
+### Candidate observations
+
+The combined Studio test on `ccf2882bc581` reached the 12 requests per second limit. The thirteenth request returned 429. The revised test checks the target type locally and retains the rate limit. A compact preview also exposed an empty Automatic port label. Restoring standard spin buttons fixed the rendering. Snapshot `60ec025386fc` passed 40 focused tests, 216 layout and focus comparisons and 225 identical idle frames over 60.172 seconds. The permanent test checks the rendered label inside the frame.
+
+Two preliminary snapshots were staged before the release notes were added. That caused one packaging error in each run of 1,262 tests. The [complete snapshot](https://github.com/fantuz/adamaudio-controller/issues/101#issuecomment-7858915752) with the notes and the [inventory preview](INVENTORY-PREVIEW.md) passed 1,263 tests in 289.466 s. [Four-client checks](https://github.com/fantuz/adamaudio-controller/issues/101#issuecomment-7858933079) confirmed 30 actions across all five packaged Demo models.
+
+The first [branch](https://github.com/fantuz/adamaudio-controller/actions/runs/50428773594) and [pull request](https://github.com/fantuz/adamaudio-controller/actions/runs/50428825360) checks caught a compact layout failure on both Windows architectures. The guest launcher had restored the font directory before the full suite. Clearing `QT_QPA_FONTDIR` after setup reproduced the same 46 px overflow in Pairing and 32 px in Browsers at 560 × 460. The manager now measures the address and buttons before arranging them. With both regular and fallback fonts, all eight manager tests passed and all three tabs had zero horizontal overflow. Repeat both font configurations when testing Windows.
+
+For [#74](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7858719798), run `python -m unittest tests.test_workbench -v` with `ADAM_TEST_DIAGNOSTICS` set to the results folder. Compare wall and worker CPU time around capture, history, backup and verification. A slow backup must release its lock and restore both channels after a missed wait. The forced delay demonstrates recovery. It does not identify the cause of a spontaneous delay.
+
 ## Published v2.4.0 and v2.5.0 software checks
 
 | Release | Windows Sandbox x64 | Native workflow | Public Windows x64 upgrade | Results |

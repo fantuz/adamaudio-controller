@@ -111,6 +111,7 @@ class ControlOptions:
     blink: bool = True
     dim_steps: int = 24
     positions: Positions = Positions()
+    demo_readback: tuple = ()
 
 
 class Session(QObject):
@@ -384,6 +385,21 @@ class Session(QObject):
         self.access_checked.emit(token, discovery_hint())
 
     def execute(self, action, value=None, ceiling=0, options=ControlOptions()):
+        if options.demo_readback and (
+            self.live
+            or action not in ("step", "set_mute", "set_dim")
+            or not self.stereo
+            or len(self.clients) != 2
+            or any(type(c) is not VirtualSpeaker for c in self.clients)
+            or not self.stereo.owns_pair(self.clients)
+            or (self.stereo.read(), self.stereo.dimmed) != options.demo_readback
+        ):
+            raise ValueError("Demo target changed. Refresh the browser remote.")
+        restore = ()
+        if options.demo_readback and action == "set_dim" and not value:
+            restore = self.stereo.restore_levels()
+            if restore and max(restore) > ceiling:
+                raise ValueError("The saved Demo trims exceed the current limit.")
         targets = None
         if action == "disconnect":
             self.close()
@@ -471,6 +487,8 @@ class Session(QObject):
         elif action not in ("poll", "connect", "connect_single", "demo", "read_brightness"):
             raise ValueError("Unknown operation.")
         channels = self.stereo.read()
+        if restore and self.stereo.levels(channels) != restore:
+            raise RuntimeError("Demo restore did not match the saved trims.")
         serials = tuple(c.serial for c in channels)
         order = subscriptions = ()
         if action in ("connect", "connect_single"):
@@ -548,7 +566,12 @@ class Session(QObject):
             if action not in ("discover", "inspect"):
                 self.enabled = False
             recovery = False
-            if action not in ("discover", "inspect") and self.live and self.stereo:
+            if (
+                not options.demo_readback
+                and action not in ("discover", "inspect")
+                and self.live
+                and self.stereo
+            ):
                 try:
                     serials = tuple(s for _, s in self.stereo.identities())
                     if self.known_pair in (None, serials):
