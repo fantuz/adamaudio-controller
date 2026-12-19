@@ -26,6 +26,8 @@ The [v2.4.0 project library](docs/LIBRARY.md) keeps local versions of Studio pro
 
 ## Project quality
 
+**[v2.9.0 software checks passed](docs/TESTING.md#v290-verification-plans).** All 1,341 tests passed on each of six targets. The Windows x64 upgrade from v2.8.0 passed 459 installed tests. Desktop and CLI plans agreed on v2.8.0 exports. [Results](docs/VALIDATION-v2.9.0.csv) separate automated checks from physical testing.
+
 **[v2.8.0 software checks passed](docs/TESTING.md#v280-firmware-comparison).** All 1,320 tests passed on each of six targets. The Windows x64 upgrade from v2.7.0 passed 438 installed tests. Desktop and CLI comparisons agreed on v2.7.0 exports. [Results](docs/VALIDATION-v2.8.0.csv) separate automated checks from physical testing.
 
 **[v2.7.0 software checks passed](docs/TESTING.md#v270-inventory-verification).** All 1,295 tests passed on each of six targets. The isolated Windows x64 upgrade from v2.6.2 preserved the project and survey and passed 413 tests against installed modules. [Results](docs/VALIDATION-v2.7.0.csv) distinguish automated checks from human review and physical testing.

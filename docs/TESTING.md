@@ -4,6 +4,12 @@ Use the [quality standard](QUALITY.md) to choose the required cases and the [bla
 
 ## v2.9.0 verification plans
 
+On 19 December 2026 the [published build](https://github.com/fantuz/adamaudio-controller/actions/runs/50523409143) at `ab9ba12` passed 1,341 tests per platform on Windows, macOS and Linux x64 and ARM64. Both Windows installers built. Windows x64 passed installation, repair and uninstall. [Public verification](https://github.com/fantuz/adamaudio-controller/issues/127#issuecomment-7872600955) covered 14 packages, 14 aliases, the manifest and all 29 checksum entries. Separate downloads verified the Windows x64 installer, desktop ZIP, CLI ZIP and metadata.
+
+The [isolated Windows run](https://github.com/fantuz/adamaudio-controller/issues/127#issuecomment-7871799629) included 46 focused checks and 24 higher-scale cases. The [Windows x64 upgrade](https://github.com/fantuz/adamaudio-controller/issues/127#issuecomment-7872665267) preserved the project, Guided survey and preferences. All 378 files matched the published ZIP. All 459 tests passed in 49.459 s across 120 installed modules. The desktop and both CLIs produced matching plans from v2.8.0 exports. Automated Windows interaction passed at four scales. Human and physical verification were **NOT RUN** at publication.
+
+After publication, a [read-only A7V check](A7V-HARDWARE.md#v290-read-only-follow-up) verified two independent firmware readings, panel stability and the saved positions. The full H1 procedure and restoration checks remain deferred.
+
 [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/127) · [Results](VALIDATION-v2.9.0.csv) · [Planner guide](VERIFICATION-PLAN.md)
 
 Run `python -m unittest -v tests.test_verificationplan tests.test_verificationplan_cli tests.test_verificationplanui tests.test_plan_integration` in the isolated test environment. Check Windows keyboard navigation, readable labels, focus and narrow layouts at 100%, 125%, 150% and 200%.

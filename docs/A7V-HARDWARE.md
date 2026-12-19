@@ -1,5 +1,27 @@
 # A7V hardware test results
 
+## v2.9.0 read-only follow-up
+
+**19 December 2026 · Windows x64 · [Published CLI](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.9.0) · [Results and retests](https://github.com/fantuz/adamaudio-controller/issues/131#issuecomment-7872793292)**
+
+After publication we inspected two physical A7Vs one at a time. A separate private serial comparison matched both to the selected ADAM Control layout. The first check stopped on a session heartbeat. Waiting for the actual serial reply confirmed both assignments. This checks the saved layout only. Cabinet labels and analog routing were not checked.
+
+| Observation | Left | Right |
+| --- | --- | --- |
+| Application ID on both reads | `0x12BEC6C0` | `0x12BEC6C0` |
+| Bootloader component 0 | 0.1.9999 | 0.1.9999 |
+| Median successful reply time on each pass | 7.00 and 7.05 ms | 7.02 and 7.10 ms |
+| Stable panel samples over five seconds | 14 | 15 |
+| Detected transitions or changes between inspections | 0 | 0 |
+
+Each inspection returned 59 successful replies. Device revision was unavailable (OCA 11). The recursive listing was unsupported (OCA 8), so Explorer listed the blocks individually and found 29 objects on each monitor. Both application builds matched the locally installed ADAM Control package. Only the official utility can check for an applicable update.
+
+The redacted snapshot comparison found no changed fields and correctly left identity unknown. A local test adapter converted the four inspection reports into two anonymous inventories, preserving position order and estimating age at the original pair export. Both application and bootloader comparisons matched. The [verification plan](VERIFICATION-PLAN.md) kept eight steps pending and hardware marked **NOT RUN**. An Explorer snapshot cannot be opened directly as an inventory.
+
+This follow-up covers only the read-only observations in [H1](VALIDATION-v1.0.0.md). No settings commands, Identify, firmware installation, recovery, listening or acoustic tests were performed. The release-time results remain separate.
+
+## Earlier direct Ethernet tests
+
 **16 December 2026 · Two ADAM Audio A7Vs tested separately · Windows x64 · Direct Ethernet**
 
 The right A7V passed all eight panel write and restore checks. The left A7V was tested for firmware and position reporting, event registration and read-only delay preview. The two speakers were never connected simultaneously during these tests.
