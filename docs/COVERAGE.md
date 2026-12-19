@@ -2,6 +2,8 @@
 
 ## v2.5.0 · Local automation
 
+**49 passes and eight deferred checks.** D3 covers the [user’s confirmation of the installed A7V Demo](TESTING.md#installed-v250-demo-validation) on Windows x64. The user reported normal operation without visible flicker or Python crashes.
+
 Use the [results](VALIDATION-v2.5.0.csv), [procedure](TESTING.md#local-automation-verification) and [tracker](https://github.com/fantuz/adamaudio-controller/issues/88) together. AT1 covers simulated input, bank persistence and preview. AT2 covers the session-only Demo rules. AT3 exercises loopback status updates and target isolation. AT4 checks generated packages and the dashboard using synthetic responses. AT5 covers automated display checks. These results do not establish compatibility with a physical MIDI controller, a deployed Home Assistant instance or a monitor.
 
 ## v2.4.0 · Project library

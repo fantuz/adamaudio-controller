@@ -10,7 +10,9 @@ The [v2.4.0 project library](docs/LIBRARY.md) keeps local versions of Studio pro
 
 ## Project quality
 
-The [v2.5.0 results](docs/VALIDATION-v2.5.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/88) distinguish offline testing from installed software, human review and physical observations. See also the [v2.4.0 results](docs/VALIDATION-v2.4.0.csv) and [library tracker](https://github.com/fantuz/adamaudio-controller/issues/83).
+**[v2.5.0 passed the A7V Demo check on Windows x64](docs/TESTING.md#installed-v250-demo-validation).** The user confirmed normal operation without visible flicker or Python crashes. The [results sheet](docs/VALIDATION-v2.5.0.csv) records 49 passes and eight deferred checks. Physical and acoustic testing remains deferred.
+
+See the [v2.5.0 release tracker](https://github.com/fantuz/adamaudio-controller/issues/88) for the verification history and the separate [v2.4.0 results](docs/VALIDATION-v2.4.0.csv) and [library tracker](https://github.com/fantuz/adamaudio-controller/issues/83) for the earlier release.
 
 **[v2.3.0 passed the A7V Demo check on Windows x64](docs/TESTING.md#installed-v230-demo-validation).** All six bass management tabs responded, and the user confirmed normal operation with no visible flicker or Python crashes. The [results sheet](docs/VALIDATION-v2.3.0.csv) records 35 passes and eight deferred checks.
 
