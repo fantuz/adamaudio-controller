@@ -22,6 +22,8 @@ The [v2.4.0 project library](docs/LIBRARY.md) keeps local versions of Studio pro
 
 ## Project quality
 
+**[v2.7.0 software checks passed](docs/TESTING.md#v270-inventory-verification).** All 1,295 tests passed on each of six targets. The isolated Windows x64 upgrade from v2.6.2 preserved the project and survey and passed 413 tests against installed modules. [Results](docs/VALIDATION-v2.7.0.csv) distinguish automated checks from human review and physical testing.
+
 **[v2.6.0 software verification passed](docs/TESTING.md#published-v260-software-checks).** All 1,264 tests passed on each of the six build targets. The isolated Windows x64 upgrade from v2.5.0 passed 380 installed-package tests. [Results](docs/VALIDATION-v2.6.0.csv) cover 55 passes and ten deferred checks. Human review of the installed v2.6.0 app and physical tests remain pending.
 
 **[v2.5.0 passed the A7V Demo check on Windows x64](docs/TESTING.md#installed-v250-demo-validation).** The user confirmed normal operation without visible flicker or Python crashes. The [results sheet](docs/VALIDATION-v2.5.0.csv) records 49 passes and eight deferred checks. Physical and acoustic testing remains deferred.
