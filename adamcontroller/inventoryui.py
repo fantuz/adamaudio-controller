@@ -1,10 +1,11 @@
 """A read-only view over observations already received by Device information or Explorer."""
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QDialog, QFileDialog, QGridLayout, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QFileDialog, QGridLayout, QMessageBox, QVBoxLayout
 
 from .dialogs import button, card, label, row
 from .inventory import FRESH_SECONDS, replay
+from .updates import CAUTION, HOW_TO
 
 _FIELDS = (
     ("model", "Model"),
@@ -16,6 +17,7 @@ _FIELDS = (
     ("application", "Application build"),
     ("build_id", "Firmware ID"),
     ("bootloader", "Bootloader #0"),
+    ("comparison", "Package check"),
 )
 
 
@@ -31,7 +33,8 @@ class InventoryDialog(QDialog):
         layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(10)
         self.badge = label("READ ONLY", "pill")
-        layout.addLayout(row(label("Firmware inventory", "heading"), None, self.badge))
+        self.guide = button("Update guide", self.show_guide, "chip")
+        layout.addLayout(row(label("Firmware inventory", "heading"), None, self.guide, self.badge))
         self.context = label("", wrap=True)
         layout.addWidget(self.context)
         frame, box = card()
@@ -78,6 +81,14 @@ class InventoryDialog(QDialog):
         self.timer.start(1000)
         self.session_view()
 
+    def show_guide(self):
+        QMessageBox.information(
+            self,
+            "Check with ADAM Control",
+            "This offline comparison uses the local package or a dated reference. "
+            "A match cannot confirm the latest firmware.\n\n" + HOW_TO + "\n\n" + CAUTION,
+        )
+
     def session_view(self):
         self.current = self.readings
         self.events = None
@@ -104,6 +115,16 @@ class InventoryDialog(QDialog):
                 value = observations[index][key]
                 if key == "age_seconds" and value is not None:
                     value = f"{value} s ago"
+                elif key == "comparison" and value:
+                    relation = {"older": "Older than", "match": "Matches", "newer": "Newer than"}[
+                        value
+                    ]
+                    reference = (
+                        "local package"
+                        if observations[index]["reference"] == "local"
+                        else "dated reference"
+                    )
+                    value = f"{relation} {reference}"
                 text = value or "Unknown"
                 if text != cell.text():
                     cell.setText(text)
@@ -144,6 +165,7 @@ class InventoryDialog(QDialog):
         )
         if not path:
             return
+        self.render()
         try:
             self.current.save(path)
         except FileExistsError:

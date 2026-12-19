@@ -408,6 +408,15 @@ class Diagnostics(QDialog):
             self.inventory_button.setEnabled(True)
             self.notice.setText("Controller busy. Select Read device to try again.")
 
+    def expire_read(self, token):
+        if token is not self.cancel or self.inspect_ticket is None:
+            return
+        self.inventory.finish(self.inspect_ticket)
+        self.inspect_ticket = None
+        self.working("")
+        self.inventory_button.setEnabled(True)
+        self.notice.setText("Device read timed out. Check the connection and select Read device.")
+
     def results(self, result):
         if result.action == "inspect":
             if self.inspect_ticket is None or result.inspect_token is not self.cancel:
@@ -422,7 +431,7 @@ class Diagnostics(QDialog):
                     result.error or "No matching reply. Select Read device to retry."
                 )
                 return
-            if not snapshot.fields:
+            if self.cancel.is_set() or not snapshot.fields:
                 # A failed scan can still carry a useful log of timed-out requests.
                 self.inventory.finish(ticket)
             elif not self.inventory.finish(ticket, snapshot):

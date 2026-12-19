@@ -43,16 +43,18 @@ class InventoryUiTests(unittest.TestCase):
         self.assertFalse(info.inventory_button.isEnabled())
         report = sample()
         report.fields["Serial"] = self.owner.pair[0].serial
-        info.results(Result("device_info", snapshot=report))
+        info.results(Result("device_info", inspect_token=info.cancel, snapshot=report))
         self.assertEqual(info.inventory.rows()[0]["application"], APP)
         info.target.setCurrentIndex(1)
-        info.results(Result("device_info", snapshot=report))  # serial belongs to the other slot
+        info.results(
+            Result("device_info", inspect_token=info.cancel, snapshot=report)
+        )  # serial belongs to the other slot
         self.assertIsNone(info.inventory.rows()[1]["application"])
         self.assertIsNone(info.report)
         self.assertFalse(info.copy.isEnabled())
         self.assertEqual(info.inventory.rows()[0]["application"], APP)
         info.target.setCurrentIndex(0)
-        info.results(Result("device_info", error="Unavailable"))
+        info.results(Result("device_info", inspect_token=info.cancel, error="Unavailable"))
         self.assertIsNone(info.inventory.rows()[0]["application"])
         with patch("adamcontroller.deviceinfo.show_inventory") as show:
             info.inventory_button.click()
@@ -64,10 +66,10 @@ class InventoryUiTests(unittest.TestCase):
         report = sample()
         report.fields["Serial"] = self.owner.pair[0].serial
         info.start()
-        info.results(Result("device_info", snapshot=report))
+        info.results(Result("device_info", inspect_token=info.cancel, snapshot=report))
         info.target.setCurrentIndex(1)
         self.owner.pair = ()
-        info.results(Result("device_info", snapshot=report))
+        info.results(Result("device_info", inspect_token=info.cancel, snapshot=report))
         self.assertTrue(all(row["source"] is None for row in info.inventory.rows()))
         self.assertIsNone(info.report)
         self.assertFalse(info.copy.isEnabled())

@@ -21,6 +21,7 @@ CAUTION = "Connecting ADAM Control can select Ext on A Series and bypass the rea
 # These are package identifiers. They are never treated as the latest available release.
 _REFERENCE = {"aseries": "0x12BEC6C0", "subpro": "1.0.3"}
 _REFERENCE_NAME = "ADAM Control 1.0.2 reference (2026-12-16)"
+_LOCAL_SOURCE = "Local ADAM Control package"
 
 
 def _index_path():
@@ -58,26 +59,50 @@ def _package_id(key, path):
     return None
 
 
+def _compare(build, package):
+    actual = build_time(int(build, 16))
+    reference = build_time(int(package, 16))
+    if actual < reference:
+        return "older"
+    return "match" if actual == reference else "newer"
+
+
+def inventory_comparison(build_id, check):
+    """Reuse a completed check. Never forward arbitrary source, message or file data."""
+    package = check.get("package")
+    if not isinstance(package, str) or not re.fullmatch(r"0x[0-9a-fA-F]{8}", package):
+        return None, None
+    if check.get("source") == _LOCAL_SOURCE:
+        reference = "local"
+    elif check.get("source") == _REFERENCE_NAME and package == _REFERENCE["aseries"]:
+        reference = "dated"
+    else:
+        return None, None
+    try:
+        comparison = _compare(build_id, package)
+    except ValueError:
+        return None, None
+    if comparison != check.get("comparison"):
+        return None, None
+    return comparison, reference
+
+
 def firmware_check(profile, fields):
     """Only called for recognized live hardware. No network or update actions."""
     key = "subpro" if profile.family == SUB_PRO else "aseries"
     local = _package_id(key, _index_path())
     package = local or _REFERENCE[key]
-    source = "Local ADAM Control package" if local else _REFERENCE_NAME
+    source = _LOCAL_SOURCE if local else _REFERENCE_NAME
     status = "unknown"
     message = "Application build unavailable. Check for an update in ADAM Control."
     if profile.a7v and fields.get("Firmware ID"):
         # Both fields come from the same validated A7V application reply.
-        actual = build_time(int(fields["Firmware ID"], 16))
-        reference = build_time(int(package, 16))
-        if actual < reference:
-            status = "older"
+        status = _compare(fields["Firmware ID"], package)
+        if status == "older":
             message = "LAN build predates this package. Check for an update in ADAM Control."
-        elif actual == reference:
-            status = "match"
+        elif status == "match":
             message = "LAN build matches this package. A newer release may exist."
         else:
-            status = "newer"
             message = "LAN build is newer than this package. Check ADAM Control for current offers."
     return {
         "comparison": status,

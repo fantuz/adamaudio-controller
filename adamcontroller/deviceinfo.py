@@ -138,7 +138,8 @@ class DeviceInfo(QDialog):
         super().__init__(owner)
         self.owner = owner
         self.cancel = Event()
-        self.finished.connect(lambda: self.cancel.set())
+        self.closed = False
+        self.finished.connect(self._cancel)
         self.report = None
         self.reading = False
         self.note_key = ""
@@ -270,8 +271,19 @@ class DeviceInfo(QDialog):
         self.refresh.setEnabled(not busy)
         self.inventory_button.setEnabled(not busy and bool(self.serials))
 
+    def _cancel(self):
+        self.closed = True
+        self.cancel.set()
+
+    def expire_read(self, token):
+        if token is not self.cancel or not self.reading or self.closed:
+            return
+        self.inventory.finish(self.request)
+        self._working(False)
+        self.status.setText("Device read timed out. Check the connection and select Refresh.")
+
     def start(self):
-        if self.reading or self.cancel.is_set():
+        if self.reading or self.closed:
             return
         self._reset()
         index = self.target.currentIndex()
@@ -279,6 +291,7 @@ class DeviceInfo(QDialog):
             self.status.setText("Connect a monitor or start the demo to see device information.")
             return
         self._working(True)
+        self.cancel = Event()
         self.request = self.inventory.begin(index)
         self.status.setText("Reading monitor information…")
         if not self.owner.dispatch("device_info", index):
@@ -287,7 +300,7 @@ class DeviceInfo(QDialog):
             self.status.setText("Controller busy. Select Refresh to try again.")
 
     def results(self, result):
-        if self.cancel.is_set() or not self.reading:
+        if self.cancel.is_set() or not self.reading or result.inspect_token is not self.cancel:
             return
         self._working(False)
         s = result.snapshot

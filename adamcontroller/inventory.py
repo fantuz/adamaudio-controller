@@ -6,6 +6,7 @@ from pathlib import Path
 from time import monotonic
 
 from .firmware import application_version, component_versions
+from .updates import inventory_comparison
 
 FRESH_SECONDS = 60
 
@@ -27,9 +28,19 @@ class _Reading:
     application: str | None = None
     build_id: str | None = None
     bootloader: str | None = None
+    comparison: str | None = None
+    reference: str | None = None
 
     def unavailable(self, status):
-        return replace(self, status=status, application=None, build_id=None, bootloader=None)
+        return replace(
+            self,
+            status=status,
+            application=None,
+            build_id=None,
+            bootloader=None,
+            comparison=None,
+            reference=None,
+        )
 
     def public(self, slot, now):
         age = None if self.observed is None else int(now - self.observed)
@@ -45,6 +56,8 @@ class _Reading:
             "application": None if expired else self.application,
             "build_id": None if expired else self.build_id,
             "bootloader": None if expired else self.bootloader,
+            "comparison": None if expired else self.comparison,
+            "reference": None if expired else self.reference,
         }
 
 
@@ -73,6 +86,9 @@ def _reading(snapshot, now):
         boot = component_versions(fields).get(0)
     except ValueError:
         status = "Invalid components"
+    comparison = reference = None
+    if identifier and not snapshot.simulated:
+        comparison, reference = inventory_comparison(identifier, snapshot.firmware_check)
     return _Reading(
         observed=now,
         model=profile.model,
@@ -83,6 +99,8 @@ def _reading(snapshot, now):
         application=application,
         build_id=identifier,
         bootloader=boot,
+        comparison=comparison,
+        reference=reference,
     )
 
 
