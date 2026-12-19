@@ -931,6 +931,26 @@ Try this in Demo first. The example uses brightness 128, rear LEDs on and altern
 
 The screenshot shows Demo. The [physical GUI test](A7V-HARDWARE.md#multi-setting-restore-through-the-gui) used a single A7V in UNR.
 
+## Demo brightness and history timing
+
+Run `python -m unittest -v tests.test_demo_session` in the isolated test
+environment. Keep the real temporary history store. For each of the five
+Demo models, check 128 → 32 → 128 on both simulated channels. Each edit
+must deliver a queued result within five seconds and commit four history
+entries. Test output includes elapsed milliseconds for dispatch, worker,
+history and GUI delivery. A missed deadline fails even if teardown drains
+the worker. Do not retry the write.
+
+The recovery case blocks the first backup past a deliberate 20 ms deadline.
+It must remain busy with no commit until released, then complete once,
+restore both channels, preserve focus and remove the temporary database.
+
+| 2026-12-19 software check | Result |
+| --- | --- |
+| [Original Windows ARM64 failure](https://github.com/fantuz/adamaudio-controller/issues/118#issuecomment-7868183720) | A77H timed out. The original run lacks phase timings. |
+| [Windows x64 comparison](https://github.com/fantuz/adamaudio-controller/issues/118#issuecomment-7868549204) | Median wait across ten edits fell from 1,072 to 21 ms using completion signals. Slow commits exposed a polling timeout and two follow-on errors. This isolates test contention without establishing the historical runner's exact cause. |
+| Revised test, Windows Sandbox x64 | All eight tests passed. 50 further edits had a median wait of 24.7 ms and p95 of 39.4 ms. All ten delayed edits completed within 856 ms. Hardware **NOT RUN**. |
+
 ## Verify history and one-click restore
 
 Start in Demo. For a physical run, use a single verified A7V and leave its current voicing unchanged. Keep an independent JSON backup.
