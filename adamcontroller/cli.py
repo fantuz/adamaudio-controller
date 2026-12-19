@@ -165,19 +165,64 @@ def _inventory_diff(args):
         report = inventorydiff.compare_reports(before, after)
     except (ValueError, OSError):
         raise ValueError("Open two valid firmware inventory reports, each up to 64 KiB.") from None
+    return _inventory_output(
+        args, report, inventorydiff.save_comparison, inventorydiff.format_comparison
+    )
+
+
+def _verification_plan(args):
+    from .inventoryfile import load_report
+    from .verificationplan import build_plan, demo_reports, format_plan, save_plan
+
+    if args.example and args.after is not None:
+        raise ValueError("The example already includes two reports. Omit --after.")
+    try:
+        if args.example:
+            before, after = demo_reports()
+        else:
+            before = load_report(args.before)
+            after = load_report(args.after) if args.after is not None else None
+        plan = build_plan(before, after)
+    except (ValueError, OSError):
+        raise ValueError("Use valid firmware inventory reports of up to 64 KiB each.") from None
+    return _inventory_output(args, plan, save_plan, format_plan)
+
+
+def _inventory_output(args, report, save, describe):
     if args.save is not None:
         try:
-            inventorydiff.save_comparison(args.save, report)
+            save(args.save, report)
         except FileExistsError:
             raise ValueError("Choose a new output file. Existing files are protected.") from None
         except (ValueError, OSError):
-            raise ValueError("Could not save the comparison. Choose another location.") from None
+            raise ValueError("Could not save the file. Choose another location.") from None
     if args.json:
         print(json.dumps(report, indent=2))
     else:
-        for line in inventorydiff.format_comparison(report).splitlines():
+        for line in describe(report).splitlines():
             print(_text(line))
     return 0
+
+
+def _verification_plan_command(commands):
+    command = commands.add_parser(
+        "verification-plan",
+        help="Prepare an offline checklist from one or two firmware inventories.",
+        description=(
+            "Prepare a checklist for each slot in anonymous firmware inventory exports. "
+            "This command never connects to monitors or runs hardware checks."
+        ),
+    )
+    source = command.add_mutually_exclusive_group(required=True)
+    source.add_argument(
+        "before", metavar="BEFORE", nargs="?", type=Path, help="Baseline inventory JSON."
+    )
+    source.add_argument("--example", action="store_true", help="Use two simulated A7V reports.")
+    command.add_argument("--after", metavar="AFTER", type=Path, help="Later inventory JSON.")
+    command.add_argument(
+        "--save", type=Path, metavar="NEW_FILE", help="Save the plan as JSON in a new file."
+    )
+    return command
 
 
 def _match(args):
@@ -350,6 +395,7 @@ def main(argv=None):
         (read, _inspect),
         (diff, _diff),
         (inventory, _inventory_diff),
+        (_verification_plan_command(commands), _verification_plan),
         (panel, _panel),
     ):
         command.add_argument("--json", action="store_true", help="Print JSON for automation.")

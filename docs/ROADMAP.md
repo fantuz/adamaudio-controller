@@ -1,5 +1,11 @@
 # ADAM Controller roadmap
 
+## v2.9.0 · Offline verification plans
+
+[Milestone 19](https://github.com/fantuz/adamaudio-controller/milestone/19) · [Implementation #126](https://github.com/fantuz/adamaudio-controller/issues/126) · [Release checks #127](https://github.com/fantuz/adamaudio-controller/issues/127) · [Results](VALIDATION-v2.9.0.csv)
+
+The [planner](VERIFICATION-PLAN.md) builds a checklist from one or two anonymous inventories. Review each position independently, rehearse with a generated Demo pair and save a text or JSON copy. The CLI produces the same initial plan. Reviewing every item leaves physical testing marked **NOT RUN**. The v3.0 milestone still requires independently authorized hardware qualification.
+
 ## v2.8.0 · Offline firmware comparison
 
 [Milestone 18](https://github.com/fantuz/adamaudio-controller/milestone/18) · [Implementation #123](https://github.com/fantuz/adamaudio-controller/issues/123) · [Release checks #124](https://github.com/fantuz/adamaudio-controller/issues/124) · [Results](VALIDATION-v2.8.0.csv)

@@ -272,6 +272,7 @@ class Controller(QWidget):
         self.inventory_diff = tools.addAction(
             "Compare firmware reports…", self.compare_firmware
         )
+        self.plan_action = tools.addAction("Verification plan…", self.open_verification_plan)
         compare = tools.addAction("Compare snapshots…", self.compare)
         analysis = tools.addAction("Analysis && calibration…", self.calibrate)
         self.automation_action = tools.addAction("Local automation…", self.automation.show)
@@ -312,6 +313,7 @@ class Controller(QWidget):
                     self.info_action,
                     self.audit_action,
                     self.inventory_diff,
+                    self.plan_action,
                     compare,
                     self.lab_action,
                     self.record_action,
@@ -611,6 +613,11 @@ class Controller(QWidget):
         from .inventorycompareui import show_comparison
 
         show_comparison(self)
+
+    def open_verification_plan(self):
+        from .verificationplanui import show_plan
+
+        show_plan(self, demo=self.demo_enabled and not self.live)
 
     def open_audit(self):
         from .auditui import AuditDialog

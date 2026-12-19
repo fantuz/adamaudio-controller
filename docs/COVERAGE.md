@@ -1,5 +1,9 @@
 # Coverage by model, platform and feature
 
+## v2.9.0 · Verification plans
+
+The [release sheet](VALIDATION-v2.9.0.csv) separates plan generation and CLI parity (I1), desktop planning and review (T1) and installed package tests (I2). Source fixtures cover all A Series and Sub PRO profiles, unknown models, absent and stale evidence, source changes and simulated pairs. Review labels cannot qualify a device. [Verification procedure](TESTING.md#v290-verification-plans)
+
 ## v2.8.0 · Offline firmware comparison
 
 The [release sheet](VALIDATION-v2.8.0.csv) separates reader and CLI checks (I1), scripted Windows interaction (T1) and installed comparison checks (I2). Fixtures cover the five A Series models, both Sub PRO profiles, unknown devices, single slots, pairs and Demo replay. A7V application results require independently valid evidence on both sides. Sub PRO remains read-only. [Verification procedure](TESTING.md#v280-firmware-comparison)

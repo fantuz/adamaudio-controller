@@ -2,6 +2,18 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v2.9.0 verification plans
+
+[Release tracker](https://github.com/fantuz/adamaudio-controller/issues/127) · [Results](VALIDATION-v2.9.0.csv) · [Planner guide](VERIFICATION-PLAN.md)
+
+Run `python -m unittest -v tests.test_verificationplan tests.test_verificationplan_cli tests.test_verificationplanui tests.test_plan_integration` in the isolated test environment. Check Windows keyboard navigation, readable labels, focus and narrow layouts at 100%, 125%, 150% and 200%.
+
+1. From the disconnected controller, open **Tools → Diagnostics → Verification plan…**. Confirm that the example is available only with Demo enabled and no live connection. Compare desktop and CLI output for the same two saved inventories.
+2. Try the Demo pair. Expect the first application to match, the second to differ and both bootloaders to match. Review Slot 1 and flag a different step in Slot 2. Confirm independent progress and unchanged **Hardware NOT RUN**.
+3. Verify the model-specific steps for baseline only, expired evidence, missing or reordered slots, a different source, Sub PRO and an unknown model. No checklist may initiate a device operation.
+4. Verify cancellation and malformed data leave the previous plan in place. Save both formats. Check existing files are protected and replacing either input clears all marks.
+5. Repeat with v2.8.0 exports on the installed release. Validate the standalone and installed CLIs, printable text, JSON, Windows interactions and retained prior project separately from physical and human checks.
+
 ## v2.8.0 firmware comparison
 
 [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/124) · [Results](VALIDATION-v2.8.0.csv) · [Comparison guide](INVENTORY-PREVIEW.md#compare-firmware-reports)
