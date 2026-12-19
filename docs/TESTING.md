@@ -2,6 +2,12 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v2.6.2 dialog verification
+
+The release candidate passed the [shared dialog checks](https://github.com/fantuz/adamaudio-controller/issues/114#issuecomment-7867217104) on an isolated Windows x64 desktop. At 100%, 125%, 150% and 200%, 32 focused cases, 135 renders and 12 keyboard and pointer cases passed. File text measured 14.53:1 and the lowest selected text sample measured 4.74:1. On six Studio tabs, 192 offscreen comparisons at 979 × 638 logical pixels held focus and static content during polling (16.344 seconds of sampling).
+
+The [first source archive](https://github.com/fantuz/adamaudio-controller/issues/114#issuecomment-7867257078) omitted the release notes. The package test detected the missing file. The rebuilt archive added the notes, README, roadmap and coverage updates. Application and test code stayed identical. The [results sheet](VALIDATION-v2.6.2.csv) separates both attempts from the [publication and upgrade checks](https://github.com/fantuz/adamaudio-controller/issues/114).
+
 ## File and input dialog contrast
 
 On a light desktop, start in Demo and open **Analysis & calibration → Live meter → Mic file → Mic response · subtract dB**. Leave the microphone off. Use a temporary folder with a subfolder and a sample `.cal` file. The [original failure](https://github.com/fantuz/adamaudio-controller/issues/112#issuecomment-7860784819) paired light application text with white system backgrounds in Qt dialogs.

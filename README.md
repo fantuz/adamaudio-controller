@@ -4,9 +4,9 @@ An independent, open-source desktop remote for **one ADAM Audio A Series monitor
 
 **Using A7Vs with Demo off?** Open **Tools → Calibration** for microphone measurements, phone surveys and REW comparison. See [A7V calibration with Demo off](docs/CALIBRATION.md#calibrate-an-a7v-with-demo-off) for prerequisites and the difference between analysis and applying speaker settings.
 
-**[v2.6.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.1)** shows **NOT STARTED** with the busy port and service. See [Which address should I use?](docs/AUTOMATION.md#check-the-status-address) for the difference between an API, a browser remote and a microphone invitation. The [phone recorder](docs/MOBILE.md#if-pairing-fails) now pairs before microphone access and shows where a connection stopped. [Release notes](docs/releases/v2.6.1.md) · [Verification record](docs/VALIDATION-v2.6.1.csv) · [Roadmap](docs/ROADMAP.md)
+**[v2.6.2](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.2)** makes file names, folder lists and selected items readable on light desktops. It also fixes the text fields in **Rename response** and **Front LED brightness**. [Release notes](docs/releases/v2.6.2.md) · [Verification record](docs/VALIDATION-v2.6.2.csv) · [Roadmap](docs/ROADMAP.md)
 
-The [v2.6.1 software checks](docs/TESTING.md#published-v261-software-checks) passed on all six build targets. Windows x64 also passed the isolated upgrade from v2.6.0 and 387 installed tests. [Physical iPhone confirmation](https://github.com/fantuz/adamaudio-controller/issues/108) remains open.
+If a service shows **NOT STARTED**, [check the address and port](docs/AUTOMATION.md#check-the-status-address). The [phone recorder](docs/MOBILE.md#if-pairing-fails) pairs before microphone access and shows where a connection stopped. [Physical iPhone confirmation](https://github.com/fantuz/adamaudio-controller/issues/108) remains open.
 
 **[v2.6.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0)** added a [browser remote](docs/REMOTE.md) for Demo. Approve up to four browsers on the desktop, share a simulated stereo pair or Studio selection and check linked level, mute and Dim changes.
 
@@ -67,7 +67,7 @@ Open [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) in
 
 ![Separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
 
-## Try v2.6.1 without hardware
+## Try v2.6.2 without hardware
 
 Enable **Demo** in Settings and select **A7V**. Open **Tools → Browser remote… → Start**. Open the browser, request pairing and grant **Control** to the matching number on the **Browsers** tab. Press **−** once, wait for **Confirmed**, then press **+** to restore both simulated trims. Choose **Stop all** when finished.
 
@@ -291,7 +291,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v2.6.1 | Hardware evidence |
+| Hardware | Available in v2.6.2 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |
