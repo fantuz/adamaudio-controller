@@ -2,7 +2,11 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v2.6.1](docs/releases/v2.6.1.md)** shows **NOT STARTED** with the busy port and service. See [Which address should I use?](docs/AUTOMATION.md#check-the-status-address) for the difference between an API, a browser remote and a microphone invitation. The [phone recorder](docs/MOBILE.md#if-pairing-fails) now pairs before microphone access and shows where a connection stopped. [Verification record](docs/VALIDATION-v2.6.1.csv) · [Roadmap](docs/ROADMAP.md)
+**Using A7Vs with Demo off?** Open **Tools → Calibration** for microphone measurements, phone surveys and REW comparison. See [A7V calibration with Demo off](docs/CALIBRATION.md#calibrate-an-a7v-with-demo-off) for prerequisites and the difference between analysis and applying speaker settings.
+
+**[v2.6.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.1)** shows **NOT STARTED** with the busy port and service. See [Which address should I use?](docs/AUTOMATION.md#check-the-status-address) for the difference between an API, a browser remote and a microphone invitation. The [phone recorder](docs/MOBILE.md#if-pairing-fails) now pairs before microphone access and shows where a connection stopped. [Release notes](docs/releases/v2.6.1.md) · [Verification record](docs/VALIDATION-v2.6.1.csv) · [Roadmap](docs/ROADMAP.md)
+
+The [v2.6.1 software checks](docs/TESTING.md#published-v261-software-checks) passed on all six build targets. Windows x64 also passed the isolated upgrade from v2.6.0 and 387 installed tests. [Physical iPhone confirmation](https://github.com/fantuz/adamaudio-controller/issues/108) remains open.
 
 **[v2.6.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0)** added a [browser remote](docs/REMOTE.md) for Demo. Approve up to four browsers on the desktop, share a simulated stereo pair or Studio selection and check linked level, mute and Dim changes.
 

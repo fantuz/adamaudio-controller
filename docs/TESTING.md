@@ -2,6 +2,22 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## Published v2.6.1 software checks
+
+The [release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.1) at [bbe9983](https://github.com/fantuz/adamaudio-controller/commit/bbe99839c015ec2deff80f1af004df97f0128fcb) passed 1,271 tests on each of six targets in the [published build](https://github.com/fantuz/adamaudio-controller/actions/runs/50439101300). Both Windows installers built. [Public verification](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860484247) covered the tag and commit, 14 packages and their 14 aliases, metadata and 29 checksums. We independently downloaded and hashed Windows x64 Setup, the desktop ZIP and the CLI ZIP.
+
+In a clean, isolated Windows x64 guest, [Setup upgraded v2.6.0 to v2.6.1](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860514544). All 378 installed files matched. The original preferences, project and Guided survey survived. Startup and both CLI builds passed, as did 387 tests in 47.92 seconds with the application loaded from 110 installed modules. We checked three popup cases at each scale.
+
+| Check | Original observation and retest |
+| --- | --- |
+| Native dropdowns | [Two disconnected attempts](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860104852) failed 23 visibility assertions each at 100%. With [an active guest desktop](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860137227), the same snapshot passed visibility, keyboard and pointer checks at 100%, 125%, 150% and 200%. |
+| Local automation on 8766 | [The HTTP test](https://github.com/fantuz/adamaudio-controller/issues/105#issuecomment-7860136637) returned 401 without a token and 200 with it. A second bind failed. An HTTPS client received an unexpected end of file while the HTTP service remained available. The original browser failure has no confirmed cause. |
+| Phone recorder | [Three loopback sessions](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860018371) reached the selected measurement without microphone access. [Physical iPhone confirmation](https://github.com/fantuz/adamaudio-controller/issues/108) remains open. |
+| A7V calibration | [With Demo off](https://github.com/fantuz/adamaudio-controller/issues/110#issuecomment-7860512951), the offline and simulated read-only pair checks both produced +1.50 dB from the same two REW files. The first driver sampled a routine layout refresh too early. The retest waited for it to finish and verified unchanged monitors. |
+| A8H rehearsal | [31 tests](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7860033579) passed, including both simulated restores after a deliberately slow backup. The intermittent trigger remains open in [#74](https://github.com/fantuz/adamaudio-controller/issues/74). |
+
+The [results sheet](VALIDATION-v2.6.1.csv) records **58 PASS and ten NOT RUN**. These results exclude human Demo observation, Windows ARM64 installer execution, physical devices and restores, microphone and playback, real Wi-Fi, MIDI hardware and deployed Home Assistant.
+
 ## v2.6.1 listener and recorder checks
 
 Use Windows Sandbox x64 with networking, microphone, camera, clipboard and printer redirection disabled. Start in Demo and use loopback only. Record the scope for each row in the [results sheet](VALIDATION-v2.6.1.csv) and [tracker #107](https://github.com/fantuz/adamaudio-controller/issues/107).
@@ -11,7 +27,11 @@ Use Windows Sandbox x64 with networking, microphone, camera, clipboard and print
 3. Run `node tests/phone_browser.mjs` and `node tests/remote_browser.mjs`. Check single-use links, repeated scans, strict origins, UTF-8 JSON, status and timeout messages, permission interruption, local WAV fallback and explicit uploads. Verify that microphone permission alone cannot establish a pairing.
 4. Run `python -m tests.check_phone_browser` and `python -m tests.check_remote_browser --loopback`. The recorder test checks the generated certificate fingerprint, limits trust to its public key in a disposable Edge profile and exercises the actual HTTPS service. Expect **Paired**, After, Guided, Desk, Right, **Mic off** and no take. Keep real phones and audio **NOT RUN**.
 
+5. For [CAL1](https://github.com/fantuz/adamaudio-controller/issues/110), disable Demo in temporary preferences. Block audio APIs, speaker discovery and network traffic. Run the menu checks offline and with an in-memory read-only A7V pair. Select a synthetic input without starting a stream. Verify the six analysis tabs, three survey modes, Phone, WAV, three workbench tabs and bass planning. Import two synthetic REW responses with a known +1.50 dB gap and require ±0.01 dB. Check both delay previews with matching local profiles. Wait for the normal read-only refresh on closing Layout, then compare both original snapshots. Repeat with installed application modules.
+
 The original Firefox reset by itself does not identify the listener. The original iPhone report concerned a failed **Pair with desktop** action after page load. The earlier UI also allowed microphone use before pairing, retained a stale invitation on same-tab rescans and rejected an explicit UTF-8 JSON charset. These are independent test cases. [Issue #108](https://github.com/fantuz/adamaudio-controller/issues/108) tracks physical confirmation.
+
+After a Sandbox display connection error, the [replacement guest](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860282998) repeated all 1,271 tests in 255.716 seconds. All passed. It also repeated the five-model plans, startup, Home Assistant checks, 50,000 linked half-steps and 1,000 group commands on 32 loopback peers. No writes reached other targets.
 
 The [v2.6.1 source run](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860051699) passed all 1,271 tests in 291.437 seconds. [Listener and browser evidence](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860018371) includes the initial test driver error and same-build retest. [Candidate package checks](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860057909) passed 267 tests against 102 frozen modules. Release verification is recorded separately.
 

@@ -1,8 +1,10 @@
 # Measuring an A7V pair
 
+**Demo can stay off.** Open **Tools → Calibration → Analysis & calibration**. Use **Find devices** and select the input before starting the meter. The meter and file tools work offline and with a read-only speaker connection. See [A7V calibration with Demo off](CALIBRATION.md#calibrate-an-a7v-with-demo-off) for the other tools.
+
 For a file-only workflow, open the [calibration workbench](CALIBRATION.md). Import a saved room session to review channel balance and early arrivals, or compare two REW exports. The workbench never opens an audio input or output.
 
-Open **Tools → Analysis & calibration**. Enable [Demo](../README.md#optional-demo) for simulated input. No audio device opens until you choose a real input and start it. These tools send no monitor commands. A7V LAN readings describe settings. The microphone measures sound at its own location.
+Enable [Demo](../README.md#optional-demo) for simulated input. No audio device opens until you choose a real input and start it. These tools send no monitor commands. A7V LAN readings describe settings. The microphone measures sound at its own location.
 
 For a phone or a walk around the room, use the separate [room survey](SURVEY.md). The [phone guide](MOBILE.md) covers recording, pairing and file transfer. A moving average cannot provide stereo arrival times.
 
