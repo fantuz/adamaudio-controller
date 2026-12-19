@@ -75,7 +75,9 @@ A 0.5 dB step or Mute changes the on-screen pair only. Open **Rear panel** to sa
 
 **Earlier hardware checks used two A7Vs, connected individually.** The right monitor passed all eight panel write, readback and restore checks. The final profile matched the original backup byte for byte. Visual checks confirmed the Identify flash, dimming, rear LEDs switching off and on, and the front LED changing colour and returning to normal. The left monitor confirmed live application firmware, serial matching and registration of all seven notification sources. Physical equipment tests for v2.0.0 are deferred.
 
-The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results. Stereo operation still needs physical testing. See the [verification guide](docs/TESTING.md).
+The tests covered EQ and LEDs in UNR, plus delay and LEDs in Ext. Two GUI tests restored three LED settings together, first [from a file in UNR](docs/A7V-HARDWARE.md#multi-setting-restore-through-the-gui) and then [from automatic history in Ext](docs/A7V-HARDWARE.md#one-click-restore-after-the-firmware-update). Separate connections confirmed both results.
+
+**v2.9.0 on two A7Vs.** [Separate Identify pulses and 0.5 dB trim checks](docs/A7V-HARDWARE.md#v290-paired-controls) passed, including a linked step and reversal. After a [Right-only LED brightness restore](docs/A7V-HARDWARE.md#v290-brightness-backup-and-restore), both profiles matched their backups. Equal brightness settings did not establish equal light output. Stereo preset recall and acoustic testing remain unverified. See the [verification guide](docs/TESTING.md).
 
 Open [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) in separate windows. Search Tools by name or category. Adjust one channel with the level and limits in view.
 
@@ -319,7 +321,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 | Hardware | Available in v2.9.0 | Hardware evidence |
 | --- | --- | --- |
-| A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
+| A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two A7Vs](docs/A7V-HARDWARE.md) including limited paired checks on v2.9.0 |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |
 | Sub8 PRO, Sub10 PRO | Read-only inspection over AES70/TCP, including advertised settings and components | Simulated TCP replies only |
 | Missing, unrecognized or conflicting model | Basic device information only | No model-specific requests |

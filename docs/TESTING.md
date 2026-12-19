@@ -8,7 +8,7 @@ On 19 December 2026 the [published build](https://github.com/fantuz/adamaudio-co
 
 The [isolated Windows run](https://github.com/fantuz/adamaudio-controller/issues/127#issuecomment-7871799629) included 46 focused checks and 24 higher-scale cases. The [Windows x64 upgrade](https://github.com/fantuz/adamaudio-controller/issues/127#issuecomment-7872665267) preserved the project, Guided survey and preferences. All 378 files matched the published ZIP. All 459 tests passed in 49.459 s across 120 installed modules. The desktop and both CLIs produced matching plans from v2.8.0 exports. Automated Windows interaction passed at four scales. Human and physical verification were **NOT RUN** at publication.
 
-After publication, a [read-only A7V check](A7V-HARDWARE.md#v290-read-only-follow-up) verified two independent firmware readings, panel stability and the saved positions. The full H1 procedure and restoration checks remain deferred.
+After publication, a [read-only A7V check](A7V-HARDWARE.md#v290-read-only-follow-up) verified two independent firmware readings, panel stability and the saved positions. [Paired controls](A7V-HARDWARE.md#v290-paired-controls) and a [Right-only brightness restore](A7V-HARDWARE.md#v290-brightness-backup-and-restore) then passed the scoped LAN checks. The [post-release sheet](VALIDATION-v2.9.0-A7V.csv) records each recovery check, the read-only retry and the inconclusive visual comparison at 128. Full H1–H4 coverage and acoustic testing remain open.
 
 [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/127) · [Results](VALIDATION-v2.9.0.csv) · [Planner guide](VERIFICATION-PLAN.md)
 
@@ -1021,6 +1021,8 @@ Start in Demo. For a physical run, use a single verified A7V and leave its curre
 3. Repeat steps 1 and 2 of [the three-LED check](#restore-three-led-settings-together). Open **History…** and select **Before edit**. Confirm that only the three LEDs differ. Check that **Verified edit** contains the temporary values.
 4. **Restore selected** sends the changes immediately. Click once, wait for verified readback and another refresh. Confirm the original eight readings. Check that **Before restore** contains the temporary values and **Verified restore** matches the original.
 5. Lock controls, reconnect read-only and compare a fresh export with the original. Check the other state fields separately. Reopen History on the same physical monitor after restarting the app to verify persistence. Demo history resets on reconnection.
+
+For a brightness-only check, record the initial appearance of both indicators under the same lighting, angle and distance. Keep the source muted upstream, verify the target and edit only its front brightness. Compare each monitor with its own backup on reconnect. Record visible changes separately from the numeric setting. Equal values do not establish equal light output.
 
 If a reading changed while History was open, refresh and review again. On a timeout check all eight values before deciding what remains to be restored. [Results on one A7V in Ext](A7V-HARDWARE.md#one-click-restore-after-the-firmware-update).
 
