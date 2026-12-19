@@ -132,7 +132,7 @@ class DeviceInfoTests(unittest.TestCase):
         panel.start()
         self.assertEqual(self.owner.calls, [("device_info", 0)])
         self.assertFalse(panel.target.isEnabled())
-        panel.results(Result("device_info", snapshot=reading()))
+        panel.results(Result("device_info", inspect_token=panel.cancel, snapshot=reading()))
         return panel
 
     def test_bootloader_hardware_revision_and_build_are_separate(self):
@@ -184,7 +184,7 @@ class DeviceInfoTests(unittest.TestCase):
         report.fields["Application firmware"] = "2024-10-31 12:27:00"
         report.fields["Firmware ID"] = "0x12BEC6C0"
         panel.refresh.click()
-        panel.results(Result("device_info", snapshot=report))
+        panel.results(Result("device_info", inspect_token=panel.cancel, snapshot=report))
         panel.entry.setText("Personal note")
         panel.save.click()
         self.assertIn("LAN", panel.firmware_status.text())
@@ -198,7 +198,7 @@ class DeviceInfoTests(unittest.TestCase):
             self.assertNotIn(value, text)
         panel.refresh.click()
         self.assertEqual(panel.fields["Application firmware"].text(), "—")
-        panel.results(Result("device_info", snapshot=reading()))
+        panel.results(Result("device_info", inspect_token=panel.cancel, snapshot=reading()))
         self.assertEqual(panel.fields["Firmware ID"].text(), "Not reported")
         self.assertIn("Personal note", panel.note.text())
 
@@ -217,10 +217,12 @@ class DeviceInfoTests(unittest.TestCase):
         self.assertFalse(panel.copy.isEnabled())
         self.assertFalse(panel.entry.isEnabled())
         self.assertEqual(self.owner.calls[-1], ("device_info", 1))
-        panel.results(Result("device_info", snapshot=reading("EXAMPLE-0099")))
+        panel.results(
+            Result("device_info", inspect_token=panel.cancel, snapshot=reading("EXAMPLE-0099"))
+        )
         self.assertNotIn("M4R2", panel.note.text())
         panel.target.setCurrentIndex(0)
-        panel.results(Result("device_info", snapshot=reading()))
+        panel.results(Result("device_info", inspect_token=panel.cancel, snapshot=reading()))
         self.assertIn("M4R2", panel.note.text())
         panel.remove.click()
         self.assertFalse(self.owner.settings.allKeys())
@@ -229,7 +231,9 @@ class DeviceInfoTests(unittest.TestCase):
         for serial in ("", "DIFFERENT", "123"):
             panel = DeviceInfo(self.owner)
             panel.start()
-            panel.results(Result("device_info", snapshot=reading(serial)))
+            panel.results(
+                Result("device_info", inspect_token=panel.cancel, snapshot=reading(serial))
+            )
             self.assertFalse(panel.entry.isEnabled())
             self.assertFalse(panel.remove.isEnabled())
             if serial:
@@ -265,7 +269,9 @@ class DeviceInfoTests(unittest.TestCase):
         panel = self.read()
         self.assertEqual(panel.target.count(), 1)
         panel.refresh.click()
-        panel.results(Result("device_info", error="Disconnected from 192.0.2.4"))
+        panel.results(
+            Result("device_info", inspect_token=panel.cancel, error="Disconnected from 192.0.2.4")
+        )
         self.assertFalse(panel.copy.isEnabled())
         self.assertNotIn("192.0.2", panel.status.text())
         self.owner.accepting = False
@@ -276,5 +282,5 @@ class DeviceInfoTests(unittest.TestCase):
         panel.refresh.click()
         panel.reject()
         self.assertTrue(panel.cancel.is_set())
-        panel.results(Result("device_info", snapshot=reading()))
+        panel.results(Result("device_info", inspect_token=panel.cancel, snapshot=reading()))
         self.assertIsNone(panel.report)

@@ -104,6 +104,7 @@ class Result:
     timeouts: int = 0
     read_retries: int = 0
     panels: tuple = ()
+    inspect_token: object | None = None
 
 
 @dataclass(frozen=True)
@@ -116,6 +117,7 @@ class ControlOptions:
 
 class Session(QObject):
     finished = Signal(object)
+    inspection_drained = Signal(object)
     access_checked = Signal(object, str)
     changed = Signal(object, object)
     writes = frozenset(
@@ -196,6 +198,11 @@ class Session(QObject):
         self.stereo = self.known_pair = None
         self.live = self.enabled = False
 
+    @Slot(object)
+    def check_inspection_idle(self, token):
+        """Queued behind the read on the socket thread. No transport or control action."""
+        self.inspection_drained.emit(token)
+
     def inspect(self, target, cancel):
         """Run on the socket owner thread, independently of stereo read success."""
         if self.live:
@@ -236,7 +243,7 @@ class Session(QObject):
         ):
             last = self.stereo.last_trim[side]
             snapshot.last_trim = last.copy() if last else None
-        return Result("inspect", snapshot=snapshot)
+        return Result("inspect", snapshot=snapshot, inspect_token=cancel)
 
     def _device_info(self, index, cancel=None):
         if type(index) is not int or index not in range(len(self.clients)) or not self.known_pair:
@@ -256,7 +263,13 @@ class Session(QObject):
             or (report.fields.get("Model"), report.fields.get("Serial")) != expected
         ):
             raise RuntimeError("Could not verify the monitor identity after reading device info.")
-        return Result("device_info", live=self.live, enabled=self.enabled, snapshot=report)
+        return Result(
+            "device_info",
+            live=self.live,
+            enabled=self.enabled,
+            snapshot=report,
+            inspect_token=cancel,
+        )
 
     def _record(self, channel, values, reason, *, verified=False):
         try:
@@ -582,6 +595,12 @@ class Session(QObject):
             result = Result(
                 action, error=str(exc) or type(exc).__name__, live=self.live, recovery=recovery
             )
+            if (
+                action in ("inspect", "device_info")
+                and isinstance(value, tuple)
+                and len(value) == 2
+            ):
+                result.inspect_token = value[1]
         # Copy counters on the owning thread. No additional reads or retries.
         for client in self.clients:
             for key in ("timeouts", "read_retries"):

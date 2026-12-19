@@ -228,6 +228,8 @@ In **Room measurements**, simulate Left, Right and Both separately. Compare posi
 
 Open **Tools → Device & firmware info…** and select the monitor. Check its hardware and OCA revisions, voicing, input, power, mute and Ext trim. Serial numbers are masked and addresses hidden by default. **Copy redacted summary** omits identifiers and local notes. A live read locks control until you enable it again.
 
+Choose **[Inventory…](docs/INVENTORY-PREVIEW.md)** to review both slots using the readings already collected in this window. Select each monitor once to populate its column. The inventory clears version values after a failed refresh or 60 seconds. **Explorer → Firmware → Inventory…** shows one device, including read-only Sub PRO profiles. In Demo, **Replay faults** steps through duplicate, missing and late replies without contacting a device.
+
 ![Device information for a simulated A7V](assets/device-info.png)
 
 **Application firmware** is the build date and time reported by the A7V. **Firmware ID** is the corresponding hexadecimal identifier. Explorer and `adamctl inspect` include both fields. The device supplies no time zone. An unavailable reading stays unknown, even if a cached version or a manual note exists.

@@ -26,6 +26,7 @@ from .dashboard import Dashboard, MonitorLog
 from .desktop import DesktopOptions, apply_appearance, load_keys
 from .diagnostics import Diagnostics
 from .dialogs import Options, Setup, button, card, label, row
+from .inventory import FRESH_SECONDS
 from .midi import MidiController
 from .models import A_SERIES, PROFILES, active_model
 from .platforms import Integrations
@@ -128,6 +129,7 @@ class MonitorCard:
 
 class Controller(QWidget):
     request = Signal(str, object, int, object)
+    check_read_idle = Signal(object)
 
     def __init__(self, smoke=False, settings=None):
         super().__init__()
@@ -196,6 +198,14 @@ class Controller(QWidget):
             self.session.recovery_dir = self.session.history.path.parent / "demo-recovery"
         self.session.moveToThread(self.worker_thread)
         self.request.connect(self.session.run)
+        self.read_token = None
+        self.read_timer = QTimer(self)
+        self.read_timer.setSingleShot(True)
+        self.read_timer.setTimerType(Qt.PreciseTimer)
+        self.read_timer.setInterval(FRESH_SECONDS * 1000)
+        self.read_timer.timeout.connect(self._expire_read)
+        self.check_read_idle.connect(self.session.check_inspection_idle)
+        self.session.inspection_drained.connect(self._read_drained)
         self.session.finished.connect(self.result)
         self.session.changed.connect(self.monitor_event)
         self.worker_thread.finished.connect(self.session.close)
@@ -1169,6 +1179,10 @@ class Controller(QWidget):
         if self.panel and action not in ("panel_read", "panel_apply", "panel_restore"):
             return False
         self.busy = action
+        if action in ("inspect", "device_info") and isinstance(value, tuple):
+            self.read_token = value[1]
+            if self.read_token is not None:
+                self.read_timer.start()
         self.browser.publish()
         if self.automation.gateway:
             # A local gesture supersedes any unconsumed automation event, even if
@@ -1448,8 +1462,41 @@ class Controller(QWidget):
                 if name not in ("down", "up"):
                     item.setText(btn.text())
 
+    def _expire_read(self):
+        token = self.read_token
+        if self.closing or token is None:
+            return
+        token.set()
+        if self.live:
+            self.enabled = self.auto_slept = False
+        panel = self.explorer if self.busy == "inspect" else self.device_info
+        if panel is not None:
+            panel.expire_read(token)
+        # Only the serialized worker can confirm that a cancelled read has ended.
+        # Keep busy even if the dialog closes while a socket call is still running.
+        self.check_read_idle.emit(token)
+
+    @Slot(object)
+    def _read_drained(self, token):
+        if self.closing or token is not self.read_token or not token.is_set():
+            return
+        self.read_token = None
+        self.busy = ""
+        self.note.setText("Device read timed out. Check the connection before trying again.")
+        self.paint_controls()
+        self.browser.publish()
+        if self.automation.gateway:
+            self.automation.publish()
+
     @Slot(object)
     def result(self, result):
+        if result.action in ("inspect", "device_info"):
+            if result.action != self.busy or result.inspect_token is not self.read_token:
+                return
+            if self.read_token is not None and not self.read_timer.isActive():
+                return  # Expired. The queued worker check owns cleanup.
+            self.read_timer.stop()
+            self.read_token = None
         # A separate queued slot can run a Qt event later, after the UI has
         # already confirmed a command. Publish the same readback before returning.
         self._apply_result(result)
@@ -1523,11 +1570,12 @@ class Controller(QWidget):
             if not unchanged:
                 self.paint_controls()
             return
-        if self.explorer and result.action in ("inspect", "discover"):
+        if result.action == "inspect" or (self.explorer and result.action == "discover"):
             if self.live and result.action == "inspect":
                 self.enabled = self.auto_slept = False
                 self.note.setText("Read-only. Re-enable control to make changes.")
-            self.explorer.results(result)
+            if self.explorer:
+                self.explorer.results(result)
             self.paint_controls()
             return
         if result.action == "discover":
@@ -1672,6 +1720,10 @@ class Controller(QWidget):
         if self.closing:
             return
         self.closing = True
+        self.read_timer.stop()
+        if self.read_token is not None:
+            self.read_token.set()
+            self.read_token = None
         self.fit_timer.stop()
         self.automation.stop()
         self.browser.reset()

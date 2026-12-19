@@ -23,6 +23,8 @@ from PySide6.QtWidgets import (
 from . import __version__
 from .dialogs import button, card, label, row
 from .firmware import FIRMWARE_FIELDS
+from .inventory import Inventory
+from .inventoryui import show_inventory
 from .models import active_model
 from .updates import CHANGE_LOG, DOWNLOADS
 
@@ -136,13 +138,16 @@ class DeviceInfo(QDialog):
         super().__init__(owner)
         self.owner = owner
         self.cancel = Event()
-        self.finished.connect(lambda: self.cancel.set())
+        self.closed = False
+        self.finished.connect(self._cancel)
         self.report = None
         self.reading = False
         self.note_key = ""
         self.live = owner.live
         self.vendor_version = adam_control_version()
         self.serials = tuple(ch.serial.strip() for ch in owner.pair or ())
+        self.inventory = Inventory(len(self.serials) or 1)
+        self.request = None
         self.setModal(True)
         self.setWindowTitle("Device information  ·  ADAM Controller")
         self.resize(735, 590)
@@ -187,7 +192,11 @@ class DeviceInfo(QDialog):
         )
 
         frame, box = card()
-        box.addWidget(label("SPEAKER FIRMWARE", "kicker"))
+        self.inventory_button = button(
+            "Inventory…", lambda: show_inventory(self, self.inventory, demo=not self.live), "chip"
+        )
+        self.inventory_button.setEnabled(bool(self.serials))
+        box.addLayout(row(label("SPEAKER FIRMWARE", "kicker"), None, self.inventory_button))
         versions = QHBoxLayout()
         versions.setSpacing(20)
         versions.addLayout(self._grid(("Application firmware", "Bootloader #0")), 3)
@@ -260,9 +269,21 @@ class DeviceInfo(QDialog):
         self.reading = busy
         self.target.setEnabled(not busy)
         self.refresh.setEnabled(not busy)
+        self.inventory_button.setEnabled(not busy and bool(self.serials))
+
+    def _cancel(self):
+        self.closed = True
+        self.cancel.set()
+
+    def expire_read(self, token):
+        if token is not self.cancel or not self.reading or self.closed:
+            return
+        self.inventory.finish(self.request)
+        self._working(False)
+        self.status.setText("Device read timed out. Check the connection and select Refresh.")
 
     def start(self):
-        if self.reading or self.cancel.is_set():
+        if self.reading or self.closed:
             return
         self._reset()
         index = self.target.currentIndex()
@@ -270,18 +291,37 @@ class DeviceInfo(QDialog):
             self.status.setText("Connect a monitor or start the demo to see device information.")
             return
         self._working(True)
+        self.cancel = Event()
+        self.request = self.inventory.begin(index)
         self.status.setText("Reading monitor information…")
         if not self.owner.dispatch("device_info", index):
+            self.inventory.finish(self.request)
             self._working(False)
             self.status.setText("Controller busy. Select Refresh to try again.")
 
     def results(self, result):
-        if self.cancel.is_set() or not self.reading:
+        if self.cancel.is_set() or not self.reading or result.inspect_token is not self.cancel:
             return
         self._working(False)
         s = result.snapshot
+        if self.owner.live != self.live or self.serials != tuple(
+            channel.serial.strip() for channel in self.owner.pair or ()
+        ):
+            self.inventory = Inventory(len(self.serials) or 1)
+            self.status.setText("Connection changed. Reopen Device information.")
+            return
         if result.error or not s or not s.fields or s.simulated == self.live:
+            self.inventory.finish(self.request)
             self.status.setText("No valid snapshot. Check the connection and select Refresh.")
+            return
+        selected = self.target.currentIndex()
+        serial = s.fields.get("Serial", "").strip()
+        if selected != self.request.slot or not serial or serial != self.serials[selected]:
+            self.inventory.finish(self.request)
+            self.status.setText("Could not verify the monitor identity. Reconnect and try again.")
+            return
+        if not self.inventory.finish(self.request, s):
+            self.status.setText("The reading expired. Select Refresh to try again.")
             return
         self.report = s
         for key, value in _summary(s).items():
@@ -312,18 +352,14 @@ class DeviceInfo(QDialog):
         timestamp = s.started.replace("T", " ").replace("+00:00", " UTC")
         latency = f"  ·  Median reply {s.latency:.2f} ms" if s.latency is not None else ""
         self.status.setText(f"{kind}  ·  {timestamp}{latency}")
-        serial = s.fields.get("Serial", "").strip()
-        index = self.target.currentIndex()
         if s.simulated:
             self.note.setText("Local firmware notes are disabled for demo monitors.")
-        elif serial and serial.casefold() == self.serials[index].casefold():
+        else:
             model = active_model(s.fields.get("Model"))
             key = serial.casefold() if model == "A7V" else f"{model}\0{serial.casefold()}"
             digest = sha256(key.encode()).hexdigest()
             self.note_key = f"firmware_notes/{digest}"
             self._load_note()
-        elif serial:
-            self.status.setText("The monitor serial changed. Reconnect before recording firmware.")
 
     def _identifiers(self):
         if not self.report:
