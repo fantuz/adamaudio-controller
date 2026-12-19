@@ -1,5 +1,40 @@
 # A7V hardware test results
 
+## v2.9.0 brightness backup and restore
+
+**19 December 2026 · Windows x64 · [Release code](https://github.com/fantuz/adamaudio-controller/tree/ab9ba12) · [Results sheet](VALIDATION-v2.9.0-A7V.csv) · [Readbacks and retest](https://github.com/fantuz/adamaudio-controller/issues/133#issuecomment-7873839638)**
+
+**Right’s configuration was restored.** Left stayed at 128 throughout the test. Both final panel exports matched their own original backups byte for byte. The operator independently checked 128 on both, then chose 255 on both after the test. Those later settings are outside the restore comparison.
+
+The [offline rehearsal](https://github.com/fantuz/adamaudio-controller/issues/133#issuecomment-7873787961) rejected locked and stale edits and a restore from the wrong monitor’s history. A valid edit and restore produced four entries. All 37 focused backup, backplate and history tests passed without skips.
+
+With the source muted or disconnected upstream, we verified both A7Vs against the saved layout and checked each JSON backup before editing. Both were awake in Ext. The v2.9.0 session started locked and used a separate history database. Only Right’s front LED brightness could be written. Left was monitored read-only.
+
+| History entry on Right | Left readback (0–255) | Right readback (0–255) |
+| --- | ---: | ---: |
+| Before edit | 128 | 128 |
+| Verified edit | 128 | 32 |
+| Before restore | 128 | 32 |
+| Verified restore | 128 | 128 |
+
+Right read 32 twice, 12.1 seconds apart. Its **Before edit** entry matched the independent backup. Restoring that entry by ID sent the second and final write. A separate process reopened the history and confirmed the four Right entries and zero Left entries.
+
+After locking and reconnecting read-only, we checked all eight settings and the reference voicing on each side. Trim, mute, input and power also matched their separate baselines. The installed inspector initially returned no Left model, so the comparison stopped. A read-only retry identified both A7Vs and returned zero differences per side. No write was repeated.
+
+**Visual comparison.** Right appeared brighter at 128 even when viewed straight on from a similar distance. Ten paired samples over 9.5 seconds showed 128 on both with Identify inactive. Colour mode and rear LED settings also agreed. No pre-edit visual baseline or optical measurement was available. At 255 the operator said both looked as before. The cause of the earlier impression is unknown. [Observation and follow-up](https://github.com/fantuz/adamaudio-controller/issues/134#issuecomment-7873903513)
+
+This exercise used the session API and installed inspector. Desktop interaction, automatic locking after a lost connection, microphone input and playback were **NOT RUN**. The [release-time results](VALIDATION-v2.9.0.csv) remain separate.
+
+## v2.9.0 paired controls
+
+On 19 December 2026, with the source disconnected, we used the [same release on Windows x64](https://github.com/fantuz/adamaudio-controller/issues/132#issuecomment-7873697453) to check two A7Vs. The initial generic role check stopped at `Input Gain`. We verified the A7V object, class, signed range and value on each monitor before proceeding. The rear LEVEL positions were unknown and left untouched.
+
+- **Identify.** Both monitors acknowledged separate pulses. Each flag was clear on the first sample within 63 ms. Neither trim changed. The observer saw Left flash first, then Right.
+- **Trim.** Right alone went down 0.5 dB and returned. Both then went down 0.5 dB and returned via sequential linked commands. Each of the six writes was acknowledged and checked on both monitors. Neither exceeded its baseline. Both linked moves preserved the original offset on completion.
+- **Recovery.** New read-only connections confirmed each monitor’s original trim, input, mute, power and voicing. Both panel files matched their originals byte for byte.
+
+These are LAN control checks. Automatic step flashes, desktop interaction, stereo preset recall and acoustic response were **NOT RUN**.
+
 ## v2.9.0 read-only follow-up
 
 **19 December 2026 · Windows x64 · [Published CLI](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.9.0) · [Results and retests](https://github.com/fantuz/adamaudio-controller/issues/131#issuecomment-7872793292)**
