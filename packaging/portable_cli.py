@@ -56,6 +56,24 @@ def smoke_inventory(executable: Path) -> None:
             or result["slots"][0]["bootloader"] != "unknown"
         ):
             raise RuntimeError("The frozen CLI failed its inventory comparison.")
+        saved = Path(folder) / "plan.json"
+        plan = json.loads(
+            subprocess.check_output(
+                [executable, "verification-plan", source, "--json", "--save", saved],
+                cwd=WORK,
+                timeout=60,
+            )
+        )
+        if (
+            plan != json.loads(saved.read_text(encoding="utf8"))
+            or plan["format"] != "adam-controller/verification-plan-1"
+            or plan["hardware"] != "NOT RUN"
+            or len(plan["slots"]) != 1
+            or plan["slots"][0]["model"] != "A7V"
+            or not plan["slots"][0]["steps"]
+            or any(step["review"] != "pending" for step in plan["slots"][0]["steps"])
+        ):
+            raise RuntimeError("The frozen CLI failed its offline verification plan.")
 
 
 def smoke_test(executable: Path) -> None:
@@ -104,6 +122,7 @@ def smoke_test(executable: Path) -> None:
         b"inspect",
         b"diff",
         b"inventory-diff",
+        b"verification-plan",
         b"panel",
         b"curves",
         b"plan",
@@ -158,6 +177,7 @@ def archive(executable: Path, output: Path) -> None:
         zipfile.write(ROOT / "docs" / "LAB.md", "adamctl/docs/LAB.md")
         for guide in (
             "INVENTORY-PREVIEW.md",
+            "VERIFICATION-PLAN.md",
             "SURVEY.md",
             "SURVEY-MAP.md",
             "MOBILE.md",

@@ -1,5 +1,9 @@
 # Coverage by model, platform and feature
 
+## v2.9.0 · Verification plans
+
+The [release sheet](VALIDATION-v2.9.0.csv) separates plan generation and CLI parity (I1), desktop planning and review (T1) and installed package tests (I2). Source fixtures cover all A Series and Sub PRO profiles, unknown models, absent and stale evidence, source changes and simulated pairs. Review labels cannot qualify a device. [Verification procedure](TESTING.md#v290-verification-plans)
+
 ## v2.8.0 · Offline firmware comparison
 
 **22 passes and nine deferrals.** The [release workflow](https://github.com/fantuz/adamaudio-controller/actions/runs/50516584095) passed 1,320 tests per native target. The [Windows x64 upgrade](https://github.com/fantuz/adamaudio-controller/issues/124#issuecomment-7871725147) verified 378 files and passed 438 tests across 118 installed modules. Physical testing, human observations and Windows ARM64 installation remain **NOT RUN**.

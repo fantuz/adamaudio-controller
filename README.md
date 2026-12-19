@@ -2,6 +2,8 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
+**[v2.9.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.9.0)** adds [offline verification plans](docs/VERIFICATION-PLAN.md). Prepare a separate checklist for each slot, flag items for attention and export a text or JSON copy. Reviewing a plan never marks hardware as tested. [Release notes](docs/releases/v2.9.0.md) · [Verification record](docs/VALIDATION-v2.9.0.csv)
+
 **[v2.8.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.8.0)** adds [offline firmware comparison](docs/INVENTORY-PREVIEW.md#compare-firmware-reports). Compare reports exported before and after an update, or check a saved report against your current readings. Each slot shows application and bootloader changes separately. [Release notes](docs/releases/v2.8.0.md) · [Verification record](docs/VALIDATION-v2.8.0.csv)
 
 **Using A7Vs with Demo off?** Open **Tools → Calibration** for microphone measurements, phone surveys and REW comparison. See [A7V calibration with Demo off](docs/CALIBRATION.md#calibrate-an-a7v-with-demo-off) for prerequisites and the difference between analysis and applying speaker settings.
@@ -77,7 +79,11 @@ Open [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) in
 
 ![Separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
 
-## Try v2.8.0 without hardware
+## Try v2.9.0 without hardware
+
+Enable Demo and open **Tools → Diagnostics → Verification plan… → Demo pair**. Mark a step **Reviewed** in Slot 1 and choose **Attention** for a step in Slot 2. **Hardware NOT RUN** remains visible. Export a copy before changing the inputs. With Demo off, open your own baseline inventory and add a follow-up if you have one.
+
+### Compare firmware reports
 
 In **Tools → Device & firmware info… → Inventory…**, export a Demo reading. Select **Compare… → Open before…** and load that file. The comparison uses the current inventory for **After**. Wait for a reading to expire and see the result change to **Unknown**. To work entirely from files, open **Tools → Diagnostics → Compare firmware reports…** with or without Demo enabled.
 
@@ -309,7 +315,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v2.8.0 | Hardware evidence |
+| Hardware | Available in v2.9.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |
@@ -437,6 +443,13 @@ For [firmware inventory exports](docs/INVENTORY-PREVIEW.md#compare-firmware-repo
 ```sh
 adamctl inventory-diff before.json after.json
 adamctl inventory-diff before.json after.json --json --save comparison.json
+```
+
+Create an [offline verification plan](docs/VERIFICATION-PLAN.md) with a generated pair or saved inventories. The CLI starts with all review steps pending. It never changes a speaker.
+
+```sh
+adamctl verification-plan --example
+adamctl verification-plan before.json --after after.json --json --save plan.json
 ```
 
 `models` lists supported profiles offline. Discovery lists addresses and ports. TCP results have a `tcp://` prefix in text or a `"transport": "tcp"` field in JSON. Unmarked addresses use UDP. Inspection redacts names, addresses, serials, roles and raw replies. Diff runs offline and compares advertised values by object number and class. Exit code 0 means success, 1 means no candidates, no readable A7V controls or no usable preview inventory, and 2 indicates a usage or I/O error. No command opens a remote-control server.
