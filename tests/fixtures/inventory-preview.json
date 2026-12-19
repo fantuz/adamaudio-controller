@@ -1,0 +1,14 @@
+{
+  "format": "adam-controller/inventory-preview-1",
+  "synthetic": true,
+  "cases": [
+    {"slot":"L","model":"A7V","event":"reply","count":4,"payload":"80000000000000011044310500000004","expected":"2024-01-02 03:04:05"},
+    {"slot":"R","model":"A7V","event":"bootloader-only","count":0,"payload":"","expected":null},
+    {"slot":"L","model":"A7V","event":"timeout","count":0,"payload":"","expected":null},
+    {"slot":"R","model":"A7V","event":"short-reply","count":4,"payload":"80000000","expected":null},
+    {"slot":"L","model":"A7V","event":"bad-calendar","count":4,"payload":"80000000000000010000000000000004","expected":null},
+    {"slot":"L","model":"A8H Left","event":"unsupported","count":0,"payload":"","expected":null},
+    {"slot":"R","model":"Sub10 PRO","event":"unsupported","count":0,"payload":"","expected":null},
+    {"slot":"L","model":"Unknown","event":"unsupported","count":0,"payload":"","expected":null}
+  ]
+}
