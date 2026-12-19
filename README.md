@@ -2,7 +2,9 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v2.5.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.5.0)** adds four [MIDI banks](docs/MIDI.md), [Demo rules](docs/AUTOMATION.md#try-a-level-rule-in-demo), [OSC status updates](docs/OSC.md#watch-for-changes) and a [Home Assistant dashboard](docs/HOME_ASSISTANT.md). See the [release notes](docs/releases/v2.5.0.md), [coverage matrix](docs/COVERAGE.md) and [roadmap](docs/ROADMAP.md).
+**[v2.6.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0)** adds a [browser remote](docs/REMOTE.md) for Demo. Approve up to four browsers on the desktop, share a simulated stereo pair or Studio selection and check linked level, mute and Dim changes. See the [release notes](docs/releases/v2.6.0.md), [verification record](docs/VALIDATION-v2.6.0.csv) and [roadmap](docs/ROADMAP.md).
+
+**v2.5.0** introduced four [MIDI banks](docs/MIDI.md), [Demo rules](docs/AUTOMATION.md#try-a-level-rule-in-demo), [OSC status updates](docs/OSC.md#watch-for-changes) and a [Home Assistant dashboard](docs/HOME_ASSISTANT.md).
 
 The [v2.4.0 project library](docs/LIBRARY.md) keeps local versions of Studio projects, EQ and bass plans, surveys, presets and backups. Compare two versions, check calibration history and recover an earlier copy. Choose a private summary or a full portable archive.
 
@@ -57,7 +59,11 @@ Open [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) in
 
 ![Separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
 
-## Try v2.5.0 without hardware
+## Try v2.6.0 without hardware
+
+Enable **Demo** in Settings and select **A7V**. Open **Tools → Browser remote… → Start**. Open the browser, request pairing and grant **Control** to the matching number on the **Browsers** tab. Press **−** once, wait for **Confirmed**, then press **+** to restore both simulated trims. Choose **Stop all** when finished.
+
+The remote starts off. This computer can use loopback. A phone or tablet needs [trusted HTTPS on a private network](docs/REMOTE.md#pair-a-browser). The browser cannot control physical monitors. The [phone recorder](docs/MOBILE.md) has its own permissions and pairing process.
 
 Enable Demo and select A7V. Open **Tools → Local automation… → Demo rules…**. Preview the first rule, choose **Arm rules** and press **+** once in the controller. The right trim crosses −8 dB and the rule cuts both trims by 0.5 dB. Closing the rules window disarms it. The server can stay off.
 
@@ -277,7 +283,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v2.5.0 | Hardware evidence |
+| Hardware | Available in v2.6.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

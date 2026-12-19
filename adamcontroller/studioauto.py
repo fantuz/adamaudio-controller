@@ -13,6 +13,7 @@ from .homeassistant import home_assistant_yaml
 from .midi import ACTIONS, DIALS, Bindings, _describe
 from .midiprofiles import MappingEditor, example
 from .osc import OscServer
+from .remotebridge import StudioBrowser
 from .reviewui import save_text
 
 
@@ -25,6 +26,7 @@ class StudioAutomation(QWidget):
         super().__init__(parent)
         self.studio = studio
         self.target = self.binding = None
+        self.browser = StudioBrowser(self)
         self.profiles = {}
         self.gateway = self.http = self.osc = None
         self.timer = QTimer(self)
@@ -61,7 +63,11 @@ class StudioAutomation(QWidget):
         box.addWidget(self.address)
         self.copy = button("Copy token", self.copy_token, "bar")
         self.export = button("Export Home Assistant…", self.export_yaml, "bar")
-        box.addLayout(row(self.copy, self.export, None))
+        self.remote_button = button("Browser remote…", self.browser.show, "bar")
+        self.browser.running.connect(
+            lambda on: self.remote_button.setText("Browser remote…" + ("  ·  On" if on else ""))
+        )
+        box.addLayout(row(self.copy, self.export, None, self.remote_button))
         layout.addWidget(frame)
 
         frame, box = card()
@@ -93,6 +99,7 @@ class StudioAutomation(QWidget):
         binding = (target_id, members) if members else None
         self.caption.setText(label if binding else "Choose a target")
         if binding == self.binding:
+            self.browser.publish()
             return
         self.stop()
         self.target = target_id if binding else None
@@ -114,6 +121,7 @@ class StudioAutomation(QWidget):
         self.osc_port.setEnabled(not running and self.enable_osc.isChecked())
         self.allow.setEnabled(not running)
         self.toggle.setEnabled(bool(self.target))
+        self.remote_button.setEnabled(bool(self.target))
         self.toggle.setText("Stop" if running else "Start")
         self.copy.setEnabled(running)
         self.export.setEnabled(running)
@@ -135,7 +143,7 @@ class StudioAutomation(QWidget):
 
     def toggle_server(self):
         if self.gateway:
-            self.stop()
+            self.stop_local()
             return
         try:
             self.start(
@@ -166,6 +174,10 @@ class StudioAutomation(QWidget):
         self.notice.setText("Use this target’s token. Different trims on a side are unavailable.")
 
     def stop(self):
+        self.browser.reset()
+        self.stop_local()
+
+    def stop_local(self):
         self.timer.stop()
         if self.gateway:
             self.gateway.close()
@@ -204,6 +216,7 @@ class StudioAutomation(QWidget):
             self.notice.setText(str(exc))
             return
         self.notice.setText(f"Applied {action} to the selected Demo target.")
+        self.browser.publish()
         self.changed.emit()
 
     def copy_token(self):

@@ -1,5 +1,20 @@
 # ADAM Controller roadmap
 
+## v2.6.0 · Browser remote
+
+[Milestone 14](https://github.com/fantuz/adamaudio-controller/milestone/14) · [Tracker #101](https://github.com/fantuz/adamaudio-controller/issues/101) · [Guide](REMOTE.md) · [Results](VALIDATION-v2.6.0.csv)
+
+| Workflow | Acceptance |
+| --- | --- |
+| [Browser layout #95](https://github.com/fantuz/adamaudio-controller/issues/95) | Read trims, difference and limit on narrow and wide screens. Preserve focus across updates. |
+| [Pairing #96](https://github.com/fantuz/adamaudio-controller/issues/96) | Require an invitation and desktop approval. Start on loopback and require HTTPS on a private LAN. |
+| [Controls #97](https://github.com/fantuz/adamaudio-controller/issues/97) | Confirm each half-step, mute or Dim against the simulated channels. |
+| [Interruptions #98](https://github.com/fantuz/adamaudio-controller/issues/98) | Reject out-of-date clicks, expire queued requests and prevent replay. |
+| [Studio #99](https://github.com/fantuz/adamaudio-controller/issues/99) | Keep one pair, room or group selected. Stop on reassignment. |
+| [Sessions #100](https://github.com/fantuz/adamaudio-controller/issues/100) | Approve or revoke up to four browsers. Export a redacted activity record. |
+
+Physical browsers, Wi-Fi, live monitor control and acoustic measurements are outside the synthetic qualification.
+
 ## v2.5.0 · Local automation
 
 [Milestone 13](https://github.com/fantuz/adamaudio-controller/milestone/13) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/88) · [Verification](TESTING.md#local-automation-verification) · [Results](VALIDATION-v2.5.0.csv)
@@ -97,8 +112,7 @@ The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/
 
 | Version | Focus |
 | --- | --- |
-| 2.6 | Local browser controls for a tablet or phone, initially in Demo |
-| 2.7 | Protocol compatibility, firmware inventory and network fault replay |
+| 2.7 | [Protocol compatibility, firmware inventory and network fault replay](INVENTORY-PREVIEW.md). The [preparation issue](https://github.com/fantuz/adamaudio-controller/issues/102) covers synthetic fixtures only. |
 | 3.0 | Authorized device qualification and evidence-based expansion of live controls |
 
 | Remaining validation | Work | Verification |

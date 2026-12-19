@@ -58,6 +58,15 @@ class Stereo:
     def dimmed(self) -> bool:
         return self._dim is not None
 
+    def restore_levels(self) -> tuple[int, ...]:
+        """Original linked trims, only while the saved Dim point is valid."""
+        return self.levels(self._dim[0]) if self._dim else ()
+
+    def owns_pair(self, speakers) -> bool:
+        return len(self._speakers) == len(speakers) == 2 and all(
+            a is b for a, b in zip(self._speakers, speakers)
+        )
+
     def _identity(self, i: int) -> tuple[str, str]:
         try:
             model, serial = self._speakers[i].identity()

@@ -30,6 +30,7 @@ from .midi import MidiController
 from .models import A_SERIES, PROFILES, active_model
 from .platforms import Integrations
 from .positions import SIDES, Positions
+from .remotebridge import DesktopBrowser
 from .selectorwindow import ChoiceButton
 from .session import ControlOptions, Session
 from .toolswindow import ToolsWindow
@@ -182,6 +183,7 @@ class Controller(QWidget):
         self.midi = MidiController(self.settings, self)
         self.midi.shortcut.connect(self.midi_shortcut)
         self.automation = Automation(self)
+        self.browser = DesktopBrowser(self)
         self.make_layout()
         self.fit_timer = QTimer(self)
         self.fit_timer.setSingleShot(True)
@@ -260,6 +262,12 @@ class Controller(QWidget):
         compare = tools.addAction("Compare snapshots…", self.compare)
         analysis = tools.addAction("Analysis && calibration…", self.calibrate)
         self.automation_action = tools.addAction("Local automation…", self.automation.show)
+        self.browser_action = tools.addAction("Browser remote…", self.browser.show)
+        self.browser.running.connect(
+            lambda on: self.browser_action.setText(
+                "Browser remote…" + ("  ·  Running" if on else "")
+            )
+        )
         self.mapping = tools.addAction("MIDI && controllers…", self.midi.configure)
         self.light = tools.addAction("Front LED brightness…", self.read_brightness)
         self.store_ref = tools.addAction("Remember current level", self.save_reference)
@@ -296,7 +304,7 @@ class Controller(QWidget):
                     self.readiness_action,
                 ),
             ),
-            ("Automation", (self.automation_action, self.mapping)),
+            ("Automation", (self.automation_action, self.browser_action, self.mapping)),
             (
                 "Controller",
                 (
@@ -554,6 +562,7 @@ class Controller(QWidget):
         # Studio sessions never inherit a connected controller or its pending actions.
         self.pending = None
         self.automation.stop()
+        self.browser.reset()
         self.midi.close()
         self.layout_open = True
         try:
@@ -759,7 +768,9 @@ class Controller(QWidget):
             finally:
                 dialog.deleteLater()
         except (OSError, ValueError):
-            QMessageBox.warning(self, "Project library", "Cannot open the local library. Check storage and access.")
+            QMessageBox.warning(
+                self, "Project library", "Cannot open the local library. Check storage and access."
+            )
         finally:
             self.layout_open = False
 
@@ -1048,6 +1059,7 @@ class Controller(QWidget):
             self.demo_model = active_model(demo_model) or "A7V"
             self.demo_picker.setCurrentText(self.demo_model)
         self.automation.changing_target()
+        self.browser.reset()
         self.monitor_log.reset()
         # A mapping tested in Demo must never become active on a new physical target.
         self.midi.close()
@@ -1135,7 +1147,7 @@ class Controller(QWidget):
                 return
         self.control("set_" + key, value)
 
-    def dispatch(self, action, value=None):
+    def dispatch(self, action, value=None, *, demo_readback=()):
         if self.closing or self.busy:
             return False
         if not self.demo_enabled and (
@@ -1157,6 +1169,7 @@ class Controller(QWidget):
         if self.panel and action not in ("panel_read", "panel_apply", "panel_restore"):
             return False
         self.busy = action
+        self.browser.publish()
         if self.automation.gateway:
             # A local gesture supersedes any unconsumed automation event, even if
             # the worker finishes before the automation timer next runs.
@@ -1168,7 +1181,10 @@ class Controller(QWidget):
             self.open_setup.setEnabled(False)
             self.enable.setEnabled(False)
         self.request.emit(
-            action, value, self.ceiling, ControlOptions(self.blink, self.dim_steps, self.positions)
+            action,
+            value,
+            self.ceiling,
+            ControlOptions(self.blink, self.dim_steps, self.positions, demo_readback),
         )
         return True
 
@@ -1345,6 +1361,8 @@ class Controller(QWidget):
             widget.setVisible(demo and not self.compact)
         self.demo_picker.setEnabled(demo and interactive)
         self.studio_action.setVisible(self.demo_enabled)
+        self.browser_action.setVisible(self.demo_enabled)
+        self.browser_action.setEnabled(self.browser.available())
         self.lab_action.setVisible(self.demo_enabled)
         self.open_setup.setVisible(not self.compact)
         self.note.setVisible(not self.compact or self.live or not pair)
@@ -1437,6 +1455,7 @@ class Controller(QWidget):
         self._apply_result(result)
         if not self.closing:
             self.automation.observed(result)
+            self.browser.observed(result)
 
     def _apply_result(self, result):
         self.busy = ""
@@ -1655,6 +1674,7 @@ class Controller(QWidget):
         self.closing = True
         self.fit_timer.stop()
         self.automation.stop()
+        self.browser.reset()
         if self.dashboard:
             self.dashboard.close()
         if self.recorder_dialog:
