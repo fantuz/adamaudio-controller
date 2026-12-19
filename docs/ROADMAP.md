@@ -4,6 +4,8 @@
 
 [Milestone 13](https://github.com/fantuz/adamaudio-controller/milestone/13) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/88) · [Verification](TESTING.md#local-automation-verification) · [Results](VALIDATION-v2.5.0.csv)
 
+The [installed A7V Demo check](TESTING.md#installed-v250-demo-validation) passed on Windows x64 on 19 December 2026. The v2.5.0 record now has 49 passes and eight deferred checks.
+
 | Workflow | Scope |
 | --- | --- |
 | [MIDI #84](https://github.com/fantuz/adamaudio-controller/issues/84) | Switch between four [mapping banks](MIDI.md) and preview a sequence offline |
