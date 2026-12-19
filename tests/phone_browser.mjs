@@ -8,7 +8,8 @@ const source = readFileSync(new URL("../adamcontroller/phonepage.py", import.met
 const page = source.match(/PAGE = r"""([\s\S]+?)"""\.encode\("utf-8"\)/)[1];
 const script = page.match(/<script>([\s\S]+)<\/script>/)[1];
 
-function companion({ paired = true, rate = 48000, fallback = false } = {}) {
+function companion({ paired = true, rate = 48000, fallback = false, fragment,
+                     secure = true, protocol = "https:" } = {}) {
   const fields = Object.fromEntries([...page.matchAll(/id="([^"]+)"/g)].map(([, name]) =>
     [name, { classList: { toggle() {} }, removeAttribute(key) { delete this[key]; } }]));
   const files = new Map();
@@ -17,14 +18,15 @@ function companion({ paired = true, rate = 48000, fallback = false } = {}) {
   const uploads = [];
   const invite = "a".repeat(48);
   const session = "b".repeat(48);
-  const location = { hash: paired ? "#" + invite : "", pathname: "/" };
+  const location = { hash:fragment ?? (paired ? "#" + invite : ""), pathname: "/", protocol };
   const track = {
     getSettings: () => fallback ? {} :
       { autoGainControl: false, noiseSuppression: false, echoCancellation: false },
     stop() { track.stopped = true; },
   };
   const task = { mode:"Guided", stage:"Before", zone:"Seat", side:"Left" };
-  let processor, requested = 0, t = 100, id = 0, action = "ok";
+  let processor, requested = 0, t = 100, id = 0, action = "ok", grant;
+  const timers = new Map();
   const worklet = vm.createContext({
     currentFrame: 0,
     AudioWorkletProcessor: class { constructor() { this.port = {}; } },
@@ -35,11 +37,14 @@ function companion({ paired = true, rate = 48000, fallback = false } = {}) {
       constructor() {
         this.sampleRate = rate;
         this.state = "running";
-        this.audioWorklet = {
-          async addModule(url) { vm.runInContext(await files.get(url).text(), worklet); },
+        this.audioWorklet = action==="no-worklet" ? undefined : {
+          async addModule(url) {
+            if (action==="worklet-error") throw new Error("worklet unavailable");
+            vm.runInContext(await files.get(url).text(), worklet);
+          },
         };
       }
-      async resume() {}
+      async resume() { if (action==="resume-error") throw new Error("interrupted"); }
       async close() {}
       createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
     },
@@ -58,9 +63,11 @@ function companion({ paired = true, rate = 48000, fallback = false } = {}) {
       assert.equal(constraints.audio.channelCount, 1);
       for (const key of ["autoGainControl", "noiseSuppression", "echoCancellation"])
         assert.equal(constraints.audio[key], false);
+      if (action==="wait-mic") await new Promise(resolve => { grant=resolve; });
+      if (action.micError) throw Object.assign(new Error("mic error"),{name:action.micError});
       return { getAudioTracks: () => [track], getTracks: () => [track] };
     } } },
-    window: { isSecureContext: true, addEventListener: (name, fn) => { events[name] = fn; } },
+    window: { isSecureContext: secure, addEventListener: (name, fn) => { events[name] = fn; } },
     document: {
       hidden: false, getElementById: name => fields[name],
       addEventListener: (name,fn) => { events[name] = fn; },
@@ -75,14 +82,29 @@ function companion({ paired = true, rate = 48000, fallback = false } = {}) {
       },
       revokeObjectURL: url => files.delete(url),
     },
-    setTimeout(fn, wait) { if (wait <= 1000) fn(); },
-    clearTimeout() {},
+    setTimeout(fn, wait) {
+      if (wait <= 1000) fn();
+      else timers.set(++id,{fn,wait});
+      return id;
+    },
+    clearTimeout(timer) { timers.delete(timer); },
     async fetch(path, options) {
       exchanges.push(path);
       assert.equal(options.method, "POST");
       assert.equal(options.credentials, "omit");
+      assert.equal(options.mode,"same-origin");
+      assert.equal(options.referrerPolicy,"same-origin");
+      assert.equal(options.redirect,"error");
       assert.equal(options.headers.Authorization, "Bearer " + (path === "/pair" ? invite : session));
       const success = value => ({ok:true, json: async()=>value});
+      if (action.path===path) {
+        if (action.timeout) return new Promise((resolve,reject) => {
+          options.signal.addEventListener("abort", () => reject(new TypeError("Load failed")));
+        });
+        if (action.network) throw new TypeError("No connection " + invite);
+        if (action.status) return {ok:false,status:action.status};
+        return success(action.reply);
+      }
       switch (path) {
         case "/pair": return success({session});
         case "/task": return success({task, ticket:"c".repeat(32)});
@@ -112,8 +134,22 @@ function companion({ paired = true, rate = 48000, fallback = false } = {}) {
   assert.deepEqual(exchanges,[]);
   return {
     fields, exchanges, uploads, files, track, task,
+    requested: () => requested,
+    scan(hash = "#" + invite) {
+      location.hash=hash;
+      events.hashchange();
+      assert.equal(location.hash,"");
+    },
+    timeout(wait) {
+      const timer=[...timers.values()].find(entry => entry.wait===wait);
+      assert.ok(timer);
+      timer.fn();
+    },
+    grant() { grant(); },
     setAction(next) { action = next; },
     hidden() { browser.document.hidden = true; events.visibilitychange(); },
+    visible() { browser.document.hidden = false; events.visibilitychange(); },
+    pageHide() { events.pagehide(); },
     block(skip = 0) {
       worklet.currentFrame += skip;
       const keep = processor.process([[new Float32Array(128).fill(-0.125)]]);
@@ -143,9 +179,189 @@ function companion({ paired = true, rate = 48000, fallback = false } = {}) {
   };
 }
 
+// An invitation is a pairing choice, never implicit permission to capture locally.
+{
+  const c=companion(), f=c.fields;
+  assert.equal(f.badge.textContent,"Not paired");
+  assert.equal(f.pair.hidden,false);
+  assert.equal(f.standalone.hidden,false);
+  assert.equal(f.arm.hidden,true);
+  assert.equal(f.local.hidden,true);
+  assert.equal(f.recorder.hidden,true);
+  await f.arm.onclick();
+  assert.equal(c.requested(),0);
+  assert.deepEqual(c.exchanges,[]);
+  const pairing=f.pair.onclick();
+  await f.pair.onclick();
+  f.standalone.onclick();
+  await f.arm.onclick();
+  await pairing;
+  assert.deepEqual(c.exchanges,["/pair","/task"]);
+  assert.equal(f.badge.textContent,"Paired");
+  assert.equal(f.arm.hidden,false);
+  assert.equal(f.local.hidden,true);
+  assert.equal(c.requested(),0);
+  c.scan();
+  await f.pair.onclick();
+  assert.equal(f.badge.textContent,"Paired");
+  assert.deepEqual(c.exchanges,["/pair","/task"]);
+}
+
+// A deliberate local take stays offline. Return to the invitation after discarding it.
+{
+  const c=companion(), f=c.fields;
+  f.standalone.onclick();
+  assert.equal(f.back.hidden,false);
+  assert.equal(f.local.hidden,false);
+  assert.equal(f.pair.hidden,true);
+  await f.pair.onclick();
+  await c.record();
+  assert.equal(f.upload.hidden,true);
+  f.back.onclick();
+  assert.equal(f.save.hidden,false);
+  assert.deepEqual(c.exchanges,[]);
+  f.discard.onclick();
+  f.back.onclick();
+  assert.equal(f.arm.hidden,true);
+  await f.pair.onclick();
+  assert.deepEqual(c.exchanges,["/pair","/task"]);
+  assert.equal(f.name.textContent,"Seat · Left");
+}
+
+for (const fragment of ["#short","#"+"a".repeat(49),"#"+"g".repeat(48),"#"+"a".repeat(48)+"?extra"]) {
+  const c=companion({fragment}), f=c.fields;
+  assert.equal(f.pair.hidden,true);
+  assert.equal(f.arm.hidden,true);
+  assert.match(f.message.textContent,/invalid invitation/);
+  await f.pair.onclick();
+  assert.deepEqual(c.exchanges,[]);
+  c.scan();
+  assert.equal(f.pair.hidden,false);
+  await f.pair.onclick();
+  assert.equal(f.badge.textContent,"Paired");
+}
+
+for (const opts of [{secure:false},{protocol:"http:"}]) {
+  const c=companion(opts);
+  await c.fields.pair.onclick();
+  assert.match(c.fields.message.textContent,/trusted HTTPS/);
+  assert.deepEqual(c.exchanges,[]);
+  assert.equal(c.requested(),0);
+}
+
+for (const [fault,diagnosis] of [
+  [{status:401},/HTTP 401.*Start pairing/],
+  [{status:403},/HTTP 403.*QR link/],
+  [{status:410},/HTTP 410.*Start pairing/],
+  [{status:415},/HTTP 415.*browser/],
+  [{status:503},/HTTP 503/],
+  [{network:true},/HTTPS reply.*certificate/],
+  [{timeout:true},/timed out.*Wi-Fi/],
+  [{reply:{session:"invalid"}},/invalid reply/],
+  [{reply:{session:"x".repeat(48)}},/invalid reply/],
+]) {
+  const c=companion(), f=c.fields;
+  c.setAction({path:"/pair",...fault});
+  const pending=f.pair.onclick();
+  if (fault.timeout) c.timeout(4500);
+  await pending;
+  assert.deepEqual(c.exchanges,["/pair"]);
+  assert.match(f.message.textContent,diagnosis);
+  assert.ok(!f.message.textContent.includes("a".repeat(48)));
+  assert.equal(f.arm.hidden,true);
+  assert.equal(c.requested(),0);
+  assert.equal(f.standalone.hidden,false);
+  if ([401,410].includes(fault.status)) {
+    assert.equal(f.pair.hidden,true);
+    c.scan();
+  }
+  c.setAction("ok");
+  await f.pair.onclick();
+  assert.deepEqual(c.exchanges,["/pair","/pair","/task"]);
+  assert.equal(f.badge.textContent,"Paired");
+}
+
+for (const [fault,diagnosis] of [
+  [{status:409},/HTTP 409.*refresh/],
+  [{network:true},/Measurement refresh.*certificate/],
+  [{reply:{task:{},ticket:"c".repeat(32)}},/Measurement refresh.*invalid reply/],
+  [{reply:{}},/Measurement refresh.*invalid reply/],
+]) {
+  const c=companion(), f=c.fields;
+  c.setAction({path:"/task",...fault});
+  await f.pair.onclick();
+  assert.deepEqual(c.exchanges,["/pair","/task"]);
+  assert.equal(f.badge.textContent,"Paired");
+  assert.equal(f.arm.hidden,true);
+  assert.match(f.message.textContent,diagnosis);
+  await f.arm.onclick();
+  assert.equal(c.requested(),0);
+  c.setAction("ok");
+  await f.refresh.onclick();
+  assert.equal(f.arm.hidden,false);
+  assert.deepEqual(c.exchanges,["/pair","/task","/task"]);
+  c.setAction({path:"/task",status:401});
+  await f.refresh.onclick();
+  assert.equal(f.badge.textContent,"Not paired");
+  assert.equal(f.arm.hidden,true);
+  assert.equal(f.refresh.hidden,true);
+  assert.match(f.message.textContent,/HTTP 401.*Start pairing/);
+}
+
+// A permission dialog can outlive its tab. A late grant must release the track immediately.
+for (const interrupt of ["hidden","pageHide"]) {
+  const c=companion(), f=c.fields;
+  await f.pair.onclick();
+  c.setAction("wait-mic");
+  const pending=f.arm.onclick();
+  assert.equal(c.requested(),1);
+  c[interrupt]();
+  c.grant();
+  await pending;
+  assert.equal(c.track.stopped,true);
+  assert.equal(f.record.hidden,true);
+  assert.equal(f.badge.textContent,"Paired");
+  assert.match(f.message.textContent,/setup interrupted/);
+  assert.deepEqual(c.exchanges,["/pair","/task"]);
+  c.visible();
+  c.setAction("ok");
+  await f.arm.onclick();
+  assert.equal(f.record.hidden,false);
+  f.stop.onclick();
+}
+
+for (const [action,diagnosis] of [
+  [{micError:"NotAllowedError"},/access denied/],
+  [{micError:"NotFoundError"},/No microphone/],
+  [{micError:"NotReadableError"},/Microphone unavailable/],
+  ["resume-error",/Audio did not start/],
+  ["no-worklet",/AudioWorklet is unavailable/],
+  ["worklet-error",/AudioWorklet support/],
+]) {
+  const c=companion(), f=c.fields;
+  await f.pair.onclick();
+  c.setAction(action);
+  await f.arm.onclick();
+  assert.equal(f.arm.hidden,false);
+  assert.equal(f.badge.textContent,"Paired");
+  assert.equal(f.record.hidden,true);
+  assert.match(f.message.textContent,diagnosis);
+  assert.deepEqual(c.exchanges,["/pair","/task"]);
+  assert.equal(c.files.size,0);
+}
+
+{
+  const c=companion({rate:96000});
+  await c.fields.pair.onclick();
+  await c.fields.arm.onclick();
+  assert.match(c.fields.message.textContent,/44.1 or 48 kHz/);
+  assert.equal(c.requested(),0);
+}
+
 {
   const c=companion({paired:false,rate:44100});
   assert.equal(c.fields.pair.hidden,true);
+  assert.match(c.fields.prompt.textContent,/No invitation/);
   await c.record();
   assert.deepEqual(c.exchanges,[]);
   assert.equal(c.fields.upload.hidden,true);
@@ -217,4 +433,4 @@ for (const reason of ["hidden","gap"]) {
   assert.equal(c.uploads.length,0);
   assert.equal(c.files.size,0);
 }
-console.log("Phone page passed with synthetic audio, pairing, partial and absent timing, retry, ACK retention, stale, WAV, tab and dropout checks.");
+console.log("Phone page passed pairing-first, local fallback, HTTPS and permission recovery, synthetic audio, timing, retry, ACK retention, stale, WAV, tab and dropout checks.");

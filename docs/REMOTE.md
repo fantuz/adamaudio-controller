@@ -20,6 +20,8 @@ On **Pairing**, leave **Port** on **Automatic** and choose one connection.
 - **This computer** — Click **Start → Open browser**. The default listener uses HTTP on `127.0.0.1` and accepts connections only from this computer.
 - **Phone or tablet** — Select **Allow a phone or tablet**. On a trusted network, enter the computer’s private IPv4 address. For HTTPS, choose a PEM **Certificate chain** trusted by the device and the matching unencrypted PEM **Private key**. The certificate must be valid and include that IP address in its subject alternative names. Keep the key private. Choose **Start** and scan the QR code. Never bypass certificate warnings or forward the port. Use the computer-only option if device trust is unavailable.
 
+If **NOT STARTED** names a busy port, choose **Automatic** or another free port and try again. Only use the link from a successful start. The [automation API](AUTOMATION.md#check-the-status-address) has separate ports and credentials.
+
 Tap **Pair with desktop** within two minutes. On the desktop, open **Browsers** and match the browser number. Choose **View only** for readings or **Control** to enable changes. Revoke unfamiliar requests.
 
 Each invitation works once. **New invitation** replaces an unused link. Pair up to four browsers, including pending requests. Keep codes private. If using **Copy link**, clear the clipboard afterwards. Refreshing the page requires another invitation.

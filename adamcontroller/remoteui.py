@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from .dialogs import button, card, label, row
+from .listenerror import listen_error
 from .phone import _private
 from .phoneui import _qr
 from .remote import MAX_CLIENTS
@@ -278,17 +279,24 @@ class RemoteDialog(QDialog):
             return
         port = self.port.value()
         if 0 < port < 1024:
+            self.badge.setText("NOT STARTED")
             self.note.setText("Choose 0 for an automatic port, or enter 1024–65535.")
             return
         host, cert, key = "127.0.0.1", "", ""
         if self.lan.isChecked():
             host, cert, key = self.host.text().strip(), self.cert.text(), self.key.text()
             if not (_private(host) and cert and key) or host.startswith("127."):
+                self.badge.setText("NOT STARTED")
                 self.note.setText("Choose a private network address and both PEM files.")
                 return
         try:
             self.bridge.start(host, port, cert, key)
-        except (OSError, ValueError, RuntimeError, ImportError):
+        except (OSError, ValueError, RuntimeError, ImportError) as exc:
+            self.badge.setText("NOT STARTED")
+            if isinstance(exc, OSError) and exc.errno is not None:
+                self.note.setText(listen_error("Browser", port, exc))
+                self.port.setFocus()
+                return
             self.note.setText(
                 "Could not start. Check the Demo target, port and network settings. "
                 "For HTTPS, check the certificate and matching private key."

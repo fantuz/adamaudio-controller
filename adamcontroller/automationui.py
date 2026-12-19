@@ -17,7 +17,78 @@ from .automation import Gateway, HttpServer, snapshot
 from .autorulesui import RuleDialog
 from .dialogs import button, card, label, row
 from .homeassistant import home_assistant_dashboard, home_assistant_yaml
+from .listenerror import listen_error
 from .osc import OscServer
+
+
+class ListenerError(OSError):
+    """Preserve the startup stage without exposing a raw OS error to the user."""
+
+    def __init__(self, port, osc, cause):
+        self.osc = osc
+        self.message = listen_error("OSC" if osc else "HTTP", port, cause)
+        if osc:
+            self.message += " HTTP is off."
+        super().__init__(cause.errno, self.message)
+
+
+def start_listeners(gateway, port, osc_port):
+    """Use exactly the requested ports. Either all selected services start or none do."""
+    http = None
+    try:
+        http = HttpServer(gateway, port).start()
+        osc = OscServer(gateway, osc_port).start() if osc_port is not None else None
+        return http, osc
+    except Exception as exc:
+        gateway.close()
+        if http is not None:
+            http.close()
+        if isinstance(exc, OSError):
+            failed_osc = http is not None
+            raise ListenerError(osc_port if failed_osc else port, failed_osc, exc) from exc
+        raise
+
+
+class ListenerStatus:
+    """Keep the failed endpoint next to Start until an edit, a retry or a stop."""
+
+    def __init__(self, panel, idle):
+        self.badge, self.address = panel.badge, panel.address
+        self.port, self.osc_port = panel.port, panel.osc_port
+        self.idle = idle
+        self.failure = ""
+        self.port.valueChanged.connect(self.clear)
+        self.osc_port.valueChanged.connect(self.clear)
+        panel.enable_osc.toggled.connect(self.clear)
+
+    def clear(self):
+        if self.failure:
+            self.failure = ""
+            self.refresh()
+
+    def failed(self, error):
+        self.failure = error.message
+        self.refresh()
+        field = self.osc_port if error.osc else self.port
+        field.setFocus()
+        field.selectAll()
+
+    def refresh(self, gateway=None, http=None, osc=None):
+        if gateway:
+            self.failure = ""
+            badge = "DEMO CONTROL" if gateway.controls else "READ ONLY"
+            address = f"http://127.0.0.1:{http.port}{gateway.http_base}/status"
+            if osc:
+                address += f"\nOSC   127.0.0.1:{osc.port}   {gateway.osc_base}/status"
+        else:
+            badge = "NOT STARTED" if self.failure else "STOPPED"
+            address = self.failure or self.idle
+        self.badge.setText(badge)
+        self.address.setText(address)
+        style = "color:#ff97a1;" if self.failure else ""
+        for widget in (self.badge, self.address):
+            if widget.styleSheet() != style:
+                widget.setStyleSheet(style)
 
 
 class Automation(QObject):
@@ -46,13 +117,7 @@ class Automation(QObject):
         if self.rules:
             self.rules.close()
         gateway = Gateway(controls)
-        http = HttpServer(gateway, port).start()
-        try:
-            osc = OscServer(gateway, osc_port).start() if osc_port is not None else None
-        except Exception:
-            gateway.close()
-            http.close()
-            raise
+        http, osc = start_listeners(gateway, port, osc_port)
         self.gateway, self.http, self.osc = gateway, http, osc
         self.window.automation_action.setText("Local automation…  ·  Running")
         self.publish()
@@ -72,6 +137,7 @@ class Automation(QObject):
             self.gateway = self.http = self.osc = None
             self.window.automation_action.setText("Local automation…")
         if self.dialog:
+            self.dialog.status.clear()
             self.dialog.allow.setChecked(False)
             self.dialog.refresh()
 
@@ -179,8 +245,8 @@ class AutomationDialog(QDialog):
         layout.addLayout(row(label("Local automation", "heading"), None, self.badge))
         layout.addWidget(
             label(
-                "Only clients on this computer can connect. Live status is read-only. "
-                "Changing the monitor connection stops both services.",
+                "The /v1/status HTTP API requires a bearer token. For web controls in Demo, "
+                "choose Tools → Browser remote.",
                 wrap=True,
             )
         )
@@ -196,6 +262,7 @@ class AutomationDialog(QDialog):
         self.start = button("Start", self.toggle, "primary")
         box.addLayout(row(self.allow, None, self.start))
         self.address = label("", wrap=True)
+        self.status = ListenerStatus(self, "On this computer only  ·  127.0.0.1")
         box.addWidget(self.address)
         layout.addWidget(frame)
         frame, box = card()
@@ -248,39 +315,28 @@ class AutomationDialog(QDialog):
                 and s.window.pair
             )
         )
-        self.badge.setText(
-            "STOPPED" if not running else "DEMO CONTROL" if s.gateway.controls else "READ ONLY"
-        )
-        url = (
-            f"http://127.0.0.1:{s.http.port}/v1/status"
-            if running
-            else "Loopback only  ·  127.0.0.1"
-        )
-        if s.osc:
-            url += f"   ·   OSC 127.0.0.1:{s.osc.port}"
-        self.address.setText(url)
+        self.status.refresh(s.gateway, s.http, s.osc)
         self.message.setText(
             "Commands are limited to linked half-steps, mute and Dim in Demo."
             if running and s.gateway.controls
             else "Read the current state with a bearer token."
             if running
-            else "Start to share status with a script, an OSC client or Home Assistant."
+            else "Live status is read-only. Changing monitors stops both services."
         )
 
     def toggle(self):
         if self.service.gateway:
             self.service.stop()
             return
+        self.status.clear()
         try:
             self.service.start(
                 self.port.value(),
                 self.osc_port.value() if self.enable_osc.isChecked() else None,
                 self.allow.isChecked(),
             )
-        except OSError:
-            self.message.setText(
-                "Could not listen on these ports. Choose unused ports and try again."
-            )
+        except ListenerError as exc:
+            self.status.failed(exc)
         except (ValueError, RuntimeError) as exc:
             self.message.setText(str(exc))
 

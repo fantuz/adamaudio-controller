@@ -2,6 +2,19 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v2.6.1 listener and recorder checks
+
+Use Windows Sandbox x64 with networking, microphone, camera, clipboard and printer redirection disabled. Start in Demo and use loopback only. Record the scope for each row in the [results sheet](VALIDATION-v2.6.1.csv) and [tracker #107](https://github.com/fantuz/adamaudio-controller/issues/107).
+
+1. Run `python -m unittest tests.test_automation tests.test_automationui tests.test_studioauto tests.test_osc tests.test_remote tests.test_remoteui tests.test_remotebridge tests.test_phone tests.test_surveyui`. Hold TCP and UDP ports with separate listeners. Check **NOT STARTED**, the exact service and port, keyboard focus, disabled credentials, rollback of HTTP after OSC failure, and retry on the original port. Check that the first listener remains in control.
+2. At 100%, 125%, 150% and 200% check Local automation, Studio, Browser remote and Phone. Verify readable error messages, stable frames and retained focus. Keep the running countdown out of static frame comparisons. Check that **Stop** clears invitation and progress.
+3. Run `node tests/phone_browser.mjs` and `node tests/remote_browser.mjs`. Check single-use links, repeated scans, strict origins, UTF-8 JSON, status and timeout messages, permission interruption, local WAV fallback and explicit uploads. Verify that microphone permission alone cannot establish a pairing.
+4. Run `python -m tests.check_phone_browser` and `python -m tests.check_remote_browser --loopback`. The recorder test checks the generated certificate fingerprint, limits trust to its public key in a disposable Edge profile and exercises the actual HTTPS service. Expect **Paired**, After, Guided, Desk, Right, **Mic off** and no take. Keep real phones and audio **NOT RUN**.
+
+The original Firefox reset by itself does not identify the listener. The original iPhone report concerned a failed **Pair with desktop** action after page load. The earlier UI also allowed microphone use before pairing, retained a stale invitation on same-tab rescans and rejected an explicit UTF-8 JSON charset. These are independent test cases. [Issue #108](https://github.com/fantuz/adamaudio-controller/issues/108) tracks physical confirmation.
+
+The [v2.6.1 source run](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860051699) passed all 1,271 tests in 291.437 seconds. [Listener and browser evidence](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860018371) includes the initial test driver error and same-build retest. [Candidate package checks](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860057909) passed 267 tests against 102 frozen modules. Release verification is recorded separately.
+
 ## Published v2.6.0 software checks
 
 [Release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0) · [Commit ffc8e1e](https://github.com/fantuz/adamaudio-controller/commit/ffc8e1e058c65961cbc19ec69eaebffbd96e12ae) · [Test results](VALIDATION-v2.6.0.csv) · [Tracker #101](https://github.com/fantuz/adamaudio-controller/issues/101)

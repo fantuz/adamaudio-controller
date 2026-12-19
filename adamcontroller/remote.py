@@ -424,7 +424,10 @@ class RemoteServer:
         if bool(cert) != bool(key) or (host != "127.0.0.1" and not cert):
             raise ValueError("Provide a trusted certificate and matching key for LAN access.")
         self.remote, self.host, self.port = remote, host, port
-        self._context = make_context(host, cert, key)[0] if cert else None
+        try:
+            self._context = make_context(host, cert, key)[0] if cert else None
+        except OSError:
+            raise ValueError("Check the certificate chain and matching key.") from None
         self._thread = None
         self.url = self._address = ""
 

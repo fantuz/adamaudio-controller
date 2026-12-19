@@ -1,5 +1,6 @@
 """Authenticated local API, timing and data minimization. Use only loopback for I/O."""
 
+import errno
 import http.client
 import json
 import os
@@ -9,6 +10,7 @@ from dataclasses import replace
 from unittest.mock import Mock, patch
 
 from adamcontroller.automation import Gateway, HttpServer, _Handler, access_token, snapshot
+from adamcontroller.listenerror import listen_error
 from adamcontroller.stereo import Channel
 
 LEFT = Channel("A7V", "private serial", -18, False, False, "XLR", "Ext")
@@ -32,6 +34,31 @@ def http_call(port, token, payload=None, *, path=None, headers=None):
         return reply.status, json.loads(reply.read())
     finally:
         con.close()
+
+
+class ListenErrorTests(unittest.TestCase):
+    def test_service_port_cause_recovery_and_redaction(self):
+        for code, reason in (
+            (errno.EADDRINUSE, "is in use"),
+            (10048, "is in use"),
+            (errno.EACCES, "in use or blocked"),
+            (10013, "in use or blocked"),
+            (errno.EADDRNOTAVAIL, "address on this computer"),
+            (10049, "address on this computer"),
+            (errno.ENOBUFS, "could not open"),
+        ):
+            with self.subTest(code=code):
+                message = listen_error("HTTP", 8765, OSError(code, "SECRET", "SECRET.pem"))
+                self.assertTrue(message.startswith("Not started."))
+                self.assertIn("HTTP port 8765", message)
+                self.assertIn(reason, message)
+                self.assertIn("Choose", message)
+                self.assertNotIn("SECRET", message)
+        error = OSError(errno.EINVAL, "SECRET")
+        error.winerror = 10048
+        message = listen_error("Phone HTTPS", 0, error)
+        self.assertIn("Phone HTTPS automatic port is in use", message)
+        self.assertNotIn("port 0", message)
 
 
 class Readback(unittest.TestCase):
@@ -280,6 +307,11 @@ class LocalHTTP(unittest.TestCase):
         self.assertEqual(self.call(b'{"action":"step","value":1}')[0], 403)
 
     def test_busy_listener_and_close(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            with socket.socket() as second:
+                second.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                with self.assertRaises(OSError):
+                    second.bind(("127.0.0.1", self.server.port))
         with self.assertRaises(OSError):
             HttpServer(self.gateway, self.server.port).start()
         self.server.close()

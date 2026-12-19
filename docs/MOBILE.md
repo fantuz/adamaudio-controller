@@ -18,10 +18,27 @@ Use a browser with microphone access, AudioWorklet and a 44.1 or 48 kHz audio co
 1. Open **Tools → Room survey… → Capture**. Select the measurement, side, position or zone and **Before** or **After**. Start with **Check**.
 2. Open **Phone → List local IPs**. Select or enter the computer's private IPv4 address on the same trusted network as the phone. Keep the default HTTPS port 8767 unless it is busy. Loopback works only on the computer itself.
 3. For a phone with an established certificate trust chain, supply the PEM **Certificate chain** and its matching, unencrypted PEM **Private key**. The leaf must include the exact IP address in its subject alternative names. Keep the key private on this computer. If both fields are empty the app generates a temporary self-signed certificate. It does not add any trusted roots. If the phone cannot verify the certificate, use the file workflow. Do not bypass browser warnings.
-4. Select **Start pairing**. Scan the displayed QR code with the phone, open the page and tap **Pair with desktop**. Keep the code private. If a browser used the invitation already, stop the session and start a new one for another code.
-5. Return to **Capture**. Check the task at the top of the phone page against the desktop. Choose **Refresh measurement** after changing the desktop selection. A changed task invalidates the previous upload ticket. Wait for the desktop analysis before advancing.
+4. Select **Start pairing**. Scan the private QR code and open it directly in your browser. Tap **Pair with desktop**. Wait for **Paired** on both screens. You can test this entire connection without microphone permission or playback.
+5. Return to **Capture**. Match the stage, measurement, position and side on the phone to the desktop. Only then choose **Enable microphone** if you plan to record. Choose **Refresh measurement** after changing the desktop selection. A changed task invalidates the previous upload ticket. Wait for the desktop analysis before advancing.
 
 The listener runs for at most 20 minutes. Select **Phone → Stop** or close the survey as soon as you finish. Network isolation between Wi-Fi clients or a firewall can prevent pairing. Do not forward the port or expose the service on a public interface. The separate [automation service](AUTOMATION.md) stays on loopback.
+
+## If pairing fails
+
+Microphone permission lets the page use the phone's input. Only **Pair with desktop** requests a desktop session. In v2.6.1 the Phone tab shows the last step the server saw. The hint clears when the session ends.
+
+| What you see | What to do |
+| --- | --- |
+| **NOT STARTED** and a port number | Select a free HTTPS port or free the selected port. Start again and use the newly displayed code. |
+| HTTPS handshake failed or no HTTPS reply | Check that both devices are on the same trusted network, the session is running and the browser trusts the certificate for the exact address. Use WAV transfer if trust is unavailable. |
+| Page requested, still waiting | Open the full invitation in a fresh browser tab. Tap **Pair with desktop**. A page request alone does not pair the phone. |
+| **On this phone** or invalid invitation | A page without the complete invitation can save local files. Close the old tab and scan the current code directly. Avoid reloading the page after scanning because it removes the invitation from the address bar. |
+| HTTP 401 or expired session | Choose **Stop → Start pairing** and scan the new code. Only one browser can use it. |
+| HTTP 403 or 415 | Reopen the complete HTTPS link in a browser. Keep the original address. For 415 check the app version and browser compatibility. |
+| Phone reports pairing failed but desktop says **Paired** | The desktop accepted the invitation. The reply may have been lost. Start a new session and scan the new code. |
+| **Paired** but no measurement | Check the selected take on the desktop. Wait for a pending take to finish, then tap **Refresh measurement**. |
+
+**Record locally instead** keeps a WAV on the phone. Use **Return to pairing** while idle to go back to an unused invitation. Older versions can enable the microphone before pairing. Stop local capture and scan a fresh code to pair first. If reporting a failure, share only the app and browser versions and the messages from each screen. Keep QR codes, links, addresses and recordings private.
 
 ## Record a take
 

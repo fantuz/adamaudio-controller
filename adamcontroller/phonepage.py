@@ -30,7 +30,8 @@ button:disabled{opacity:.5}
 [hidden]{display:none!important}
 meter,progress{accent-color:var(--mint);width:100%;display:block;height:1rem;margin:.85rem 0}
 #elapsed{font-variant-numeric:tabular-nums;color:var(--mint);font-weight:650}
-#message{font-size:.94rem;margin-top:.9rem}
+#message{font-size:.94rem;margin:.85rem 0;overflow-wrap:anywhere}
+#message:empty{display:none}
 #message.warn{color:#ffc57a}
 footer{padding:.5rem .2rem}
 </style>
@@ -41,25 +42,28 @@ footer{padding:.5rem .2rem}
 <section id="link">
 <p class="hint" id="prompt">Scan the QR code on your computer to pair, or save a recording locally.</p>
 <button id="pair" class="primary" hidden>Pair with desktop</button>
+<button id="standalone" hidden>Record locally instead</button>
+<button id="back" hidden>Return to pairing</button>
 <button id="refresh" hidden>Refresh measurement</button>
-<label id="local">Local recording
+<label id="local" hidden>Local recording
 <select id="mode"><option>Check</option><option>Guided</option><option>Roaming</option></select>
 </label>
+<noscript>Enable JavaScript to use the recorder.</noscript>
 </section>
-<section>
+<p role="status" aria-live="polite" id="message"></p>
+<section id="recorder" hidden>
 <div class="row"><h2 id="step">1 · Check the mic</h2><span id="elapsed"></span></div>
 <p id="guide"></p>
 <meter id="level" min="-72" max="0" low="-60" high="-6" optimum="-24" value="-72"
  aria-label="Digital input peak in dBFS"></meter>
 <div class="row hint"><span id="peak">Mic off</span><span id="rate"></span></div>
 <progress id="progress" max="1" value="0" aria-label="Recording time" hidden></progress>
-<button class="primary" id="arm">Enable microphone</button>
+<button class="primary" id="arm" hidden>Enable microphone</button>
 <button class="primary" id="record" hidden>Start recording</button>
 <button class="stop" id="stop" hidden>Stop and discard</button>
 <button class="primary" id="upload" hidden>Send to desktop</button>
 <a id="save" download="room-microphone.wav" hidden>Save WAV on this phone</a>
 <button id="discard" hidden>Discard and start over</button>
-<p role="status" aria-live="polite" id="message"></p>
 </section>
 <details><summary>Timing and input settings</summary>
 <p class="hint" id="settings">The browser will be asked to disable speech processing.</p>
@@ -71,8 +75,8 @@ Only Send transfers audio to the paired desktop. Saved WAV files can contain nea
 <script>
 'use strict';
 const el = id => document.getElementById(id);
-let invite = location.hash.slice(1);
-if (location.hash) history.replaceState(null, '', location.pathname);
+const credential = value => typeof value==='string' && /^[a-f0-9]{48}$/.test(value);
+let invite = '', localOnly = true;
 let key = '', task = null, ticket = '', state = 'idle', generation = 0;
 let ctx, stream, node, source, timeout, capture, probes = [], processing = 'unknown';
 const mode = () => task ? task.mode : el('mode').value;
@@ -85,14 +89,21 @@ function message(text, warn=false) {
   el('message').classList.toggle('warn',warn);
 }
 function show(id, enabled) { el(id).hidden=!enabled; }
+function canArm() {
+  return state==='idle' && !document.hidden && (localOnly || !!(key && task && ticket));
+}
 function render(next) {
   state=next;
   const idle=state==='idle', ready=state==='ready', recording=state==='recording', review=state==='review';
-  show('link',idle);
-  show('local',!key);
-  show('pair',!!invite && !key);
-  show('refresh',!!key);
-  show('arm',idle && (!key || !!task));
+  const pairing=state==='pairing', loading=state==='loading', invited=!key && !localOnly;
+  show('link',idle || pairing || loading);
+  show('local',idle && localOnly);
+  show('pair',idle && invited && !!invite);
+  show('standalone',idle && invited);
+  show('back',idle && localOnly && !!invite);
+  show('refresh',idle && !!key);
+  show('recorder',localOnly || !!task);
+  show('arm',idle && (localOnly || !!task));
   show('record',ready);
   show('progress',recording);
   show('stop',ready || recording || state==='starting');
@@ -101,9 +112,10 @@ function render(next) {
   show('upload',review && !!key);
   show('discard',review || delivered);
   el('discard').textContent=delivered ? 'Clear WAV and continue' : 'Discard and start over';
-  el('badge').textContent=key ? 'Paired' : 'On this phone';
+  el('badge').textContent=key ? 'Paired' : pairing ? 'Pairing…' : invited ? 'Not paired' : 'On this phone';
   el('stage').textContent=task ? task.stage+' · '+task.mode : 'Room microphone';
-  el('name').textContent=task ? task.zone+' · '+task.side : 'Capture a measurement';
+  el('name').textContent=task ? task.zone+' · '+task.side : key ? 'Desktop measurement' :
+    invited ? 'Connect to your desktop' : 'Local WAV recording';
   el('step').textContent=recording ? 'Recording' : ready ? '2 · Ready' :
     review ? '3 · Review' : delivered ? 'Delivered' : state==='sending' ? 'Sending…' :
     state==='starting' ? 'Preparing…' : '1 · Check the mic';
@@ -112,9 +124,39 @@ function render(next) {
     : mode()==='Guided' ? 'Hold still at ear height. Keep the phone in the same orientation for both speakers.'
     : 'Hold still in a quiet room throughout the stepped level check.';
   el('elapsed').textContent=duration()+' s';
-  if(key) el('prompt').textContent='Confirm the desktop measurement matches the heading. Refresh after changing the selection.';
-  else if(invite) el('prompt').textContent='Pair with the desktop that displayed this code. You can also save a local WAV without pairing.';
+  el('prompt').textContent=pairing ? 'Contacting the desktop…' :
+    loading ? 'Paired. Loading the measurement…' :
+    task ? 'Check the heading against the desktop. Refresh after changing the measurement.' :
+    key ? 'Refresh the measurement before enabling the microphone.' :
+    invited && invite ? 'Pair first. You can enable the microphone after the measurement loads.' :
+    invited ? 'Scan the current QR code in your browser to pair with the desktop.' :
+    invite ? 'This recording stays on your phone. Return to pairing to send a new take to the desktop.' :
+    'No invitation in this link. Scan the desktop QR code to pair, or save a local WAV here.';
 }
+function readInvite() {
+  const fragment=location.hash.slice(1);
+  if(!fragment) return;
+  // A repeat scan may navigate the existing tab. Never replace a session or a recording.
+  let cleared=false;
+  try {history.replaceState(null,'',location.pathname); cleared=true;} catch {}
+  if(state!=='idle' || key || capture) return;
+  localOnly=false;
+  invite=cleared && credential(fragment) ? fragment : '';
+  render('idle');
+  message(invite ? '' : 'Incomplete or invalid invitation. Open the full QR link in your browser.',!invite);
+}
+el('standalone').onclick=()=>{
+  if(state!=='idle' || key) return;
+  localOnly=true;
+  message('');
+  render('idle');
+};
+el('back').onclick=()=>{
+  if(state!=='idle' || !localOnly || !invite) return;
+  localOnly=false;
+  message('');
+  render('idle');
+};
 async function request(path, payload={}, token=key, meta=null) {
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),meta ? 20000 : path==='/clock' ? 1200 : 4500);
@@ -122,36 +164,75 @@ async function request(path, payload={}, token=key, meta=null) {
     const headers={Authorization:'Bearer '+token,'Content-Type':meta?'application/octet-stream':'application/json'};
     if(meta) headers['X-Capture']=JSON.stringify(meta);
     const response=await fetch(path,{method:'POST',headers,body:meta?payload:JSON.stringify(payload),
-      signal:controller.signal,credentials:'omit',cache:'no-store',redirect:'error'});
+      signal:controller.signal,credentials:'omit',cache:'no-store',redirect:'error',
+      mode:'same-origin',referrerPolicy:'same-origin'});
     if(!response.ok) throw Object.assign(new Error(),{status:response.status});
-    return await response.json();
+    const data=await response.json();
+    if(controller.signal.aborted) throw new Error();
+    return data;
+  } catch(e) {
+    // The timeout signal is authoritative even if the browser reports a generic load failure.
+    if(controller.signal.aborted) throw Object.assign(new Error(),{name:'AbortError'});
+    throw e;
   } finally {clearTimeout(timer);}
 }
+function linkError(error,pairing) {
+  const status=error.status, step=pairing ? 'Pairing' : 'Measurement refresh';
+  const restart='Choose Stop, then Start pairing on the desktop and scan the new code.';
+  if(status===401 || status===410) {
+    invite=key='';
+    return step+' failed (HTTP '+status+'). This code or session is no longer valid. '+restart;
+  }
+  if(!pairing && status===409)
+    return 'Measurement pending (HTTP 409). Check the selection or previous take on the desktop, then refresh.';
+  if(status===403) return step+' blocked (HTTP 403). Open the QR link directly in your browser.';
+  if(status===415) return step+' failed (HTTP 415). Check the desktop version and browser compatibility.';
+  if(status) return step+' failed (HTTP '+status+'). Check pairing on the desktop.';
+  const cause=error.name==='AbortError' ? ' timed out. Check Wi-Fi and the desktop pairing timer.' :
+    error.name==='SyntaxError' ? ' received an invalid reply.' :
+    ' received no HTTPS reply. Check Wi-Fi and certificate trust. Never bypass a certificate warning.';
+  return step+cause+(pairing ? ' If the desktop already says Paired, restart pairing there.' :
+    ' Choose Refresh measurement to try again.');
+}
 async function refresh() {
-  render('waiting');
-  task=null;
+  if(!key || !['idle','pairing'].includes(state)) return;
+  task=null; ticket='';
+  message('');
+  render('loading');
   try {
     const data=await request('/task');
+    const t=data?.task;
+    if(!t || !['Check','Guided','Roaming'].includes(t.mode) || !['Left','Right'].includes(t.side) ||
+       !['Before','After'].includes(t.stage) || typeof t.zone!=='string' || !t.zone.trim() ||
+       typeof data.ticket!=='string' || !/^[a-f0-9]{32}$/.test(data.ticket)) throw new SyntaxError();
     task=data.task; ticket=data.ticket;
-    message('Start recording here first. Then start the desktop signal within five seconds.');
+    message('Enable the microphone when ready. Start recording before the desktop signal.');
   } catch(e) {
-    message(e.status===409?'Wait for the desktop to accept the previous take, then refresh.':
-      'Cannot refresh. Check the desktop session or scan a new code.',true);
+    message(linkError(e,false),true);
   }
   render('idle');
 }
-el('mode').onchange=()=>render('idle');
+el('mode').onchange=()=>{if(localOnly && state==='idle') render('idle');};
 el('refresh').onclick=refresh;
 el('pair').onclick=async()=>{
-  render('waiting');
-  try {
-    key=(await request('/pair',{},invite)).session;
-    invite='';
-    await refresh();
-  } catch(e) {
-    render('idle');
-    message('Pairing failed. Request a fresh QR code or save a local WAV.',true);
+  if(state!=='idle' || localOnly || !invite || key || document.hidden) return;
+  if(location.protocol!=='https:' || !window.isSecureContext) {
+    message('Pairing requires trusted HTTPS. Check the certificate or use the file workflow.',true);
+    return;
   }
+  render('pairing');
+  message('');
+  try {
+    const reply=await request('/pair',{},invite);
+    if(!credential(reply?.session)) throw new SyntaxError();
+    key=reply.session;
+    invite='';
+  } catch(e) {
+    message(linkError(e,true),true);
+    render('idle');
+    return;
+  }
+  return refresh();
 };
 
 async function measureLink(epoch) {
@@ -233,21 +314,45 @@ function cancel(reason='Recording discarded.') {
 }
 el('stop').onclick=()=>cancel();
 el('arm').onclick=async()=>{
+  if(!canArm()) return;
   const epoch=++generation;
   render('starting');
   message('Allow the microphone. Keep this tab open.');
+  let failure='This browser cannot open the microphone. Use a browser with microphone and Web Audio support.';
   try {
-    if(!window.isSecureContext || !navigator.mediaDevices) throw new Error();
+    if(!window.isSecureContext) {
+      cancel('The microphone requires trusted HTTPS. Check certificate trust before recording.');
+      return;
+    }
+    if(!navigator.mediaDevices?.getUserMedia || typeof AudioContext!=='function') throw new Error();
     ctx=new AudioContext();
     const rate=ctx.sampleRate;
-    if(![44100,48000].includes(rate) || !ctx.audioWorklet) throw new Error();
-    const resume=ctx.resume();
-    const input=navigator.mediaDevices.getUserMedia({audio:{channelCount:1,autoGainControl:false,
-        noiseSuppression:false,echoCancellation:false},video:false});
-    const mic=await input;
+    if(![44100,48000].includes(rate)) {
+      cancel('Unsupported sample rate. Use an input at 44.1 or 48 kHz.');
+      return;
+    }
+    if(!ctx.audioWorklet || typeof AudioWorkletNode!=='function') {
+      cancel('AudioWorklet is unavailable. Open this page in a compatible browser on trusted HTTPS.');
+      return;
+    }
+    // Start both from this gesture. Handle early resume rejection while permission is pending.
+    const resume=ctx.resume().then(()=>true,()=>false);
+    let mic;
+    try {
+      mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,autoGainControl:false,
+          noiseSuppression:false,echoCancellation:false},video:false});
+    } catch(e) {
+      if(epoch!==generation) return;
+      if(['NotAllowedError','SecurityError'].includes(e.name))
+        cancel('Microphone access denied. Allow microphone access for this site and try again.');
+      else if(e.name==='NotFoundError') cancel('No microphone found. Check the input and try again.');
+      else cancel('Microphone unavailable. Check the input, close other recording apps and try again.');
+      return;
+    }
     if(epoch!==generation) {mic.getTracks().forEach(t=>t.stop());return;}
     stream=mic;
-    await resume;
+    failure='Audio did not start. Keep this tab visible and tap Enable microphone again.';
+    if(!await resume) throw new Error();
     if(epoch!==generation) return;
     const track=mic.getAudioTracks()[0];
     track.onended=()=>cancel('Input stopped. Check your microphone and try again.');
@@ -256,12 +361,14 @@ el('arm').onclick=async()=>{
     processing=flags.some(x=>x===true)?'on':flags.every(x=>x===false)?'off':'unknown';
     el('settings').textContent=['Gain control','Noise suppression','Echo cancellation']
       .map((name,i)=>name+' '+(typeof flags[i]==='boolean'?(flags[i]?'on':'off'):'unknown')).join(' · ');
+    failure='Could not load the audio recorder. Check AudioWorklet support in this browser.';
     const url=URL.createObjectURL(new Blob(['('+defineRecorder.toString()+')()'],{type:'text/javascript'}));
     try {await ctx.audioWorklet.addModule(url);} finally {URL.revokeObjectURL(url);}
     if(epoch!==generation) return;
     message('Checking the link…');
     await measureLink(epoch);
     if(epoch!==generation) return;
+    failure='Audio interrupted. Check the microphone and keep this tab visible.';
     if(ctx.state!=='running') throw new Error();
     ctx.onstatechange=()=>{if(ctx && ctx.state!=='running') cancel('Audio interrupted. Please repeat.');};
     source=ctx.createMediaStreamSource(mic);
@@ -304,7 +411,7 @@ el('arm').onclick=async()=>{
     message(warning+'Processing '+processing+'. Start recording, then start the desktop signal within five seconds.',
       !!warning || processing!=='off');
   } catch(e) {
-    if(epoch===generation) cancel('Check microphone permission, trusted HTTPS, 44.1 or 48 kHz audio, and AudioWorklet support.');
+    if(epoch===generation) cancel(failure);
   }
 };
 el('record').onclick=()=>{
@@ -364,11 +471,16 @@ el('upload').onclick=async()=>{
       'Delivery unconfirmed. Retry this same take or save a WAV.',true);
   }
 };
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden && ['ready','starting','recording'].includes(state))
+function interruptMic() {
+  if(state==='starting')
+    cancel('Microphone setup interrupted. Keep this tab visible and tap Enable microphone again.');
+  else if(state==='ready' || state==='recording')
     cancel('Recording stopped when the page was hidden. Please repeat.');
-});
-window.addEventListener('pagehide',()=>{generation++;closeMic();});
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden) interruptMic();});
+window.addEventListener('pagehide',interruptMic);
+window.addEventListener('hashchange',readInvite);
 render('idle');
+readInvite();
 </script>
 </html>""".encode("utf-8")

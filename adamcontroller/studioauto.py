@@ -6,13 +6,12 @@ from types import SimpleNamespace
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QVBoxLayout, QWidget
 
-from .automation import Gateway, HttpServer, studio_snapshot
-from .automationui import port_box
+from .automation import Gateway, studio_snapshot
+from .automationui import ListenerError, ListenerStatus, port_box, start_listeners
 from .dialogs import button, card, label, row
 from .homeassistant import home_assistant_yaml
 from .midi import ACTIONS, DIALS, Bindings, _describe
 from .midiprofiles import MappingEditor, example
-from .osc import OscServer
 from .remotebridge import StudioBrowser
 from .reviewui import save_text
 
@@ -60,6 +59,10 @@ class StudioAutomation(QWidget):
         )
         self.address = label("", wrap=True)
         self.address.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.status = ListenerStatus(
+            self,
+            "On this computer only. Switching targets stops local access and cancels queued actions.",
+        )
         box.addWidget(self.address)
         self.copy = button("Copy token", self.copy_token, "bar")
         self.export = button("Export Home Assistant…", self.export_yaml, "bar")
@@ -105,7 +108,11 @@ class StudioAutomation(QWidget):
         self.target = target_id if binding else None
         self.binding = binding
         self.reload_messages()
-        self.notice.setText("Select Start to share only this target." if binding else "")
+        self.notice.setText(
+            "The HTTP API requires a bearer token. For web controls, choose Browser remote."
+            if binding
+            else ""
+        )
         self.refresh()
 
     def _current(self):
@@ -128,31 +135,21 @@ class StudioAutomation(QWidget):
         self.mapping.setEnabled(bool(self.target))
         self.message.setEnabled(bool(self.target))
         self.audition.setEnabled(bool(self.target and self.message.currentData()))
-        self.badge.setText(
-            "STOPPED" if not running else "DEMO CONTROL" if self.gateway.controls else "READ ONLY"
-        )
-        if running:
-            address = f"http://127.0.0.1:{self.http.port}{self.gateway.http_base}/status"
-            if self.osc:
-                address += f"\nOSC   127.0.0.1:{self.osc.port}   {self.gateway.osc_base}/status"
-        else:
-            address = (
-                "Loopback only. Switching targets stops both services and cancels queued actions."
-            )
-        self.address.setText(address)
+        self.status.refresh(self.gateway, self.http, self.osc)
 
     def toggle_server(self):
         if self.gateway:
             self.stop_local()
             return
+        self.status.clear()
         try:
             self.start(
                 self.port.value(),
                 self.osc_port.value() if self.enable_osc.isChecked() else None,
                 self.allow.isChecked(),
             )
-        except OSError:
-            self.notice.setText("Could not open these ports. Choose unused ports and try again.")
+        except ListenerError as exc:
+            self.status.failed(exc)
         except (ValueError, RuntimeError) as exc:
             self.notice.setText(str(exc))
 
@@ -160,18 +157,14 @@ class StudioAutomation(QWidget):
         if self.gateway or not self._current():
             raise ValueError("Stop sharing and choose an available target.")
         gateway = Gateway(controls, target=self.target, members=self.binding[1])
-        http = HttpServer(gateway, port).start()
-        try:
-            osc = OscServer(gateway, osc_port).start() if osc_port is not None else None
-        except Exception:
-            gateway.close()
-            http.close()
-            raise
+        http, osc = start_listeners(gateway, port, osc_port)
         self.gateway, self.http, self.osc = gateway, http, osc
         self.tick()
         self.timer.start()
         self.refresh()
-        self.notice.setText("Use this target’s token. Different trims on a side are unavailable.")
+        self.notice.setText(
+            "HTTP API access needs this target’s bearer token. For web controls, choose Browser remote."
+        )
 
     def stop(self):
         self.browser.reset()
@@ -179,6 +172,7 @@ class StudioAutomation(QWidget):
 
     def stop_local(self):
         self.timer.stop()
+        self.status.clear()
         if self.gateway:
             self.gateway.close()
             if self.osc:

@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import socket
 import tempfile
 import time
 import unittest
@@ -134,6 +135,33 @@ class SurveyWorkflow(unittest.TestCase):
             d.export.click()
             self.assertTrue((self.root / "report.html").exists())
             self.assertTrue(d.dirty)
+
+    def test_phone_busy_port_then_retry_and_progress_reset(self):
+        phone = self.dialog(True).phone
+        phone.host.setEditText("127.0.0.1")
+        with socket.socket() as held:
+            held.bind(("127.0.0.1", 0))
+            held.listen()
+            port = held.getsockname()[1]
+            phone.port.setValue(port)
+            phone.start.click()
+            self.assertIsNone(phone.server)
+            self.assertEqual(phone.state.text(), "NOT STARTED")
+            self.assertIn(f"Phone HTTPS port {port}", phone.note.text())
+            self.assertFalse(phone.tick.isActive())
+            self.assertFalse(phone.code.pixmap().width())
+            self.assertTrue(phone.start.isEnabled())
+        phone.start.click()
+        self.assertIsNotNone(phone.server, phone.note.text())
+        self.assertTrue(phone.tick.isActive())
+        phone.server._observe("/", 200)
+        phone.update_session()
+        self.assertFalse(phone.progress.isHidden())
+        self.assertIn("Pair with desktop", phone.progress.text())
+        phone.stop_button.click()
+        self.assertTrue(phone.progress.isHidden())
+        self.assertEqual(phone.progress.text(), "")
+        self.assertTrue(phone.start.isEnabled())
 
     def test_pairing_end_to_end_and_one_ack_per_take(self):
         # Real HTTPS transport is exercised in test_phone. Exercise the UI,

@@ -107,6 +107,48 @@ class PhonePairing(unittest.TestCase):
         self.assertEqual(self.call("/task", {"stage": "After"})[0], 400)
         self.assertIsNone(self.service.poll())
 
+    def test_page_pair_and_task_have_independent_private_progress(self):
+        self.assertEqual(self.call("/")[0], 200)
+        self.assertIn("Pair with desktop", self.service.progress())
+        self.assertEqual(self.call("/favicon.ico")[0], 404)
+        self.assertIn("Pair with desktop", self.service.progress())
+        self.service._observe("tls", 0)
+        self.assertIn("HTTPS handshake failed", self.service.progress())
+        self.assertEqual(self.call("/pair", {}, token="wrong")[0], 401)
+        self.service._observe("tls", 0)
+        self.assertIn("HTTP 401", self.service.progress())
+        self.assertNotIn(self.invite, self.service.progress())
+        self.pair()
+        self.assertIn("accepted", self.service.progress())
+        self.assertEqual(self.call("/task", {})[0], 200)
+        self.assertIn("Measurement requested", self.service.progress())
+        self.assertEqual(self.call("/pair", {}, token=self.invite)[0], 401)
+        self.service._observe("tls", 0)
+        self.assertIn("Measurement requested", self.service.progress())
+        for private in (self.token, self.invite, self.address.netloc, TASK["zone"]):
+            self.assertNotIn(private, self.service.progress())
+        self.service.stop()
+        self.assertEqual(self.service.progress(), "")
+
+    def test_json_utf8_compatibility_without_loosening_other_checks(self):
+        for suffix in (";charset=latin1", ";charset=utf-8;extra=1", ";charset=utf-16"):
+            self.assertEqual(
+                self.call("/pair", {}, headers={"Content-Type": "application/json" + suffix})[0],
+                415,
+            )
+        self.assertIn("HTTP 415", self.service.progress())
+        fields = {"Content-Type": 'application/json; charset="UTF-8"'}
+        self.assertEqual(self.call("/pair", {}, headers=fields | {"Origin": "null"})[0], 403)
+        self.assertEqual(self.call("/pair", "{}".encode("utf-16"), headers=fields)[0], 400)
+        code, result = self.call("/pair", {}, headers=fields)
+        self.assertEqual(code, 200)
+        self.token = result["session"]
+        self.assertEqual(
+            self.call("/task", {}, headers={"Content-Type": "application/json;charset=utf-8"})[0],
+            200,
+        )
+        self.assertEqual(self.call("/take", b"abc", meta={}, headers=fields)[0], 415)
+
     def test_host_origin_framing_and_json(self):
         self.assertEqual(self.call("/", headers={"Host": "other.invalid"})[0], 403)
         self.assertEqual(self.call("/pair", {}, headers={"Origin": "null"})[0], 403)

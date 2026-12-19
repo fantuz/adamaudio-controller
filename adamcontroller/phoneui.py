@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from .dialogs import button, label, row
+from .listenerror import listen_error
 from .phone import PhoneServer
 from .phonecert import make_context, qr_matrix
 from .surveyio import write_page
@@ -129,6 +130,11 @@ class PhoneTab(QWidget):
         info.addWidget(self.fingerprint)
         self.state = label("OFF", "pill")
         info.addWidget(self.state)
+        self.progress = label("", wrap=True)
+        self.progress.setAccessibleName("Phone connection progress")
+        self.progress.setFixedWidth(260)
+        self.progress.hide()
+        info.addWidget(self.progress)
         self.previous_url = ""
 
     def interfaces(self):
@@ -191,6 +197,7 @@ class PhoneTab(QWidget):
     def begin(self):
         if self.server or not self.task:
             return
+        candidate = None
         try:
             host = self.host.currentText().strip()
             context, pin = make_context(host, self.cert.text(), self.key.text())
@@ -199,7 +206,13 @@ class PhoneTab(QWidget):
             self.server = candidate.start()
             self.update_session()
         except (ValueError, OSError, RuntimeError, ImportError) as exc:
+            bind_error = candidate is not None and self.server is None and isinstance(exc, OSError)
             self.stop()
+            self.state.setText("NOT STARTED")
+            if bind_error:
+                self.note.setText(listen_error("Phone HTTPS", self.port.value(), exc))
+                self.port.setFocus()
+                return
             self.note.setText(
                 str(exc)
                 if isinstance(exc, ValueError) and not isinstance(exc, ipaddress.AddressValueError)
@@ -211,7 +224,7 @@ class PhoneTab(QWidget):
         )
         self._toggle(True)
         self.note.setText(
-            "Scan privately. Only pair if the browser trusts the certificate. Select the take on Capture before recording."
+            "Scan privately in a trusted browser. Tap Pair with desktop before enabling the mic."
         )
         self.tick.start()
 
@@ -226,6 +239,10 @@ class PhoneTab(QWidget):
             return
         if self.state.text() != status:
             self.state.setText(status)
+        progress = server.progress()
+        if progress != self.progress.text():
+            self.progress.setText(progress)
+            self.progress.setVisible(bool(progress))
         url = server.url
         if self.previous_url != url:
             self.previous_url = url
@@ -246,6 +263,8 @@ class PhoneTab(QWidget):
         self.previous_url = ""
         self.code.setText("No active invitation")
         self.fingerprint.clear()
+        self.progress.clear()
+        self.progress.hide()
         self.state.setText("OFF")
         self.note.setText("No server is running.")
         self._toggle(False)
