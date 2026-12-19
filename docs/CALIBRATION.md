@@ -1,8 +1,22 @@
-# Calibration workbench · v1.7.0
+# Calibration workbench
 
-For a reversible trim plan in v2.0.0, open [Studio → Match…](MATCH.md). It accepts the same separate response files and saved room sessions. Match keeps the predicted gap separate from a follow-up reading.
+## Calibrate an A7V with Demo off
 
-Start in **Demo** and open **Tools → Calibration workbench…**. All four tabs work offline. The workbench uses examples or files you choose. It never opens a microphone, plays a sweep or sends settings to a speaker. Levels are relative. A trim prediction cannot establish sound pressure at the seat.
+Open **Tools → Calibration**. You can leave **Enable Demo mode** unchecked. For measurement and file analysis you can stay **OFFLINE** or connect your A7Vs and leave editing off.
+
+| Goal | Choose | What unlocks the next step |
+| --- | --- | --- |
+| Compare measurements | **Calibration workbench → Stereo & room → Open pair…** | Select separate left and right REW files. **Session…** opens a saved room session. |
+| Use a measurement microphone | **[Analysis & calibration](MEASUREMENTS.md) → Find devices** | Select a microphone to enable **Start mic**. A speaker LAN connection supplies no microphone signal. |
+| Use a phone or WAV | **[Room survey](SURVEY.md) → Capture** | Start a new survey for recordings. On **Phone**, choose **Start pairing** and follow the [recorder guide](MOBILE.md). |
+| Review an EQ plan | **Analysis & calibration → EQ & compare** | Import a [response file](EQ.md) or select a completed take. The result is a prediction. |
+| Review speaker positions or delay | **Speaker layout & calibration** | Connect the monitor first. A matching ADAM Control profile with delay data enables preview. Applying a change separately requires the correct monitor, Ext and confirmation. |
+
+With Demo off the workbench has three tabs, **Microphone**, **Stereo & room** and **Subwoofer**. It reads files without starting audio or sending speaker commands. Relative levels cannot establish sound pressure at the seat. Importing a response does not install filters on your monitors.
+
+## Practice with examples
+
+Enable [Demo](../README.md#optional-demo) for the examples below and the fourth tab, **Recall rehearsal**. The separate [Studio → Match…](MATCH.md) tool rehearses a reversible trim plan with simulated monitors. It keeps the predicted gap separate from a follow-up reading.
 
 **Quick check** — Open **Microphone**, select **Example mic**, then **Reset trial → Review pair**. In **Stereo & room**, choose **500–2000 Hz**. Left should be 1.50 dB louder. The proposed 1.5 dB cut to Left predicts a zero gap. Choose **Room example** to see a different pair with simulated impulse responses.
 

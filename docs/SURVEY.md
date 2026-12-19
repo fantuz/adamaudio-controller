@@ -2,6 +2,12 @@
 
 Use **Tools → Room survey…** to find out whether a change helped at the listening position and around it. A phone can compare two placements when the mic, device settings and playback chain stay the same. The survey sits alongside [stereo balance](BALANCE.md) and the [calibration workbench](CALIBRATION.md). It has no speaker write, automatic EQ, trim or delay control.
 
+## Start with Demo off
+
+Open **Tools → Calibration → Room survey…**. Select **Check**, **Guided** or **Roaming**, then choose the speaker, position and stage. Import a WAV or open **Phone** and follow [the pairing instructions](MOBILE.md). You can check the connection and measurement heading before any microphone access or playback.
+
+If a survey already contains simulated takes, save it if needed and choose **New** for recordings. Editing permissions for speaker settings are independent of the survey.
+
 ## Try the workflow in silence
 
 On **Capture**, open **Measurement**, **Position or area**, **Speaker** or **Stage** to see all available choices. Click a row or use the arrow keys and Enter. Escape closes the list and keeps the previous value. **Check** fixes the position at **Seat**. Choose **Guided** for the five positions or **Roaming** for the six areas.

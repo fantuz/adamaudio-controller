@@ -2,6 +2,8 @@
 
 ## v2.6.1 · Listener startup and phone pairing
 
+The [published patch](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.1) passed [automated software verification](TESTING.md#published-v261-software-checks). Device, phone and acoustic checks remain separate from the [v2.7.0 preparation](INVENTORY-PREVIEW.md).
+
 [Milestone 16](https://github.com/fantuz/adamaudio-controller/milestone/16) · [Tracker #107](https://github.com/fantuz/adamaudio-controller/issues/107) · [Results](VALIDATION-v2.6.1.csv)
 
 - [#105](https://github.com/fantuz/adamaudio-controller/issues/105) identifies which service and port failed to start and allows a retry. See the [connection guide](AUTOMATION.md#check-the-status-address).
