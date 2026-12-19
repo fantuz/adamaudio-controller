@@ -80,9 +80,22 @@ class _Client(QWidget):
         description.addWidget(self.status)
         layout = row()
         layout.addLayout(description, 1)
-        layout.addLayout(row(self.view, self.control, self.revoke))
+        self.buttons = row(self.view, self.control, self.revoke)
+        layout.addLayout(self.buttons)
         layout.setContentsMargins(0, 4, 0, 4)
         self.setLayout(layout)
+
+    def reflow(self, width):
+        buttons = (self.view, self.control, self.revoke)
+        needed = sum(max(b.minimumWidth(), b.sizeHint().width()) for b in buttons)
+        needed += 2 * self.buttons.spacing()
+        description = self.layout().itemAt(0).minimumSize().width()
+        self.buttons.setDirection(
+            QBoxLayout.TopToBottom if width < needed else QBoxLayout.LeftToRight
+        )
+        self.layout().setDirection(
+            QBoxLayout.TopToBottom if width < needed + description + 8 else QBoxLayout.LeftToRight
+        )
 
     def refresh(self, info):
         access = info["permission"]
@@ -384,9 +397,9 @@ class RemoteDialog(QDialog):
             number = info["id"]
             if number not in self.rows:
                 self.rows[number] = _Client(self._session, number, self._permission)
-                self.rows[number].layout().setDirection(self._direction)
                 self.listing.addWidget(self.rows[number])
             self.rows[number].refresh(info)
+            self.rows[number].reflow(self._content_width())
         title = f"Browsers ({len(clients)})"
         if self.tabs.tabText(1) != title:
             self.tabs.setTabText(1, title)
@@ -471,19 +484,41 @@ class RemoteDialog(QDialog):
 
     def showEvent(self, event):
         super().showEvent(event)
+        self._reflow()
         self.refresh()
         self.timer.start()
 
+    def _content_width(self):
+        # Reserve the outer margins, scroll bar, page inset and card padding.
+        margins = self.layout().contentsMargins()
+        scroll = self.tabs.widget(0)
+        return (
+            self.width()
+            - margins.left()
+            - margins.right()
+            - scroll.verticalScrollBar().sizeHint().width()
+            - 6
+            - 32
+        )
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        # Reflow the controls instead of squeezing a QR code or hiding actions off to the side.
-        direction = QBoxLayout.TopToBottom if self.width() < 478 else QBoxLayout.LeftToRight
+        self._reflow()
+
+    def _reflow(self):
+        # The Windows fallback font can make the same URL twice as wide.
+        # Size against a full private endpoint even before the server starts.
+        width = self._content_width()
+        endpoint = self.address.fontMetrics().horizontalAdvance("https://192.168.100.100:65535")
+        invitation = max(self.invite.minimumWidth(), self.invite.sizeHint().width())
+        minimum = max(392, endpoint + invitation + self.destination.spacing())
+        direction = QBoxLayout.TopToBottom if width < minimum else QBoxLayout.LeftToRight
         if direction != self._direction:
             self._direction = direction
             for layout in (self.connection, self.destination, self.invitation):
                 layout.setDirection(direction)
-            for client in self.rows.values():
-                client.layout().setDirection(direction)
+        for client in self.rows.values():
+            client.reflow(width)
 
     def hideEvent(self, event):
         self.timer.stop()

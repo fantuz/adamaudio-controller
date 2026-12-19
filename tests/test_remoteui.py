@@ -301,3 +301,26 @@ class RemoteManagerTests(unittest.TestCase):
                 d.refresh()
                 self.app.processEvents()
             self.assertEqual(before, d.grab().toImage(), idx)
+
+    def test_wide_controls_in_compact_window_wrap_address_and_client_actions(self):
+        d = self.d
+        # Force the wide-font layout even on a platform with narrow glyphs.
+        d.invite.setMinimumWidth(420)
+        d.resize(560, 460)
+        d.start.click()
+        client = self.pair()
+        buttons = d.rows[client["id"]]
+        for button in (buttons.view, buttons.control, buttons.revoke):
+            button.setMinimumWidth(180)
+        d.refresh()
+        for idx in (0, 1):
+            d.tabs.setCurrentIndex(idx)
+            self.app.processEvents()
+            self.app.processEvents()
+            scroll = d.tabs.widget(idx)
+            self.assertEqual(scroll.horizontalScrollBar().maximum(), 0, idx)
+            if idx == 0:
+                self.assertGreater(d.invite.y(), d.address.y())
+                self.assertGreaterEqual(d.address.width(), d.address.minimumSizeHint().width())
+            else:
+                self.assertGreater(buttons.revoke.y(), buttons.control.y())
