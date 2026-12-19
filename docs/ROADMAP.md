@@ -2,6 +2,8 @@
 
 ## v2.8.0 · Offline firmware comparison
 
+The [published release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.8.0) passed [automated checks](TESTING.md#v280-firmware-comparison), including a Windows x64 upgrade and comparison of reports from v2.7.0.
+
 [Milestone 18](https://github.com/fantuz/adamaudio-controller/milestone/18) · [Implementation #123](https://github.com/fantuz/adamaudio-controller/issues/123) · [Release checks #124](https://github.com/fantuz/adamaudio-controller/issues/124) · [Results](VALIDATION-v2.8.0.csv)
 
 Compare [before and after reports](INVENTORY-PREVIEW.md#compare-firmware-reports) in a dedicated window or the CLI. Preserve the v2.7.0 format, show uncertainty for each component and keep archived data separate from current observations. Physical identity checks, monitor control and firmware installation remain outside this comparison.

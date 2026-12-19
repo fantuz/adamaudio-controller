@@ -4,6 +4,10 @@ Use the [quality standard](QUALITY.md) to choose the required cases and the [bla
 
 ## v2.8.0 firmware comparison
 
+On 19 December 2026 the [published build](https://github.com/fantuz/adamaudio-controller/actions/runs/50516584095) at `f952827` passed 1,320 tests per platform on Windows, macOS and Linux x64 and ARM64. Both Windows installers built. Windows x64 passed installation, repair and uninstall. [Public verification](https://github.com/fantuz/adamaudio-controller/issues/124#issuecomment-7871713386) covered 14 packages, 14 aliases, the manifest and all 29 checksum entries. Separate downloads verified the Windows x64 installer, desktop ZIP, CLI ZIP and metadata.
+
+The [final source retest](https://github.com/fantuz/adamaudio-controller/issues/124#issuecomment-7870970108) included the new contrast and component range checks. The [Windows x64 upgrade](https://github.com/fantuz/adamaudio-controller/issues/124#issuecomment-7871725147) preserved the project, Guided survey and preferences. All 378 files matched the published ZIP. All 438 tests passed in 49.949 s across 118 installed modules. The desktop and both CLIs produced matching comparisons from v2.7.0 exports. Automated Windows interaction passed at four scales. Human and physical verification remain **NOT RUN**.
+
 [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/124) · [Results](VALIDATION-v2.8.0.csv) · [Comparison guide](INVENTORY-PREVIEW.md#compare-firmware-reports)
 
 Run `python -m unittest -v tests.test_inventoryfile tests.test_inventorydiff tests.test_inventory_cli tests.test_inventory_compare_ui` in the isolated test environment. Repeat the UI cases at 100%, 125%, 150% and 200%.
