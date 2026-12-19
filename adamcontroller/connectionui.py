@@ -1,0 +1,181 @@
+"""Local, read-only integration diagnostics. Never expose a link or credential in reports."""
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (
+    QDialog,
+    QFileDialog,
+    QFormLayout,
+    QScrollArea,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from . import __version__
+from .automation import snapshot
+from .dialogs import button, label, row
+from .phoneui import PhoneTab
+from .reviewui import fit_dialog
+
+
+def connection_status(owner, server=None):
+    """Inspect the in-process status shared by HTTP/OSC. Do not start or probe services."""
+    auto = owner.automation
+    gateway = auto.gateway
+    remote = owner.browser.remote
+    browser = "Stopped · Demo only"
+    if remote and not remote.closed:
+        clients = remote.clients()
+        browser = " · ".join(
+            f"{sum(c['permission'] == permission for c in clients)} {name}"
+            for permission, name in (
+                ("pending", "pending"),
+                ("view", "viewing"),
+                ("control", "controlling"),
+            )
+        )
+    status = "Stopped"
+    if gateway:
+        code, data = gateway.feedback_status(gateway.token)
+        if code != 200 or owner.monitor_log.stale or not owner.pair:
+            status = "No current reading · wait for a successful refresh"
+        else:
+            current = snapshot(owner.pair, owner.live, owner.dimmed, owner.sides)
+            if owner.live and (gateway.controls or data.get("controls")):
+                status = "Unexpected permissions · stop automation"
+            elif any(data.get(k) != v or k not in data for k, v in current.items()):
+                status = "Readings differ · refresh before relying on them"
+            else:
+                mode = "Live" if owner.live else "Demo"
+                status = f"{mode} matches · " + (
+                    "Demo controls enabled" if data["controls"] else "read only"
+                )
+    steps = server.connection_steps() if server else {}
+    progress = "Stopped"
+    if server:
+        complete = [
+            name
+            for path, name in (("/", "Page"), ("/pair", "Pair"), ("/task", "Selection"))
+            if path in steps
+        ]
+        progress = " → ".join(complete) or "Listening · no completed requests yet"
+        if all(key in steps for key in ("/", "/pair", "/task")):
+            progress += f" · {max(0, steps['/task'] - steps['/']):.1f} s including user interaction"
+    return {
+        "Controller status": status,
+        "HTTP on this PC": "Listening" if auto.http else "Stopped",
+        "OSC on this PC": "Listening" if auto.osc else "Stopped",
+        "Home Assistant": "Local status available · deployment unverified"
+        if auto.http and " matches" in status
+        else "Needs a fresh HTTP status",
+        "MIDI input": "Attached · mapping unverified"
+        if owner.midi.port is not None
+        else "Disconnected",
+        "Browser remote": browser,
+        "Phone check": progress,
+    }
+
+
+def export_status(path, status):
+    """Create only. Never save the full widget state, address, QR or server object."""
+    payload = dict(
+        format="adamcontroller-connections",
+        schema=1,
+        version=__version__,
+        utc=datetime.now(timezone.utc).isoformat(),
+        checks=status,
+    )
+    with Path(path).open("x", encoding="utf-8") as stream:
+        json.dump(payload, stream, indent=2, ensure_ascii=False)
+        stream.write("\n")
+
+
+class ConnectionDialog(QDialog):
+    def __init__(self, owner):
+        super().__init__(owner)
+        self.owner = owner
+        self.setWindowTitle("Connection checks  ·  ADAM Controller")
+        self.setAttribute(Qt.WA_DeleteOnClose)
+        layout = QVBoxLayout(self)
+        layout.addWidget(label("Connection checks", "heading"))
+        layout.addWidget(
+            label(
+                "Only the Phone tab can start a listener here. Closing this window stops that test.",
+                wrap=True,
+            )
+        )
+        self.tabs = QTabWidget()
+        layout.addWidget(self.tabs, 1)
+        status = QWidget()
+        grid = QFormLayout(status)
+        grid.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        grid.setVerticalSpacing(16)
+        self.values = {}
+        self.phone = PhoneTab(self, check_only=True)
+        for title in connection_status(owner):
+            value = label("", wrap=True)
+            value.setAccessibleName(title)
+            self.values[title] = value
+            grid.addRow(label(title), value)
+        grid.addRow(
+            label(
+                "Status compares the controller with the reading shared by HTTP and OSC. Test external clients separately. Manage listeners, browser permissions and MIDI in Tools → Automation.",
+                wrap=True,
+            )
+        )
+        for name, widget in (("Services", status), ("Phone · no audio", self.phone)):
+            area = QScrollArea()
+            area.setWidgetResizable(True)
+            area.setWidget(widget)
+            self.tabs.addTab(area, name)
+        self.feedback = label("", wrap=True)
+        layout.addLayout(
+            row(
+                button("Save report…", self.save), self.feedback, None, button("Close", self.reject)
+            )
+        )
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.refresh)
+        self.timer.start(800)
+        self.finished.connect(self.stop)
+        self.refresh()
+        fit_dialog(self, 840, 640)
+
+    def stop(self):
+        self.timer.stop()
+        self.phone.stop()
+
+    def refresh(self):
+        data = connection_status(self.owner, self.phone.server)
+        for title, value in data.items():
+            if self.values[title].text() != value:
+                self.values[title].setText(value)
+        return data
+
+    def save(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self, "New connection report", "connections.json", "JSON (*.json)"
+        )
+        if path:
+            try:
+                export_status(path, self.refresh())
+            except (ValueError, OSError):
+                self.feedback.setText("Choose a new file in a writable folder.")
+            else:
+                self.feedback.setText("Saved without identifiers or private links.")
+
+
+def show_connections(owner):
+    dialog = getattr(owner, "connection_checks", None)
+    if dialog is None:
+        dialog = ConnectionDialog(owner)
+        owner.connection_checks = dialog
+        dialog.finished.connect(lambda: setattr(owner, "connection_checks", None))
+    dialog.show()
+    dialog.raise_()
+    dialog.activateWindow()
+    return dialog

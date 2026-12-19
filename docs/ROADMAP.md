@@ -1,5 +1,18 @@
 # ADAM Controller roadmap
 
+## v3.0.0 · A7V qualification and recovery
+
+[Milestone 20](https://github.com/fantuz/adamaudio-controller/milestone/20) · [Release #144](https://github.com/fantuz/adamaudio-controller/issues/144) · [Bench #143](https://github.com/fantuz/adamaudio-controller/issues/143) · [Verification](TESTING.md#v300-monitor-qualification)
+
+| In Tools | Where to start |
+| --- | --- |
+| Diagnostics | [Hardware qualification](QUALIFICATION.md) records each side separately and preserves earlier attempts. |
+| Studio | [Snapshot & recovery](PAIR-RECOVERY.md) saves private baselines, compares current values and reviews interrupted commands. |
+| Diagnostics | [Network health](NETWORK-HEALTH.md) tracks request timing and distinguishes notifications from polling. Check the rear panel before accepting changed readings. |
+| Automation | [Connection checks](CONNECTION-CHECKS.md) compares local service status and supports phone pairing with audio disabled. |
+
+Hardware support follows the tested combination. Live stereo preset recall, live group writes and remote control of real devices stay disabled.
+
 ## v2.9.0 · Offline verification plans
 
 The [published release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.9.0) passed [automated checks](TESTING.md#v290-verification-plans), including a Windows x64 upgrade and independent slot reviews using reports from v2.8.0.
@@ -157,7 +170,7 @@ The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/
 
 | Version | Focus |
 | --- | --- |
-| 3.0 | Authorized device qualification and evidence-based expansion of live controls |
+| 3.1 | Separately authorized microphone, acoustic and repeatability checks. Extend device qualification only with independent evidence. |
 
 | Remaining validation | Work | Verification |
 | --- | --- | --- |

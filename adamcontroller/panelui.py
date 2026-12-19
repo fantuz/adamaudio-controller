@@ -1,6 +1,7 @@
 """A Series rear-panel monitoring and explicit, single-channel configuration changes."""
 
 from datetime import datetime
+from time import monotonic
 
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import (
@@ -20,6 +21,7 @@ from .backplate import SPECS, validate_mode, validate_values
 from .backup import load_backup, save_backup
 from .dialogs import button, card, label, row
 from .historyui import HistoryDialog
+from .networkhealth import STALE_AFTER, differences
 from .selectorwindow import ChoiceButton
 
 WRITES = ("panel_apply", "panel_restore")
@@ -115,6 +117,9 @@ class PanelEditor(QDialog):
         self.reported = {}
         self.draft = {}
         self.conflict = False
+        self.conflicts = set()
+        self.changed_on_read = ()
+        self.verified_at = None
         self.loaded = ""
         self.message = ""
         self.timer = QTimer(self)
@@ -211,6 +216,10 @@ class PanelEditor(QDialog):
 
     def select(self):
         self._after_read = None
+        self.verified_at = None
+        self.changed_on_read = ()
+        self.conflicts.clear()
+        self.conflict = False
         self.reported = {}
         self.draft = {}
         self.channel = None
@@ -220,9 +229,17 @@ class PanelEditor(QDialog):
         self.poll()
 
     def poll(self):
+        if self.stale() and self.busy == "panel_read":
+            self.updated.setText("Stale · waiting for reply")
         if self.busy or self.dialog_open or not self.isVisible() or self.target.dialog:
             return
         self.send("panel_read", self.target.currentIndex())
+
+    def stale(self):
+        return (
+            self.owner.live and self.verified_at is not None
+            and monotonic() - self.verified_at >= STALE_AFTER
+        )
 
     def send(self, action, value):
         self.busy = action
@@ -268,6 +285,9 @@ class PanelEditor(QDialog):
             self.channel = None
             self.updated.clear()
             self.conflict = False
+            self.conflicts.clear()
+            self.verified_at = None
+            self.changed_on_read = ()
             self.loaded = ""
             self.message = f"{exc} Close the panel and check the connection."
             if history_warning:
@@ -279,7 +299,13 @@ class PanelEditor(QDialog):
             # The operator switched monitors while a background poll was running.
             self.send("panel_read", index)
             return
-        self.updated.setText("Updated " + datetime.now().strftime("%H:%M:%S"))
+        self.verified_at = monotonic()
+        source = ""
+        if self.owner.live:
+            sources = getattr(getattr(self.owner, "network_health", None), "last_source", ())
+            if index < len(sources):
+                source = " · " + sources[index]
+        self.updated.setText("Updated " + datetime.now().strftime("%H:%M:%S") + source)
         self._sync(result, action, history_warning)
         if pending is not None:
             # The action rechecks availability against the fresh reading.
@@ -296,7 +322,10 @@ class PanelEditor(QDialog):
             and self.delay_preview is None
         ):
             return
-        if applying or self.draft == self.reported:
+        changed = differences(self.channel, channel, self.reported, result.panel)
+        if applying or changed:
+            self.changed_on_read = () if applying else changed
+        if applying or (not self.conflict and self.draft == self.reported):
             if applying:
                 verb = "Restored" if action == "panel_restore" else "Applied"
                 self.message = f"{verb} settings verified by monitor readback."
@@ -306,11 +335,15 @@ class PanelEditor(QDialog):
                     )
                 if history_warning:
                     self.message += " " + history_warning
+            elif changed:
+                self.message = "Readback changed at " + datetime.now().strftime("%H:%M:%S")
+                self.message += " · " + self.changed_names(changed)
             self.loaded = ""
             self.draft = result.panel.copy()
-        elif self.reported != result.panel or channel != self.channel:
+        elif changed:
             # A changed value can make even a previously safe restore obsolete.
             self.conflict = True
+            self.conflicts.update(changed)
         self.reported = result.panel.copy()
         self.channel = channel
         self.enabled = result.enabled
@@ -325,6 +358,10 @@ class PanelEditor(QDialog):
                 self.loaded = f"{draft.title}   ·   "
         self.render()
 
+    @staticmethod
+    def changed_names(keys):
+        return ", ".join(SPECS[k].label if k in SPECS else k.title() for k in sorted(keys))
+
     def changes(self):
         return {key: raw for key, raw in self.draft.items() if raw != self.reported[key]}
 
@@ -336,6 +373,8 @@ class PanelEditor(QDialog):
         self.draft = self.reported.copy()
         self.message = self.loaded = ""
         self.conflict = False
+        self.conflicts.clear()
+        self.changed_on_read = ()
         self.render()
 
     def edit(self, key, raw):
@@ -392,7 +431,11 @@ class PanelEditor(QDialog):
             field.refresh(self.draft.get(key))
             value = self.values[key]
             value.setText(spec.display(self.reported[key]) if ready else "—")
-            value.setStyleSheet(f"color:{GOLD if key in changes else MINT};font-weight:600;")
+            changed = key in self.changed_on_read
+            value.setToolTip("Changed on the latest differing read" if changed else "")
+            value.setStyleSheet(
+                f"color:{GOLD if key in changes or changed else MINT};font-weight:600;"
+            )
         self.preview.setText(
             "IMPORT PREVIEW"
             if self.loaded.startswith("ADAM Control") and changes
@@ -406,7 +449,8 @@ class PanelEditor(QDialog):
         elif self.busy == "panel_apply":
             message = "Applying selected settings and checking the monitor reply…"
         elif self.conflict:
-            message = "The monitor changed during editing. Revert to the latest values before making changes."
+            message = "The monitor changed during editing · " + self.changed_names(self.conflicts)
+            message += ". Revert to the latest values before making changes."
             warning = True
         elif changes:
             skipped = [SPECS[k].label for k in changes if k not in allowed]
@@ -494,6 +538,11 @@ class PanelEditor(QDialog):
 
     def confirm(self):
         if not self.apply.isEnabled() or self._defer(self.confirm):
+            return
+        if self.stale():
+            self.message = "The previous reading expired. Review the fresh values and apply again."
+            self.render()
+            self.poll()
             return
         index = self.target.currentIndex()
         changes = self.compatible()

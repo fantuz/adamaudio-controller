@@ -12,6 +12,7 @@ from struct import Struct
 from time import monotonic
 
 from . import events
+from .networkhealth import Traffic
 from .oca import decode_class, decode_model, decode_string
 
 _HEADER = Struct("!BHIBH")
@@ -119,6 +120,7 @@ class Speaker:
             raise ValueError("Expected a positive timeout")
         self.ip = str(IPv4Address(ip))
         self.timeouts = self.read_retries = 0
+        self.traffic = Traffic()
         self.port = port
         self._timeout = timeout
         self._handle = 0
@@ -202,6 +204,8 @@ class Speaker:
             self._sock.settimeout(timeout)
         names = frozenset(events.EMITTERS[obj] for obj in self._pending_events)
         self._pending_events.clear()
+        if names:
+            self.traffic.notified(names)
         return names
 
     def _request(self, obj: int, level: int, method: int, arg: bytes, params: int) -> bytes:
@@ -220,9 +224,18 @@ class Speaker:
         params: int | None = None,
         timeout: float | None = None,
     ) -> tuple[int, bytes]:
+        start = monotonic()
+        try:
+            response = self._exchange(obj, level, method, arg, params, timeout, start)
+        except OSError:
+            self.traffic.failures += 1
+            raise
+        self.traffic.replied(start)
+        return response
+
+    def _exchange(self, obj, level, method, arg, params, timeout, now):
         timeout = self._timeout if timeout is None else timeout
         self._sock.settimeout(timeout)
-        now = monotonic()
         if now >= self._heartbeat_due:
             # Refresh on active sessions. Re-open idle sessions on demand.
             self._sock.send(_packet(4, _UINT16.pack(30)))

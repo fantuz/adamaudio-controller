@@ -1,5 +1,7 @@
 # ADAM Controller
 
+**[v3.0.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.0.0)** adds a [26-step hardware checklist](docs/QUALIFICATION.md), [private baselines and interrupted-operation review](docs/PAIR-RECOVERY.md), [network timing and panel changes](docs/NETWORK-HEALTH.md) and [connection checks without audio](docs/CONNECTION-CHECKS.md). [Release notes](docs/releases/v3.0.0.md) · [Bench record](https://github.com/fantuz/adamaudio-controller/issues/143)
+
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
 **[v2.9.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.9.0)** adds [offline verification plans](docs/VERIFICATION-PLAN.md). Prepare a separate checklist for each slot, flag items for attention and export a text or JSON copy. Reviewing a plan never marks hardware as tested. [Release notes](docs/releases/v2.9.0.md) · [Verification record](docs/VALIDATION-v2.9.0.csv)
@@ -319,7 +321,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v2.9.0 | Hardware evidence |
+| Hardware | Available in v3.0.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two A7Vs](docs/A7V-HARDWARE.md) including limited paired checks on v2.9.0 |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

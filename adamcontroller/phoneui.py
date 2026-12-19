@@ -45,8 +45,9 @@ class PhoneTab(QWidget):
     received = Signal(object)
     changed = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, check_only=False):
         super().__init__(parent)
+        self.check_only = check_only
         self.server = None
         self.task = None
         self.paused = False
@@ -61,7 +62,9 @@ class PhoneTab(QWidget):
         form.addWidget(label("Pair one phone", "heading"))
         form.addWidget(
             label(
-                "Choose the computer’s private IPv4 address on trusted Wi-Fi. The phone can send recordings for the selected take only. Closing this survey stops pairing.",
+                "Test the HTTPS connection on trusted Wi-Fi. Match Before · Check · Desk · Left on the phone. No microphone or uploads."
+                if check_only
+                else "Choose the computer’s private IPv4 address on trusted Wi-Fi. The phone can send recordings for the selected take only. Closing this survey stops pairing.",
                 wrap=True,
             )
         )
@@ -103,15 +106,19 @@ class PhoneTab(QWidget):
         )
         form.addStretch()
         self.static = button("Save recorder…", self._page)
-        form.addLayout(
-            row(
-                self.static,
-                label(
-                    "Host this standalone page on trusted HTTPS to save WAV files without pairing.",
-                    wrap=True,
-                ),
+        if not check_only:
+            form.addLayout(
+                row(
+                    self.static,
+                    label(
+                        "Host this standalone page on trusted HTTPS to save WAV files without pairing.",
+                        wrap=True,
+                    ),
+                )
             )
-        )
+        else:
+            self.static.hide()
+            self.configure(dict(stage="Before", mode="Check", zone="Desk", side="Left"))
         self.note = label("No server is running.", wrap=True)
         form.addWidget(self.note)
         info = QVBoxLayout()
@@ -201,7 +208,11 @@ class PhoneTab(QWidget):
         try:
             host = self.host.currentText().strip()
             context, pin = make_context(host, self.cert.text(), self.key.text())
-            candidate = PhoneServer(host, self.port.value(), context)
+            candidate = (
+                PhoneServer(host, self.port.value(), context, check_only=True)
+                if self.check_only
+                else PhoneServer(host, self.port.value(), context)
+            )
             candidate.configure(self.task)
             self.server = candidate.start()
             self.update_session()
@@ -224,7 +235,9 @@ class PhoneTab(QWidget):
         )
         self._toggle(True)
         self.note.setText(
-            "Scan privately in a trusted browser. Tap Pair with desktop before enabling the mic."
+            "Open the QR link on your phone and tap Pair with desktop. Check again after reconnecting."
+            if self.check_only
+            else "Scan privately in a trusted browser. Tap Pair with desktop before enabling the mic."
         )
         self.tick.start()
 
@@ -250,7 +263,11 @@ class PhoneTab(QWidget):
                 self.code.setPixmap(_qr(url))
             else:
                 self.code.setText("Phone paired")
-        if not self.paused and QApplication.activeModalWidget() in (None, self.window()):
+        if (
+            not self.check_only
+            and not self.paused
+            and QApplication.activeModalWidget() in (None, self.window())
+        ):
             capture = server.poll()
             if capture:
                 self.received.emit(capture)

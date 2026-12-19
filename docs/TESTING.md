@@ -2,6 +2,17 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v3.0.0 monitor qualification
+
+Start in Demo with separate preferences. Run the full test suite and the focused modules `tests.test_qualification`, `tests.test_qualificationui`, `tests.test_pairreview`, `tests.test_networkhealth` and `tests.test_connectionchecks`. Check all four display scales. Exercise each of the following before collecting live readings.
+
+1. Open [Hardware qualification](QUALIFICATION.md). Record independent simulated outcomes, retain a failed attempt and its retest, reopen privately and check all three report formats for identifying data.
+2. Save a [private snapshot](PAIR-RECOVERY.md). Check wrong identities, a missing read, an interrupted operation and a fresh comparison. No review action may replay an edit.
+3. Open [Network health](NETWORK-HEALTH.md). Compare fresh, stale and interrupted readings. Rehearse simultaneous edits and verify that a stale panel cannot overwrite newer settings.
+4. Check [local integrations](CONNECTION-CHECKS.md) when stopped, stale and fresh. On loopback, reject an invalid invitation, pair once and verify the selection. Reject audio uploads in check-only mode. Close the window and confirm the listener stops.
+
+The [results sheet](VALIDATION-v3.0.0.csv) and [release tracker](https://github.com/fantuz/adamaudio-controller/issues/144) distinguish the candidate, native jobs and published downloads. Record H01–H26, recovery per side and limitations in [the A7V bench record](https://github.com/fantuz/adamaudio-controller/issues/143). Check cabinet identity, mute or disconnect the source upstream and preserve each current baseline before authorized edits. Disconnect Ethernet only when idle after restoration. Use simulation for mid-write loss. No microphone or playback in this run.
+
 ## v2.9.0 verification plans
 
 On 19 December 2026 the [published build](https://github.com/fantuz/adamaudio-controller/actions/runs/50523409143) at `ab9ba12` passed 1,341 tests per platform on Windows, macOS and Linux x64 and ARM64. Both Windows installers built. Windows x64 passed installation, repair and uninstall. [Public verification](https://github.com/fantuz/adamaudio-controller/issues/127#issuecomment-7872600955) covered 14 packages, 14 aliases, the manifest and all 29 checksum entries. Separate downloads verified the Windows x64 installer, desktop ZIP, CLI ZIP and metadata.
