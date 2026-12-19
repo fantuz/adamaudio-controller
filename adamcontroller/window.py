@@ -269,6 +269,9 @@ class Controller(QWidget):
         self.info_action = tools.addAction("Device && firmware info…", self.open_device_info)
         self.layout_action = tools.addAction("Speaker layout && calibration…", self.open_layout)
         self.audit_action = tools.addAction("Profiles and firmware audit…", self.open_audit)
+        self.inventory_diff = tools.addAction(
+            "Compare firmware reports…", self.compare_firmware
+        )
         compare = tools.addAction("Compare snapshots…", self.compare)
         analysis = tools.addAction("Analysis && calibration…", self.calibrate)
         self.automation_action = tools.addAction("Local automation…", self.automation.show)
@@ -308,6 +311,7 @@ class Controller(QWidget):
                 (
                     self.info_action,
                     self.audit_action,
+                    self.inventory_diff,
                     compare,
                     self.lab_action,
                     self.record_action,
@@ -602,6 +606,11 @@ class Controller(QWidget):
         dialog = HealthDialog(self)
         dialog.exec()
         dialog.deleteLater()
+
+    def compare_firmware(self):
+        from .inventorycompareui import show_comparison
+
+        show_comparison(self)
 
     def open_audit(self):
         from .auditui import AuditDialog

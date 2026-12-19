@@ -33,8 +33,11 @@ class InventoryDialog(QDialog):
         layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(10)
         self.badge = label("READ ONLY", "pill")
+        self.compare = button("Compare…", self.show_comparison, "chip")
         self.guide = button("Update guide", self.show_guide, "chip")
-        layout.addLayout(row(label("Firmware inventory", "heading"), None, self.guide, self.badge))
+        layout.addLayout(
+            row(label("Firmware inventory", "heading"), None, self.compare, self.guide, self.badge)
+        )
         self.context = label("", wrap=True)
         layout.addWidget(self.context)
         frame, box = card()
@@ -80,6 +83,11 @@ class InventoryDialog(QDialog):
         self.finished.connect(self.timer.stop)
         self.timer.start(1000)
         self.session_view()
+
+    def show_comparison(self):
+        from .inventorycompareui import show_comparison
+
+        show_comparison(self, self.current)
 
     def show_guide(self):
         QMessageBox.information(
