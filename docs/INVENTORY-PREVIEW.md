@@ -2,7 +2,7 @@
 
 [Milestone 15](https://github.com/fantuz/adamaudio-controller/milestone/15) · [Work item #102](https://github.com/fantuz/adamaudio-controller/issues/102)
 
-This v2.7.0 preview reads observations collected by Device information or Explorer. Opening the inventory, watching the age change, replaying faults and exporting a report send no requests. Current model permissions stay in force.
+The v2.7.0 inventory reads observations collected by Device information or Explorer. Opening the inventory, watching the age change, replaying faults and exporting a report send no requests. Current model permissions stay in force.
 
 ## Review recent observations
 
@@ -13,7 +13,7 @@ This v2.7.0 preview reads observations collected by Device information or Explor
 
 **Last observation** measures elapsed time since the controller received the snapshot. An unsuccessful refresh immediately clears the slot’s version fields while preserving the age of the last observation. At 60 seconds the inventory treats a reading as stale and hides its versions. This is a controller display policy. To check firmware availability, follow the [official utility procedure](../README.md#check-for-a-firmware-update).
 
-If a Device information or Explorer read takes 60 seconds without a response, the controller requests cancellation, clears the affected slot’s current versions and shows a timeout. You can review the inventory or close the panel. The controller accepts another operation only after the previous worker has finished. Retry manually with **Refresh** or **Read device**. A late reply cannot fill a newer request, even for the same monitor.
+If a Device information or Explorer read takes 60 seconds without a response, the controller requests cancellation, clears the affected slot’s current versions and shows a timeout. You can review the inventory or close the panel. The controller accepts another operation only after the previous worker has finished. A timed-out Device information request also clears the Session dashboard firmware cache and records one failed operation. The separate UDP counters do not change just because the display deadline passed. Retry manually with **Refresh** or **Read device**. A late reply cannot fill a newer request, even for the same monitor.
 
 ## Check a package comparison
 
@@ -46,10 +46,10 @@ The [eight original examples](../tests/fixtures/inventory-preview.json) contain 
 
 Run `python -m unittest tests.test_inventory_safety -v` offscreen for the dropped-callback, same-monitor retry, package advice and export checks. The stalled-worker test shortens the timer after checking its 60-second default, blocks the worker and suppresses its normal reply. It requires both panels to time out while commands remain locked until the worker drains.
 
-## Preview verification
+## Development verification
 
 The [results sheet](VALIDATION-inventory.csv) preserves the [initial fixture errors](https://github.com/fantuz/adamaudio-controller/issues/102#issuecomment-7867241793) and [first retest](https://github.com/fantuz/adamaudio-controller/issues/102#issuecomment-7867256466). Two [additional regressions](https://github.com/fantuz/adamaudio-controller/issues/102#issuecomment-7867318662) exposed a lost observation age after an empty reply and an obsolete response after changing targets. Explorer now keeps the request log on failure and accepts results only for its active request.
 
 The [Explorer retest](https://github.com/fantuz/adamaudio-controller/issues/102#issuecomment-7867336448) passed 56 tests and 21 additional interface checks. An automated Demo session on Windows exercised both A7V slots, expiry, replay, export and overwrite protection at four display scales.
 
-The [follow-up checks](https://github.com/fantuz/adamaudio-controller/issues/102#issuecomment-7868542790) reproduced a duplicate reply completing a later Device information read for the same serial on `ce60686`. With separate request tokens, the timeout checks, package guidance and export safeguards in place, all 102 focused tests passed. All 36 additional display-scale checks and four automated Windows Demo runs also passed. Installed, human and physical verification remain **NOT RUN**.
+The [follow-up checks](https://github.com/fantuz/adamaudio-controller/issues/102#issuecomment-7868542790) reproduced a duplicate reply completing a later Device information read for the same serial on `ce60686`. With separate request tokens, the timeout checks, package guidance and export safeguards in place, all 102 focused tests passed. All 36 additional display-scale checks and four automated Windows Demo runs also passed. See the [release sheet](VALIDATION-v2.7.0.csv) for installed checks. Human and physical verification remain **NOT RUN**.

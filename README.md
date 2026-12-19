@@ -4,6 +4,8 @@ An independent, open-source desktop remote for **one ADAM Audio A Series monitor
 
 **Using A7Vs with Demo off?** Open **Tools → Calibration** for microphone measurements, phone surveys and REW comparison. See [A7V calibration with Demo off](docs/CALIBRATION.md#calibrate-an-a7v-with-demo-off) for prerequisites and the difference between analysis and applying speaker settings.
 
+**[v2.7.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.7.0)** adds [firmware inventory and fault replay](docs/INVENTORY-PREVIEW.md). Compare two readings, see when they expire and save an anonymous JSON report. The inventory is read-only. [Release notes](docs/releases/v2.7.0.md) · [Verification record](docs/VALIDATION-v2.7.0.csv) · [Roadmap](docs/ROADMAP.md)
+
 **[v2.6.2](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.2)** makes file names, folder lists and selected items readable on light desktops. It also fixes the text fields in **Rename response** and **Front LED brightness**. [Release notes](docs/releases/v2.6.2.md) · [Verification record](docs/VALIDATION-v2.6.2.csv) · [Roadmap](docs/ROADMAP.md)
 
 The [v2.6.2 checks](docs/TESTING.md#v262-dialog-verification) passed on all six build targets. The Windows x64 upgrade from v2.6.1 preserved the project, survey and preferences and passed 391 tests against installed modules.
@@ -69,7 +71,11 @@ Open [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) in
 
 ![Separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
 
-## Try v2.6.2 without hardware
+## Try v2.7.0 without hardware
+
+Enable **Demo** in Settings and select **A7V**. Open **Tools → Device & firmware info…**, select each monitor once, then choose **Inventory…**. Use **Replay faults → Next event** to follow missing and duplicate replies. **Back to readings** returns to the original pair. This exercise uses simulated devices and needs no audio.
+
+### Try browser control
 
 Enable **Demo** in Settings and select **A7V**. Open **Tools → Browser remote… → Start**. Open the browser, request pairing and grant **Control** to the matching number on the **Browsers** tab. Press **−** once, wait for **Confirmed**, then press **+** to restore both simulated trims. Choose **Stop all** when finished.
 
@@ -228,7 +234,7 @@ In **Room measurements**, simulate Left, Right and Both separately. Compare posi
 
 Open **Tools → Device & firmware info…** and select the monitor. Check its hardware and OCA revisions, voicing, input, power, mute and Ext trim. Serial numbers are masked and addresses hidden by default. **Copy redacted summary** omits identifiers and local notes. A live read locks control until you enable it again.
 
-Choose **[Inventory…](docs/INVENTORY-PREVIEW.md)** to review both slots using the readings already collected in this window. Select each monitor once to populate its column. The inventory clears version values after a failed refresh or 60 seconds. **Explorer → Firmware → Inventory…** shows one device, including read-only Sub PRO profiles. In Demo, **Replay faults** steps through duplicate, missing and late replies without contacting a device.
+Choose **[Inventory…](docs/INVENTORY-PREVIEW.md)** to review both slots using the readings already collected in this window. Select each monitor once to populate its column. The inventory clears version values after a failed refresh or 60 seconds. **Explorer → Firmware → Inventory…** shows one device, including read-only Sub PRO profiles. A fresh A7V application reading can show a comparison with the local package or a dated reference. Choose **Update guide** for the official check. A match does not guarantee the latest firmware. In Demo, **Replay faults** steps through duplicate, missing and late replies without contacting a device.
 
 ![Device information for a simulated A7V](assets/device-info.png)
 
@@ -295,7 +301,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v2.6.2 | Hardware evidence |
+| Hardware | Available in v2.7.0 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

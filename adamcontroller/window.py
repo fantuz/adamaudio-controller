@@ -33,7 +33,7 @@ from .platforms import Integrations
 from .positions import SIDES, Positions
 from .remotebridge import DesktopBrowser
 from .selectorwindow import ChoiceButton
-from .session import ControlOptions, Session
+from .session import ControlOptions, Result, Session
 from .toolswindow import ToolsWindow
 
 # These reads leave the previous validated state on screen while the worker runs.
@@ -1469,6 +1469,17 @@ class Controller(QWidget):
         token.set()
         if self.live:
             self.enabled = self.auto_slept = False
+        if self.busy == "device_info":
+            # Expired results bypass _apply_result. Record the failure once without
+            # counting this GUI deadline as a transport timeout or releasing busy.
+            self.monitor_log.record(
+                Result(
+                    "device_info",
+                    error="Device read timed out.",
+                    timeouts=self.monitor_log.timeouts,
+                    read_retries=self.monitor_log.retries,
+                )
+            )
         panel = self.explorer if self.busy == "inspect" else self.device_info
         if panel is not None:
             panel.expire_read(token)

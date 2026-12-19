@@ -2,6 +2,12 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v2.7.0 inventory verification
+
+[Release checks](https://github.com/fantuz/adamaudio-controller/issues/119) · [Results](VALIDATION-v2.7.0.csv) · [Inventory procedure](#firmware-inventory-and-replay) · [Brightness timing](#demo-brightness-and-history-timing)
+
+Run the inventory sequence at 100%, 125%, 150% and 200% on Windows. Repeat against the installed application modules after upgrading from v2.6.2. Confirm the previous project, Guided survey and Demo preference survive the upgrade. Keep automated interaction, human observation and physical testing separate.
+
 ## v2.6.2 dialog verification
 
 The [published build](https://github.com/fantuz/adamaudio-controller/actions/runs/50490786312) passed 1,275 tests per platform across Windows, macOS and Linux x64 and ARM64. Both Windows installers built. The x64 runner exercised installation, startup, repair and uninstall. [Public verification](https://github.com/fantuz/adamaudio-controller/issues/114#issuecomment-7867795260) covered the tag, release notes, 14 packages, 14 aliases, manifest and 29 checksums. Windows x64 Setup and both x64 ZIPs also passed independent download and hash checks.
@@ -819,12 +825,14 @@ See the [earlier hardware results](A7V-HARDWARE.md) for tested values, LED obser
 
 ## Firmware inventory and replay
 
-Run `python -m unittest tests.test_inventory_preview tests.test_inventory tests.test_inventory_ui tests.test_deviceinfo tests.test_diagnostics tests.test_audit tests.test_auditui -v` with `QT_QPA_PLATFORM=offscreen`. [Issue #102](https://github.com/fantuz/adamaudio-controller/issues/102) tracks this development work separately from the v2.6 series.
+Run `python -m unittest tests.test_inventory_preview tests.test_inventory tests.test_inventory_ui tests.test_inventory_safety tests.test_deviceinfo tests.test_diagnostics tests.test_audit tests.test_auditui -v` with `QT_QPA_PLATFORM=offscreen`. [Issue #102](https://github.com/fantuz/adamaudio-controller/issues/102) tracks this development work separately from the v2.6 series.
 
 1. In Demo, open **Tools → Device & firmware info…**. Read both positions and open **Inventory…**. Check that each column retains its own model, support, age and values. Reopen the inventory without refreshing. At 60 seconds the expired build, ID and bootloader must all be unknown.
 2. Follow the [replay timeline](INVENTORY-PREVIEW.md#replay-faults-in-demo). Check each slot after every step. Expect zero additional session requests, zero writes and no change in the original pair. Verify the two simultaneous A7V slots independently. No reply may update a different slot or revive an expired ticket.
 3. In Explorer, read the Sub PRO examples. Open **Firmware → Inventory…** and confirm read-only scope with unknown application firmware. Selecting a different target must clear the inventory. The automated fixtures also exercise all five A Series profiles, an unknown model and an unrecognized manufacturer.
-4. Export to a new temporary JSON file. Confirm the source and replay flag, anonymized slots and absent private data. Repeat with the same path and verify the original bytes are intact. Keep hardware, LAN interoperability, acoustic tests and comparisons with the vendor utility **NOT RUN** unless separately authorized.
+4. Simulate a stalled worker in Device information and Explorer. Verify **No reply**, cancellation, rejection of a late response from the same device and no further operation until the worker drains. For a Device information timeout, verify the Session dashboard clears the old firmware, counts one failure and preserves transport counters. Retry with a fresh request.
+5. Compare known local and dated packages with synthetic A7V application evidence. Verify all three outcomes. In Demo or with incomplete evidence the comparison must remain unknown. Open **Update guide** and check that it starts no external application.
+6. Leave a synthetic report in the save chooser until a reading expires. Verify the saved slot omits expired versions and package details. Export to a new temporary JSON file. Confirm the source and replay flag, anonymized slots and absent private data. Repeat with the same path and verify the original bytes are intact. Keep hardware, LAN interoperability, acoustic tests and comparisons with the vendor utility **NOT RUN** unless separately authorized.
 
 ## Multi-model LAN tests
 
