@@ -57,6 +57,7 @@ class QualificationUiTests(unittest.TestCase):
         self.assertTrue(self.d.isVisible())
         self.assertLessEqual(self.d.width(), 500)
         self.assertLessEqual(self.d.height(), 460)
+        self.assertEqual(self.d.scroll.horizontalScrollBar().maximum(), 0)
 
     def press(self, button):
         self.assertTrue(button.isEnabled())
@@ -89,6 +90,7 @@ class QualificationUiTests(unittest.TestCase):
         for index in range(2, 27):
             self.press(self.d.next)
             self.assertEqual(self.d.code, f"H{index:02d}")
+            self.assertEqual(self.d.scroll.horizontalScrollBar().maximum(), 0, self.d.code)
         self.assertFalse(self.d.next.isEnabled())
         self.press(self.d.prev)
         self.assertEqual(self.d.code, "H25")

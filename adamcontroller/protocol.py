@@ -9,7 +9,7 @@ import math
 import socket
 from ipaddress import IPv4Address
 from struct import Struct
-from time import monotonic
+from time import monotonic, perf_counter
 
 from . import events
 from .networkhealth import Traffic
@@ -224,9 +224,9 @@ class Speaker:
         params: int | None = None,
         timeout: float | None = None,
     ) -> tuple[int, bytes]:
-        start = monotonic()
+        start = perf_counter()
         try:
-            response = self._exchange(obj, level, method, arg, params, timeout, start)
+            response = self._exchange(obj, level, method, arg, params, timeout, monotonic())
         except OSError:
             self.traffic.failures += 1
             raise

@@ -38,6 +38,18 @@ def initial():
 
 
 class NetworkHealthTests(unittest.TestCase):
+    def test_short_reply_is_visible_between_coarse_windows_clock_ticks(self):
+        with (
+            closing(Speaker("127.0.0.1")) as speaker,
+            patch.object(speaker, "_exchange", return_value=(0, b"")),
+            patch("adamcontroller.protocol.monotonic", return_value=3.0),
+            patch("adamcontroller.networkhealth.monotonic", return_value=3.0),
+            patch("adamcontroller.protocol.perf_counter", return_value=17.0),
+            patch("adamcontroller.networkhealth.perf_counter", return_value=17.006875),
+        ):
+            speaker._call(3, 3, 1)
+            self.assertEqual(frames([speaker])[0].latencies, (6.875,))
+
     def test_distribution_is_per_slot_and_ages_without_mutation(self):
         self.assertEqual(timings(()), (None, None, None))
         self.assertEqual(timings((0, 1)), (0.5, 1, 1))

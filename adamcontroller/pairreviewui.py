@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QFileDialog,
+    QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLineEdit,
@@ -56,7 +57,7 @@ class PairReviewDialog(QDialog):
         self.refresh = button("Refresh", self.start, "primary")
         outer.addLayout(
             row(
-                label("Snapshot & recovery", "heading"),
+                label("Snapshot & recovery", "heading", wrap=True),
                 None,
                 self.refresh,
                 button("Close", self.reject),
@@ -103,7 +104,11 @@ class PairReviewDialog(QDialog):
         self.save = button("Save copy…", self.save_copy)
         self.open_file = button("Compare file…", self.compare)
         self.reset = button("Local baseline", self.use_local)
-        layout.addLayout(row(self.adopt, self.save, self.open_file, self.reset))
+        # Leave room for platform fonts without squeezing or clipping the actions.
+        actions = QGridLayout()
+        for i, control in enumerate((self.adopt, self.save, self.open_file, self.reset)):
+            actions.addWidget(control, i // 2, i % 2)
+        layout.addLayout(actions)
         journal = QWidget()
         self.tabs.addTab(journal, "Operation history")
         box = QVBoxLayout(journal)

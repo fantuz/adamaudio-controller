@@ -4,6 +4,7 @@ from time import monotonic
 
 from PySide6.QtCore import Qt, QTimer, Slot
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -60,8 +61,10 @@ class QualificationDialog(QDialog):
         """)
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
-        self.mode = label("", "pill")
-        layout.addLayout(row(label("Hardware qualification", "heading"), None, self.mode))
+        self.mode = label("", "pill", wrap=True)
+        layout.addLayout(
+            row(label("Hardware qualification", "heading", wrap=True), None, self.mode)
+        )
         self.progress = label("", wrap=True)
         layout.addWidget(self.progress)
         self.bar = QProgressBar()
@@ -80,6 +83,8 @@ class QualificationDialog(QDialog):
         self.phase = _choice("Test phase", PHASES)
         self.side = _choice("Monitor for this entry", ())
         self.step = _choice("Qualification case", ())
+        self.step.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.step.setMinimumContentsLength(8)
         self.prev = button("Back", lambda: self.move(-1))
         self.next = button("Next", lambda: self.move(1))
         body.addLayout(row(self.phase, None, self.side))
@@ -98,14 +103,16 @@ class QualificationDialog(QDialog):
         body.addWidget(guide)
         self.outcome = _choice("Operator result", ("Result…", *RESULTS))
         self.observed = _choice("Operator observation", ("Evidence…", *OBSERVATIONS))
-        body.addLayout(row(self.outcome, self.observed, None))
+        self.evidence = row(self.outcome, self.observed)
+        body.addLayout(self.evidence)
         self.note = QLineEdit()
         self.note.setObjectName("operatorNote")
         self.note.setAccessibleName("Private operator note")
         self.note.setPlaceholderText("Optional private note · excluded from reports")
         self.note.setMaxLength(MAX_NOTE)
         body.addWidget(self.note)
-        self.confirm = QCheckBox("I checked the target and prerequisites")
+        self.confirm = QCheckBox("Target and setup verified")
+        self.confirm.setAccessibleName("I checked the target and prerequisites")
         body.addWidget(self.confirm)
         self.record = button("Record result", self.record_attempt, "primary")
         self.log_toggle = button("History", self.toggle_log)
@@ -123,14 +130,14 @@ class QualificationDialog(QDialog):
 
         self.message = label("", wrap=True)
         layout.addWidget(self.message)
-        self.new = button("New", self.begin)
-        self.resume = button("Resume…", self.load)
-        self.save = button("Save private…", self.save_copy)
-        self.close_button = button("Hide", self.hide)
+        self.new = button("New", self.begin, "chip")
+        self.resume = button("Resume…", self.load, "chip")
+        self.save = button("Save private…", self.save_copy, "chip")
+        self.close_button = button("Hide", self.hide, "chip")
         layout.addLayout(row(self.new, self.resume, self.save, None, self.close_button))
         self.format = _choice("Report format", ("HTML", "CSV", "JSON"))
         self.export = button("Export report…", self.export_copy)
-        layout.addLayout(row(label("Redacted report"), self.format, self.export, None))
+        layout.addLayout(row(label("Redacted report", wrap=True), self.format, self.export, None))
         self.phase.currentIndexChanged.connect(self.change_phase)
         self.step.currentIndexChanged.connect(self.change_case)
         self.side.currentIndexChanged.connect(self.change_case)
@@ -202,6 +209,22 @@ class QualificationDialog(QDialog):
         super().showEvent(event)
         self.refresh()
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        # Wide fallback fonts can require more than 500 px for the two selectors.
+        available = self.contentsRect().width() - self.layout().contentsMargins().left() * 2 - 30
+        needed = self.outcome.sizeHint().width() + self.observed.sizeHint().width() + 8
+        self.evidence.setDirection(
+            QBoxLayout.TopToBottom if needed > available else QBoxLayout.LeftToRight
+        )
+        self.explain_step()
+
+    def explain_step(self):
+        case = BY_CODE[self.code]
+        title = self.step.currentText()
+        truncated = self.step.fontMetrics().horizontalAdvance(title) + 48 > self.step.width()
+        self.criterion.setText(f"{case.title}\n{case.criterion}" if truncated else case.criterion)
+
     def expire(self):
         self._sample = None
         self._panels = None
@@ -241,7 +264,8 @@ class QualificationDialog(QDialog):
         case = BY_CODE[self.code]
         self.prev.setEnabled(case != CASES[0])
         self.next.setEnabled(case != CASES[-1])
-        self.criterion.setText(case.criterion)
+        self.step.setToolTip(self.step.currentText())
+        self.explain_step()
         self.warning.setText(
             "Use read-only access. Compare physical labels privately."
             if case.phase == PHASES[0]

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from math import ceil
 from pathlib import Path
 from statistics import median
-from time import monotonic
+from time import monotonic, perf_counter
 
 from .events import EMITTERS
 
@@ -57,7 +57,8 @@ class Traffic:
 
     def replied(self, start):
         self.replies += 1
-        self.latencies.append(round((monotonic() - start) * 1000, 3))
+        # Some Windows Python runtimes advance monotonic in 15.6 ms ticks.
+        self.latencies.append(round((perf_counter() - start) * 1000, 3))
 
     def frame(self, client):
         return Frame(

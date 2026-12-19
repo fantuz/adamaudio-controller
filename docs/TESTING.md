@@ -4,6 +4,10 @@ Use the [quality standard](QUALITY.md) to choose the required cases and the [bla
 
 ## v3.0.0 monitor qualification
 
+The [isolated source run](https://github.com/fantuz/adamaudio-controller/issues/144#issuecomment-7876316097) passed 1,387 tests on Windows x64, including 46 in the five new modules. Six Windows layout failures with fallback fonts led to a revised action grid and responsive qualification form. The retest passed 41 checks per scale, plus 192 frame and focus comparisons each for Studio and Survey. A [separate read-only test](https://github.com/fantuz/adamaudio-controller/issues/143#issuecomment-7876321085) found that fast replies could appear as zero milliseconds on Windows. After switching the duration measurement to a high-resolution timer, both A7Vs completed a five-minute retest with no timeouts. Direct connection worked. Automatic discovery missed both monitors on that network.
+
+The CSV captures the source checkpoint. Use [#144](https://github.com/fantuz/adamaudio-controller/issues/144) for subsequent workflow runs, package and upgrade results, and [#143](https://github.com/fantuz/adamaudio-controller/issues/143) for individual hardware checks.
+
 Start in Demo with separate preferences. Run the full test suite and the focused modules `tests.test_qualification`, `tests.test_qualificationui`, `tests.test_pairreview`, `tests.test_networkhealth` and `tests.test_connectionchecks`. Check all four display scales. Exercise each of the following before collecting live readings.
 
 1. Open [Hardware qualification](QUALIFICATION.md). Record independent simulated outcomes, retain a failed attempt and its retest, reopen privately and check all three report formats for identifying data.

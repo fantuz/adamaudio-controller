@@ -389,6 +389,17 @@ class PairReviewTests(unittest.TestCase):
     def test_dialog_comparison_and_incomplete_recovery(self):
         widget = self.dialog()
         self.assertLessEqual(widget.minimumSizeHint().width(), 680)
+        # Reproduce the wide button metrics of the Windows offline font fallback.
+        actions = (widget.adopt, widget.save, widget.open_file, widget.reset)
+        for action in actions:
+            action.setMinimumWidth(max(200, action.sizeHint().width()))
+        self.app.processEvents()
+        self.assertEqual(widget.width(), 680)
+        for index, action in enumerate(actions):
+            self.assertTrue(action.parentWidget().rect().contains(action.geometry()))
+            self.assertGreaterEqual(action.width(), action.sizeHint().width())
+            for other in actions[:index]:
+                self.assertFalse(action.geometry().intersects(other.geometry()))
         widget.knobs[0].setText("noon")
         with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
             widget.adopt.click()
