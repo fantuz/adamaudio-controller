@@ -2,6 +2,8 @@
 
 ## v2.6.0 · Browser remote
 
+**55 passes and ten deferred checks.** The [published release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0) passed the [six-platform build](https://github.com/fantuz/adamaudio-controller/actions/runs/50431176081) and the [Windows x64 upgrade](https://github.com/fantuz/adamaudio-controller/issues/101#issuecomment-7859388191). See [verification details](TESTING.md#published-v260-software-checks) for the physical and human checks still outstanding.
+
 [Results](VALIDATION-v2.6.0.csv) · [Procedure](TESTING.md#browser-remote-verification) · [Tracker](https://github.com/fantuz/adamaudio-controller/issues/101)
 
 WEB1–WEB6 cover responsive layouts, one-use pairing, simulated stereo readback, interrupted connections, Studio selection and permissions. Desktop and Studio use separate in-memory targets. D6 exercises A8H backup timing and recovery. [#74](https://github.com/fantuz/adamaudio-controller/issues/74) remains open for the intermittent pre-save delay.
