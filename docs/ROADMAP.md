@@ -1,5 +1,12 @@
 # ADAM Controller roadmap
 
+## v2.6.1 · Listener startup and phone pairing
+
+[Milestone 16](https://github.com/fantuz/adamaudio-controller/milestone/16) · [Tracker #107](https://github.com/fantuz/adamaudio-controller/issues/107) · [Results](VALIDATION-v2.6.1.csv)
+
+- [#105](https://github.com/fantuz/adamaudio-controller/issues/105) identifies which service and port failed to start and allows a retry. See the [connection guide](AUTOMATION.md#check-the-status-address).
+- [#106](https://github.com/fantuz/adamaudio-controller/issues/106) separates page load, pairing, measurement retrieval and microphone permission. See [phone troubleshooting](MOBILE.md#if-pairing-fails). [Physical iPhone confirmation](https://github.com/fantuz/adamaudio-controller/issues/108) remains deferred.
+
 ## v2.6.0 · Browser remote
 
 The [v2.6.0 release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0) passed the [automated software checks](TESTING.md#published-v260-software-checks), including a Windows x64 upgrade from v2.5.0. The [v2.7.0 preparation](INVENTORY-PREVIEW.md) introduces offline examples only.

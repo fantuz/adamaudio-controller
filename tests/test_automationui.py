@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog
+from PySide6.QtWidgets import QApplication, QFileDialog, QLabel
 
 from adamcontroller.homeassistant import home_assistant_dashboard, home_assistant_yaml
 from adamcontroller.session import Result
@@ -251,6 +251,63 @@ class DesktopAutomation(unittest.TestCase):
         self.assertIsNone(self.service.gateway)
         self.assertIsNone(self.service.http)
         self.assertFalse(self.service.timer.isActive())
+
+    def test_busy_ports_show_failed_service_no_fallback_and_exact_retry(self):
+        s = self.service
+        s.show()
+        d = s.dialog
+        d.enable_osc.setChecked(True)
+        self.app.processEvents()
+        width = d.width()
+        text = " ".join(label.text() for label in d.findChildren(QLabel))
+        self.assertIn("HTTP API requires a bearer token", text)
+        self.assertIn("Tools → Browser remote", text)
+
+        def failed(field, endpoint):
+            d.start.click()
+            self.app.processEvents()
+            self.assertEqual(d.badge.text(), "NOT STARTED")
+            self.assertIn(endpoint, d.address.text())
+            self.assertIn("in use", d.address.text())
+            self.assertIn("retry", d.address.text())
+            self.assertEqual(field.lineEdit().selectedText(), str(field.value()))
+            self.assertLessEqual(d.width(), width)
+            self.assertLessEqual(
+                d.address.heightForWidth(d.address.width()), d.address.height() + 1
+            )
+            self.assertEqual(d.start.text(), "Start")
+            self.assertFalse(d.copy.isEnabled() or d.export.isEnabled() or d.dashboard.isEnabled())
+            self.assertIsNone(s.gateway)
+            self.assertIsNone(s.http)
+            self.assertIsNone(s.osc)
+            self.assertFalse(s.timer.isActive())
+
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+            udp.bind(("127.0.0.1", 0))
+            osc_port = udp.getsockname()[1]
+            d.osc_port.setValue(osc_port)
+            with socket.socket() as tcp:
+                tcp.bind(("127.0.0.1", 0))
+                tcp.listen()
+                port = tcp.getsockname()[1]
+                d.port.setValue(port)
+                failed(d.port, f"HTTP port {port}")
+                d.close()
+                s.show()
+                self.assertIn(f"HTTP port {port}", d.address.text())
+            failed(d.osc_port, f"OSC port {osc_port}")
+            self.assertIn("HTTP is off", d.address.text())
+            with socket.socket() as released:
+                released.bind(("127.0.0.1", port))
+        d.start.click()
+        self.assertEqual((s.http.port, s.osc.port), (port, osc_port))
+        self.assertEqual(d.badge.text(), "READ ONLY")
+        self.assertIn(f"http://127.0.0.1:{port}/v1/status", d.address.text())
+        self.assertNotIn("Not started", d.address.text())
+        self.assertEqual(http_call(port, "")[0], 401)
+        self.assertEqual(self.call()[0], 200)
+        d.start.click()
+        self.assertEqual(d.badge.text(), "STOPPED")
 
     def test_idle_frames_and_focus_during_status_polls(self):
         self.service.show()

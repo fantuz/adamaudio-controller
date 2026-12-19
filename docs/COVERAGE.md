@@ -1,5 +1,9 @@
 # Coverage by model, platform and feature
 
+## v2.6.1 · Listener startup and phone pairing
+
+The [results sheet](VALIDATION-v2.6.1.csv) adds NET1 for port conflicts and NET2 for recorder pairing. Use [the verification guide](TESTING.md#v261-listener-and-recorder-checks) to repeat them. A successful HTTPS exchange on loopback covers the desktop server and browser code. Certificate trust on the phone, the wireless network and microphone behavior require separate checks. No changes to monitor write support.
+
 ## v2.6.0 · Browser remote
 
 **55 passes and ten deferred checks.** The [published release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0) passed the [six-platform build](https://github.com/fantuz/adamaudio-controller/actions/runs/50431176081) and the [Windows x64 upgrade](https://github.com/fantuz/adamaudio-controller/issues/101#issuecomment-7859388191). See [verification details](TESTING.md#published-v260-software-checks) for the physical and human checks still outstanding.

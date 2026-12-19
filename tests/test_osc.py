@@ -254,6 +254,11 @@ class LoopbackOSC(unittest.TestCase):
         port = self.server.port
         self.assertGreater(port, 0)
         self.assertEqual(self.server._sock.getsockname(), ("127.0.0.1", port))
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as second:
+                second.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                with self.assertRaises(OSError):
+                    second.bind(("127.0.0.1", port))
         replacement = OscServer(self.gateway, port)
         self.addCleanup(replacement.close)
         with self.assertRaises(OSError):

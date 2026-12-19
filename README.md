@@ -2,7 +2,9 @@
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
 
-**[v2.6.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0)** adds a [browser remote](docs/REMOTE.md) for Demo. Approve up to four browsers on the desktop, share a simulated stereo pair or Studio selection and check linked level, mute and Dim changes. See the [release notes](docs/releases/v2.6.0.md), [verification record](docs/VALIDATION-v2.6.0.csv) and [roadmap](docs/ROADMAP.md).
+**[v2.6.1](docs/releases/v2.6.1.md)** shows **NOT STARTED** with the busy port and service. See [Which address should I use?](docs/AUTOMATION.md#check-the-status-address) for the difference between an API, a browser remote and a microphone invitation. The [phone recorder](docs/MOBILE.md#if-pairing-fails) now pairs before microphone access and shows where a connection stopped. [Verification record](docs/VALIDATION-v2.6.1.csv) · [Roadmap](docs/ROADMAP.md)
+
+**[v2.6.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0)** added a [browser remote](docs/REMOTE.md) for Demo. Approve up to four browsers on the desktop, share a simulated stereo pair or Studio selection and check linked level, mute and Dim changes.
 
 **v2.5.0** introduced four [MIDI banks](docs/MIDI.md), [Demo rules](docs/AUTOMATION.md#try-a-level-rule-in-demo), [OSC status updates](docs/OSC.md#watch-for-changes) and a [Home Assistant dashboard](docs/HOME_ASSISTANT.md).
 
@@ -61,7 +63,7 @@ Open [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) in
 
 ![Separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
 
-## Try v2.6.0 without hardware
+## Try v2.6.1 without hardware
 
 Enable **Demo** in Settings and select **A7V**. Open **Tools → Browser remote… → Start**. Open the browser, request pairing and grant **Control** to the matching number on the **Browsers** tab. Press **−** once, wait for **Confirmed**, then press **+** to restore both simulated trims. Choose **Stop all** when finished.
 
@@ -285,7 +287,7 @@ Open **Explorer** for a read-only AES70 snapshot. Demo includes synthetic sensor
 
 ### Network device support
 
-| Hardware | Available in v2.6.0 | Hardware evidence |
+| Hardware | Available in v2.6.1 | Hardware evidence |
 | --- | --- | --- |
 | A7V | Existing UDP controls, rear panel, backup, restore and application firmware readback | [Two monitors tested individually](docs/A7V-HARDWARE.md) on earlier versions |
 | A4V, A44H, A77H, A8H including left and right variants | Experimental UDP controls, rear panel, backup, restore and read-only diagnostics | Simulated replies only |

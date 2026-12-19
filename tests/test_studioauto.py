@@ -231,6 +231,53 @@ class StudioClients(unittest.TestCase):
         self.assertIsNone(self.ui.http)
         self.assertFalse(self.ui.timer.isActive())
 
+    def test_busy_port_feedback_edit_rollback_and_retry_without_target_change(self):
+        w = self.ui
+        width = w.width()
+        w.enable_osc.setChecked(True)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+            udp.bind(("127.0.0.1", 0))
+            osc_port = udp.getsockname()[1]
+            w.osc_port.setValue(osc_port)
+            with socket.socket() as tcp:
+                tcp.bind(("127.0.0.1", 0))
+                tcp.listen()
+                port = tcp.getsockname()[1]
+                w.port.setValue(port)
+                w.toggle.click()
+                self.assertEqual(w.badge.text(), "NOT STARTED")
+                self.assertIn(f"HTTP port {port} is in use", w.address.text())
+                self.assertIsNone(w.gateway)
+                self.assertFalse(w.copy.isEnabled() or w.export.isEnabled())
+                w.port.setValue(8765 if port != 8765 else 8766)
+                self.assertEqual(w.badge.text(), "STOPPED")
+                self.assertNotIn("Not started", w.address.text())
+                w.port.setValue(port)
+            w.toggle.click()
+            self.app.processEvents()
+            self.assertEqual(w.badge.text(), "NOT STARTED")
+            self.assertIn(f"OSC port {osc_port} is in use", w.address.text())
+            self.assertIn("HTTP is off", w.address.text())
+            self.assertLessEqual(w.width(), width)
+            self.assertLessEqual(
+                w.address.heightForWidth(w.address.width()), w.address.height() + 1
+            )
+            self.assertIsNone(w.gateway)
+            self.assertIsNone(w.http)
+            self.assertIsNone(w.osc)
+            self.assertFalse(w.timer.isActive())
+            with socket.socket() as released:
+                released.bind(("127.0.0.1", port))
+        w.toggle.click()
+        self.assertEqual(w.badge.text(), "READ ONLY")
+        self.assertEqual((w.http.port, w.osc.port), (port, osc_port))
+        self.assertIn(f"/v1/studio/{self.main.id}/status", w.address.text())
+        self.assertIn("bearer token", w.notice.text())
+        self.assertIn("Browser remote", w.notice.text())
+        self.assertEqual(self.call(token="wrong")[0], 401)
+        self.assertEqual(self.call()[1]["target_id"], self.main.id)
+        self.assertFalse(self.changes)
+
     def test_export_target_scoped_ha_and_execute_commands(self):
         w = self.ui
         w.set_target(self.primary.id, "Pair A")

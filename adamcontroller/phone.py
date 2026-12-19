@@ -96,6 +96,7 @@ class PhoneServer:
         self._deadline = 0
         self._address = ""
         self._invite = self._session = ""
+        self._progress = ""
         self._task = self._pending = self._last = None
         self._ticket = ""
         self._clocks = {}
@@ -137,6 +138,7 @@ class PhoneServer:
             self._stop.set()
             self._deadline = 0
             self._session = self._invite = self._ticket = ""
+            self._progress = ""
             self._task = self._pending = self._last = None
             self._clocks.clear()
 
@@ -177,6 +179,39 @@ class PhoneServer:
             if self._pending:
                 state = "Take received"
             return f"{state} · {left // 60}:{left % 60:02} left"
+
+    def progress(self):
+        """A single local pairing hint. Never keep request content or client details."""
+        with self._lock:
+            return self._progress
+
+    def _observe(self, route, status):
+        with self._lock:
+            if self._stop.is_set():
+                return
+            if route == "/task" and self._session and status == 200:
+                self._progress = "Measurement requested. Check the side and zone on your phone."
+            elif self._session:
+                # A stale tab or another QR scan must not replace a successful pairing.
+                if route == "/pair" and status == 200:
+                    self._progress = (
+                        "Pairing accepted. If the phone did not receive it, stop and start again."
+                    )
+            elif route == "/pair":
+                hint = {
+                    401: "Scan the current code.",
+                    403: "Use the original HTTPS address.",
+                    415: "Reopen the recorder in your browser.",
+                }.get(status, "Stop and start a new invitation.")
+                self._progress = f"Pairing failed (HTTP {status}). {hint}"
+            elif route == "/" and status == 200:
+                self._progress = (
+                    "Recorder page requested. Tap Pair with desktop before enabling the mic."
+                )
+            elif route == "tls" and not self._progress.startswith("Pairing failed"):
+                # The browser opens a fresh TLS connection for each POST, even
+                # when the initial GET succeeded. Preserve a specific HTTP error.
+                self._progress = "HTTPS handshake failed. Check certificate trust on the phone."
 
     def poll(self):
         with self._lock:
@@ -294,13 +329,18 @@ class _Listener(socketserver.ThreadingMixIn, socketserver.TCPServer):
 class _Handler(socketserver.BaseRequestHandler):
     def handle(self):
         owner = self.server.owner
+        self.route = None
+        connected = False
         try:
             self.request.settimeout(4)
             with owner._context.wrap_socket(self.request, server_side=True) as stream:
+                connected = True
                 try:
                     status, result = self._read(stream, owner)
                 except (ValueError, RecursionError, OverflowError):
                     status, result = 400, {}
+                if self.route:
+                    owner._observe(self.route, status)
                 is_page = result is PAGE
                 mime = "text/html" if is_page else "application/json"
                 body = PAGE if is_page else json.dumps(result).encode("ascii")
@@ -329,6 +369,9 @@ class _Handler(socketserver.BaseRequestHandler):
                         if not chunk:
                             break
                         remaining -= len(chunk)
+        except ssl.SSLError:
+            if not connected:
+                owner._observe("tls", 0)
         except OSError:
             pass
 
@@ -353,6 +396,8 @@ class _Handler(socketserver.BaseRequestHandler):
             raise ValueError
         first, *lines = head.decode("ascii").split("\r\n")
         method, path, protocol = first.split(" ")
+        if (method, path) in (("GET", "/"), ("POST", "/pair"), ("POST", "/task")):
+            self.route = path
         if protocol != "HTTP/1.1":
             return 400, {}
         fields = {}
@@ -383,8 +428,12 @@ class _Handler(socketserver.BaseRequestHandler):
         upload = path == "/take"
         if size > (_MAX_BYTES if upload else 256):
             return 413, {}
-        kind = "application/octet-stream" if upload else "application/json"
-        if fields.get("content-type", "").lower() != kind:
+        kind = fields.get("content-type", "").lower()
+        if upload and kind != "application/octet-stream":
+            return 415, {}
+        if not upload and not re.fullmatch(
+            r'application/json(?:[ \t]*;[ \t]*charset[ \t]*=[ \t]*(?:utf-8|"utf-8"))?', kind
+        ):
             return 415, {}
         deadline = monotonic() + (18 if upload else 3)
         while len(body) < size:
@@ -394,4 +443,4 @@ class _Handler(socketserver.BaseRequestHandler):
         if upload:
             data = _metadata(fields.get("x-capture", ""))
             return owner._request(path, token, data, bytes(body))
-        return owner._request(path, token, _metadata(body))
+        return owner._request(path, token, _metadata(body.decode("utf-8")))

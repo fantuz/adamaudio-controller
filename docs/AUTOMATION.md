@@ -28,6 +28,21 @@ All rules act on the linked pair. On simultaneous crossings **Mute** takes prior
 
 The default ports are TCP 8765 and optional UDP 9000. Both bind to IPv4 loopback (`127.0.0.1`) and accept clients sharing that loopback interface. If a port is busy, choose another port in the range 1024–65535. A failed start leaves both services off. No inbound LAN exception or port forwarding is required.
 
+## Check the status address
+
+After **Start**, look for **READ ONLY** or **DEMO CONTROL**. If the app shows **NOT STARTED**, check the named service and port. For example, if OSC is busy the app also closes the HTTP listener it just opened. Choose a free port or disable optional OSC, then retry. Another application already using a port keeps running.
+
+Use the displayed URL exactly, including `http://127.0.0.1`. This address is a local API. A direct request without the bearer header normally returns HTTP 401. Keep the token out of the URL. A browser reset such as `PR_END_OF_FILE_ERROR` alone cannot tell you whether the port is busy. Check that the service started and that the browser did not switch to HTTPS.
+
+| Purpose | Where to connect |
+| --- | --- |
+| Local automation | HTTP, default port 8765, `/v1/status` with the local token |
+| [Studio automation](STUDIO.md) | HTTP, default port 8766, `/v1/studio/<id>/status` with the selected target's token |
+| [Interactive Demo controls](REMOTE.md) | **Tools → Browser remote… → Start → Open browser** on this computer |
+| [Phone microphone](MOBILE.md) | **Room survey → Phone → Start pairing**, HTTPS, default port 8767 |
+
+Changing the port does not change the route. For example, local automation moved to 8766 still uses `/v1/status`.
+
 ## Python example
 
 Run this from a local terminal with Python 3. It bypasses HTTP proxies. Leave the last line commented for a read-only check.

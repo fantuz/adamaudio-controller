@@ -1,5 +1,6 @@
 """Offscreen approval manager with a real broker and no sockets or browser launches."""
 
+import errno
 import json
 import os
 import tempfile
@@ -88,6 +89,20 @@ class RemoteManagerTests(unittest.TestCase):
         self.assertFalse(self.d.copy.isEnabled())
         self.assertIn(client["id"], self.d.rows)
         return client
+
+    def test_port_collision_shows_service_and_keeps_retry_available(self):
+        d = self.d
+        d.port.setValue(8766)
+        with patch.object(self.bridge, "start", side_effect=OSError(errno.EADDRINUSE, "private")):
+            d.start.click()
+        d.refresh()
+        self.assertEqual(d.badge.text(), "NOT STARTED")
+        self.assertIn("Browser port 8766 is in use", d.note.text())
+        self.assertNotIn("private", d.note.text())
+        self.assertTrue(d.start.isEnabled())
+        self.assertFalse(d.stop.isVisible())
+        d.start.click()
+        self.assertIn("RUNNING", d.badge.text())
 
     def test_off_by_default_port_error_recovery_and_explicit_launch(self):
         d = self.d
