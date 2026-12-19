@@ -6,6 +6,8 @@ An independent, open-source desktop remote for **one ADAM Audio A Series monitor
 
 **[v2.6.2](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.2)** makes file names, folder lists and selected items readable on light desktops. It also fixes the text fields in **Rename response** and **Front LED brightness**. [Release notes](docs/releases/v2.6.2.md) · [Verification record](docs/VALIDATION-v2.6.2.csv) · [Roadmap](docs/ROADMAP.md)
 
+The [v2.6.2 checks](docs/TESTING.md#v262-dialog-verification) passed on all six build targets. The Windows x64 upgrade from v2.6.1 preserved the project, survey and preferences and passed 391 tests against installed modules.
+
 If a service shows **NOT STARTED**, [check the address and port](docs/AUTOMATION.md#check-the-status-address). The [phone recorder](docs/MOBILE.md#if-pairing-fails) pairs before microphone access and shows where a connection stopped. [Physical iPhone confirmation](https://github.com/fantuz/adamaudio-controller/issues/108) remains open.
 
 **[v2.6.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.0)** added a [browser remote](docs/REMOTE.md) for Demo. Approve up to four browsers on the desktop, share a simulated stereo pair or Studio selection and check linked level, mute and Dim changes.
