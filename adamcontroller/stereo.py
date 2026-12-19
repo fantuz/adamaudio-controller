@@ -22,6 +22,10 @@ class StereoError(RuntimeError):
     """A speaker could not be verified or a paired operation failed."""
 
 
+class _ChangedLevel(StereoError):
+    """The approved level is stale, so do not continue a linked attenuation."""
+
+
 @dataclass(frozen=True, slots=True)
 class Channel:
     model: str
@@ -43,6 +47,7 @@ class Stereo:
         self.ceiling = ceiling
         # Only retain the latest actual trim command for each serial-bound channel.
         self.last_trim = [None] * len(self._speakers)
+        self.journal = None
 
     @property
     def ceiling(self) -> int:
@@ -161,16 +166,43 @@ class Stereo:
             raise StereoError("Speaker identity changed. Reconnect and check left and right.")
         return self._speakers[i]
 
+    def read_one(self, i: int) -> Channel:
+        """Verify a pinned target independently, even if its peer is unavailable."""
+        model, serial = self._identity(i)
+        if not self.matches(i, model, serial):
+            raise StereoError("Speaker identity changed. Reconnect to check the assignment.")
+        return self._channel(i, (model, serial))
+
     def _check_control(self, i, control):
         if active_model(self._models[i]) != "A7V":
             self._speakers[i].check_control(control)
 
     def _write(
-        self, i: int, control: str, value: int | str | bool, *, attempted: list[int] | None = None
+        self,
+        i: int,
+        control: str,
+        value: int | str | bool,
+        *,
+        attempted: list[int] | None = None,
+        expected_level: int | None = None,
     ) -> None:
         self._check_control(i, control)
+        if self.journal:
+            self.journal.mark(i, control, value, "Requested")
+        # Keep target verification next to the write, after any journal I/O.
         speaker = self._target(i)
         if control == "level":
+            # A quieter intervening adjustment can turn a cut (even a rollback)
+            # into a boost. Verify the exact starting point after journaling.
+            # Demo preset rehearsal calls this helper without a live journal.
+            if (self.journal or expected_level is not None) and (
+                type(expected_level) is not int
+                or speaker.sleep() is not False
+                or speaker.voicing() != "Ext"
+                or self._level(speaker) != expected_level
+            ):
+                raise _ChangedLevel("Trim, power or voicing changed. Refresh before adjusting.")
+            speaker = self._target(i)
             self.last_trim[i] = {
                 "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "requested_db": value / 2,
@@ -180,6 +212,8 @@ class Stereo:
         if attempted is not None:
             attempted.append(i)
         getattr(speaker, "set_" + control)(value)
+        if self.journal:
+            self.journal.mark(i, control, value, "Acknowledged")
         actual = getattr(speaker, control)()
         if control == "level" and type(actual) is int:
             self.last_trim[i].update(
@@ -187,8 +221,12 @@ class Stereo:
             )
         if type(actual) is not type(value) or actual != value:
             raise StereoError(f"expected {value}, read back {actual}")
+        if self.journal:
+            self.journal.mark(i, control, value, "Verified")
 
-    def _apply(self, control: str, values: tuple, rollback: tuple | None = None) -> None:
+    def _apply(
+        self, control: str, values: tuple, rollback: tuple | None = None, *, levels=None
+    ) -> None:
         """UDP writes are not atomic. Never roll back attenuation by raising gain."""
         failures = []
         attempted = []
@@ -202,10 +240,18 @@ class Stereo:
                     raise StereoError(f"{self.sides[i]} {control}: {exc}") from exc
         for i, value in enumerate(values):
             try:
-                self._write(i, control, value, attempted=attempted)
+                self._write(
+                    i,
+                    control,
+                    value,
+                    attempted=attempted,
+                    expected_level=levels[i] if levels is not None else None,
+                )
             except Exception as exc:
                 failures.append(f"{self.sides[i]} {control}: {exc}")
                 if rollback is None:
+                    if isinstance(exc, _ChangedLevel):
+                        break
                     # Even if one monitor is offline, try to mute/lower the other.
                     continue
                 # An ACK can be lost after the setting changed. Recheck both
@@ -213,7 +259,12 @@ class Stereo:
                 for j in attempted:
                     try:
                         if getattr(self._speakers[j], control)() == values[j]:
-                            self._write(j, control, rollback[j])
+                            self._write(
+                                j,
+                                control,
+                                rollback[j],
+                                expected_level=values[j] if control == "level" else None,
+                            )
                     except Exception as undo_error:
                         failures.append(f"{self.sides[j]} recovery: {undo_error}")
                 break
@@ -242,7 +293,9 @@ class Stereo:
         if not delta:
             return levels
         targets = tuple(level + delta for level in levels)
-        self._apply("level", targets, rollback=levels if delta > 0 else None)
+        if self.journal:
+            self.journal.before_levels(levels)
+        self._apply("level", targets, rollback=levels if delta > 0 else None, levels=levels)
         return targets
 
     def set_level(self, value: int) -> tuple[int, ...] | None:
@@ -292,7 +345,9 @@ class Stereo:
         target = levels[index] + delta
         if target < MIN_LEVEL or target > self.ceiling:
             raise StereoError("This adjustment is outside the configured level range.")
-        self._write(index, "level", target)
+        if self.journal:
+            self.journal.before_levels(levels)
+        self._write(index, "level", target, expected_level=levels[index])
         return tuple(target if i == index else x for i, x in enumerate(levels))
 
     def channel_mute(self, request):

@@ -16,6 +16,7 @@ from http import HTTPStatus
 from statistics import median
 from time import monotonic
 
+from .pairingpage import CHECK_PAGE
 from .phonepage import PAGE
 
 _LIFETIME = 20 * 60
@@ -80,7 +81,7 @@ def _metadata(raw):
 class PhoneServer:
     """A single authenticated browser, one bounded mailbox and rotating take IDs."""
 
-    def __init__(self, host, port, context):
+    def __init__(self, host, port, context, *, check_only=False):
         if not isinstance(host, str) or not _private(host):
             raise ValueError("Choose a private IPv4 address on this computer.")
         if type(port) is not int or not (port == 0 or 1 <= port <= 65535):
@@ -88,6 +89,8 @@ class PhoneServer:
         if not isinstance(context, ssl.SSLContext) or context.protocol != ssl.PROTOCOL_TLS_SERVER:
             raise ValueError("A TLS server certificate is required.")
         self._context = context
+        self.check_only = check_only
+        self._steps = {}
         self._host, self._port = host, port
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -185,12 +188,23 @@ class PhoneServer:
         with self._lock:
             return self._progress
 
+    def connection_steps(self):
+        """Successful checkpoints only. No invitation, task, address or user agent."""
+        with self._lock:
+            return dict(self._steps)
+
     def _observe(self, route, status):
         with self._lock:
             if self._stop.is_set():
                 return
+            if status == 200 and route in ("/", "/pair", "/task"):
+                self._steps.setdefault(route, round(monotonic(), 3))
             if route == "/task" and self._session and status == 200:
-                self._progress = "Measurement requested. Check the side and zone on your phone."
+                self._progress = (
+                    "Check received. Match the side and zone on your phone. Audio disabled."
+                    if self.check_only
+                    else "Measurement requested. Check the side and zone on your phone."
+                )
             elif self._session:
                 # A stale tab or another QR scan must not replace a successful pairing.
                 if route == "/pair" and status == 200:
@@ -206,7 +220,9 @@ class PhoneServer:
                 self._progress = f"Pairing failed (HTTP {status}). {hint}"
             elif route == "/" and status == 200:
                 self._progress = (
-                    "Recorder page requested. Tap Pair with desktop before enabling the mic."
+                    "Check page requested. Tap Pair with desktop."
+                    if self.check_only
+                    else "Recorder page requested. Tap Pair with desktop before enabling the mic."
                 )
             elif route == "tls" and not self._progress.startswith("Pairing failed"):
                 # The browser opens a fresh TLS connection for each POST, even
@@ -229,6 +245,8 @@ class PhoneServer:
         return bool(key and hmac.compare_digest(token, "Bearer " + key))
 
     def _request(self, route, token, data, pcm=b""):
+        if self.check_only and route not in ("/pair", "/task"):
+            return 404, {}
         arrival = monotonic() * 1000
         with self._lock:
             if monotonic() >= self._deadline:
@@ -341,15 +359,16 @@ class _Handler(socketserver.BaseRequestHandler):
                     status, result = 400, {}
                 if self.route:
                     owner._observe(self.route, status)
-                is_page = result is PAGE
+                is_page = result is PAGE or result is CHECK_PAGE
                 mime = "text/html" if is_page else "application/json"
-                body = PAGE if is_page else json.dumps(result).encode("ascii")
+                body = result if is_page else json.dumps(result).encode("ascii")
+                mic = "()" if owner.check_only else "(self)"
                 headers = (
                     f"HTTP/1.1 {status} {HTTPStatus(status).phrase}\r\n"
                     f"Content-Type: {mime}; charset=utf-8\r\nContent-Length: {len(body)}\r\n"
                     "Connection: close\r\nCache-Control: no-store\r\nReferrer-Policy: same-origin\r\n"
                     "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n"
-                    "Permissions-Policy: microphone=(self), camera=(), geolocation=()\r\n"
+                    f"Permissions-Policy: microphone={mic}, camera=(), geolocation=()\r\n"
                     "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline' blob:; "
                     "style-src 'unsafe-inline'; connect-src 'self'; worker-src blob:; "
                     "frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n\r\n"
@@ -418,7 +437,9 @@ class _Handler(socketserver.BaseRequestHandler):
             return 400, {}
         size = int(size)
         if method == "GET" and path == "/" and not size and not body:
-            return 200, PAGE
+            return 200, CHECK_PAGE if owner.check_only else PAGE
+        if owner.check_only and path not in ("/pair", "/task"):
+            return 404, {}
         if method != "POST" or path not in ("/pair", "/clock", "/task", "/take"):
             return 404, {}
         token = fields.get("authorization", "")

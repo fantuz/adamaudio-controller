@@ -11,6 +11,8 @@ from .explorer import Snapshot, inspect_monitor
 from .firewall import discovery_hint
 from .history import History, history_serial
 from .models import active_model
+from .networkhealth import frames
+from .pairreview import Binding, Operation, Store, capture
 from .positions import Positions
 from .protocol import Speaker, distinct_targets, endpoint
 from .sample import Sample, SubSample
@@ -105,6 +107,9 @@ class Result:
     read_retries: int = 0
     panels: tuple = ()
     inspect_token: object | None = None
+    review: object | None = None
+    network: tuple = ()
+    panel_index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -153,6 +158,7 @@ class Session(QObject):
         self.known_pair = None
         self._panel_state = {}
         self._events = None
+        self.review_store = None
 
     @Slot()
     def drain_events(self):
@@ -196,6 +202,7 @@ class Session(QObject):
         self.history = self._persistent
         self._demo_dir = None  # QTemporaryDir owns and removes the isolated demo database.
         self.stereo = self.known_pair = None
+        self.review_store = None
         self.live = self.enabled = False
 
     @Slot(object)
@@ -327,7 +334,7 @@ class Session(QObject):
         previous = self._panel_state.get(index)
         if writing:
             backplate.validate_values(before)
-            if previous != (channel.serial, channel.voicing, before) or channel.sleep:
+            if previous != (channel.serial, channel.voicing, before, channel) or channel.sleep:
                 raise ValueError("Monitor or voicing changed. Refresh the panel before applying.")
             if action == "panel_restore":
                 # The UI sends only the selected row id. Never trust a caller's
@@ -350,6 +357,8 @@ class Session(QObject):
             if delta and not backed_up:
                 self._record(channel, fresh, "Before " + label)
             if self.live:
+                if self.stereo.journal and delta:
+                    self.stereo.journal.mark(index, "Panel", delta, "Requested")
                 values = backplate.apply(
                     device,
                     channel.serial,
@@ -381,8 +390,10 @@ class Session(QObject):
                     "Full panel verification failed. Read the monitor before retrying."
                 )
             if delta:
+                if self.stereo.journal:
+                    self.stereo.journal.mark(index, "Panel", delta, "Verified")
                 warning = self._record(channel, values, "Verified " + label, verified=True)
-        self._panel_state[index] = (channel.serial, channel.voicing, values.copy())
+        self._panel_state[index] = (channel.serial, channel.voicing, values.copy(), channel)
         return Result(
             action,
             channels,
@@ -398,6 +409,25 @@ class Session(QObject):
         self.access_checked.emit(token, discovery_hint())
 
     def execute(self, action, value=None, ceiling=0, options=ControlOptions()):
+        if (
+            not self.live
+            or self.review_store is None
+            or action == "identify"
+            or (action not in self.writes and action not in ("wake_verified", "mute_verified"))
+        ):
+            return self._execute(action, value, ceiling, options)
+        journal = Operation(self.review_store, action)
+        self.stereo.journal = journal
+        try:
+            result = self._execute(action, value, ceiling, options)
+            journal.finish()
+            if journal.warning:
+                result.history_warning = (result.history_warning + " " + journal.warning).strip()
+            return result
+        finally:
+            self.stereo.journal = None
+
+    def _execute(self, action, value, ceiling, options):
         if options.demo_readback and (
             self.live
             or action not in ("step", "set_mute", "set_dim")
@@ -445,18 +475,42 @@ class Session(QObject):
                 count = 1 if action == "connect_single" else 2
                 if len(addresses) != count or not distinct_targets(addresses):
                     raise ValueError("Choose a distinct address for each monitor.")
-                if addresses[0][0] == "127.0.0.1" and self._use_default_history:
+                self.live = True
+                for ip, port in addresses:
+                    self.clients.append(Speaker(ip, port))
+                # Loopback peers and in-memory transports must never write to the live store.
+                if self._use_default_history and (
+                    addresses[0][0] == "127.0.0.1"
+                    or any(not hasattr(client, "ip") for client in self.clients)
+                ):
                     self._demo_dir = QTemporaryDir()
                     if not self._demo_dir.isValid():
                         raise OSError("Unable to create isolated Lab history.")
                     self.history = History(Path(self._demo_dir.path()) / "history.sqlite3")
-                self.live = True
-                for ip, port in addresses:
-                    self.clients.append(Speaker(ip, port))
             self.stereo = Stereo(*self.clients, ceiling=ceiling)
         if self.stereo is None:
             raise RuntimeError("Select a monitor or pair first.")
         self.stereo.ceiling = ceiling
+        if action == "pair_review":
+            if self.live:
+                self.enabled = False
+            self._panel_state.clear()
+            review, channels = capture(self)
+            return Result(
+                action,
+                channels,
+                review=review,
+                live=self.live,
+                enabled=self.enabled,
+                dimmed=self.stereo.dimmed,
+                error=(
+                    "Could not verify "
+                    + " and ".join(review.errors)
+                    + ". Check connections and refresh."
+                )
+                if review.errors
+                else "",
+            )
         if action in ("preset_read", "preset_apply"):
             from .presets import execute_preset
 
@@ -526,6 +580,14 @@ class Session(QObject):
         if self.known_pair and serials != self.known_pair:
             raise RuntimeError("The monitor pair changed. Reconnect to check the new pair.")
         self.known_pair = serials
+        if action in ("demo", "connect", "connect_single"):
+            scope = (
+                "Demo" if action == "demo" else "Lab" if addresses[0][0] == "127.0.0.1" else "Live"
+            )
+            binding = Binding.from_channels(scope, self.stereo.sides, channels)
+            self.review_store = Store(self.history.path, binding)
+            if self.live:
+                history_warning = self.review_store.notice()
         result = Result(
             action,
             channels,
@@ -607,4 +669,7 @@ class Session(QObject):
                 count = getattr(client, key, 0)
                 if type(count) is int:
                     setattr(result, key, getattr(result, key) + count)
+        result.network = frames(self.clients)
+        if result.panel is not None and action in ("panel_read", "panel_apply", "panel_restore"):
+            result.panel_index = value if action == "panel_read" else value[0]
         self.finished.emit(result)

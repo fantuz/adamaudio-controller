@@ -1,5 +1,11 @@
 # Coverage by model, platform and feature
 
+## v3.0.0 · A7V qualification and recovery
+
+[Candidate results](VALIDATION-v3.0.0.csv) · [Windows and platform checks](https://github.com/fantuz/adamaudio-controller/issues/144) · [A7V observations](https://github.com/fantuz/adamaudio-controller/issues/143)
+
+The software adds a guided record, identity checks, comparisons, interruption history, LAN timing and integration status. Only physical readback can qualify an individual device. No expanded hardware permissions or acoustic claims. Physical interoperability with the phone recorder is tracked in [#108](https://github.com/fantuz/adamaudio-controller/issues/108).
+
 ## v2.9.0 · Verification plans
 
 **22 passes and nine deferrals.** The [release workflow](https://github.com/fantuz/adamaudio-controller/actions/runs/50523409143) passed 1,341 tests per native target. The [Windows x64 upgrade](https://github.com/fantuz/adamaudio-controller/issues/127#issuecomment-7872665267) verified 378 files and passed 459 tests across 120 installed modules. Physical testing, human observations and Windows ARM64 installation were **NOT RUN** at release. The [post-release A7V checks](A7V-HARDWARE.md) covered firmware readback, Identify, single and linked trim, and a Right-only brightness restore. Both profiles matched their backups. The [separate results sheet](VALIDATION-v2.9.0-A7V.csv) records the retests and the unresolved visual comparison at 128.

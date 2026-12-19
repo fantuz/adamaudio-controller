@@ -29,6 +29,7 @@ from .dialogs import Options, Setup, button, card, label, row
 from .inventory import FRESH_SECONDS
 from .midi import MidiController
 from .models import A_SERIES, PROFILES, active_model
+from .networkhealth import NetworkHealth
 from .platforms import Integrations
 from .positions import SIDES, Positions
 from .remotebridge import DesktopBrowser
@@ -163,6 +164,8 @@ class Controller(QWidget):
         self.device_info = None
         self.channel_window = None
         self.presets = self.lab = self.dashboard = None
+        self.pair_review = None
+        self.network_health = NetworkHealth()
         self.recorder_dialog = None
         self.monitor_log = MonitorLog()
         self.compact = self.loopback = False
@@ -269,10 +272,14 @@ class Controller(QWidget):
         self.info_action = tools.addAction("Device && firmware info…", self.open_device_info)
         self.layout_action = tools.addAction("Speaker layout && calibration…", self.open_layout)
         self.audit_action = tools.addAction("Profiles and firmware audit…", self.open_audit)
-        self.inventory_diff = tools.addAction(
-            "Compare firmware reports…", self.compare_firmware
-        )
+        self.inventory_diff = tools.addAction("Compare firmware reports…", self.compare_firmware)
         self.plan_action = tools.addAction("Verification plan…", self.open_verification_plan)
+        self.qualification_action = tools.addAction(
+            "Hardware qualification…", self.open_qualification
+        )
+        self.network_action = tools.addAction("Network health…", self.open_network)
+        self.review_action = tools.addAction("Snapshot && recovery…", self.open_pair_review)
+        self.connections_action = tools.addAction("Connection checks…", self.open_connections)
         compare = tools.addAction("Compare snapshots…", self.compare)
         analysis = tools.addAction("Analysis && calibration…", self.calibrate)
         self.automation_action = tools.addAction("Local automation…", self.automation.show)
@@ -294,6 +301,7 @@ class Controller(QWidget):
                     self.library_action,
                     self.dashboard_action,
                     self.presets_action,
+                    self.review_action,
                     self.stereo_health_action,
                 ),
             ),
@@ -314,13 +322,23 @@ class Controller(QWidget):
                     self.audit_action,
                     self.inventory_diff,
                     self.plan_action,
+                    self.qualification_action,
+                    self.network_action,
                     compare,
                     self.lab_action,
                     self.record_action,
                     self.readiness_action,
                 ),
             ),
-            ("Automation", (self.automation_action, self.browser_action, self.mapping)),
+            (
+                "Automation",
+                (
+                    self.automation_action,
+                    self.browser_action,
+                    self.mapping,
+                    self.connections_action,
+                ),
+            ),
             (
                 "Controller",
                 (
@@ -619,6 +637,48 @@ class Controller(QWidget):
 
         show_plan(self, demo=self.demo_enabled and not self.live)
 
+    def open_qualification(self):
+        from .qualificationui import show_qualification
+
+        show_qualification(self)
+
+    def open_network(self):
+        from .networkhealthui import show_network
+
+        show_network(self)
+
+    def open_connections(self):
+        from .connectionui import show_connections
+
+        show_connections(self)
+
+    def open_pair_review(self):
+        from .pairreviewui import PairReviewDialog
+
+        if (
+            self._wait_for_poll(self.open_pair_review, navigation=True)
+            or self.presets
+            or self.pair_review
+            or self.explorer
+            or self.panel
+            or self.device_info
+            or not self.pair
+        ):
+            return
+        self.pending = None
+        if self.live:
+            self.enabled = self.auto_slept = False
+            self.paint_controls()
+        self.pair_review = PairReviewDialog(self)
+        try:
+            self.pair_review.start()
+            self.pair_review.exec()
+        finally:
+            self.pair_review.deleteLater()
+            self.pair_review = None
+            self.paint_controls()
+            self.poll()
+
     def open_audit(self):
         from .auditui import AuditDialog
 
@@ -650,6 +710,7 @@ class Controller(QWidget):
         if (
             self._wait_for_poll(self.open_presets, navigation=True)
             or self.presets
+            or self.pair_review
             or self.explorer
             or self.panel
             or self.device_info
@@ -1067,6 +1128,7 @@ class Controller(QWidget):
         return not (
             self.busy
             or self.presets
+            or self.pair_review
             or self.panel
             or self.device_info
             or self.explorer
@@ -1182,6 +1244,8 @@ class Controller(QWidget):
             return False
         if self.presets and action not in ("preset_read", "preset_apply"):
             return False
+        if self.pair_review and action != "pair_review":
+            return False
         if self.explorer and action not in ("inspect", "discover"):
             return False
         if self.device_info:
@@ -1228,7 +1292,15 @@ class Controller(QWidget):
         ):
             return
         self.last_event = ", ".join(sorted(fields))
-        if self.busy or self.layout_open or self.explorer or self.device_info or self.presets:
+        self.network_health.hint(fields)
+        if (
+            self.busy
+            or self.layout_open
+            or self.explorer
+            or self.device_info
+            or self.presets
+            or self.pair_review
+        ):
             return
         if self.panel:
             self.panel.poll()
@@ -1250,6 +1322,7 @@ class Controller(QWidget):
             and not self.panel
             and not self.device_info
             and not self.presets
+            and not self.pair_review
             and not self.busy
             and (modal is None or modal is self.channel_window)
             and not self.fader.isSliderDown()
@@ -1266,6 +1339,7 @@ class Controller(QWidget):
             or self.panel
             or self.device_info
             or self.presets
+            or self.pair_review
             or self.layout_open
         ):
             return
@@ -1323,6 +1397,7 @@ class Controller(QWidget):
             or self.device_info
             or self.layout_open
             or self.presets
+            or self.pair_review
             or self.loopback
         ):
             return
@@ -1397,6 +1472,7 @@ class Controller(QWidget):
         self.open_setup.setVisible(not self.compact)
         self.note.setVisible(not self.compact or self.live or not pair)
         self.presets_action.setEnabled(len(pair or ()) == 2)
+        self.review_action.setEnabled(bool(pair))
         self.enable.setEnabled(bool(pair) and (interactive or (active and navigating)))
         self.enable.setText("Lock controls" if active else "Enable control")
         self.open_setup.setText("Connection" if self.live else "Connect monitors")
@@ -1535,7 +1611,27 @@ class Controller(QWidget):
         self.busy = ""
         if self.closing:
             return
+        self.network_health.observe(result)
         self.monitor_log.record(result)
+        if result.action == "pair_review":
+            if result.channels:
+                self.pair, self.dimmed = result.channels, result.dimmed
+            elif result.error:
+                self.pair = None
+                self.dimmed = False
+            self.enabled = bool(result.enabled and not self.live and not result.error)
+            if self.live or result.error:
+                self.auto_slept = False
+                self.pending = None
+                self.note.setText(
+                    "Incomplete review. Control locked. Reconnect to verify both monitors."
+                    if result.error
+                    else "Read-only after recovery review. No changes sent."
+                )
+            if self.pair_review:
+                self.pair_review.results(result)
+            self.paint_controls()
+            return
         if result.action in ("preset_read", "preset_apply"):
             if result.channels:
                 self.pair, self.dimmed = result.channels, result.dimmed
@@ -1747,6 +1843,8 @@ class Controller(QWidget):
         if self.closing:
             return
         self.closing = True
+        if getattr(self, "connection_checks", None) is not None:
+            self.connection_checks.close()
         self.read_timer.stop()
         if self.read_token is not None:
             self.read_token.set()

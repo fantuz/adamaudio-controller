@@ -1,0 +1,83 @@
+# Network health and rear-panel synchronization
+
+Open **Tools → Diagnostics → Network health…** to inspect the current A Series
+connection. Opening the window sends no commands. The table follows the
+controller's current monitor order. A single monitor always occupies Slot 1.
+The timeline identifies fields whose readings changed, without identifying
+the operator or claiming to know which external control caused the change.
+
+## Try it offline
+
+With Demo enabled and a Demo pair selected, choose **View example**. The
+frozen example shows two sets of generated reply times, one notification,
+a mute change and a timeout. **Clear example** returns to the empty Demo
+view. Demo opens no network connection. A connected local simulator uses
+real loopback requests and is labeled **Loopback**.
+
+## Observe a live connection
+
+1. Connect read-only. If control is already enabled, lock it before opening
+   Network health. Confirm the monitor order in the main window.
+2. Choose **Start monitoring**. The controller reads both channels using the
+   existing worker every 2.2 seconds, skipping busy intervals. The normal
+   main-window timer pauses while this dialog is open. Keeping it open
+   without starting monitoring can leave the last readings marked **STALE**.
+3. Use **Timeline** to inspect changes and reconnections. A successful read
+   after a notification and a detected change are recorded separately.
+4. Use **Stop monitoring** to stop scheduling reads. A read already in flight
+   can still finish. Closing the window, a change of target or permissions,
+   a failed read or 12 hours of observation also ends the watch. Closing the
+   dialog returns to the main window's usual refresh behavior.
+5. **Export JSON…** saves a new file with the latest statistics and up to 256
+   recent timeline entries. Existing files are protected. Times are elapsed
+   seconds. Review the export before sharing. It excludes network addresses,
+   serial numbers, names, setting values, packet contents and error text.
+
+### Reading the table
+
+| Item | Interpretation |
+| --- | --- |
+| Session age | Seconds since creation of the current socket. A socket can remain open during an outage. |
+| Readback age | Time since the controller received verified channel state. Seven seconds without a fresh reading or a failed operation marks the data stale. |
+| Median, p95 and maximum | Milliseconds across the last 256 successful OCA exchanges on that socket. The median averages the middle two samples for an even count. P95 uses the nearest rank. No reply means no timing sample. |
+| Failures | Timed out, rejected, malformed or otherwise failed OCA exchanges. A rejection may indicate an unsupported feature. Timeouts are a subset. A single failed operation can involve multiple exchanges. |
+| Identity retries | The existing retry on an initial model read timeout. Monitoring never replays a write. |
+| Subscriptions | Accepted registrations. The A7V attempts up to seven. Other active profiles rely on polling. Registration alone cannot confirm event delivery. |
+| Reads after hint | Successful main or rear-panel polls which observed a new batch of notifications from that slot. Other completed polls are counted separately. A single refresh can cover several hints. |
+| Hint to readback | Time from draining the latest batch on the worker to receiving fresh channel state on the desktop. This includes scheduling and polling delay. The actual time of a physical button press is unknown. |
+| Reconnects | Reconnections of the same verified models and serials in the same order. Reconnecting resets socket counters and preserves recent timeline entries for those targets. Switching targets starts a new record. |
+
+The table uses the existing connection's exchanges. It does not scan for
+other controllers or install software on the monitors. Counts and timing
+describe control traffic only. They provide no acoustic measurement.
+
+## Follow a rear-panel change
+
+Open **Rear panel** while connected. The panel normally refreshes the
+selected monitor every 1.25 seconds. An event can prompt an earlier read.
+Channel polling alone does not read all eight rear-panel settings. To
+observe an EQ or LED change, keep that monitor selected in the panel.
+
+- **Updated** shows the successful read time and whether it followed a
+  notification. A detected change is named in the panel. Affected panel
+  readings are highlighted. The event payload never replaces a reading.
+- If a value changes during editing, the preview stays visible and **Apply**
+  is blocked. Review the named fields, choose **Revert** and rebuild the
+  preview from fresh readings. Even an external change that matches the
+  preview requires this review.
+- If the last live reading has expired, **Apply** requests a refresh before
+  another confirmation. The worker checks identity, channel state and the
+  full panel again before writing, including when a confirmation dialog has
+  been open. A failed read requires checking the connection.
+
+For an authorized physical test follow the [muted hardware procedure](VALIDATION-v1.0.0.md).
+Record visible indications separately from replies and readbacks. Verify the
+original state on each side before ending the test.
+
+## Regression checks
+
+Run `python -m unittest -v tests.test_networkhealth tests.test_events tests.test_panelui tests.test_refresh`
+in an isolated test environment. The fixtures exercise socket timeouts,
+event-driven and periodic refresh, bounded retention, anonymous exports,
+locked monitoring, target changes, conflict recovery and keyboard focus
+using synthetic data and local UDP peers.
