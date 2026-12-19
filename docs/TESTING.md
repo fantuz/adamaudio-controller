@@ -2,6 +2,16 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## File and input dialog contrast
+
+On a light desktop, start in Demo and open **Analysis & calibration → Live meter → Mic file → Mic response · subtract dB**. Leave the microphone off. Use a temporary folder with a subfolder and a sample `.cal` file. The [original failure](https://github.com/fantuz/adamaudio-controller/issues/112#issuecomment-7860784819) paired light application text with white system backgrounds in Qt dialogs.
+
+1. Check the first frame and the settled view. Inspect the sidebar, column headers, file list, filename and both dropdowns. Switch between Details and List. Select text and a file, then use Tab and Shift+Tab to check focus. Escape must cancel the import.
+2. Repeat with Save and folder selection. Verify the returned paths and change the file filter. Cancel a save and check that no file appeared. Inspect **Rename response** and **Front LED brightness** in Demo and cancel both.
+3. Run `python -m unittest tests.test_file_dialogs -v` at 100%, 125%, 150% and 200% using `QT_SCALE_FACTOR` values 1, 1.25, 1.5 and 2. On Windows, run with both `QT_QPA_PLATFORM=windows` and `offscreen`. Require at least 4.5:1 contrast for normal and selected text. The tests force Qt widgets so the desktop's choice of native picker cannot mask a regression.
+
+The [results sheet](VALIDATION-file-dialogs.csv) records the baseline and [retest across five window styles](https://github.com/fantuz/adamaudio-controller/issues/112#issuecomment-7860869539). System-owned file dialogs retain their platform appearance and require a separate visual check.
+
 ## Published v2.6.1 software checks
 
 The [release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.6.1) at [bbe9983](https://github.com/fantuz/adamaudio-controller/commit/bbe99839c015ec2deff80f1af004df97f0128fcb) passed 1,271 tests on each of six targets in the [published build](https://github.com/fantuz/adamaudio-controller/actions/runs/50439101300). Both Windows installers built. [Public verification](https://github.com/fantuz/adamaudio-controller/issues/107#issuecomment-7860484247) covered the tag and commit, 14 packages and their 14 aliases, metadata and 29 checksums. We independently downloaded and hashed Windows x64 Setup, the desktop ZIP and the CLI ZIP.

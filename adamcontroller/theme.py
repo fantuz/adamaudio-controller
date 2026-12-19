@@ -32,6 +32,39 @@ QMenu::item:disabled { color: #788493; }
 QMenu::item:selected { background: #33404c; }
 QComboBox QAbstractItemView, QToolTip { background: #232a34; color: #edf2f9; }
 QComboBox QLineEdit, QDoubleSpinBox QLineEdit { background: transparent; }
+/* Pair the app's light text with dark surfaces in Qt's file and input dialogs.
+   Native file choosers keep the system appearance. */
+QFileDialog QAbstractItemView, QFileDialog QLineEdit, QInputDialog QLineEdit,
+QInputDialog QSpinBox {
+  color: #edf2f9; background-color: #1b2029;
+  selection-color: #ffffff; selection-background-color: #286d91;
+}
+QFileDialog QListView, QFileDialog QTreeView {
+  alternate-background-color: #222a35; border: 1px solid #39424f;
+}
+QFileDialog QListView:focus, QFileDialog QTreeView:focus { border-color: #a5d9ff; }
+QFileDialog QHeaderView::section {
+  background: #2b3542; color: #edf2f9; padding: 3px 0;
+  border: 0; border-right: 1px solid #485568;
+}
+QFileDialog QHeaderView::section:hover { background: #394657; }
+QFileDialog QLineEdit#fileNameEdit, QInputDialog QLineEdit {
+  border: 1px solid #536677; border-radius: 5px; padding: 5px 7px;
+}
+QFileDialog QLineEdit#fileNameEdit:focus, QInputDialog QLineEdit:focus {
+  border-color: #a5d9ff;
+}
+QInputDialog QSpinBox { min-height: 30px; }
+QInputDialog QSpinBox QLineEdit { border: 0; padding: 0; background: transparent; }
+QFileDialog QComboBox { combobox-popup: 0; }
+QFileDialog QComboBox QAbstractItemView::item { min-height: 25px; }
+QFileDialog QComboBox QAbstractItemView::item:selected { background: #286d91; color: white; }
+QFileDialog QToolButton {
+  background-color: #586a7c; border: 1px solid #63798e; border-radius: 4px;
+}
+QFileDialog QToolButton:disabled { background-color: #1b2029; border-color: #2b3542; }
+QFileDialog QToolButton:checked { background-color: #286d91; border-color: #a5d9ff; }
+QFileDialog QToolButton:hover, QFileDialog QToolButton:focus { border-color: #6be6bc; }
 QCheckBox { spacing: 9px; }
 QCheckBox::indicator { border: 1px solid #586475; border-radius: 4px;
   background: #252c38; width: 16px; height: 16px; }
