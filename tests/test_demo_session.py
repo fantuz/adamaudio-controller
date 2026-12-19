@@ -7,11 +7,12 @@ import time
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QPoint, QSettings, Qt
+from PySide6.QtCore import QEventLoop, QPoint, QSettings, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
@@ -103,6 +104,104 @@ class DemoSessionTests(unittest.TestCase):
         self.assertEqual(tuple(c.level / 2 for c in self.w.pair), (left, right))
         self.assertEqual(self.w.fader.value() / 2, max(left, right))
 
+    def brightness(self, value, *, delay_backup=False):
+        """Run one real Demo edit. Keep the worker free to finish its four commits."""
+        session = self.w.session
+        execute, save = session.execute, session.history.record
+        started = time.perf_counter()
+        trace = []
+        entered, release = Event(), Event()
+        if not delay_backup:
+            release.set()
+
+        def mark(phase):
+            trace.append((phase, round(1000 * (time.perf_counter() - started), 1)))
+
+        def worker(*args):
+            mark("worker received")
+            result = execute(*args)
+            mark("worker finished")
+            return result
+
+        def record(key, mode, settings, reason):
+            mark(reason)
+            entered.set()
+            if not release.wait(5):
+                raise AssertionError("Test backup gate was not released")
+            entry = save(key, mode, settings, reason)
+            mark("committed")
+            return entry
+
+        loop = QEventLoop()
+        timer = QTimer(loop)
+        timer.setSingleShot(True)
+        timer.setTimerType(Qt.PreciseTimer)
+        timer.timeout.connect(loop.quit)
+
+        def drain():
+            # A missed deadline still fails. Do not let the next model start
+            # while this worker is finishing the previous model's write.
+            if self.w.busy:
+                timer.start(5000)
+                loop.exec()
+                timer.stop()
+                mark("drained" if not self.w.busy else "still busy")
+
+        def wait_for_result(ms):
+            timer.start(ms)
+            loop.exec()
+            delivered = timer.isActive()
+            timer.stop()
+            mark("GUI received" if delivered else "deadline")
+            if not delivered and not delay_backup:
+                drain()
+            self.assertTrue(delivered, f"Missed {ms} ms deadline. Elapsed ms {trace}")
+            self.assertFalse(self.w.busy, trace)
+            self.assertIsNone(self.w.pending, trace)
+
+        with (
+            patch.object(session, "execute", worker),
+            patch.object(session.history, "record", record),
+        ):
+            # Connect before dispatch. The controller's queued result handler runs
+            # first, even when the worker completes before the loop starts.
+            session.finished.connect(loop.quit, Qt.QueuedConnection)
+            try:
+                mark("dispatch")
+                self.assertTrue(self.w.dispatch("set_brightness", value))
+                if delay_backup:
+                    try:
+                        self.assertTrue(entered.wait(5), trace)
+                        with self.assertRaisesRegex(AssertionError, "Missed 20 ms"):
+                            wait_for_result(20)
+                        self.assertEqual(self.w.busy, "set_brightness")
+                        self.assertNotIn("committed", dict(trace))
+                    finally:
+                        release.set()
+                wait_for_result(5000)
+            finally:
+                session.finished.disconnect(loop.quit)
+
+        self.assertEqual(sum(phase == "committed" for phase, _ in trace), 4, trace)
+        self.assertEqual(len(session.clients), 2, trace)
+        expected = [32, 128] if value == 32 else [128, 32, 32, 128]
+        for channel, device in zip(self.w.pair, session.clients, strict=True):
+            self.assertEqual(device.panel["brightness"], value, trace)
+            entries = session.history.list(history_serial(channel.model, channel.serial))
+            self.assertEqual([entry.values["brightness"] for entry in entries], expected, trace)
+        print(f"Demo {self.w.pair[0].model} brightness {value}, elapsed ms", trace)
+
+    def test_brightness_timeout_drains_once_and_restores_both_channels(self):
+        database = self.w.session.history.path
+        focus = self.w.focusWidget()
+        self.brightness(32, delay_backup=True)
+        self.brightness(128)
+        self.assertIs(self.w.focusWidget(), focus)
+        self.assertEqual(self.writes, [("set_brightness", 32), ("set_brightness", 128)])
+        self.w.shutdown()
+        self.assertFalse(self.w.worker_thread.isRunning())
+        self.assertFalse(database.parent.exists())
+
     def test_each_demo_model_controls_and_verifies_history_without_lan(self):
         models = ["A4V", "A44H", "A7V", "A77H", "A8H"]
         for model in models:
@@ -128,13 +227,8 @@ class DemoSessionTests(unittest.TestCase):
                 self.click(self.w.mute)
                 self.click(self.w.up)
                 self.levels(-9, -8.5)
-                self.assertTrue(self.w.dispatch("set_brightness", 32))
-                self.wait()
-                for ch in self.w.pair:
-                    entries = self.w.session.history.list(history_serial(ch.model, ch.serial))
-                    self.assertEqual([entry.values["brightness"] for entry in entries], [32, 128])
-                self.assertTrue(self.w.dispatch("set_brightness", 128))
-                self.wait()
+                self.brightness(32)
+                self.brightness(128)
 
     def test_channel_window_adjusts_one_side_and_explains_solo(self):
         w = self.w
