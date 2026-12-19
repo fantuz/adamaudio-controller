@@ -2,6 +2,8 @@
 
 ## v2.7.0 · Firmware inventory and fault replay
 
+The [published release](https://github.com/fantuz/adamaudio-controller/releases/tag/v2.7.0) passed [automated software verification](TESTING.md#v270-inventory-verification), including the Windows x64 upgrade from v2.6.2. Physical firmware checks and acoustic testing remain deferred.
+
 [Milestone 15](https://github.com/fantuz/adamaudio-controller/milestone/15) · [Release checks](https://github.com/fantuz/adamaudio-controller/issues/119) · [Results](VALIDATION-v2.7.0.csv)
 
 The [inventory](INVENTORY-PREVIEW.md) shows separate application and bootloader evidence, profile scope and the age of each observation. A late reply cannot update a new request. Demo replay and anonymous export use local data. Package comparisons apply only to supported A7V evidence. Firmware installation stays in ADAM Control. [Scope and regression history](https://github.com/fantuz/adamaudio-controller/issues/102).
