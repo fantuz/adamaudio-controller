@@ -30,7 +30,7 @@ The [v2.4.0 project library](docs/LIBRARY.md) keeps local versions of Studio pro
 
 ## Project quality
 
-The [v3.0.1 dialog checks](docs/TESTING.md#v301-dialogs) cover keyboard and pointer selection, both desktop palettes and four display scales. The [Windows Sandbox source run](https://github.com/fantuz/adamaudio-controller/issues/151#issuecomment-7878826236) passed 1,393 tests. See [#151](https://github.com/fantuz/adamaudio-controller/issues/151) for the release and Windows upgrade checks.
+**[v3.0.1 validated in A7V Demo on Windows x64](docs/TESTING.md#v301-dialogs).** After upgrading from v3.0.0, the user confirmed all three dialog fixes and saw no flicker or Python crashes. The [results sheet](docs/VALIDATION-v3.0.1.csv) records 27 passes and 7 deferred checks, including microphone and playback.
 
 **[v2.9.0 software checks passed](docs/TESTING.md#v290-verification-plans).** All 1,341 tests passed on each of six targets. The Windows x64 upgrade from v2.8.0 passed 459 installed tests. Desktop and CLI plans agreed on v2.8.0 exports. [Results](docs/VALIDATION-v2.9.0.csv) separate automated checks from physical testing.
 

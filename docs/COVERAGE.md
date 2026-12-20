@@ -2,9 +2,11 @@
 
 ## v3.0.1 · Dialog rendering
 
-[Regression procedure](TESTING.md#v301-dialogs) · [Candidate results](VALIDATION-v3.0.1.csv) · [Release and upgrade record](https://github.com/fantuz/adamaudio-controller/issues/151)
+[Regression procedure](TESTING.md#v301-dialogs) · [Results](VALIDATION-v3.0.1.csv) · [Release and upgrade record](https://github.com/fantuz/adamaudio-controller/issues/151)
 
-These checks cover shared desktop controls using synthetic data. A passing popup, contrast or header test provides no additional evidence about a physical monitor, pairing, microphone or playback.
+**Windows x64 A7V Demo validated on 20 December 2026.** The [user confirmation](https://github.com/fantuz/adamaudio-controller/issues/151#issuecomment-7880011978) covers the qualification menus, Connection checks contrast and Operation history header. D3 brings the total to 27 passes across 34 cases.
+
+Seven cases remain **NOT RUN**. They cover Windows ARM64 installer execution, physical monitors, separate Left and Right restoration, microphone and playback, physical MIDI and live Home Assistant.
 
 ## v3.0.0 · A7V qualification and recovery
 
