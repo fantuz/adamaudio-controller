@@ -21,6 +21,24 @@ from .dialogs import button, label, row
 from .phoneui import PhoneTab
 from .reviewui import fit_dialog
 
+_STYLE = """
+QTabWidget::pane { border:0; margin-top:6px; }
+QTabBar::tab { background:#1b2029; color:#bac7d7; padding:9px 14px;
+    border-bottom:2px solid #35404f; }
+QTabBar::tab:selected { color:#6be6bc; border-color:#6be6bc; }
+QTabBar::tab:focus { color:#ffffff; }
+PhoneTab > QSpinBox, QWidget#connectionFiles > QLineEdit {
+    background:#1b2029; color:#edf2f9; border:1px solid #536677;
+    border-radius:5px; padding:5px 7px;
+}
+PhoneTab > QSpinBox:focus, QWidget#connectionFiles > QLineEdit:focus { border-color:#a5d9ff; }
+PhoneTab > QSpinBox, PhoneTab > QComboBox, QWidget#connectionFiles > QLineEdit {
+    placeholder-text-color:#afbed1; selection-color:#ffffff; selection-background-color:#286d91;
+}
+PhoneTab > QSpinBox QLineEdit { background:transparent; }
+PhoneTab > QPushButton:disabled, QWidget#connectionFiles > QPushButton:disabled { color:#a8b5c6; }
+"""
+
 
 def connection_status(owner, server=None):
     """Inspect the in-process status shared by HTTP/OSC. Do not start or probe services."""
@@ -116,6 +134,8 @@ class ConnectionDialog(QDialog):
         grid.setVerticalSpacing(16)
         self.values = {}
         self.phone = PhoneTab(self, check_only=True)
+        self.phone.files.setObjectName("connectionFiles")
+        self.tabs.setStyleSheet(_STYLE)
         for title in connection_status(owner):
             value = label("", wrap=True)
             value.setAccessibleName(title)
@@ -131,6 +151,10 @@ class ConnectionDialog(QDialog):
             area = QScrollArea()
             area.setWidgetResizable(True)
             area.setWidget(widget)
+            # setWidget enables the system background, obscuring the dark dialog.
+            area.setFrameShape(QScrollArea.NoFrame)
+            area.viewport().setAutoFillBackground(False)
+            widget.setAutoFillBackground(False)
             self.tabs.addTab(area, name)
         self.feedback = label("", wrap=True)
         layout.addLayout(

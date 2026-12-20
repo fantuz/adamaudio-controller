@@ -121,7 +121,10 @@ class PairReviewDialog(QDialog):
         )
         self.log = table(("State", "UTC", "Operation", *self.slots))
         self.log.setAccessibleName("Recent control operations")
-        self.log.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        header = self.log.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeToContents)
+        # Match the sections beyond the last column without shrinking long status values.
+        header.setStyleSheet("QHeaderView { background: #26313e; }")
         self.log.itemSelectionChanged.connect(self.update_review)
         box.addWidget(self.log, 1)
         self.review = button("Mark reviewed", self.mark_reviewed)

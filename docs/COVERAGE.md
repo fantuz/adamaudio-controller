@@ -1,5 +1,11 @@
 # Coverage by model, platform and feature
 
+## v3.0.1 · Dialog rendering
+
+[Regression procedure](TESTING.md#v301-dialogs) · [Candidate results](VALIDATION-v3.0.1.csv) · [Release and upgrade record](https://github.com/fantuz/adamaudio-controller/issues/151)
+
+These checks cover shared desktop controls using synthetic data. A passing popup, contrast or header test provides no additional evidence about a physical monitor, pairing, microphone or playback.
+
 ## v3.0.0 · A7V qualification and recovery
 
 [Candidate results](VALIDATION-v3.0.0.csv) · [Windows and platform checks](https://github.com/fantuz/adamaudio-controller/issues/144) · [A7V observations](https://github.com/fantuz/adamaudio-controller/issues/143)
