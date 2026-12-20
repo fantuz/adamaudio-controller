@@ -98,6 +98,37 @@ class DemoPreferenceTests(unittest.TestCase):
         for control in (w.mute, w.fader, w.up, w.demo_picker, w.rear):
             self.assertFalse(control.isEnabled())
         self.assertFalse(w.lab_action.isVisible() or w.studio_action.isVisible())
+        self.assertFalse(w.virtual_phone.isVisible() or w.discovery_lab.isVisible())
+        self.assertTrue(w.services_action.isVisible())
+
+    def test_demo_only_diagnostics_and_services_entry(self):
+        w = self.start()
+        self.offline(w)
+        with (
+            patch("adamcontroller.discoverylabui.DiscoveryLabDialog") as lab,
+            patch("adamcontroller.virtualphoneui.VirtualPhoneDialog") as phone,
+            patch("adamcontroller.servicetestui.show_services") as services,
+        ):
+            w.open_discovery_lab()
+            w.open_virtual_phone()
+            lab.assert_not_called()
+            phone.assert_not_called()
+            w.services_action.trigger()
+            services.assert_called_once_with(w)
+            self.choose(w, True)
+            for action, dialog in ((w.discovery_lab, lab), (w.virtual_phone, phone)):
+                self.assertTrue(action.isVisible() and action.isEnabled())
+                action.trigger()
+                dialog.assert_called_once_with(w)
+                dialog.return_value.exec.assert_called_once_with()
+            w.live = True
+            try:
+                w.open_discovery_lab()
+                w.open_virtual_phone()
+                lab.assert_called_once()
+                phone.assert_called_once()
+            finally:
+                w.live = False
 
     def test_clean_start_no_implicit_demo_or_discovery(self):
         with patch("adamcontroller.session.VirtualSpeaker") as virtual:

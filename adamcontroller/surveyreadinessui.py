@@ -2,7 +2,7 @@
 
 from time import monotonic
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QFileDialog, QHeaderView, QVBoxLayout, QWidget
 
 from . import pairreview
@@ -12,6 +12,8 @@ from .reviewui import populate, table
 
 
 class CalibrationReadiness(QWidget):
+    conditions = Signal(bool)
+
     def __init__(self, dialog, owner):
         super().__init__()
         self.dialog = dialog
@@ -135,7 +137,9 @@ class CalibrationReadiness(QWidget):
                 else "Offline · Connect read-only before opening the survey to compare monitors."
             )
         self.status.setText(note)
-        self.dialog.condition_warning.setVisible(any(r[0] == "Changed" for r in rows))
+        changed = any(r[0] == "Changed" for r in rows)
+        self.dialog.condition_warning.setVisible(changed)
+        self.conditions.emit(changed)
         populate(
             self.grid,
             rows,

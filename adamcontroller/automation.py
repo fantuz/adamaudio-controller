@@ -85,6 +85,7 @@ class Gateway:
         self.http_base = http_base(target)
         self.osc_base = f"/adam/{target}" if target else "/adam"
         # An offline rehearsal never needs the user's service credential.
+        self.ephemeral = ephemeral
         self.token = secrets.token_hex(24) if ephemeral else access_token()
         if target:
             # Pin even a preconfigured secret to the target and the selected pairs.
@@ -313,11 +314,16 @@ class HttpServer:
         self.port = port
         self._server = None
 
-    def start(self):
+    def start(self, *, diagnostic=False):
         if self._server:
             raise RuntimeError("Already running.")
         prefix = "ADAM_STUDIO" if self.gateway.http_base.startswith("/v1/studio/") else "ADAM_CONTROLLER"
-        cert, key = (os.getenv(prefix + suffix) for suffix in ("_HTTPS_CERT", "_HTTPS_KEY"))
+        if diagnostic:
+            if self.port or self.gateway.controls or not self.gateway.ephemeral:
+                raise ValueError("Diagnostics require a temporary read-only service on port zero.")
+            cert = key = None
+        else:
+            cert, key = (os.getenv(prefix + suffix) for suffix in ("_HTTPS_CERT", "_HTTPS_KEY"))
         try:
             self.context, self.fingerprint = make_context(HOST, cert, key)
         except (OSError, ImportError, ValueError) as exc:

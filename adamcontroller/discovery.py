@@ -171,7 +171,11 @@ def discover(seconds: float = 3.0, *, include_tcp=False, scan=None) -> list[tupl
         if scan.cancel.is_set():
             return []
 
-    # Two service instances can advertise the same socket. Return it once.
+    return unique_endpoints(services)
+
+
+def unique_endpoints(services):
+    """Two service instances can advertise the same socket. Return it once."""
     unique = {}
     for key in sorted(services):
         for endpoint in services[key]:

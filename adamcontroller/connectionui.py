@@ -21,6 +21,7 @@ from .automation import snapshot
 from .dialogs import button, label, row
 from .phoneui import PhoneTab
 from .reviewui import fit_dialog
+from .servicetestui import show_services
 
 _STYLE = """
 QTabWidget::pane { border:0; margin-top:6px; }
@@ -160,6 +161,7 @@ class ConnectionDialog(QDialog):
                 wrap=True,
             )
         )
+        grid.addRow(button("Services && Security…", lambda: show_services(self.owner), "bar"))
         for name, widget in (("Services", status), ("Phone · no audio", self.phone)):
             area = QScrollArea()
             area.setWidgetResizable(True)
