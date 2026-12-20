@@ -6,7 +6,17 @@ Use the [quality standard](QUALITY.md) to choose the required cases and the [bla
 
 [Original v3.0.0 defects](https://github.com/fantuz/adamaudio-controller/issues/150) · [Results](VALIDATION-v3.0.1.csv) · [Release verification](https://github.com/fantuz/adamaudio-controller/issues/151)
 
-The [Windows Sandbox source run](https://github.com/fantuz/adamaudio-controller/issues/151#issuecomment-7878826236) passed 1,393 tests. The separate dialog matrix passed 10 checks per scale on both Windows and offscreen Qt. At 200%, an early test tried to capture the phone hint below the viewport. The [retest](https://github.com/fantuz/adamaudio-controller/issues/150#issuecomment-7878772336) scrolled it into view and verified its contrast on both desktop palettes. The results sheet records this source checkpoint. See the release tracker for the subsequent hosted builds, public downloads and installed tests.
+The [Windows Sandbox source run](https://github.com/fantuz/adamaudio-controller/issues/151#issuecomment-7878826236) passed 1,393 tests. The separate dialog matrix passed 10 checks per scale on both Windows and offscreen Qt. At 200%, an early test tried to capture the phone hint below the viewport. The [retest](https://github.com/fantuz/adamaudio-controller/issues/150#issuecomment-7878772336) scrolled it into view and verified its contrast on both desktop palettes. At [release sign-off](https://github.com/fantuz/adamaudio-controller/issues/151#issuecomment-7879741684), 26 cases had passed and 8 were deferred.
+
+### Windows x64 A7V Demo validation
+
+**[D3 passed on 20 December 2026](https://github.com/fantuz/adamaudio-controller/issues/151#issuecomment-7880011978).** After the upgrade from v3.0.0 to v3.0.1 (`555e926`), the user confirmed normal operation, all three visual fixes and no visible flicker or Python crashes. The results now total **27 passed and 7 deferred**. Microphone and playback remain **NOT RUN**.
+
+The [separate installed checks](https://github.com/fantuz/adamaudio-controller/issues/150#issuecomment-7879982575) matched all 378 installed files against the desktop ZIP and passed 56 packaged tests. All six Hardware qualification menus showed the last row in full. Both Connection checks tabs were readable. The empty Operation history header stayed dark past the Right column. The isolated suite also covered a populated table.
+
+The first dashboard sample was inconclusive. It included pointer movement and 25 changes across 288 frames. On repeat, all 360 frames were identical over 62.8 seconds. Across 74 frames from four dialog views, no view changed while idle. Sampling can miss brief changes. Windows logged no ADAM Controller or Python crashes or hangs during the check.
+
+### Repeat the dialog checks
 
 Start in A7V Demo with services stopped. Use the controller theme. Run the following command in a fresh process at each `QT_SCALE_FACTOR` of 1, 1.25, 1.5 and 2. Set `QT_QPA_PLATFORM` to `offscreen` first, then `windows` on an active Windows desktop. Repeat with the installed modules. Keep the microphone and playback off.
 

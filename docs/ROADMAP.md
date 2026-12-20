@@ -4,7 +4,7 @@
 
 [Milestone 21](https://github.com/fantuz/adamaudio-controller/milestone/21) · [Display defects #150](https://github.com/fantuz/adamaudio-controller/issues/150) · [Release checks #151](https://github.com/fantuz/adamaudio-controller/issues/151) · [Verification](TESTING.md#v301-dialogs)
 
-Show complete choices in the six hardware qualification menus. Keep service and phone status readable on both desktop palettes and extend the dark Operation history header through unused space. Monitor and audio permissions stay unchanged.
+**Validated in A7V Demo on Windows x64.** All six Hardware qualification menus show complete choices. Service and phone status text is readable on both desktop palettes, and the dark Operation history header extends through unused space. Monitor and audio permissions are unchanged.
 
 ## v3.0.0 · A7V qualification and recovery
 
