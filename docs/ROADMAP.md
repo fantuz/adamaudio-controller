@@ -4,6 +4,8 @@
 
 [Milestone 22](https://github.com/fantuz/adamaudio-controller/milestone/22) · [Release checks #161](https://github.com/fantuz/adamaudio-controller/issues/161) · [Verification](TESTING.md#v310-verification)
 
+**[Validated in A7V Demo on Windows x64](TESTING.md#v310-demo-sign-off)** on 20 December 2026. The user confirmed normal operation with no visible flicker or Python crashes.
+
 | Area | New behavior |
 | --- | --- |
 | [Discovery](LAN-DIAGNOSTICS.md) | Select an adapter. Separate advertisements, address resolution and verified identity. |

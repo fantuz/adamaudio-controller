@@ -34,7 +34,7 @@ The [v2.4.0 project library](docs/LIBRARY.md) keeps local versions of Studio pro
 
 ## Project quality
 
-**[v3.0.1 validated in A7V Demo on Windows x64](docs/TESTING.md#v301-dialogs).** After upgrading from v3.0.0, the user confirmed all three dialog fixes and saw no flicker or Python crashes. The [results sheet](docs/VALIDATION-v3.0.1.csv) records 27 passes and 7 deferred checks, including microphone and playback.
+**[v3.1.0 validated in A7V Demo on Windows x64](docs/TESTING.md#v310-demo-sign-off).** After upgrading from v3.0.1, the user confirmed normal operation with no visible flicker or Python crashes. The [results sheet](docs/VALIDATION-v3.1.0.csv) records 33 passes and 8 deferred checks. All [22 physical A7V checks](docs/VALIDATION-v3.1.0-A7V.csv) remain deferred.
 
 **[v2.9.0 software checks passed](docs/TESTING.md#v290-verification-plans).** All 1,341 tests passed on each of six targets. The Windows x64 upgrade from v2.8.0 passed 459 installed tests. Desktop and CLI plans agreed on v2.8.0 exports. [Results](docs/VALIDATION-v2.9.0.csv) separate automated checks from physical testing.
 

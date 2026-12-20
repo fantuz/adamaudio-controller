@@ -30,7 +30,19 @@ The revised list initially passed offscreen but the Windows 200% run still clipp
 
 The [pre-CI source snapshot](https://github.com/fantuz/adamaudio-controller/issues/161#issuecomment-7888776173) passed 1,433 tests in Windows Sandbox. One 100% native Operator result popup closed during a concurrent preview. The exact cause is unknown. Running each native window separately passed 11 checks per scale and two additional 100% runs. The same 11 checks passed offscreen at all four scales, with 49 further regression checks per scale. See [the tracker](https://github.com/fantuz/adamaudio-controller/issues/161) for checks that require hosted builds or published packages.
 
-Windows and Linux CI then exposed a [60-second timing error](https://github.com/fantuz/adamaudio-controller/issues/161#issuecomment-7888989020). With a start of 4.002 s, subtracting it from 64.002 s rounded the result below 60 s. Compare the clock to the deadline directly for snapshot age, delayed reads and phone display receipts. Four checks reproduced the failure. All 19 focused tests passed after the fix. The source sheet preserves the initial Sandbox run. See the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/161) for the corrected build, Windows display disconnect and retests.
+Windows and Linux CI then exposed a [60-second timing error](https://github.com/fantuz/adamaudio-controller/issues/161#issuecomment-7888989020). With a start of 4.002 s, subtracting it from 64.002 s rounded the result below 60 s. Compare the clock to the deadline directly for snapshot age, delayed reads and phone display receipts. Four checks reproduced the failure. All 19 focused tests passed after the fix. The [corrected source run](https://github.com/fantuz/adamaudio-controller/issues/161#issuecomment-7889088908) passed 1,433 tests. The [display retest](https://github.com/fantuz/adamaudio-controller/issues/161#issuecomment-7888889236) records the separate Sandbox disconnect and recovery.
+
+### v3.1.0 Demo sign-off
+
+**[D3 passed on 20 December 2026](https://github.com/fantuz/adamaudio-controller/issues/161#issuecomment-7890862852).** After upgrading from v3.0.1 to v3.1.0 (`9656c0622781`), the user confirmed normal A7V Demo operation on Windows x64 with no visible flicker or Python crashes. At [release sign-off](https://github.com/fantuz/adamaudio-controller/issues/161#issuecomment-7889941019), 32 cases had passed and 9 were deferred. The [updated results](VALIDATION-v3.1.0.csv) now show **33 passed and 8 deferred**.
+
+| Evidence | Observation |
+| --- | --- |
+| Installed software | All 378 payload files matched the release ZIP. The 94 installed checks and 26 additional web checks passed without skips. Four HTTPS listeners used distinct keys on loopback. |
+| Visible Demo | The observation countdown finished with zero hardware entries. Change history showed separate mute and Desk events. The phone panel stayed in no-audio mode. Readiness compared both snapshots and flagged simulated drift, noise, clipping and interruption. |
+| LAN and phone | The LAN details click was blocked before any scan. Discovery and reconnection used simulated monitors. A loopback client verified phone confirmation expiry and recovery. |
+| Visible stability | All 66 frames were stable within five separate sampling intervals totaling 23.006 seconds. A longer live capture was inconclusive when the inspection connection dropped. Windows logged no matching controller or Python crashes or hangs during the session. |
+| Offscreen stability | The first test tried to focus Rear panel before the Demo pair was ready. After waiting for the button to become available, 600 frames matched over 60.015 seconds with no focus changes. |
 
 ### Physical work deferred
 
