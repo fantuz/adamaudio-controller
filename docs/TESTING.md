@@ -2,6 +2,35 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## Windows Workbench timing · issue [#74](https://github.com/fantuz/adamaudio-controller/issues/74)
+
+Run `python -m unittest tests.test_workbench -v` with `QT_QPA_PLATFORM=offscreen`.
+Set `ADAM_TEST_DIAGNOSTICS` to an isolated directory to print successful A8H traces.
+The normal rehearsal allows eight seconds for the queued result. The two slow-storage
+cases hold the first backup or journal write across a 20 ms deadline. They must
+observe the timeout, release the gate, drain the same worker, and verify both channels,
+both lock releases and removal of the temporary directory. A late result still fails
+the original wait. Its failure message includes the trace through recovery.
+
+The [original Windows failure](https://github.com/fantuz/adamaudio-controller/actions/runs/50363266882/job/155370629243)
+left a journal lock during teardown. On 20 December 2026, Windows x64, Python 3.12.16,
+PySide6 6.11.3, one warm-up and ten measured Demo runs per case gave these
+request-to-delivery times in milliseconds, including worker startup and storage.
+
+| Case | Polling on `26da340`, median (range) | Queued completion, median (range) |
+| --- | --- | --- |
+| A8H rehearsal | 813 (578–891) | 250 (218–266) |
+| Delayed journal | 640.5 (563–781) | 242.5 (218–282) |
+| Delayed backup | 671.5 (562–812) | 218.5 (203–313) |
+
+All repeats passed. In a separate diagnostic, delaying the first `save_preset` by
+8.15 seconds produced the expected failure on both revisions. The old trace ended at
+backup. The new trace recorded both unlocks, a single signal and delivery at 8,406 ms.
+Left and Right each matched their starting settings, with no cleanup error. These
+measurements show the cost of polling on this host. The original runner stall remains
+unexplained. Visible, installed, physical and acoustic checks were **NOT RUN** for this
+test-only change.
+
 ## v3.0.0 monitor qualification
 
 The [isolated source run](https://github.com/fantuz/adamaudio-controller/issues/144#issuecomment-7876316097) passed 1,387 tests on Windows x64, including 46 in the five new modules. Six Windows layout failures with fallback fonts led to a revised action grid and responsive qualification form. The retest passed 41 checks per scale, plus 192 frame and focus comparisons each for Studio and Survey. A [separate read-only test](https://github.com/fantuz/adamaudio-controller/issues/143#issuecomment-7876321085) found that fast replies could appear as zero milliseconds on Windows. After switching the duration measurement to a high-resolution timer, both A7Vs completed a five-minute retest with no timeouts. Direct connection worked. Automatic discovery missed both monitors on that network.
