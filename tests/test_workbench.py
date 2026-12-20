@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
@@ -48,12 +48,12 @@ class WorkbenchTests(unittest.TestCase):
         self.w.tabs.setCurrentIndex(1)
         self.wait(lambda: self.w.isVisible())
 
-    def wait(self, condition, *, timeout=8, trace=None):
-        end = time.monotonic() + timeout
+    def wait(self, condition):
+        end = time.monotonic() + 8
         while not condition() and time.monotonic() < end:
             QTest.qWait(10)
             time.sleep(0.005)
-        self.assertTrue(condition(), f"Missed {timeout}s deadline. Elapsed ms {trace}")
+        self.assertTrue(condition(), "Missed 8s deadline")
 
     def files(self, delta=0):
         a, b = reference_pair()
@@ -94,11 +94,17 @@ class WorkbenchTests(unittest.TestCase):
 
     def test_slow_journal_failed_wait_drains_and_restores(self):
         self.w.tabs.setCurrentIndex(3)
-        self.rehearse_a8h(stall="journal")
+        with self.assertRaisesRegex(
+            AssertionError, "Missed 20 ms deadline.*draining.*delivered.*restored"
+        ):
+            self.rehearse_a8h(stall="journal")
 
     def test_slow_backup_failed_wait_drains_and_restores(self):
         self.w.tabs.setCurrentIndex(3)
-        self.rehearse_a8h(stall="backup")
+        with self.assertRaisesRegex(
+            AssertionError, "Missed 20 ms deadline.*draining.*delivered.*restored"
+        ):
+            self.rehearse_a8h(stall="backup")
 
     def rehearse_a8h(self, *, stall=None):
         """Trace the real worker. Never let a missed deadline race fixture teardown."""
@@ -107,7 +113,7 @@ class WorkbenchTests(unittest.TestCase):
         entered, release = threading.Event(), threading.Event()
         started = time.monotonic()
         trace, locks = [], []
-        run, work = rehearsal._Run, rehearsal.rehearse
+        work = rehearsal.rehearse
         writer_lock, save = recovery.writer_lock, recovery.save_journal
 
         def mark(stage):
@@ -132,11 +138,32 @@ class WorkbenchTests(unittest.TestCase):
 
             return call
 
-        def make_job(*args):
-            job = run(*args)
-            # Record emission on the worker separately from delivery to the GUI.
-            job.signals.done.connect(lambda _: mark("signal"), Qt.DirectConnection)
-            return job
+        loop = QEventLoop()
+        timer = QTimer(loop)
+        timer.setSingleShot(True)
+        timer.setTimerType(Qt.PreciseTimer)
+        timer.timeout.connect(loop.quit)
+
+        class TracedRun(rehearsal._Run):
+            def __init__(self, *args):
+                super().__init__(*args)
+                self.signals.done.connect(lambda _: mark("signal"), Qt.DirectConnection)
+
+            def run(self):
+                # The real GUI slot is connected before submission. Queue our exit
+                # after it, but before even a very fast rehearsal can emit done.
+                self.signals.done.connect(loop.quit, Qt.QueuedConnection)
+                super().run()
+
+        def wait_for_delivery(ms):
+            # Let Qt dispatch events without repeatedly blocking the Python worker in qWait.
+            deadline = time.perf_counter() + ms / 1000
+            timer.start(ms)
+            try:
+                loop.exec()
+                return timer.isActive() and r.job is None and time.perf_counter() <= deadline
+            finally:
+                timer.stop()
 
         def worker(*args):
             mark("worker started")
@@ -161,7 +188,7 @@ class WorkbenchTests(unittest.TestCase):
             mark(f"saved {entry.phase}")
 
         with (
-            patch.object(rehearsal, "_Run", make_job),
+            patch.object(rehearsal, "_Run", TracedRun),
             patch.object(rehearsal, "rehearse", worker),
             patch.object(recovery, "writer_lock", journal),
             patch.object(recovery, "save_journal", slow_save),
@@ -180,40 +207,43 @@ class WorkbenchTests(unittest.TestCase):
             try:
                 mark("requested")
                 r.run_button.click()
+                limit = 20 if stall else 8000
                 if stall:
-                    self.wait(entered.is_set, trace=trace)
+                    self.assertTrue(entered.wait(8), trace)
                     self.assertTrue(locks[0].exists())
-                    # A short, intentional failure only in the injected slow-storage case.
-                    with self.assertRaisesRegex(AssertionError, "deadline"):
-                        self.wait(lambda: r.job is None, timeout=0.02, trace=trace)
-                    mark("forced timeout")
-                else:
-                    self.wait(lambda: r.job is None, trace=trace)
+                on_time = wait_for_delivery(limit)
+                if not on_time:
+                    mark("deadline")
             finally:
                 release.set()
                 if r.job is not None:
                     mark("draining")
-                    self.wait(lambda: r.job is None, trace=trace)
+                    self.assertTrue(
+                        wait_for_delivery(8000), f"Worker did not drain. Elapsed ms {trace}"
+                    )
                 mark("delivered")
-                if os.environ.get("ADAM_TEST_DIAGNOSTICS"):
-                    print("A8H rehearsal elapsed ms", trace)
 
         stages = [stage for stage, _ in trace]
         first = stages[stages.index("locked") : stages.index("verify") + 1]
         self.assertEqual(
-            [s for s in first if "returned" not in s and s not in ("forced timeout", "draining")],
+            [s for s in first if "returned" not in s and s not in ("deadline", "draining")],
             ["locked", "read", "capture", "history", "history", "backup", "verify"],
             trace,
         )
         if stall == "backup":
-            self.assertLess(stages.index("backup"), stages.index("forced timeout"), trace)
-            self.assertLess(stages.index("forced timeout"), stages.index("verify"), trace)
+            self.assertLess(stages.index("backup"), stages.index("deadline"), trace)
+            self.assertLess(stages.index("deadline"), stages.index("verify"), trace)
         self.assertEqual(stages.count("unlocked"), 2, trace)
         self.assertEqual(stages.count("signal"), 1, trace)
         self.assertFalse(any(lock.parent.parent.exists() for lock in locks), trace)
         self.assertIsNotNone(r.result, trace)
         self.assertTrue(r.result.outcome.startswith("Restored"), trace)
-        self.assertEqual(r.result.checks[-1].actual.sides, r.result.before.sides)
+        self.assertEqual(r.result.checks[-1].actual.sides, r.result.before.sides, trace)
+        mark("restored")
+        if os.environ.get("ADAM_TEST_DIAGNOSTICS"):
+            print("A8H rehearsal elapsed ms", trace)
+        # A late success is still a failure. Include recovery and both lock releases.
+        self.assertTrue(on_time, f"Missed {limit} ms deadline. Elapsed ms {trace}")
 
     def test_file_comparison_and_report(self):
         paths = self.files()
