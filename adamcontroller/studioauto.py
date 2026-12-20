@@ -14,6 +14,7 @@ from .midi import ACTIONS, DIALS, Bindings, _describe
 from .midiprofiles import MappingEditor, example
 from .remotebridge import StudioBrowser
 from .reviewui import save_text
+from .trustui import trust_button
 
 
 class StudioAutomation(QWidget):
@@ -39,7 +40,7 @@ class StudioAutomation(QWidget):
         self.caption = label("Choose a target", "", wrap=True)
         box.addLayout(row(label("LOCAL ACCESS", "kicker"), self.caption, None, self.badge))
         self.port = port_box(8766)
-        self.port.setAccessibleName("Studio HTTP port")
+        self.port.setAccessibleName("Studio HTTPS port")
         self.enable_osc = QCheckBox("OSC")
         self.osc_port = port_box(9001)
         self.osc_port.setAccessibleName("Studio OSC port")
@@ -48,7 +49,7 @@ class StudioAutomation(QWidget):
         self.toggle = button("Start", self.toggle_server, "primary")
         box.addLayout(
             row(
-                label("HTTP"),
+                label("HTTPS"),
                 self.port,
                 self.enable_osc,
                 self.osc_port,
@@ -70,7 +71,8 @@ class StudioAutomation(QWidget):
         self.browser.running.connect(
             lambda on: self.remote_button.setText("Browser remote…" + ("  ·  On" if on else ""))
         )
-        box.addLayout(row(self.copy, self.export, None, self.remote_button))
+        self.trust = trust_button(self, lambda: self.http.context)
+        box.addLayout(row(self.copy, self.trust, self.export, None, self.remote_button))
         layout.addWidget(frame)
 
         frame, box = card()
@@ -109,7 +111,7 @@ class StudioAutomation(QWidget):
         self.binding = binding
         self.reload_messages()
         self.notice.setText(
-            "The HTTP API requires a bearer token. For web controls, choose Browser remote."
+            "The HTTPS API requires a bearer token. For web controls, choose Browser remote."
             if binding
             else ""
         )
@@ -130,6 +132,7 @@ class StudioAutomation(QWidget):
         self.toggle.setEnabled(bool(self.target))
         self.remote_button.setEnabled(bool(self.target))
         self.toggle.setText("Stop" if running else "Start")
+        self.trust.setEnabled(running)
         self.copy.setEnabled(running)
         self.export.setEnabled(running)
         self.mapping.setEnabled(bool(self.target))
@@ -163,7 +166,7 @@ class StudioAutomation(QWidget):
         self.timer.start()
         self.refresh()
         self.notice.setText(
-            "HTTP API access needs this target’s bearer token. For web controls, choose Browser remote."
+            "HTTPS API access needs this target’s bearer token. For web controls, choose Browser remote."
         )
 
     def stop(self):

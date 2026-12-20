@@ -63,7 +63,7 @@ class StudioClients(unittest.TestCase):
     def call(self, body=None, *, target=None, token=None):
         w = self.ui
         path = f"/v1/studio/{target or w.target}" + ("/status" if body is None else "/command")
-        return http_call(w.http.port, token or w.gateway.token, body, path=path)
+        return http_call(w.http, token or w.gateway.token, body, path=path)
 
     def osc(self, action, value=None, *, target=None, token=None, silence=False):
         w = self.ui
@@ -114,7 +114,7 @@ class StudioClients(unittest.TestCase):
         self.assertNotIn(self.main.name, json.dumps(data))
         self.assertEqual(self.call(MUTE)[0], 403)
         self.assertEqual(self.call(MUTE, target=self.other.id)[0], 404)
-        self.assertEqual(http_call(w.http.port, w.gateway.token, MUTE)[0], 404)
+        self.assertEqual(http_call(w.http, w.gateway.token, MUTE)[0], 404)
         self.assertFalse(self.primary.muted)
         w.toggle.click()
         self.assertIsNone(w.gateway)
@@ -246,7 +246,7 @@ class StudioClients(unittest.TestCase):
                 w.port.setValue(port)
                 w.toggle.click()
                 self.assertEqual(w.badge.text(), "NOT STARTED")
-                self.assertIn(f"HTTP port {port} is in use", w.address.text())
+                self.assertIn(f"HTTPS port {port} is in use", w.address.text())
                 self.assertIsNone(w.gateway)
                 self.assertFalse(w.copy.isEnabled() or w.export.isEnabled())
                 w.port.setValue(8765 if port != 8765 else 8766)
@@ -257,7 +257,7 @@ class StudioClients(unittest.TestCase):
             self.app.processEvents()
             self.assertEqual(w.badge.text(), "NOT STARTED")
             self.assertIn(f"OSC port {osc_port} is in use", w.address.text())
-            self.assertIn("HTTP is off", w.address.text())
+            self.assertIn("HTTPS is off", w.address.text())
             self.assertLessEqual(w.width(), width)
             self.assertLessEqual(
                 w.address.heightForWidth(w.address.width()), w.address.height() + 1
@@ -299,13 +299,13 @@ class StudioClients(unittest.TestCase):
         self.assertNotIn(prefix, home_assistant_yaml(8766, True, target=self.secondary.id))
         self.assertNotIn("rest_command:", home_assistant_yaml(8766, target=self.primary.id))
         commands = re.findall(
-            r'url: "http://127.0.0.1:\d+([^"]+)".*?payload: \'([^\']+)\'', package, re.S
+            r'url: "https://127.0.0.1:\d+([^"]+)".*?payload: \'([^\']+)\'', package, re.S
         )
         self.assertEqual(len(commands), 6)
         original = self.primary.current
         for url, request in commands:
             self.assertEqual(url, f"/v1/studio/{self.primary.id}/command")
-            self.assertEqual(http_call(w.http.port, w.gateway.token, request, path=url)[0], 202)
+            self.assertEqual(http_call(w.http, w.gateway.token, request, path=url)[0], 202)
             w.tick()
             self.assertFalse(self.secondary.history)
         self.assertEqual(self.changes, [self.primary.id] * 6)

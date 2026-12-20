@@ -20,6 +20,19 @@ On **Capture**, open **Measurement**, **Position or area**, **Speaker** or **Sta
 
 A simulated take uses generated samples. The same simulated take repeated twice supplies no additional evidence. Once a survey contains simulated data, pairing, audio playback and recording import are disabled for that survey. An empty survey can still open real tools, even if the controller shows DEMO. For a silent rehearsal use **Simulate take** only.
 
+## Calibration readiness
+
+![Demo A7V readings with matched settings, unknown bootloaders and a synthetic fault rehearsal](../assets/compared-310.png)
+
+Choose **Room survey → Readiness**. Opening this tab starts no listener, connects to no monitor and accesses no audio devices. Use **Capture** to choose a mode, location and side. **Survey evidence** summarizes the selected target, even with Demo off and no monitors connected. It flags missing stages, incompatible takes and the weakest band’s evidence. See [Review](SURVEY-MAP.md) for individual bands.
+
+1. For monitor checks, connect read-only before opening Room survey. In **Readiness**, select **Read Before**. This explicitly requests a fresh, identity-checked snapshot. Repeat with **Read After** at the other stage. The time beside each reading is UTC. Re-read After if conditions change.
+2. For a previously saved [Snapshot & recovery](PAIR-RECOVERY.md) file, read After first and choose **Open Before…**. Only a valid earlier or simultaneous snapshot for the same devices, order and connection type can be compared. **Clear readings** lets you start over.
+3. Review each side’s model, firmware, input, voicing, digital trim, delay, EQ, mute and power. Changes appear first and trigger a warning across the survey. A missing value stays unknown. A failed read or a result arriving 60 seconds or more after the request invalidates the current After comparison. The tab flags the last monitor reading as historical after one minute. These manual checkpoints cannot establish the settings at the exact instant of a recording. Verify the physical controls, interface and mic positions yourself.
+4. If using [Phone](MOBILE.md), check the latest display receipt against the actual phone. After a minute, refresh the measurement on the phone. The elapsed time includes browser rendering and network delays. It cannot establish acoustic timing or continuous connectivity.
+
+Snapshots stay in memory while this survey is open. **New**, **Open…** or closing the dialog clears them. Neither survey files nor exports include the private readings. With Demo enabled, **Rehearse faults** analyzes a generated clean reference, clock drift, noise, clipping and an interruption. This silent exercise adds no takes and does not qualify physical equipment.
+
 ## Plan a measurement
 
 Start with one change you can reverse, such as moving the listening chair. Select **Before**, mark the starting position and write down the input, voicing and gain. Keep the same phone, browser, orientation, microphone, routing and output level. Measure both channels separately. Make one change and repeat the same path and checks under **After**.

@@ -1,4 +1,4 @@
-"""Exercise the six qualification selectors in the running app's theme (#150)."""
+"""Exercise all qualification selectors in the running app's theme (#150)."""
 
 import os
 import unittest
@@ -42,7 +42,7 @@ class QualificationPopups(unittest.TestCase):
 
     def selectors(self):
         d = self.dialog
-        yield from (d.side, d.outcome, d.observed, d.format, d.phase)
+        yield from (d.side, d.discovery, d.outcome, d.observed, d.format, d.phase)
         for phase in PHASES:
             d.phase.setCurrentText(phase)
             self.assertEqual(
@@ -50,6 +50,28 @@ class QualificationPopups(unittest.TestCase):
                 [case.code for case in CASES if case.phase == phase],
             )
             yield d.step
+        d.phase.setCurrentIndex(1)
+        d.step.setCurrentIndex(0)
+        yield d.readback
+
+    def test_observation_interval_background_and_text(self):
+        d = self.dialog
+        d.phase.setCurrentIndex(1)
+        d.scroll.ensureWidgetVisible(d.interval, 0, 1)
+        d.interval.setValue(120)
+        d.ready.setFocus()
+        QTest.qWait(30)
+        edit = d.interval.lineEdit()
+        self.assertTrue(edit.isVisible())
+        self.assertGreaterEqual(edit.width(), edit.fontMetrics().horizontalAdvance(edit.text()))
+        image = edit.grab().toImage()
+        samples = [
+            image.pixelColor(x, y).lightness()
+            for y in range(image.height())
+            for x in range(image.width())
+        ]
+        self.assertLess(sorted(samples)[len(samples) // 2], 100)
+        self.assertGreater(max(samples), 160)
 
     def open_list(self, box):
         if box is not self.dialog.format:

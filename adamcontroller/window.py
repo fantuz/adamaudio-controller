@@ -32,6 +32,7 @@ from .models import A_SERIES, PROFILES, active_model
 from .networkhealth import NetworkHealth
 from .platforms import Integrations
 from .positions import SIDES, Positions
+from .reconnect import ConnectionAttempt, VerifiedLink
 from .remotebridge import DesktopBrowser
 from .selectorwindow import ChoiceButton
 from .session import ControlOptions, Result, Session
@@ -153,6 +154,10 @@ class Controller(QWidget):
         self.enabled = self.dimmed = self.live = False
         self.recovery = False
         self.pair = self.addresses = self.dialog = None
+        self.verified_link = self.connection_attempt = self.connection_progress = None
+        self.reconnect_once = None
+        self.last_scan = self.last_connection = None
+        self.scan_interface = ""
         self.positions = Positions()
         self.sides = SIDES
         self.position_source = ""
@@ -1110,7 +1115,7 @@ class Controller(QWidget):
         self.pending = None
         self.explorer = Diagnostics(self)
         try:
-            if self.demo_enabled and not self.live:
+            if self.demo_enabled and not self.live and not self.addresses:
                 self.explorer.start()
             self.explorer.exec()
         finally:
@@ -1124,6 +1129,18 @@ class Controller(QWidget):
             return False
         return self._change_target(values, use_positions, demo_model=demo_model)
 
+    def reconnect_verified(self, link, *, automatic=False):
+        """Explicit recovery only. Never resume a gesture or re-enable editing."""
+        from .lanui import ReconnectProgress
+
+        if link is not self.verified_link or not link:
+            return False
+        if not self._change_target(list(link.addresses), previous=link, automatic=automatic):
+            return False
+        self.connection_progress = ReconnectProgress(self, self.connection_attempt)
+        self.connection_progress.open()
+        return True
+
     def _can_change_target(self):
         return not (
             self.busy
@@ -1135,7 +1152,16 @@ class Controller(QWidget):
             or self.layout_open
         )
 
-    def _change_target(self, values, use_positions=True, *, demo_model="A7V", disconnect=False):
+    def _change_target(
+        self,
+        values,
+        use_positions=True,
+        *,
+        demo_model="A7V",
+        disconnect=False,
+        previous=None,
+        automatic=False,
+    ):
         if not self._can_change_target():
             return False
         self.loopback = bool(
@@ -1151,13 +1177,16 @@ class Controller(QWidget):
         self.monitor_log.reset()
         # A mapping tested in Demo must never become active on a new physical target.
         self.midi.close()
+        self.reconnect_once = None
         self.addresses = values
-        self.positions = Positions()
-        self.position_source = "Entered order"
+        if not previous:
+            self.verified_link = None
+            self.positions = Positions()
+            self.position_source = "Entered order"
         self.sides = ("Monitor",) if values and len(values) == 1 else SIDES
         self.subscriptions = ()
         self.last_event = ""
-        if values and use_positions:
+        if values and use_positions and not previous:
             self.positions = Positions.load(self.settings)
             if self.positions != Positions():
                 self.position_source = "Saved positions"
@@ -1180,6 +1209,7 @@ class Controller(QWidget):
         self.paint_controls()
         if not values:
             return self.dispatch("demo", demo_model)
+        self.connection_attempt = ConnectionAttempt(previous, automatic=automatic)
         return self.dispatch("connect_single" if len(values) == 1 else "connect", values)
 
     def toggle_enabled(self):
@@ -1278,7 +1308,13 @@ class Controller(QWidget):
             action,
             value,
             self.ceiling,
-            ControlOptions(self.blink, self.dim_steps, self.positions, demo_readback),
+            ControlOptions(
+                self.blink,
+                self.dim_steps,
+                self.positions,
+                demo_readback,
+                self.connection_attempt if action in ("connect", "connect_single") else None,
+            ),
         )
         return True
 
@@ -1309,7 +1345,7 @@ class Controller(QWidget):
 
     def sync_text(self):
         if not self.live:
-            return "Demo" if self.demo_enabled else "Disconnected"
+            return "Demo" if self.demo_enabled and not self.addresses else "Disconnected"
         if not self.subscriptions or not any(self.subscriptions):
             return "Polling only"
         return f"{sum(self.subscriptions)}/{7 * len(self.subscriptions)} subscriptions + polling"
@@ -1446,7 +1482,7 @@ class Controller(QWidget):
             m.mute.setText("Unmute channel" if ch and ch.mute else "Mute channel")
             m.mute.setEnabled(bool(active and ch))
             m.solo.setEnabled(bool(active and ch and not ch.mute and awake))
-        demo = self.demo_enabled and not self.live
+        demo = self.demo_enabled and not self.live and not self.addresses
         self.badge.setText(
             "DEMO"
             if demo
@@ -1600,12 +1636,30 @@ class Controller(QWidget):
                 return  # Expired. The queued worker check owns cleanup.
             self.read_timer.stop()
             self.read_token = None
+        resume = None
+        if self.reconnect_once and (result.error or result.enabled):
+            link, self.reconnect_once = self.reconnect_once, None
+            if (
+                result.action == "poll"
+                and result.poll_timeout
+                and self.live
+                and self.pair
+                and not self.enabled
+                and not self.recovery
+                and not self.pending
+                and not self.locked
+                and self.isVisible()
+                and not QApplication.activeModalWidget()
+            ):
+                resume = link
         # A separate queued slot can run a Qt event later, after the UI has
         # already confirmed a command. Publish the same readback before returning.
         self._apply_result(result)
         if not self.closing:
             self.automation.observed(result)
             self.browser.observed(result)
+            if resume:
+                self.reconnect_verified(resume, automatic=True)
 
     def _apply_result(self, result):
         self.busy = ""
@@ -1613,6 +1667,15 @@ class Controller(QWidget):
             return
         self.network_health.observe(result)
         self.monitor_log.record(result)
+        if result.action in ("connect", "connect_single") and self.connection_attempt:
+            self.last_connection = self.connection_attempt.report()
+            self.connection_attempt = None
+            if self.connection_progress:
+                self.connection_progress.accept()
+                self.connection_progress.deleteLater()
+                self.connection_progress = None
+        if result.action == "discover" and result.scan:
+            self.last_scan = result.scan
         if result.action == "pair_review":
             if result.channels:
                 self.pair, self.dimmed = result.channels, result.dimmed
@@ -1669,7 +1732,9 @@ class Controller(QWidget):
             and self.recovery == result.recovery
             and self.dimmed == result.dimmed
         )
-        if unchanged and result.action == "poll":
+        # A network watch already received this panel sample. The editor, if open,
+        # still needs it even when the dashboard's channel state has not changed.
+        if unchanged and (result.action == "poll" or not self.panel):
             self._finish_pending()
             return
         if result.action == "device_info":
@@ -1736,6 +1801,12 @@ class Controller(QWidget):
                     self.sides = (self.positions.side(serials[0]),)
                 if not self.positions.matches(serials):
                     self.position_source = "Entered order" if len(serials) == 2 else "Unassigned"
+                if self.live and not self.loopback:
+                    self.verified_link = VerifiedLink(
+                        tuple(self.addresses),
+                        tuple((c.model, c.serial) for c in self.pair),
+                        self.sides,
+                    )
             if (
                 result.action == "demo"
                 and self.settings.value("demoModel", "A7V") != self.demo_model
@@ -1843,6 +1914,10 @@ class Controller(QWidget):
         if self.closing:
             return
         self.closing = True
+        if self.connection_attempt:
+            self.connection_attempt.cancel.set()
+        if self.dialog:
+            self.dialog.stop_scan()
         if getattr(self, "connection_checks", None) is not None:
             self.connection_checks.close()
         self.read_timer.stop()
@@ -1988,7 +2063,7 @@ def main():
                 bass.deleteLater()
                 survey = SurveyDialog(window)
                 if (
-                    survey.tabs.count() != 3
+                    survey.tabs.count() != 4
                     or survey.phone.server
                     or survey.player.active
                     or not qr_matrix("https://127.0.0.1/")

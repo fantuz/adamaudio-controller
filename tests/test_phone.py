@@ -6,6 +6,7 @@ import json
 import ssl
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import numpy as np
@@ -148,6 +149,40 @@ class PhonePairing(unittest.TestCase):
             200,
         )
         self.assertEqual(self.call("/take", b"abc", meta={}, headers=fields)[0], 415)
+
+    def test_display_receipt_tracks_only_latest_task_and_never_uploads(self):
+        self.call("/")
+        self.pair()
+        _, first = self.call("/task", {})
+        _, second = self.call("/task", {})
+        self.assertNotEqual(first["receipt"], second["receipt"])
+        self.assertNotIn("/display", self.service.connection_steps())
+        data = {"receipt": second["receipt"]}
+        self.assertEqual(self.call("/display", data, token=self.invite)[0], 401)
+        self.assertEqual(self.call("/display", {"receipt": first["receipt"]})[0], 409)
+        self.assertEqual(self.call("/display", {"receipt": second["ticket"]})[0], 409)
+        self.assertEqual(self.call("/display", data), (200, {"display": True}))
+        steps = self.service.connection_steps()
+        self.assertGreaterEqual(steps["/display"], steps["/task"])
+        self.assertNotIn(second["receipt"], repr(steps) + self.service.progress())
+        self.assertEqual(self.call("/display", data)[0], 409)
+        self.service.configure(TASK | {"stage": "After"})
+        self.assertEqual(set(self.service.connection_steps()), {"/", "/pair"})
+        _, late = self.call("/task", {})
+        at = self.service.connection_steps()["/task"]
+        with patch("adamcontroller.phone.monotonic", return_value=at + 60):
+            status, _ = self.service._request(
+                "/display", "Bearer " + self.token, {"receipt": late["receipt"]}
+            )
+        self.assertEqual(status, 409)
+        self.assertIn("expired", self.service.progress())
+        self.assertNotIn("/display", self.service.connection_steps())
+        _, selection = self.call("/task", {})
+        self.service.configure(TASK)
+        self.assertEqual(self.call("/display", {"receipt": selection["receipt"]})[0], 409)
+        self.assertIsNone(self.service.poll())
+        self.service.stop()
+        self.assertFalse(self.service.connection_steps())
 
     def test_host_origin_framing_and_json(self):
         self.assertEqual(self.call("/", headers={"Host": "other.invalid"})[0], 403)

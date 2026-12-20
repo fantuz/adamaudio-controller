@@ -13,6 +13,7 @@ from http import HTTPStatus
 from time import monotonic
 
 from .models import active_model
+from .phonecert import make_context
 
 HOST = "127.0.0.1"
 FRESH_SECONDS = 7
@@ -293,6 +294,19 @@ class _Handler(socketserver.BaseRequestHandler):
         return self.server.gateway.request(token, data["action"], data["value"])
 
 
+class _LocalHTTPS(socketserver.TCPServer):
+    """Bound handshakes as well as request parsing. Never fall back to HTTP."""
+
+    def finish_request(self, request, client_address):
+        request.settimeout(0.75)
+        try:
+            with self.context.wrap_socket(request, server_side=True) as secure:
+                super().finish_request(secure, client_address)
+        except OSError:
+            # A client without trust or a legacy HTTP client must not reach the API.
+            pass
+
+
 class HttpServer:
     def __init__(self, gateway, port=0):
         self.gateway = gateway
@@ -302,7 +316,18 @@ class HttpServer:
     def start(self):
         if self._server:
             raise RuntimeError("Already running.")
-        server = socketserver.TCPServer((HOST, self.port), _Handler, bind_and_activate=False)
+        prefix = "ADAM_STUDIO" if self.gateway.http_base.startswith("/v1/studio/") else "ADAM_CONTROLLER"
+        cert, key = (os.getenv(prefix + suffix) for suffix in ("_HTTPS_CERT", "_HTTPS_KEY"))
+        try:
+            self.context, self.fingerprint = make_context(HOST, cert, key)
+        except (OSError, ImportError, ValueError) as exc:
+            raise RuntimeError(
+                f"HTTPS not started. Check {prefix}_HTTPS_CERT and {prefix}_HTTPS_KEY."
+                if cert or key
+                else "HTTPS not started. Check TLS support and temporary storage."
+            ) from exc
+        server = _LocalHTTPS((HOST, self.port), _Handler, bind_and_activate=False)
+        server.context = self.context
         try:
             if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
                 server.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -313,7 +338,7 @@ class HttpServer:
             self.port = server.server_address[1]
             server.gateway = self.gateway
             self._thread = threading.Thread(
-                target=server.serve_forever, args=(0.04,), name="Local automation HTTP", daemon=True
+                target=server.serve_forever, args=(0.04,), name="Local automation HTTPS", daemon=True
             )
             self._thread.start()
         except BaseException:

@@ -1,13 +1,15 @@
 # Home Assistant on the same computer
 
+**Upgrading to v3.1.0** — Export a new package with HTTPS URLs. Configure trust for the controller issuer in your Home Assistant environment before sending the token. The automatic issuer changes on desktop restart. For unattended use, see [persistent automation identities](HTTPS.md#upgrading-automation-clients). Leave certificate verification enabled.
+
 ADAM Controller exports a [Home Assistant configuration package](https://www.home-assistant.io/docs/configuration/packages/) for a single desktop instance and a separate read-only dashboard. The default package reads status. An optional version adds six actions for simulated monitors. No custom Home Assistant component is needed.
 
 **Check where Home Assistant runs first.** The controller listens only on `127.0.0.1`. The Home Assistant process and the desktop controller must share that loopback interface. A separate machine, a virtual machine or a container with its own network namespace cannot reach it. Opening the Home Assistant dashboard in a browser on the controller computer does not change where requests originate.
 
 ## Start with read-only status
 
-1. Launch ADAM Controller in **Demo**. Open **Tools → Local automation…**. Check the HTTP port (default `8765`), leave **Allow Demo commands** off and choose **Start**.
-2. Select **Export Home Assistant…** and save the package as `adam_controller.yaml` beside Home Assistant’s `configuration.yaml`. The package contains only a reference to the authorization secret. If the HTTP port changes, export the file again. Both desktop exports require a new filename. Review replacement files before updating your existing configuration.
+1. Launch ADAM Controller in **Demo**. Open **Tools → Local automation…**. Check the HTTPS port (default `8765`), leave **Allow Demo commands** off and choose **Start**.
+2. Select **Export Home Assistant…** and save the package as `adam_controller.yaml` beside Home Assistant’s `configuration.yaml`. The package contains only a reference to the authorization secret. If the HTTPS port changes, export the file again. Both desktop exports require a new filename. Review replacement files before updating your existing configuration.
 3. Choose **Copy token**. In Home Assistant’s [secrets.yaml](https://www.home-assistant.io/docs/configuration/secrets/) add the following entry. Replace `<token>` including the brackets with the controller token. Keep the word `Bearer` and one space before the token, as required by the [REST sensor authorization header](https://www.home-assistant.io/integrations/sensor.rest/#accessing-an-http-authentication-protected-endpoint).
 
    ```yaml

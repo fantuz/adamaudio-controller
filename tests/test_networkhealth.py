@@ -13,11 +13,19 @@ from unittest.mock import Mock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QSettings
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QTabWidget, QWidget
 
 from adamcontroller.backplate import demo_defaults
 from adamcontroller.lab import LabServer
-from adamcontroller.networkhealth import STALE_AFTER, Frame, NetworkHealth, frames, timings
+from adamcontroller.networkhealth import (
+    MAX_CHANGES,
+    STALE_AFTER,
+    Frame,
+    NetworkHealth,
+    Traffic,
+    frames,
+    timings,
+)
 from adamcontroller.networkhealthui import WATCH_LIMIT, NetworkHealthDialog
 from adamcontroller.panelui import PanelEditor
 from adamcontroller.protocol import Speaker
@@ -38,6 +46,129 @@ def initial():
 
 
 class NetworkHealthTests(unittest.TestCase):
+    def test_coalesced_hints_keep_each_clock_without_reusing_old_batches(self):
+        clock = Mock(return_value=7.0)
+        watch = NetworkHealth(clock)
+        connected = initial()
+        watch.observe(connected)
+        left, right = connected.channels
+        client = Mock(timeouts=0, read_retries=0, event_count=7, ip="127.0.0.1")
+        with patch("adamcontroller.networkhealth.monotonic", side_effect=(7, 8.1, 8.3, 8.4)):
+            traffic = Traffic()
+            traffic.notified({"level"})
+            traffic.notified({"mute"})
+            first = traffic.frame(client)
+            traffic.notified({"mute"})
+        clock.return_value = 8.5
+        result = replace(connected, action="poll", network=(first, connected.network[1]))
+        watch.observe(replace(result, channels=(replace(left, level=-9, mute=True), right)))
+        watch.observe(replace(result, network=(traffic.frame(client), connected.network[1])))
+        self.assertEqual(
+            [(c.field, c.source, c.hint_ms) for c in watch.history],
+            [
+                ("level", "Field hint", 400.0),
+                ("mute", "Field hint", 200.0),
+                ("level", "Poll", None),
+                ("mute", "Field hint", 100.0),
+            ],
+        )
+
+    def test_level_availability_is_not_a_change_to_the_setting(self):
+        watch = NetworkHealth()
+        connected = initial()
+        watch.observe(connected)
+        left, right = connected.channels
+        sample = replace(connected, action="poll")
+        watch.observe(replace(sample, channels=(replace(left, level=None), right)))
+        watch.observe(sample)
+        self.assertEqual(watch.change_count, 0)
+        self.assertEqual(watch.changes, [(), ()])
+        self.assertEqual(
+            [item["observation"] for item in watch.timeline],
+            ["Connected", "Trim unavailable", "Trim available"],
+        )
+        watch.observe(Result("poll", live=True, error="timeout"))
+        self.assertTrue(watch.report()["stale"])
+
+    def test_changes_follow_matching_slot_and_hint_group_and_export_metadata_only(self):
+        clock = Mock(return_value=1.0)
+        watch = NetworkHealth(clock)
+        connected = initial()
+        watch.observe(connected)
+        a, b = connected.network
+        old = dict(demo_defaults(), brightness=237)
+        panel = replace(connected, action="panel_read", panel_index=0, panel=old)
+        watch.observe(panel)
+        watch.observe(replace(panel, panel_index=1))
+        self.assertFalse(watch.history)
+        clock.return_value = 2.0
+        notified = replace(a, batches=1, fields=("filters", "PRIVATE-L"), last_hint=1.8)
+        other = replace(b, batches=1, fields=("mute",), last_hint=1.92)
+        changed = replace(panel, network=(notified, other), panel=dict(old, desk=-1))
+        watch.observe(replace(changed, panel_index=1))
+        clock.return_value = 4.0
+        watch.observe(changed)
+        clock.return_value = 5.0
+        watch.observe(replace(changed, panel=old))
+        self.assertEqual(
+            [(c.slot, c.field, c.before, c.after, c.source, c.hint_ms) for c in watch.history],
+            [
+                (2, "desk", 0, -1, "Poll", None),
+                (1, "desk", 0, -1, "Filter hint", 2200.0),
+                (1, "desk", -1, 0, "Poll", None),
+            ],
+        )
+        report = watch.report()
+        self.assertEqual(
+            report["changes_by_field"][0],
+            dict(slot=1, field="desk", field_hint=0, filter_hint=1, poll=1),
+        )
+        self.assertEqual(
+            set(report["changes"][0]), {"elapsed_s", "slot", "field", "source", "hint_ms"}
+        )
+        self.assertNotIn("PRIVATE", json.dumps(report))
+        self.assertNotIn("237", json.dumps(report))
+        self.assertEqual(report["changes"][-1]["elapsed_s"], 4)
+
+    def test_change_history_rolls_over_and_never_crosses_targets_or_interrupted_panel_reads(self):
+        watch = NetworkHealth()
+        connected = initial()
+        watch.observe(connected)
+        panel = replace(connected, action="panel_read", panel_index=0, panel=demo_defaults())
+        watch.observe(panel)
+        for i in range(MAX_CHANGES + 1):
+            watch.observe(replace(panel, panel=dict(panel.panel, desk=i % 2 - 1)))
+        self.assertEqual(len(watch.history), MAX_CHANGES)
+        self.assertEqual(watch.report()["total_changes"], MAX_CHANGES + 1)
+        self.assertEqual(watch.statistics()[0]["poll"], MAX_CHANGES)
+        watch.observe(Result("poll", live=True, error="timeout"))
+        watch.observe(panel)
+        self.assertEqual(watch.change_count, MAX_CHANGES + 1)
+        watch.observe(Result("disconnect"))
+        watch.observe(connected)
+        self.assertEqual(len(watch.history), MAX_CHANGES)
+        watch.observe(replace(connected, channels=connected.channels[::-1]))
+        self.assertFalse(watch.history)
+        self.assertEqual(watch.change_count, 0)
+
+    def test_old_group_hint_expires_and_lab_history_cannot_become_lan_evidence(self):
+        watch = NetworkHealth(Mock(return_value=10.0))
+        connected = initial()
+        watch.observe(connected)
+        panel = replace(connected, action="panel_read", panel_index=0, panel=demo_defaults())
+        watch.observe(panel)
+        a, b = connected.network
+        peer = replace(a, batches=1, fields=("filters",), last_hint=10 - STALE_AFTER)
+        watch.observe(replace(panel, network=(peer, b), panel=dict(panel.panel, desk=-1)))
+        self.assertEqual(watch.history[-1].source, "Poll")
+        self.assertIsNone(watch.history[-1].hint_ms)
+        self.assertEqual(watch.report()["slots"][0]["panel_reads"], 2)
+        lab = replace(connected, network=tuple(replace(p, loopback=True) for p in (a, b)))
+        watch.observe(lab)
+        self.assertEqual(watch.mode, "Loopback")
+        self.assertFalse(watch.history)
+        self.assertEqual(watch.panel_samples, [0, 0])
+
     def test_short_reply_is_visible_between_coarse_windows_clock_ticks(self):
         with (
             closing(Speaker("127.0.0.1")) as speaker,
@@ -209,6 +340,51 @@ class HealthWindowTests(unittest.TestCase):
                 self.assertEqual(original, file.read_bytes())
         w.dispatch.assert_not_called()
 
+    def test_locked_panel_watch_alternates_and_renders_values_with_no_edit_or_replay(self):
+        w = self.owner()
+        d = NetworkHealthDialog(w)
+        self.addCleanup(d.close)
+        d.resize(540, 460)
+        d.show()
+        d.panels.click()
+        w.dispatch.assert_not_called()
+        d.watch.click()
+        self.assertFalse(d.panels.isEnabled())
+        d.poll()
+        d.poll()
+        self.assertEqual(
+            [c.args for c in w.dispatch.call_args_list],
+            [("panel_read", 0), ("panel_read", 1), ("panel_read", 0)],
+        )
+        w.busy = "panel_read"
+        d.poll()
+        w.busy = ""
+        panel = replace(initial(), action="panel_read", panel_index=1, panel=demo_defaults())
+        w.network_health.observe(panel)
+        w.network_health.observe(replace(panel, panel=dict(panel.panel, desk=-1)))
+        d.findChild(QTabWidget).setCurrentIndex(2)
+        d.refresh()
+        self.app.processEvents()
+        self.assertTrue(d.alert.isVisible())
+        self.assertIn("detected on readback", d.alert.text())
+        self.assertIn("0 / 2", d.notice.text())
+        self.assertEqual(d.changes.rowCount(), 1)
+        self.assertEqual(
+            [d.changes.item(0, j).text() for j in range(1, 7)],
+            ["2", "Desk", "0 dB", "-2 dB", "Poll", "—"],
+        )
+        self.assertEqual(d.counts.item(0, 4).text(), "1")
+        self.assertIn("Slot 2", d.caption.text())
+        self.assertTrue(d.strip.isVisible())
+        self.assertFalse(d.strip.grab().isNull())
+        d.changes.setFocus()
+        d.refresh()
+        self.assertIs(d.focusWidget(), d.changes)
+        w.enabled = True
+        d.poll()
+        self.assertFalse(d.poll_timer.isActive())
+        self.assertEqual(w.dispatch.call_count, 3)
+
     def test_example_requires_opted_in_demo_and_never_changes_real_report(self):
         w = self.owner()
         w.demo_enabled = True
@@ -289,6 +465,10 @@ class HealthWindowTests(unittest.TestCase):
         session.run("panel_read", 0, 0)
         self.assertEqual(watch.last_source, ["Poll"])
         self.assertEqual(watch.changes, [("brightness",), ()])
+        self.assertEqual(
+            [(c.field, c.source) for c in watch.history],
+            [("voicing", "Field hint"), ("brightness", "Poll")],
+        )
         self.assertNotIn("127.0.0.1", json.dumps(watch.report()))
         self.assertEqual(lab.snapshot()["writes"], 0)
 
@@ -316,7 +496,10 @@ class HealthWindowTests(unittest.TestCase):
         with patch.object(owner, "paint_controls", wraps=owner.paint_controls) as redraw:
             owner.poll()
             wait()
+            self.assertTrue(owner.dispatch("panel_read", 0))
+            wait()
             redraw.assert_not_called()
-        self.assertEqual(owner.network_health.reads, 1)
+        self.assertEqual(owner.network_health.reads, 2)
+        self.assertEqual(owner.network_health.panel_samples, [1, 0])
         self.assertFalse(owner.enabled)
         self.assertEqual(lab.snapshot()["writes"], 0)

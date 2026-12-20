@@ -6,7 +6,7 @@ Read a controller snapshot over OSC or try linked controls on a simulated pair. 
 
 1. In **Tools → Local automation…**, select **Enable OSC**. The UDP port defaults to `9000`. If necessary choose an unused port.
 2. For simulated controls only, select **Allow Demo commands** while in Demo. Leave it clear for status only.
-3. Select **Start**, then **Copy token**. HTTP starts alongside OSC. Both services use the same token.
+3. Select **Start**, then **Copy token**. HTTPS starts alongside OSC. Both services use the same token.
 4. Configure a local client to send to `127.0.0.1` at the displayed OSC port and read replies on the same client socket.
 5. Use **Stop** to end both services. Closing the dialog keeps them running. Changing the monitor connection stops them.
 
@@ -37,7 +37,7 @@ A successful status request returns `/adam/state` with tags `,sisffiiif`. Its ni
 | 8 | `controls` | `1` when the Demo controls are enabled and ready, else `0` |
 | 9 | `age_ms` | Age of the snapshot in milliseconds |
 
-For example, a missing left trim yields `,sisNfiiif`. Clients without support for the optional Nil tag can read the HTTP status endpoint instead. Trim is a digital setting. It cannot establish acoustic SPL or the rear knob position.
+For example, a missing left trim yields `,sisNfiiif`. Clients without support for the optional Nil tag can read the HTTPS status endpoint instead. Trim is a digital setting. It cannot establish acoustic SPL or the rear knob position.
 
 Commands, watch cancellations and errors return `/adam/result` with tags `,si`, the bare action name (`status`, `watch`, `step`, `mute` or `dim`) and a numeric code.
 
@@ -51,7 +51,7 @@ Commands, watch cancellations and errors return `/adam/result` with tags `,si`, 
 | 429 | Shared request or command limit reached, or four other clients are already watching |
 | 503 | No fresh snapshot, including live readback at least seven seconds old |
 
-The server silently drops unknown addresses, malformed packets, wildcards, bundles, failed authentication and traffic above 32 well-formed packets per rolling second across OSC clients. HTTP and OSC share a further limit of 40 authenticated requests and six accepted commands per second. They share one pending command slot. Commands expire after 500 ms and may be discarded if the interface becomes busy.
+The server silently drops unknown addresses, malformed packets, wildcards, bundles, failed authentication and traffic above 32 well-formed packets per rolling second across OSC clients. HTTPS and OSC share a further limit of 40 authenticated requests and six accepted commands per second. They share one pending command slot. Commands expire after 500 ms and may be discarded if the interface becomes busy.
 
 UDP delivery and ordering are not guaranteed. Wait for each response, poll status sparingly and check state after a timeout before deciding whether to send another step. Repeating a step can change the level twice.
 

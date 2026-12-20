@@ -6,7 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTemporaryDir, QTimer, Signal, Slot
 
 from . import backplate
-from .discovery import discover
+from .discovery import Scan, discover
 from .explorer import Snapshot, inspect_monitor
 from .firewall import discovery_hint
 from .history import History, history_serial
@@ -15,6 +15,7 @@ from .networkhealth import frames
 from .pairreview import Binding, Operation, Store, capture
 from .positions import Positions
 from .protocol import Speaker, distinct_targets, endpoint
+from .reconnect import ConnectionAttempt
 from .sample import Sample, SubSample
 from .stereo import Stereo
 from .tcpreader import TcpReader, inspection_endpoint
@@ -110,6 +111,8 @@ class Result:
     review: object | None = None
     network: tuple = ()
     panel_index: int | None = None
+    scan: dict | None = None
+    poll_timeout: bool = False
 
 
 @dataclass(frozen=True)
@@ -118,6 +121,7 @@ class ControlOptions:
     dim_steps: int = 24
     positions: Positions = Positions()
     demo_readback: tuple = ()
+    connection: ConnectionAttempt | None = None
 
 
 class Session(QObject):
@@ -409,6 +413,8 @@ class Session(QObject):
         self.access_checked.emit(token, discovery_hint())
 
     def execute(self, action, value=None, ceiling=0, options=ControlOptions()):
+        if options.connection is not None:
+            return options.connection.connect(self, action, value, ceiling, options)
         if (
             not self.live
             or self.review_store is None
@@ -452,6 +458,21 @@ class Session(QObject):
         if action == "discover":
             # Get the baseline before Zeroconf opens its first socket. Only the
             # Windows GUI requests a watch. Do not monitor a retry or CLI scan.
+            if isinstance(value, Scan):
+                hint = "allow" if value.retry else discovery_hint(profiles=value.profiles)
+                try:
+                    found = discover(scan=value)
+                except (OSError, ValueError, RuntimeError) as exc:
+                    return Result(
+                        action,
+                        error=str(exc) or "Search failed.",
+                        scan=value.report(hint, 0, failed=True),
+                    )
+                if value.cancel.is_set():
+                    return Result(action, error="Search cancelled.", scan=value.report(hint, 0))
+                return Result(
+                    action, found=found, firewall_hint=hint, scan=value.report(hint, len(found))
+                )
             hint = discovery_hint() if value in ("first", "explorer") else ""
             found = discover(include_tcp=value in ("explorer", "explorer_retry"))
             return Result(action, found=found, firewall_hint=hint)
@@ -553,7 +574,8 @@ class Session(QObject):
                 targets = getattr(self.stereo, action)(value)
         elif action not in ("poll", "connect", "connect_single", "demo", "read_brightness"):
             raise ValueError("Unknown operation.")
-        channels = self.stereo.read()
+        probe = options.connection
+        channels = self.stereo.read(probe=probe) if probe else self.stereo.read()
         if restore and self.stereo.levels(channels) != restore:
             raise RuntimeError("Demo restore did not match the saved trims.")
         serials = tuple(c.serial for c in channels)
@@ -565,7 +587,7 @@ class Session(QObject):
                 self.clients.reverse()
                 self.stereo = Stereo(*self.clients, ceiling=ceiling)
                 try:
-                    channels = self.stereo.read()
+                    channels = self.stereo.read(probe=probe) if probe else self.stereo.read()
                     if tuple((c.model, c.serial) for c in channels) != expected:
                         raise RuntimeError("Monitor changed while matching positions. Reconnect.")
                 except Exception:
@@ -655,7 +677,12 @@ class Session(QObject):
                 except (RuntimeError, OSError):
                     pass
             result = Result(
-                action, error=str(exc) or type(exc).__name__, live=self.live, recovery=recovery
+                action,
+                error=str(exc) or type(exc).__name__,
+                live=self.live,
+                recovery=recovery,
+                poll_timeout=action == "poll"
+                and (isinstance(exc, TimeoutError) or isinstance(exc.__cause__, TimeoutError)),
             )
             if (
                 action in ("inspect", "device_info")

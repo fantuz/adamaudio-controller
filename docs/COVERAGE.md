@@ -1,5 +1,13 @@
 # Coverage by model, platform and feature
 
+## v3.1.0 · Connections and calibration readiness
+
+[Procedure](TESTING.md#v310-verification) · [Software results](VALIDATION-v3.1.0.csv) · [A7V checklist](VALIDATION-v3.1.0-A7V.csv) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/161)
+
+Software checks use Demo, generated samples, mocked discovery and loopback connections. A confirmed phone display receipt records a browser action. A calibration comparison covers stored readings at two times. Neither establishes microphone accuracy, acoustic delay, sound pressure or physical monitor support.
+
+All 22 A7V checks, physical phones, MIDI, live Home Assistant, Windows ARM64 installer execution, listening, playback and microphone capture remain **NOT RUN** for this version. Keep previous physical results attached to their original builds.
+
 ## v3.0.1 · Dialog rendering
 
 [Regression procedure](TESTING.md#v301-dialogs) · [Results](VALIDATION-v3.0.1.csv) · [Release and upgrade record](https://github.com/fantuz/adamaudio-controller/issues/151)

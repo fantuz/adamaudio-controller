@@ -43,7 +43,7 @@ def check_dashboard(rest):
 def check(target=""):
     prefix = f"adam_studio_{target}" if target else "adam_controller"
     PackageLoader.secret_key = prefix + "_authorization"
-    base = "http://127.0.0.1:8765/v1" + ("/studio/" + target if target else "")
+    base = "https://127.0.0.1:8765/v1" + ("/studio/" + target if target else "")
     env = jinja2.Environment(undefined=jinja2.StrictUndefined, autoescape=False)
     sample = dict(
         mode="demo",

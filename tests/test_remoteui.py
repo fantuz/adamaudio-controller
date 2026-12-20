@@ -38,7 +38,7 @@ class _Bridge:
         if port == 33001:
             raise OSError("private-path.pem")
         self.remote = Remote(clock=lambda: self.now)
-        scheme = "https" if cert else "http"
+        scheme = "https"
         self.server = SimpleNamespace(url=f"{scheme}://{host}:{port or 33002}")
 
     def stop(self):
@@ -139,7 +139,7 @@ class RemoteManagerTests(unittest.TestCase):
         d.port.setValue(0)
         d.start.click()
         self.assertEqual(self.bridge.calls[-1], ("127.0.0.1", 0, "", ""))
-        self.assertEqual(d.address.text(), "http://127.0.0.1:33002")
+        self.assertEqual(d.address.text(), "https://127.0.0.1:33002")
         self.assertFalse(d.code.isVisible())
         self.launch.assert_not_called()
         self.clip.setText.assert_not_called()
@@ -220,7 +220,20 @@ class RemoteManagerTests(unittest.TestCase):
         d.refresh()
         self.assertFalse(d.rows)
 
-    def test_private_address_requires_pem_pair_and_qr_clears_after_use(self):
+    def test_clear_partial_pem_and_use_automatic_lan_https(self):
+        d = self.d
+        d.lan.click()
+        d.host.setText("192.168.50.2")
+        d.key.setText("discarded.key")
+        d.start.click()
+        self.assertFalse(self.bridge.calls)
+        next(b for b in d.files.findChildren(QPushButton) if b.text() == "Use automatic HTTPS").click()
+        d.start.click()
+        self.assertEqual(self.bridge.calls, [("192.168.50.2", 0, "", "")])
+        self.assertTrue(d.address.text().startswith("https://"))
+        self.assertTrue(d.code.isVisible())
+
+    def test_private_address_custom_pem_pair_and_qr_clears_after_use(self):
         d = self.d
         d.lan.click()
         d.host.setText("192.168.50.2")

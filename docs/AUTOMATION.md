@@ -2,7 +2,7 @@
 
 These instructions cover the main controller. For a simulated room, pair or group, see [Studio automation](STUDIO.md#automate-one-target). Entering Studio stops single-pair automation and disconnects MIDI.
 
-Use the running desktop app as a local source of monitor status. Try HTTP, [Open Sound Control](OSC.md) or [Home Assistant](HOME_ASSISTANT.md) with a simulated pair. [MIDI mappings](MIDI.md) have a separate editor and work independently of the server.
+Use the running desktop app as a local source of monitor status. Try [HTTPS](HTTPS.md), [Open Sound Control](OSC.md) or [Home Assistant](HOME_ASSISTANT.md) with a simulated pair. [MIDI mappings](MIDI.md) have a separate editor and work independently of the server.
 
 ![Local automation ready for read-only HTTP and OSC requests](../assets/automation-150.png)
 
@@ -30,14 +30,14 @@ The default ports are TCP 8765 and optional UDP 9000. Both bind to IPv4 loopback
 
 ## Check the status address
 
-After **Start**, look for **READ ONLY** or **DEMO CONTROL**. If the app shows **NOT STARTED**, check the named service and port. For example, if OSC is busy the app also closes the HTTP listener it just opened. Choose a free port or disable optional OSC, then retry. Another application already using a port keeps running.
+After **Start**, look for **READ ONLY** or **DEMO CONTROL**. If the app shows **NOT STARTED**, check the named service and port. For example, if OSC is busy the app also closes the HTTPS listener it just opened. Choose a free port or disable optional OSC, then retry. Another application already using a port keeps running.
 
-Use the displayed URL exactly, including `http://127.0.0.1`. This address is a local API. A direct request without the bearer header normally returns HTTP 401. Keep the token out of the URL. A browser reset such as `PR_END_OF_FILE_ERROR` alone cannot tell you whether the port is busy. Check that the service started and that the browser did not switch to HTTPS.
+Use the displayed HTTPS URL exactly. First check [client trust](HTTPS.md) under **TLS…**. Once the connection is verified, a request without a bearer header normally returns HTTP 401. Keep the token out of the URL. A reset alone cannot diagnose a busy port. Check the listener status, protocol and certificate.
 
 | Purpose | Where to connect |
 | --- | --- |
-| Local automation | HTTP, default port 8765, `/v1/status` with the local token |
-| [Studio automation](STUDIO.md) | HTTP, default port 8766, `/v1/studio/<id>/status` with the selected target's token |
+| Local automation | HTTPS, default port 8765, `/v1/status` with the local token |
+| [Studio automation](STUDIO.md) | HTTPS, default port 8766, `/v1/studio/<id>/status` with the selected target's token |
 | [Interactive Demo controls](REMOTE.md) | **Tools → Browser remote… → Start → Open browser** on this computer |
 | [Phone microphone](MOBILE.md) | **Room survey → Phone → Start pairing**, HTTPS, default port 8767 |
 
@@ -45,17 +45,19 @@ Changing the port does not change the route. For example, local automation moved
 
 ## Python example
 
-Run this from a local terminal with Python 3. It bypasses HTTP proxies. Leave the last line commented for a read-only check.
+Save the public issuer as `ADAM-session.pem` in your working folder using **TLS…**. Run this from a local terminal with Python 3. It bypasses HTTP proxies. Leave the last line commented for a read-only check.
 
 ```python
 import getpass
 import json
 import os
+import ssl
 import urllib.request
 
-base = "http://127.0.0.1:8765/v1"
+base = "https://127.0.0.1:8765/v1"
 token = os.getenv("ADAM_CONTROLLER_TOKEN") or getpass.getpass("Controller token > ")
-client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+context = ssl.create_default_context(cafile="ADAM-session.pem")
+client = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=context))
 
 
 def request(action=None, value=None):
@@ -73,7 +75,7 @@ print(request())
 
 ## HTTP interface
 
-Use `Authorization: Bearer <token>` with each request. The service generates a random token at each start unless you explicitly set `ADAM_CONTROLLER_TOKEN` before launching the desktop app. This optional variable must contain 48 randomly generated lowercase hexadecimal digits. Generate one locally with `python -c "import secrets; print(secrets.token_hex(24))"`. Keep it out of scripts, source control, logs and shared files. Anyone with the token and access to that loopback interface has the permissions selected in the dialog. Both protocols use plaintext on loopback. Avoid forwarding the ports.
+Use `Authorization: Bearer <token>` with each request. The service generates a random token at each start unless you explicitly set `ADAM_CONTROLLER_TOKEN` before launching the desktop app. This optional variable must contain 48 randomly generated lowercase hexadecimal digits. Generate one locally with `python -c "import secrets; print(secrets.token_hex(24))"`. Keep it out of scripts, source control, logs and shared files. Anyone with the token and access to that loopback interface has the permissions selected in the dialog. HTTPS protects the web API. Optional OSC uses plaintext UDP on loopback. Avoid forwarding the ports.
 
 **GET `/v1/status`** returns the latest controller snapshot. Reading status does not issue a monitor query. The response excludes names, addresses, serials, credentials and device reports.
 
@@ -115,7 +117,7 @@ A 202 response means the command is queued. Check status after the worker comple
 | 401 | Copy the current token. Keep the `Bearer ` prefix in the HTTP header. |
 | 403 | Live sessions always reject commands. Use an authorized local client with the correct Host header. Browser Origin, transfer encoding and Expect headers are refused. |
 | 409 | A command is pending or the desktop is busy. Wait for a fresh status. |
-| 429 | HTTP and OSC share a limit of 40 authenticated requests and six accepted commands per rolling second. Wait before polling again. |
+| 429 | HTTPS and OSC share a limit of 40 authenticated requests and six accepted commands per rolling second. Wait before polling again. |
 | 503 | No current snapshot is available. Check the desktop session. Live readings expire at seven seconds. |
 
 The service accepts one short request per connection with a 4 KiB header limit and a 750 ms read deadline. Use a local client without a proxy. For the Home Assistant package and same-host setup, follow the [configuration guide](HOME_ASSISTANT.md).

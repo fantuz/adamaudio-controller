@@ -3,19 +3,69 @@
 from time import monotonic
 
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
+    QCheckBox,
     QDialog,
     QFileDialog,
     QTableWidgetItem,
     QTabWidget,
     QVBoxLayout,
+    QWidget,
 )
 
+from .backplate import SPECS
 from .dialogs import button, label, row
 from .networkhealth import sample_health
 from .reviewui import fit_dialog, table
 
 WATCH_LIMIT = 12 * 60 * 60
+
+
+def _name(key):
+    return SPECS[key].label if key in SPECS else key.capitalize()
+
+
+def _display(key, value):
+    if value is None:
+        return "Unknown"
+    if key in SPECS:
+        return SPECS[key].display(value)
+    if key == "level":
+        return f"{value / 2:g} dB"
+    if type(value) is bool:
+        return "On" if value else "Off"
+    return str(value)
+
+
+class ActivityStrip(QWidget):
+    """Readback times for the selected slot and control. Never infer press times."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedHeight(36)
+        self.samples = ()
+
+    def plot(self, samples):
+        if samples != self.samples:
+            self.samples = samples
+            self.update()
+
+    def paintEvent(self, event):
+        if not self.samples:
+            return
+        painter = QPainter(self)
+        start = self.samples[0].elapsed_s
+        span = max(0.001, self.samples[-1].elapsed_s - start)
+        painter.fillRect(self.rect(), QColor("#171c24"))
+        for y, word, color in ((0, "Hint", "#6be6bc"), (18, "Poll", "#a6caff")):
+            painter.setPen(QColor(color))
+            painter.drawText(6, y + 14, word)
+            for sample in self.samples:
+                if (sample.source == "Poll") == (word == "Poll"):
+                    x = 58 + round((self.width() - 66) * (sample.elapsed_s - start) / span)
+                    painter.fillRect(x, y + 3, 4, 12, QColor(color))
+        painter.end()
 
 
 def _update(grid, rows):
@@ -101,14 +151,34 @@ class NetworkHealthDialog(QDialog):
             widget.verticalHeader().setDefaultSectionSize(28)
         tabs.addTab(self.metrics, "Connections")
         tabs.addTab(self.log, "Timeline")
+        changes_page = QWidget()
+        content = QVBoxLayout(changes_page)
+        content.setContentsMargins(0, 6, 0, 0)
+        self.changes = table(("Elapsed", "Slot", "Control", "Before", "After", "Source", "Lag ms"))
+        self.changes.setAccessibleName("Recent setting changes with local values")
+        self.changes.horizontalHeader().setMinimumSectionSize(102)
+        self.caption = label("", wrap=True)
+        self.strip = ActivityStrip()
+        self.visible_changes = ()
+        self.changes.currentCellChanged.connect(self.show_control)
+        content.addWidget(self.changes, 1)
+        content.addWidget(self.caption)
+        content.addWidget(self.strip)
+        self.counts = table(("Slot", "Control", "Field hint", "Filter hint", "Poll"))
+        self.counts.horizontalHeader().setMinimumSectionSize(112)
+        self.counts.setAccessibleName("Detection counts for retained changes by slot and control")
+        tabs.addTab(changes_page, "Changes")
+        tabs.addTab(self.counts, "Counts")
         layout.addWidget(tabs, 1)
-        layout.addWidget(
-            label(
-                "Request times measure replies. A notification prompts a fresh read. "
-                "Changes may originate at the cabinet or another controller.",
-                wrap=True,
-            )
+        self.panels = QCheckBox("Include rear panels")
+        self.panels.setToolTip(
+            "Read one panel per poll, alternating on a pair. No changes are sent."
         )
+        layout.addWidget(self.panels)
+        self.alert = label("", wrap=True)
+        self.alert.setStyleSheet("color:#ffd08a")
+        self.alert.hide()
+        layout.addWidget(self.alert)
         self.notice = label("", wrap=True)
         layout.addWidget(self.notice)
         self.watch = button("Start monitoring", self.toggle, "primary")
@@ -133,6 +203,7 @@ class NetworkHealthDialog(QDialog):
             and w.live
             and w.pair
             and not w.enabled
+            and not getattr(w, "recovery", False)
             and not w.closing
             and not w.pending
             and tuple((ch.model, ch.serial) for ch in w.pair) == self.health.identity
@@ -165,6 +236,11 @@ class NetworkHealthDialog(QDialog):
         elif self.eligible():
             self.started = monotonic()
             self.target = self.health.identity
+            self.watch_session = (self.health.mode, self.health.reconnects)
+            self.first_change = self.health.change_count
+            self.next_panel = 0
+            self.first_panels = tuple(self.health.panel_samples)
+            self.include_panels = self.panels.isChecked()
             self.health.add("Monitoring started")
             self.watch.setText("Stop monitoring")
             self.poll_timer.start(2200)
@@ -174,16 +250,45 @@ class NetworkHealthDialog(QDialog):
     def poll(self):
         if self.started is None:
             return
-        if (
-            not self.eligible()
-            or self.health.identity != self.target
-            or self.health.failed
-            or monotonic() - self.started >= WATCH_LIMIT
-        ):
+        if not self.same_connection() or monotonic() - self.started >= WATCH_LIMIT:
             self.stop()
             return
         if not self.owner.busy:
-            self.owner.dispatch("poll")
+            if self.include_panels:
+                if self.owner.dispatch("panel_read", self.next_panel):
+                    self.next_panel = (self.next_panel + 1) % len(self.target)
+            else:
+                self.owner.dispatch("poll")
+
+    def same_connection(self):
+        return (
+            self.eligible()
+            and not self.health.failed
+            and self.health.identity == self.target
+            and self.watch_session == (self.health.mode, self.health.reconnects)
+        )
+
+    def show_control(self):
+        if not self.visible_changes:
+            self.caption.setText("No changes on readback. Select a row to see its timing.")
+            self.strip.plot(())
+            self.strip.hide()
+            return
+        index = self.changes.currentRow()
+        chosen = self.visible_changes[index if 0 <= index < len(self.visible_changes) else -1]
+        selected = tuple(
+            item
+            for item in self.visible_changes
+            if (chosen.slot, chosen.field) == (item.slot, item.field)
+        )
+        caption = (
+            f"Slot {chosen.slot} · {_name(chosen.field)} · {len(selected)} changes · "
+            f"{selected[0].elapsed_s:.2f} to {selected[-1].elapsed_s:.2f} s"
+        )
+        self.caption.setText(caption)
+        self.strip.setAccessibleName(caption)
+        self.strip.plot(selected)
+        self.strip.show()
 
     def refresh(self):
         example = self.demo()
@@ -191,9 +296,11 @@ class NetworkHealthDialog(QDialog):
             self.health = self.owner.network_health
         self.sample.setVisible(example)
         self.watch.setVisible(not example)
+        self.panels.setVisible(not example)
+        self.panels.setEnabled(self.started is None and self.eligible())
         showing_sample = self.health is not self.owner.network_health
         self.sample.setText("Clear example" if showing_sample else "View example")
-        if self.started is not None and (not self.eligible() or self.health.failed):
+        if self.started is not None and not self.same_connection():
             self.stop()
         data = self.health.report()
         slots = data["slots"]
@@ -203,6 +310,12 @@ class NetworkHealthDialog(QDialog):
             f"{data['mode']}  ·  {flag}" if slots and not showing_sample else data["mode"]
         )
         self.watch.setEnabled(self.eligible() and not self.health.failed)
+        warning = self.started is not None and self.health.change_count > self.first_change
+        self.alert.setVisible(warning)
+        if warning:
+            self.alert.setText(
+                "A change was detected on readback. Review Changes before editing."
+            )
         self.export.setEnabled(bool(slots or data["timeline"]))
         if not slots:
             self.summary.setText(
@@ -219,7 +332,14 @@ class NetworkHealthDialog(QDialog):
         if example:
             status = "The example uses generated values. No network request is sent."
         elif self.started is not None:
-            status = f"Read-only monitoring for {int(monotonic() - self.started)} s. Stops on loss, close or after 12 h."
+            scope = "Channels only"
+            if self.include_panels:
+                counts = [
+                    str(self.health.panel_samples[i] - self.first_panels[i])
+                    for i in range(len(self.target))
+                ]
+                scope = "Panel reads by slot · " + " / ".join(counts)
+            status = f"{scope} · {int(monotonic() - self.started)} s · Stops on loss, close or after 12 h."
         elif self.health.failed:
             status = "An operation failed. Check the connection and verify the monitors again."
         elif not self.eligible():
@@ -248,6 +368,38 @@ class NetworkHealthDialog(QDialog):
                 for item in data["timeline"]
             ],
         )
+        history = tuple(self.health.history)
+        if history != self.visible_changes or not self.caption.text():
+            self.visible_changes = history
+            _update(
+                self.changes,
+                [
+                    (
+                        f"{item.elapsed_s:.3f} s",
+                        str(item.slot),
+                        _name(item.field),
+                        _display(item.field, item.before),
+                        _display(item.field, item.after),
+                        item.source,
+                        "—" if item.hint_ms is None else f"{item.hint_ms:g}",
+                    )
+                    for item in history
+                ],
+            )
+            _update(
+                self.counts,
+                [
+                    (
+                        str(c["slot"]),
+                        _name(c["field"]),
+                        str(c["field_hint"]),
+                        str(c["filter_hint"]),
+                        str(c["poll"]),
+                    )
+                    for c in data["changes_by_field"]
+                ],
+            )
+            self.show_control()
 
     def save(self):
         path, _ = QFileDialog.getSaveFileName(

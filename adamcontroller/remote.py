@@ -421,11 +421,9 @@ class RemoteServer:
             raise ValueError("Choose a private IPv4 address on this computer.")
         if type(port) is not int or not (port == 0 or 1024 <= port <= 65535):
             raise ValueError("Use 0 for automatic selection or a port from 1024 to 65535.")
-        if bool(cert) != bool(key) or (host != "127.0.0.1" and not cert):
-            raise ValueError("Provide a trusted certificate and matching key for LAN access.")
         self.remote, self.host, self.port = remote, host, port
         try:
-            self._context = make_context(host, cert, key)[0] if cert else None
+            self._context, self.fingerprint = make_context(host, cert, key)
         except OSError:
             raise ValueError("Check the certificate chain and matching key.") from None
         self._thread = None
@@ -445,8 +443,7 @@ class RemoteServer:
             listener.timeout = 0.08
             self.port = listener.server_address[1]
             self._address = f"{self.host}:{self.port}"
-            scheme = "https" if self._context else "http"
-            self.url = f"{scheme}://{self._address}"
+            self.url = f"https://{self._address}"
             self._thread = threading.Thread(
                 target=self._listen, args=(listener,), name="Demo browser remote", daemon=True
             )
@@ -512,16 +509,14 @@ class _Listener(socketserver.ThreadingMixIn, socketserver.TCPServer):
     def stream(self, request):
         context = self.owner._context
         request.settimeout(3)
-        if context:
-            request = context.wrap_socket(request, server_side=True, do_handshake_on_connect=False)
+        request = context.wrap_socket(request, server_side=True, do_handshake_on_connect=False)
         with request:
             with self._lock:
                 if self.owner.remote.closed:
                     raise ConnectionAbortedError
                 self._streams.add(request)
             try:
-                if context:
-                    request.do_handshake()
+                request.do_handshake()
                 yield request
             finally:
                 with self._lock:

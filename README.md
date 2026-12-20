@@ -1,5 +1,9 @@
 # ADAM Controller
 
+**[v3.1.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.1.0)** adds [LAN diagnostics and locked recovery](docs/LAN-DIAGNOSTICS.md), [timed visual checks](docs/QUALIFICATION.md), [rear-panel history](docs/NETWORK-HEALTH.md), [phone display confirmation](docs/CONNECTION-CHECKS.md) and [survey readiness](docs/SURVEY.md). [Release notes](docs/releases/v3.1.0.md) · [Results](docs/VALIDATION-v3.1.0.csv)
+
+**Web clients now require [HTTPS](docs/HTTPS.md)**, including on loopback. Start a service to generate its own identity. Check trust under **TLS…** before connecting. Update automation URLs and regenerate Home Assistant packages.
+
 **[v3.0.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.0.1)** fixes clipped menus in Hardware qualification, low contrast in Connection checks and the white strip in Operation history. [Release notes](docs/releases/v3.0.1.md) · [Verification](docs/TESTING.md#v301-dialogs)
 
 **[v3.0.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.0.0)** adds a [26-step hardware checklist](docs/QUALIFICATION.md), [private baselines and interrupted-operation review](docs/PAIR-RECOVERY.md), [network timing and panel changes](docs/NETWORK-HEALTH.md) and [connection checks without audio](docs/CONNECTION-CHECKS.md). [Release notes](docs/releases/v3.0.0.md) · [Bench record](https://github.com/fantuz/adamaudio-controller/issues/143)
@@ -26,7 +30,7 @@ If a service shows **NOT STARTED**, [check the address and port](docs/AUTOMATION
 
 The [v2.4.0 project library](docs/LIBRARY.md) keeps local versions of Studio projects, EQ and bass plans, surveys, presets and backups. Compare two versions, check calibration history and recover an earlier copy. Choose a private summary or a full portable archive.
 
-**Local automation starts off.** HTTP and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
+**Local automation starts off.** HTTPS and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
 
 ## Project quality
 
