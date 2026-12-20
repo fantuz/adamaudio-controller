@@ -108,7 +108,7 @@ def phone_hint(server):
         if "/task" in steps:
             return "Selection requested. Display unconfirmed. Refresh on the phone."
         return "Paired. Waiting for the selection." if "/pair" in steps else "Awaiting pairing."
-    if monotonic() - steps["/display"] >= 60:
+    if monotonic() >= steps["/display"] + 60:
         return "Previous display receipt is over a minute old. Refresh on the phone."
     elapsed = max(0, steps["/display"] - steps["/task"]) * 1000
     return (

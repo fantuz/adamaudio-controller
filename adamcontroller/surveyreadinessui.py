@@ -95,7 +95,7 @@ class CalibrationReadiness(QWidget):
         text = readiness.phone_hint(self.dialog.phone.server)
         if self.link.text() != text:
             self.link.setText(text)
-        self.age.setVisible(self.latest is not None and monotonic() - self.latest >= 60)
+        self.age.setVisible(self.latest is not None and monotonic() >= self.latest + 60)
 
     def update_evidence(self):
         self.measurements.setText(
@@ -200,7 +200,7 @@ class CalibrationReadiness(QWidget):
             return
         stage, expected, started = self.stage, self.expected, self.started
         self.detach()
-        if monotonic() - started >= 60:
+        if monotonic() >= started + 60:
             self.status.setText("Late reading discarded. Check the connection and read again.")
             self.dialog._refresh()
             return

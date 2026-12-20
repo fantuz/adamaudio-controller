@@ -87,7 +87,7 @@ def connection_status(owner, server=None):
                 ms = max(0, steps["/display"] - steps["/task"]) * 1000
                 state = (
                     "Previous display (over 1 min ago)"
-                    if monotonic() - steps["/display"] >= 60
+                    if monotonic() >= steps["/display"] + 60
                     else "Display confirmed"
                 )
                 progress += f" → {state} ({ms:.0f} ms including rendering)"

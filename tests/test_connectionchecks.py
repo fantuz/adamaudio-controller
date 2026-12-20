@@ -79,7 +79,10 @@ class ConnectionCheck(unittest.TestCase):
             self.assertIn(
                 "Display confirmed (125 ms", connection_status(owner, phone)["Phone check"]
             )
-        with patch("adamcontroller.connectionui.monotonic", return_value=65):
+        steps["/display"] = 4.002
+        with patch("adamcontroller.connectionui.monotonic", return_value=64.001):
+            self.assertIn("Display confirmed", connection_status(owner, phone)["Phone check"])
+        with patch("adamcontroller.connectionui.monotonic", return_value=64.002):
             self.assertIn("over 1 min", connection_status(owner, phone)["Phone check"])
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "report.json"

@@ -102,7 +102,10 @@ class ReadinessChecks(unittest.TestCase):
         steps["/display"] = 2.123
         with patch.object(surveyreadiness, "monotonic", return_value=10):
             self.assertIn("123 ms", surveyreadiness.phone_hint(service))
-        with patch.object(surveyreadiness, "monotonic", return_value=63):
+        steps["/display"] = 4.002
+        with patch.object(surveyreadiness, "monotonic", return_value=64.001):
+            self.assertNotIn("Refresh", surveyreadiness.phone_hint(service))
+        with patch.object(surveyreadiness, "monotonic", return_value=64.002):
             self.assertIn("Refresh", surveyreadiness.phone_hint(service))
 
     def test_session_only_per_monitor_differences_and_invalid_baseline(self):
@@ -178,16 +181,23 @@ class ReadinessChecks(unittest.TestCase):
         owner.enabled = False
         view.first.click()
         right.values["delay"] = 2
-        view.second.click()
+        # A fractional start crossing 64 s makes (start + 60) - start round down.
+        start = 4.002
+        clock = "adamcontroller.surveyreadinessui.monotonic"
+        with patch(clock, return_value=start):
+            view.second.click()
         self.assertTrue(dialog.condition_warning.isVisible())
         self.assertEqual(
             [view.grid.item(0, i).text() for i in range(5)],
             ["Changed", "Right", "Delay", "0.0 ms", "0.2 ms"],
         )
-        with patch("adamcontroller.surveyreadinessui.monotonic", return_value=view.latest + 60):
+        with patch(clock, return_value=start + 59.999):
+            view.refresh_link()
+            self.assertFalse(view.age.isVisible())
+        with patch(clock, return_value=start + 60):
             view.refresh_link()
             self.assertTrue(view.age.isVisible())
-        with patch("adamcontroller.surveyreadinessui.monotonic", side_effect=[0, 60]):
+        with patch(clock, side_effect=[start, start + 60]):
             view.second.click()
         self.assertIsNone(view.after)
         self.assertIn("Late reading discarded", view.status.text())

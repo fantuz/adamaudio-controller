@@ -199,7 +199,7 @@ class PhoneServer:
     def progress(self):
         """A single local pairing hint. Never keep request content or client details."""
         with self._lock:
-            if "/display" in self._steps and monotonic() - self._steps["/display"] >= 60:
+            if "/display" in self._steps and monotonic() >= self._steps["/display"] + 60:
                 return "Previous display receipt is over a minute old. Refresh on the phone."
             return self._progress
 
@@ -280,7 +280,7 @@ class PhoneServer:
                     return 409, {}
                 self._receipt = ""
                 now = monotonic()
-                if now - self._steps["/task"] >= 60:
+                if now >= self._steps["/task"] + 60:
                     self._progress = "Display request expired. Refresh on your phone."
                     return 409, {}
                 self._steps["/display"] = now

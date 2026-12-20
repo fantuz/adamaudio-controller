@@ -168,9 +168,18 @@ class PhonePairing(unittest.TestCase):
         self.assertEqual(self.call("/display", data)[0], 409)
         self.service.configure(TASK | {"stage": "After"})
         self.assertEqual(set(self.service.connection_steps()), {"/", "/pair"})
-        _, late = self.call("/task", {})
-        at = self.service.connection_steps()["/task"]
-        with patch("adamcontroller.phone.monotonic", return_value=at + 60):
+        clock = "adamcontroller.phone.monotonic"
+        at = 4.002
+        with patch(clock, return_value=at):
+            _, receipt = self.call("/task", {})
+            self.assertEqual(self.call("/display", {"receipt": receipt["receipt"]})[0], 200)
+        with patch(clock, return_value=at + 59.999):
+            self.assertIn("Phone displayed", self.service.progress())
+        with patch(clock, return_value=at + 60):
+            self.assertIn("Refresh", self.service.progress())
+        with patch(clock, return_value=at):
+            _, late = self.call("/task", {})
+        with patch(clock, return_value=at + 60):
             status, _ = self.service._request(
                 "/display", "Bearer " + self.token, {"receipt": late["receipt"]}
             )
