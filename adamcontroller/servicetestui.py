@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QGridLayout,
     QScrollArea,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -101,6 +102,7 @@ class ServiceDialog(QDialog):
             select.setToolTip(f"Inspect {service.value} test certificate")
             self.selection.addButton(select)
             port = port_box(DEFAULT_PORTS[service])
+            port.setButtonSymbols(QSpinBox.PlusMinus)
             if service is Service.BROWSER:
                 port.setMinimum(0)
                 port.setSpecialValueText("Auto")

@@ -2,6 +2,53 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v3.2.0 verification
+
+[Candidate sheet](VALIDATION-v3.2.0.csv) · [Release and installed results](https://github.com/fantuz/adamaudio-controller/issues/170) · [Deferred A7V checks](VALIDATION-v3.2.0-A7V.csv)
+
+Use a clean Windows Sandbox with external networking, audio and video inputs, printer and clipboard redirection disabled. Use a read-only input folder, separate results and guest-local preferences. Begin in Demo. Run the [v3.1 checks](#v310-verification) and the following additions. Use separate processes for offscreen and native Qt at 100%, 125%, 150% and 200%. Confirm an active guest desktop before opening native popups.
+
+| Scope | Pass condition |
+| --- | --- |
+| [Discovery lab](DISCOVERY-LAB.md) | Replay every case and adapter. Verify the search cutoff, one retry after a new allow rule, duplicate suppression, separate direct reads, timeout exhaustion and immediate stop on identity mismatch. No sockets or writes. |
+| [Services & Security](SERVICE-CHECKS.md) | Run 125 starts for each of four services. Check denial before authentication, 500 distinct keys and certificates, cleanup, occupied ports, private reports, template mismatches and preservation of a running listener. |
+| [Virtual phone](VIRTUAL-PHONE.md) | Run 100 rounds of ten scenarios. Expect 200 deliveries, 500 recoveries and 300 intentional blocks. Check the lost-reply deadline, display receipt, one delivery per accepted transfer and zero network or audio calls. |
+| [Retakes](SURVEY.md) | Withhold bad and reused inputs. Separate changed conditions, mismatches and missing work. Select an indicated task without altering takes or starting a measurement. |
+| [Listening area](SURVEY-MAP.md) | Verify 24 bands, five matching positions, separate sides, range changes, possible peaks and dips, confidence, withheld data and protected HTML and CSV output. |
+| UI | At all four scales, exercise popup selection, narrow layouts, legible spin fields, keyboard focus and stable frames. Verify 100,000 half-steps in 50 Demo sessions. Sample the dashboard for 30 minutes, opening Tools every 30 seconds. Check command count, focus and identical images after closing Tools. |
+
+Run the following from the repository root with development dependencies installed. The endurance command uses real elapsed time. Frame sampling cannot prove absence of visible flicker between samples.
+
+```sh
+python -m ruff check .
+python run.py --smoke-test
+python run_cli.py --version
+python -m unittest discover -s tests -v
+python -m tests.stress_demo
+python -m tests.stress_studiolab
+python -m tests.stress_https
+python -m tests.stress_virtualphone
+python -m tests.stress_interface
+python -m unittest -v tests.test_discoverylabui tests.test_virtualphoneui tests.test_servicetestui tests.test_surveyinsightsui tests.test_toolswindow
+node tests/phone_browser.mjs
+node tests/remote_browser.mjs
+```
+
+### Workbench timeout review
+
+The [original investigation #74](https://github.com/fantuz/adamaudio-controller/issues/74) remains open. The tests adapt [PR #149](https://github.com/fantuz/adamaudio-controller/pull/149) to time the full click through queued GUI delivery. Set `ADAM_TEST_DIAGNOSTICS=1` and run `python -m unittest -v tests.test_workbench`. The normal A8H request has eight seconds. Two forced delays must miss their 20 ms deadline, then drain within a separate cleanup budget. Verify one completion signal, two released locks, removal of temporary state and exact restoration of both sides. A late success cannot turn the missed deadline into a pass.
+
+### Failure and retest history
+
+- Large fallback fonts and resizing initially clipped Discovery lab and changed its timeline after replay. Reflowing the selectors and rows fixed the local checks. At native 200%, the timeline still had only 19 pixels for a 35-pixel row, and the survey test requested 1,000 pixels where Windows allowed 762. The lab now scrolls above a fixed footer. The survey test fits its wide pass to the available screen and still exercises the 575-pixel width.
+- Reviewing native captures revealed pale Discovery lab inputs on white. The painted contrast test reproduced 1:1 before explicit colors. All 21 new desktop checks passed separately at each of the four scales on native and offscreen Qt after correction.
+- Initial service shutdown testing exposed a late worker callback. Results now travel through a queue. Phone timing tests caught a lost reply charging an extra round trip. At 400 ms one-way delay the first timeout now costs exactly 20 seconds. See [#165](https://github.com/fantuz/adamaudio-controller/issues/165) and [#166](https://github.com/fantuz/adamaudio-controller/issues/166).
+- The first full Windows Sandbox suite passed 1,480 tests, but the separate startup check failed there and in Linux builds because it expected four survey tabs. It now checks all six, including the identity of both new pages, and constructs the new tools with no active service. Isolated Windows startup passed on retest.
+
+The [Windows Sandbox run](https://github.com/fantuz/adamaudio-controller/issues/170#issuecomment-7892924446) passed 1,481 tests, all 256 native and offscreen dialog checks and 196 fallback checks. The 30-minute run retained focus and identical dashboard images across 1,759 samples and 60 keyboard cycles. See the [candidate sheet](VALIDATION-v3.2.0.csv) for 27 completed software cases. The remaining eleven required cases depend on platform builds and publication. Their final evidence belongs on [#170](https://github.com/fantuz/adamaudio-controller/issues/170).
+
+Keep source, release packages, installed checks and human observations separate. Follow [release qualification](QUALITY.md) and record post-publication evidence on [#170](https://github.com/fantuz/adamaudio-controller/issues/170). Keep the host installation, system trust, hardware and audio unchanged.
+
 ## v3.1.0 verification
 
 [Software results](VALIDATION-v3.1.0.csv) · [Deferred A7V tests](VALIDATION-v3.1.0-A7V.csv) · [Release evidence](https://github.com/fantuz/adamaudio-controller/issues/161)

@@ -24,6 +24,12 @@ class DiscoveryLabDialog(QDialog):
         super().__init__(parent)
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setWindowTitle("Discovery lab  ·  ADAM Controller")
+        self.setStyleSheet("""
+            QSpinBox { background:#262d37; color:#edf2f9; border:1px solid #39424f;
+                border-radius:6px; padding:4px; }
+            QSpinBox QLineEdit { background:transparent; color:#edf2f9; border:0; }
+            QSpinBox:focus { border-color:#a5d9ff; }
+        """)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(10)

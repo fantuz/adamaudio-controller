@@ -1,5 +1,9 @@
 # ADAM Controller
 
+**[v3.2.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.2.0)** adds [Discovery lab](docs/DISCOVERY-LAB.md), [Services & Security](docs/SERVICE-CHECKS.md), [Virtual phone](docs/VIRTUAL-PHONE.md) and [guided retakes and listening area comparisons](docs/SURVEY.md). In Tools, Page Up and Page Down move through results. Home and End jump to the first or last available result. [Release notes](docs/releases/v3.2.0.md) · [Verification](docs/TESTING.md#v320-verification)
+
+To rehearse without equipment, enable Demo, disconnect any live session and open **Tools → Diagnostics**. For local HTTPS checks, open **Tools → Automation → Services & Security**. That tool also works with Demo off. **Room survey** accepts existing files. Reviewing them never starts a recording or applies EQ.
+
 **[v3.1.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.1.0)** adds [LAN diagnostics and locked recovery](docs/LAN-DIAGNOSTICS.md), [timed visual checks](docs/QUALIFICATION.md), [rear-panel history](docs/NETWORK-HEALTH.md), [phone display confirmation](docs/CONNECTION-CHECKS.md) and [survey readiness](docs/SURVEY.md). [Release notes](docs/releases/v3.1.0.md) · [Results](docs/VALIDATION-v3.1.0.csv)
 
 **Web clients now require [HTTPS](docs/HTTPS.md)**, including on loopback. Start a service to generate its own identity. Check trust under **TLS…** before connecting. Update automation URLs and regenerate Home Assistant packages.

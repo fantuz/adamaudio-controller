@@ -2079,19 +2079,32 @@ def main():
                 from cryptography import x509
 
                 from .bassui import BassDialog
+                from .discoverylabui import DiscoveryLabDialog
                 from .labui import LabDialog
                 from .phonecert import qr_matrix
                 from .presets import execute_preset
                 from .presetui import PresetDialog
+                from .servicetestui import ServiceDialog
                 from .surveyui import SurveyDialog
+                from .virtualphoneui import VirtualPhoneDialog
 
+                discovery = DiscoveryLabDialog(window)
+                services = ServiceDialog(window)
+                phone = VirtualPhoneDialog(window)
+                if not discovery.trace.rowCount() or services.job or phone.trace.rowCount():
+                    app.exit(1)
+                    return
+                for dialog in (discovery, services, phone):
+                    dialog.deleteLater()
                 bass = BassDialog(window)
                 if bass.tabs.count() != 6:
                     raise RuntimeError("Bass Management tabs are missing.")
                 bass.deleteLater()
                 survey = SurveyDialog(window)
                 if (
-                    survey.tabs.count() != 4
+                    survey.tabs.count() != 6
+                    or survey.tabs.widget(4).widget() is not survey.retakes
+                    or survey.tabs.widget(5).widget() is not survey.area
                     or survey.phone.server
                     or survey.player.active
                     or not qr_matrix("https://127.0.0.1/")

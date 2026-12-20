@@ -65,7 +65,11 @@ class Retakes(QWidget):
             "Save the original first. For failed or mismatched takes use New and repeat Check.",
             wrap=True,
         )
-        layout.addLayout(row(self.go, self.hint))
+        controls = row(self.go, self.hint)
+        controls.setStretch(1, 1)
+        layout.addLayout(controls)
+        self.empty_space = QWidget()
+        layout.addWidget(self.empty_space, 1)
 
     def update_rows(self, advice, has_data):
         self.advice = advice
@@ -88,6 +92,9 @@ class Retakes(QWidget):
                 self.grid.setCurrentCell(0, 0)
                 self.grid.scrollToTop()
         self.grid.setVisible(bool(advice))
+        self.empty_space.setVisible(not advice)
+        for item in (self.go, self.setup, self.hint):
+            item.setVisible(bool(advice))
         self.inspect()
 
     def inspect(self):
