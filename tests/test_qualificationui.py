@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QWidget
 
@@ -98,6 +98,83 @@ class QualificationUiTests(unittest.TestCase):
         self.assertFalse(self.d.isVisible())
         self.assertIs(show_qualification(self.owner), self.d)
         self.assertTrue(self.d.isVisible())
+
+    def test_choose_outstanding_by_monitor_and_record_separate_discovery(self):
+        self.open()
+        d = self.d
+        d.discovery.setCurrentText("Not found")
+        self.record()
+        self.assertEqual(d.book.history("H01", "Left")[-1].discovery, "Not found")
+        self.press(d.next)
+        self.assertTrue(d.discovery.isHidden())
+        d.side.setCurrentText("Right")
+        self.record("INCONCLUSIVE")
+        d.side.setCurrentText("Left")
+
+        def choose():
+            dialog = self.app.activeModalWidget()
+            dialog.retests.click()
+            dialog.select.click()
+
+        QTimer.singleShot(0, choose)
+        self.press(d.todo)
+        self.assertEqual((d.code, d.side.currentText()), ("H02", "Right"))
+        self.assertIn("INCONCLUSIVE", d.current.text())
+
+    def test_led_timer_is_passive_repeatable_and_needs_fresh_restored_snapshot(self):
+        self.owner.live = True
+        self.open()
+        d = self.d
+        self.sample()
+        for side in ("Left", "Right"):
+            d.side.setCurrentText(side)
+            self.record()
+        d.step.setCurrentIndex(2)
+        self.sample("pair_review", panels=PANELS)
+        for side in ("Right", "Left"):
+            d.side.setCurrentText(side)
+            self.record()
+        d.phase.setCurrentIndex(1)
+        self.assertEqual(d.code, "H09")
+        self.sample("pair_review", panels=PANELS)
+        d.interval.setValue(12)
+        with patch("adamcontroller.qualificationui.monotonic", return_value=40.0) as clock:
+            self.press(d.ready)
+            self.assertIn("5 s", d.cue.text())
+            self.assertFalse(d.record.isEnabled())
+            clock.return_value += 5
+            d.tick()
+            self.assertIn("12 s", d.cue.text())
+            self.assertFalse(d.interval.isEnabled())
+            clock.return_value += 12
+            d.tick()
+            self.assertIn("Time up", d.cue.text())
+            self.assertFalse(d.cue_timer.isActive())
+            self.assertIsNone(d._panels)
+        self.assertEqual(d.book.count, 4)
+        self.press(d.ready)
+        self.press(d.ready)
+        self.assertFalse(d.cue_timer.isActive())
+        self.sample("pair_review", panels=(dict(PANELS[0], brightness=32), PANELS[1]))
+        self.assertIn("Front brightness", d.comparison.text())
+        self.assertIn("Right · Match", d.comparison.text())
+        self.record()
+        self.assertIn("differ", d.message.text())
+        self.sample("pair_review", panels=PANELS)
+        self.record()
+        self.assertIn("intermediate", d.message.text())
+        d.readback.setCurrentText("Matched")
+        self.record()
+        self.assertEqual(d.book.status("H09", "Left"), "PASS")
+        self.press(d.ready)
+        self.press(d.next)
+        self.assertFalse(d.cue_timer.isActive())
+        self.press(d.ready)
+        self.sample(error="timeout")
+        self.assertFalse(d.cue_timer.isActive())
+        self.press(d.ready)
+        d.hide()
+        self.assertFalse(d.cue_timer.isActive())
 
     def test_simulated_lan_gates_stale_loss_replacement_and_reconnect(self):
         self.owner.live = True

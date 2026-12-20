@@ -5,6 +5,7 @@ import http.client
 import json
 import os
 import socket
+import ssl
 import unittest
 from dataclasses import replace
 from unittest.mock import Mock, patch
@@ -20,12 +21,24 @@ DEMO = snapshot((LEFT, RIGHT), False, False, SIDES)
 LIVE = dict(DEMO, mode="live")
 
 
-def http_call(port, token, payload=None, *, path=None, headers=None):
+def verified_context(server):
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_verify_locations(cadata=server.context.session_issuer_der)
+    return context
+
+
+def open_secure(server):
+    return verified_context(server).wrap_socket(
+        socket.create_connection(("127.0.0.1", server.port), timeout=2), server_hostname="127.0.0.1"
+    )
+
+
+def http_call(server, token, payload=None, *, path=None, headers=None):
     h = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
     if headers:
         h.update(headers)
     method, route = ("GET", "/v1/status") if payload is None else ("POST", "/v1/command")
-    con = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+    con = http.client.HTTPSConnection("127.0.0.1", server.port, context=verified_context(server), timeout=3)
     try:
         con.request(method, path or route, payload, h)
         reply = con.getresponse()
@@ -224,7 +237,7 @@ class LocalHTTP(unittest.TestCase):
         self.token = self.gateway.token
 
     def call(self, *args, **kwargs):
-        return http_call(self.server.port, self.token, *args, **kwargs)
+        return http_call(self.server, self.token, *args, **kwargs)
 
     def test_real_status(self):
         self.assertEqual(self.server._server.server_address[0], "127.0.0.1")
@@ -273,7 +286,7 @@ class LocalHTTP(unittest.TestCase):
             self.assertIsNone(self.gateway.take())
 
     def test_error_reply_survives_peer_that_does_not_close(self):
-        with socket.create_connection(("127.0.0.1", self.server.port), timeout=2) as peer:
+        with open_secure(self.server) as peer:
             peer.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\nHOST: localhost\r\n\r\n")
             self.assertIn(b"400", peer.recv(64))
             self.assertEqual(self.call()[0], 200)
@@ -296,7 +309,7 @@ class LocalHTTP(unittest.TestCase):
         self.assertIsNone(self.gateway.take())
 
     def test_duplicate_header(self):
-        with socket.create_connection(("127.0.0.1", self.server.port), timeout=2) as s:
+        with open_secure(self.server) as s:
             s.sendall(b"GET /v1/status HTTP/1.1\r\nHost: localhost\r\nHOST: localhost\r\n\r\n")
             self.assertIn(b"400", s.recv(64))
 

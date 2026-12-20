@@ -96,8 +96,8 @@ def check(browser: str) -> None:
             raise SystemExit(f"Phone pairing failed (exit {run.returncode}). {server.progress()}")
         if server.url or not server.status().startswith("Paired") or server.poll() is not None:
             raise SystemExit("Unexpected recorder state")
-        if not server.progress().startswith("Measurement requested"):
-            raise SystemExit("No desktop measurement request")
+        if "/display" not in server.connection_steps():
+            raise SystemExit("No browser display acknowledgement")
     print("PASS phone HTTPS pairing, measurement heading and microphone off")
 
 

@@ -1,5 +1,20 @@
 # ADAM Controller roadmap
 
+## v3.1.0 · Silent qualification and automatic HTTPS
+
+[Milestone 22](https://github.com/fantuz/adamaudio-controller/milestone/22) · [Release checks #161](https://github.com/fantuz/adamaudio-controller/issues/161) · [Verification](TESTING.md#v310-verification)
+
+| Area | New behavior |
+| --- | --- |
+| [Discovery](LAN-DIAGNOSTICS.md) | Select an adapter. Separate advertisements, address resolution and verified identity. |
+| [Connection recovery](LAN-DIAGNOSTICS.md#recover-a-verified-connection) | Retry a verified read-only session with bounded waits and explicit cancellation. |
+| [Qualification](QUALIFICATION.md) | Find unfinished cases. Time visual observations and compare restored readings separately on each side. |
+| [Network health](NETWORK-HEALTH.md) | Inspect per-field changes, availability and timing without writing settings. |
+| [Phone pairing](CONNECTION-CHECKS.md) | Distinguish sending the selection from receiving a display acknowledgment. |
+| [Calibration](SURVEY.md) | Compare monitor settings between stages and rehearse measurement faults in memory. |
+
+[Automatic HTTPS](HTTPS.md) applies to all web listeners. All [22 physical checks](VALIDATION-v3.1.0-A7V.csv) were deferred before device contact. No change to hardware permissions.
+
 ## v3.0.1 · Dialog readability
 
 [Milestone 21](https://github.com/fantuz/adamaudio-controller/milestone/21) · [Display defects #150](https://github.com/fantuz/adamaudio-controller/issues/150) · [Release checks #151](https://github.com/fantuz/adamaudio-controller/issues/151) · [Verification](TESTING.md#v301-dialogs)
@@ -176,7 +191,7 @@ The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/
 
 | Version | Focus |
 | --- | --- |
-| 3.1 | Separately authorized microphone, acoustic and repeatability checks. Extend device qualification only with independent evidence. |
+| After 3.1 | Schedule the [22 A7V checks](https://github.com/fantuz/adamaudio-controller/issues/160) when authorized. Keep microphone, acoustic and repeatability checks separate. Extend device qualification only with independent evidence. |
 
 | Remaining validation | Work | Verification |
 | --- | --- | --- |

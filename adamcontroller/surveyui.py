@@ -13,12 +13,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import survey, surveyio
+from . import survey, surveyio, surveyreadiness
 from .dialogs import button, card, label, row
 from .phoneui import PhoneTab
 from .reviewui import fit_dialog
 from .surveymap import SurveyMap
 from .surveyplayer import SurveyPlayer
+from .surveyreadinessui import CalibrationReadiness
 
 _HINTS = {
     "Check": "Keep still for the whole test. Compare the −6 dB reference step and return at the seat. Repeat for each side before recording a stage.",
@@ -112,14 +113,22 @@ class SurveyDialog(QDialog):
         )
         self.tabs = QTabWidget()
         self.tabs.setAccessibleName("Room survey workflow")
+        self.condition_warning = label(
+            "Monitor settings changed between snapshots. Check Readiness before interpreting differences.",
+            wrap=True,
+        )
+        self.condition_warning.setStyleSheet("color:#ffc57a")
+        layout.addWidget(self.condition_warning)
         self.capture = QWidget()
         self.phone = PhoneTab()
         self.review = SurveyMap()
+        self.readiness = CalibrationReadiness(self, owner)
         self._capture_page()
         for title, page in (
             ("Capture", self.capture),
             ("Phone", self.phone),
             ("Review", self.review),
+            ("Readiness", self.readiness),
         ):
             self.tabs.addTab(_scroll(page), title)
         layout.addWidget(self.tabs, 1)
@@ -139,8 +148,8 @@ class SurveyDialog(QDialog):
         self.mode.currentTextChanged.connect(self._mode)
         for box in (self.zone, self.side, self.stage):
             box.currentIndexChanged.connect(self._target)
-        self._mode()
         self.review.set_rows([])
+        self._mode()
         fit_dialog(self, 1000, 723)
 
     def _capture_page(self):
@@ -227,10 +236,12 @@ class SurveyDialog(QDialog):
 
     def _refresh(self):
         recording = self.player.active
-        busy = self.job is not None or recording
+        busy = self.job is not None or recording or self.readiness.stage is not None
+        self.readiness.setEnabled(not busy)
+        self.readiness.update_evidence()
         demo = bool(self.rows and self.rows[0]["origin"] == "Demo")
         self.phone.paused = busy
-        self.tabs.tabBar().setEnabled(not recording)
+        self.tabs.tabBar().setEnabled(not recording and not self.readiness.stage)
         self.tabs.setTabEnabled(1, not demo and not busy)
         self.target_panel.setEnabled(not busy)
         self.reset.setEnabled(not busy)
@@ -245,8 +256,8 @@ class SurveyDialog(QDialog):
         self.signal.setEnabled(not busy)
         self.wav.setEnabled(not busy and not demo)
         self.pair.setEnabled(not busy and not demo)
-        self.player.setEnabled(not demo and self.job is None)
-        self.done_button.setEnabled(not self.job)
+        self.player.setEnabled(not demo and not self.job and not self.readiness.stage)
+        self.done_button.setEnabled(not self.job and not self.readiness.stage)
         n = len(self.rows)
         prefix = "DEMO" if demo else "SURVEY"
         self.count.setText(f"{prefix}  ·  {n} / {survey.MAX_ROWS}" + (" *" if self.dirty else ""))
@@ -300,13 +311,22 @@ class SurveyDialog(QDialog):
         self.job = _Analysis(func, args)
         self.job.events.finished.connect(self._complete, Qt.QueuedConnection)
         self._refresh()
-        self.notice("Checking the signal, timing and microphone quality…")
+        self.notice(
+            "Checking generated samples…"
+            if func is surveyreadiness.rehearse
+            else "Checking the signal, timing and microphone quality…"
+        )
         QThreadPool.globalInstance().start(self.job)
 
     @Slot(object)
     def _complete(self, result):
+        rehearsal = self.job.function is surveyreadiness.rehearse
         self.job = None
         self._refresh()
+        if rehearsal:
+            self.readiness.synthetic.setText("Demo · " + result)
+            self.notice("Silent rehearsal ended. Survey takes and monitor settings unchanged.")
+            return
         if isinstance(result, str):
             self.notice(result + " Previous takes retained.")
             return
@@ -400,6 +420,7 @@ class SurveyDialog(QDialog):
     def clear(self):
         if self.discard():
             self.phone.stop()
+            self.readiness.reset()
             self._timing()
             self._replace([], False)
             self.tabs.setCurrentIndex(0)
@@ -415,6 +436,7 @@ class SurveyDialog(QDialog):
                 if not self.discard():
                     return
                 self.phone.stop()
+                self.readiness.reset()
                 self._timing()
                 self._replace(rows, False)
                 self.tabs.setCurrentIndex(2)
@@ -448,6 +470,6 @@ class SurveyDialog(QDialog):
         if self.player.active:
             self.player.stop()
             return
-        if not self.job and self.discard():
+        if not self.job and not self.readiness.stage and self.discard():
             self.phone.stop()
             super().reject()

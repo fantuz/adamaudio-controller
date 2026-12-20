@@ -8,9 +8,11 @@ the operator or claiming to know which external control caused the change.
 
 ## Try it offline
 
+![Network health in Demo showing one mute notification and two Desk changes found by polling](../assets/changes-310.png)
+
 With Demo enabled and a Demo pair selected, choose **View example**. The
-frozen example shows two sets of generated reply times, one notification,
-a mute change and a timeout. **Clear example** returns to the empty Demo
+frozen example shows two sets of generated reply times, a mute change after
+a notification, two simulated Desk changes and a timeout. **Clear example** returns to the empty Demo
 view. Demo opens no network connection. A connected local simulator uses
 real loopback requests and is labeled **Loopback**.
 
@@ -18,20 +20,54 @@ real loopback requests and is labeled **Loopback**.
 
 1. Connect read-only. If control is already enabled, lock it before opening
    Network health. Confirm the monitor order in the main window.
-2. Choose **Start monitoring**. The controller reads both channels using the
+2. For EQ, LED and delay changes, first select **Include rear panels**.
+   Choose **Start monitoring**. The controller reads both channels using the
    existing worker every 2.2 seconds, skipping busy intervals. The normal
    main-window timer pauses while this dialog is open. Keeping it open
    without starting monitoring can leave the last readings marked **STALE**.
 3. Use **Timeline** to inspect changes and reconnections. A successful read
    after a notification and a detected change are recorded separately.
+   Open **Changes** for individual fields or **Counts** to compare detection methods.
 4. Use **Stop monitoring** to stop scheduling reads. A read already in flight
    can still finish. Closing the window, a change of target or permissions,
    a failed read or 12 hours of observation also ends the watch. Closing the
    dialog returns to the main window's usual refresh behavior.
-5. **Export JSON…** saves a new file with the latest statistics and up to 256
-   recent timeline entries. Existing files are protected. Times are elapsed
+5. **Export JSON…** saves a new file with the latest statistics, up to 256
+   timeline entries and the last 256 field changes. Existing files are protected. Times are elapsed
    seconds. Review the export before sharing. It excludes network addresses,
    serial numbers, names, setting values, packet contents and error text.
+
+## Check one control at a time
+
+**Include rear panels** adds a read of one panel per monitoring cycle. On a pair,
+the controller alternates slots, so each panel normally updates every 4.4 seconds.
+Wait until **Panel reads by slot** shows at least one read per monitor. Hold each position until the
+new value appears. Changes between reads can be missed. Stop monitoring to change
+the panel option. Use the approved [hardware procedure](QUALIFICATION.md) before
+touching physical controls.
+
+**Changes** shows the last 256 detected changes with elapsed time, slot, control,
+previous and new readings. The settings stay local. Select a row to plot that
+control's readback times on the Hint and Poll tracks. A warning during monitoring
+means a reading differed from an earlier sample, which may predate the watch.
+Verify the affected fields before editing.
+**Counts** totals each detection method per slot and control in the retained history.
+
+| Source | Meaning |
+| --- | --- |
+| Field hint | The same slot reported a recent notification for the changed field. |
+| Filter hint | A filter group notification preceded an EQ change on that slot. The notification does not identify the specific EQ control. |
+| Poll | The value changed without a recent matching hint. An unrelated notification can still appear in Timeline. |
+
+**Lag ms** measures the interval from the worker processing the matching hint
+to the desktop receiving the readback. Hints expire after seven seconds or when
+the relevant reading arrives. The worker retains the latest time for each
+field when several notifications arrive between polls. Loss or return of a
+trim reading appears in **Timeline** as an availability event. It does not
+count as a gain adjustment. The time of a button press and the person or
+application responsible remain unknown. A new target, different slot order or
+switch between LAN and loopback clears this history. Reconnecting to the same
+targets starts with fresh readings and preserves earlier observations.
 
 ### Reading the table
 

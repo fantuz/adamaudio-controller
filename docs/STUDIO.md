@@ -60,11 +60,11 @@ Choose the room, pair or group first. On **Automation**, optionally enable OSC a
 
 | Interface | Studio path or workflow |
 | --- | --- |
-| HTTP | GET `/v1/studio/<id>/status`, POST `/v1/studio/<id>/command` with [the standard bearer header and action body](AUTOMATION.md#http-interface). Replace `<id>` with the displayed ID. |
+| [HTTPS](HTTPS.md) | GET `/v1/studio/<id>/status`, POST `/v1/studio/<id>/command` with [the standard bearer header and action body](AUTOMATION.md#http-interface). Replace `<id>` with the displayed ID. |
 | OSC | Send to `/adam/<id>/status`, `/step`, `/mute` or `/dim` under the same target prefix. Replies use that prefix with `/state` or `/result`. Follow the [OSC argument rules](OSC.md#wire-format), padding the longer address to a multiple of four bytes. |
 | Home Assistant | Export a package for the current ID. In [Home Assistant on the same computer](HOME_ASSISTANT.md), use the secret key shown in the file, `adam_studio_<id>_authorization`, with the value `Bearer <copied token>`. Update it after rotation. Only the running target answers. |
 | MIDI | Choose an example message and **Apply in Demo**. **Edit mappings…** opens the offline editor. Use **Keep draft** to update this target's session mappings. Save reusable profiles with [Export](MIDI.md). Sleep and physical MIDI input are excluded. |
 
-HTTP adds `target_id` and `pair_count`. A side reports a level only when every selected pair agrees on that side. Otherwise it returns `null`. Mixed models report `mixed`. Muted and dimmed mean all selected pairs have that state. A queued command still needs readback. A ceiling, a target change or an open editor can prevent it from completing.
+HTTPS adds `target_id` and `pair_count`. A side reports a level only when every selected pair agrees on that side. Otherwise it returns `null`. Mixed models report `mixed`. Muted and dimmed mean all selected pairs have that state. A queued command still needs readback. A ceiling, a target change or an open editor can prevent it from completing.
 
-To finish, stop automation and choose **Done**. The main Demo pair keeps its previous values. Existing single-pair [HTTP](AUTOMATION.md) and [OSC](OSC.md) clients retain their original routes.
+To finish, stop automation and choose **Done**. The main Demo pair keeps its previous values. Existing single-pair [HTTPS](AUTOMATION.md) and [OSC](OSC.md) clients retain their original routes.

@@ -32,7 +32,7 @@ class PackageTests(unittest.TestCase):
     def test_shared_poll_and_timeout(self):
         self.assertEqual(self.readonly.count("/v1/status"), 1)
         self.assertIn(
-            'rest:\n  - resource: "http://127.0.0.1:8765/v1/status"\n'
+            'rest:\n  - resource: "https://127.0.0.1:8765/v1/status"\n'
             "    method: GET\n    scan_interval: 5\n    timeout: 3\n"
             "    headers:\n      " + AUTHORIZATION + "\n    sensor:\n",
             self.readonly,
@@ -49,7 +49,7 @@ class PackageTests(unittest.TestCase):
             with self.subTest(port=port):
                 package = home_assistant_yaml(port, True)
                 urls = re.findall(r'(?:resource|url): "([^"]+)"', package)
-                local = f"http://127.0.0.1:{port}/v1/"
+                local = f"https://127.0.0.1:{port}/v1/"
                 self.assertEqual(urls, [local + "status"] + [local + "command"] * 6)
                 self.assertNotIn("resource_template", package)
 

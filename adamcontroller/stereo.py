@@ -85,9 +85,12 @@ class Stereo:
             )
         return model, serial
 
-    def _verify_pair(self) -> tuple[tuple[str, str], ...]:
+    def _verify_pair(self, probe=None) -> tuple[tuple[str, str], ...]:
         # Check on each operation. DHCP can reassign an address between polls.
-        identities = tuple(self._identity(i) for i in range(len(self._speakers)))
+        identities = tuple(
+            probe.measure(i, "Identity", self._identity, i) if probe else self._identity(i)
+            for i in range(len(self._speakers))
+        )
         serials = tuple(serial.casefold() for _, serial in identities)
         if len(set(serials)) != len(serials):
             raise StereoError("Select two different speakers. The serial numbers match.")
@@ -138,9 +141,14 @@ class Stereo:
             raise StereoError(f"{self.sides[i]} reported an unexpected setting.")
         return state
 
-    def read(self) -> tuple[Channel, ...]:
+    def read(self, *, probe=None) -> tuple[Channel, ...]:
         try:
-            pair = tuple(self._channel(i, item) for i, item in enumerate(self._verify_pair()))
+            pair = tuple(
+                probe.measure(i, "Status", self._channel, i, item)
+                if probe
+                else self._channel(i, item)
+                for i, item in enumerate(self._verify_pair(probe))
+            )
         except StereoError:
             self._dim = None
             raise

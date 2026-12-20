@@ -199,16 +199,29 @@ async function refresh() {
   task=null; ticket='';
   message('');
   render('loading');
+  let receipt;
   try {
     const data=await request('/task');
     const t=data?.task;
     if(!t || !['Check','Guided','Roaming'].includes(t.mode) || !['Left','Right'].includes(t.side) ||
        !['Before','After'].includes(t.stage) || typeof t.zone!=='string' || !t.zone.trim() ||
-       typeof data.ticket!=='string' || !/^[a-f0-9]{32}$/.test(data.ticket)) throw new SyntaxError();
+       typeof data.ticket!=='string' || !/^[a-f0-9]{32}$/.test(data.ticket) ||
+       typeof data.receipt!=='string' || !/^[a-f0-9]{32}$/.test(data.receipt)) throw new SyntaxError();
     task=data.task; ticket=data.ticket;
-    message('Enable the microphone when ready. Start recording before the desktop signal.');
+    receipt=data.receipt;
+    render('loading');
+    // Allow a visible paint before acknowledging this specific selection.
+    if(document.hidden) throw new Error();
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    if(document.hidden) throw new Error();
+    const ack=await request('/display',{receipt});
+    if(ack?.display!==true) throw new SyntaxError();
+    message('Display confirmed. Compare both screens before enabling the microphone.');
   } catch(e) {
-    message(linkError(e,false),true);
+    task=null; ticket='';
+    message(receipt && ![401,410].includes(e.status) ?
+      'Display unconfirmed. Check Wi-Fi, keep this page visible and tap Refresh measurement.' :
+      linkError(e,false),true);
   }
   render('idle');
 }

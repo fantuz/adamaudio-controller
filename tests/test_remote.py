@@ -424,10 +424,10 @@ class BrowserTests(unittest.TestCase):
                 fields["Authorization"] = f"Bearer {token}"
             if not isinstance(data, bytes):
                 data = json.dumps(data)
-        if context:
-            conn = http.client.HTTPSConnection(HOST, self.server.port, context=context, timeout=5)
-        else:
-            conn = http.client.HTTPConnection(HOST, self.server.port, timeout=5)
+        if context is None:
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            context.load_verify_locations(cadata=self.server._context.session_issuer_der)
+        conn = http.client.HTTPSConnection(HOST, self.server.port, context=context, timeout=5)
         try:
             fields.update(headers or {})
             conn.request(
@@ -457,7 +457,7 @@ class BrowserTests(unittest.TestCase):
 
     def test_loopback_pair_once_then_approved_command_and_verified_status(self):
         self.start()
-        self.assertEqual(self.server.url, f"http://{HOST}:{self.server.port}")
+        self.assertEqual(self.server.url, f"https://{HOST}:{self.server.port}")
         self.assertEqual(self.call("/"), (200, PAGE))
         self.assertNotIn(self.invite["invite"], PAGE)
         with ThreadPoolExecutor(4) as pool:
@@ -560,8 +560,10 @@ class BrowserTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.server.start()
 
-    def test_loopback_default_private_lan_requires_explicit_tls(self):
-        for host in ("", "0.0.0.0", "localhost", "::1", "198.51.100.1", "10.1.2.3", "192.168.0.5"):
+    def test_loopback_and_private_lan_require_tls(self):
+        for host in ("10.1.2.3", "192.168.0.5"):
+            self.assertIsNotNone(RemoteServer(Remote(), host=host)._context.session_issuer_der)
+        for host in ("", "0.0.0.0", "localhost", "::1", "198.51.100.1"):
             with self.assertRaises(ValueError):
                 RemoteServer(Remote(), host=host)
         for port in (-1, True, 443, "8080", 65536):

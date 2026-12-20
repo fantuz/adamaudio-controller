@@ -22,6 +22,7 @@ from .listenerror import listen_error
 from .phone import PhoneServer
 from .phonecert import make_context, qr_matrix
 from .surveyio import write_page
+from .trustui import trust_button
 
 
 def _qr(url):
@@ -97,10 +98,12 @@ class PhoneTab(QWidget):
         self.start = button("Start pairing", self.begin, "primary")
         self.stop_button = button("Stop", self.stop)
         self.stop_button.setEnabled(False)
-        form.addLayout(row(self.clear, None, self.start, self.stop_button))
+        self.trust = trust_button(self, lambda: self.server._context if self.server else None)
+        self.trust.setEnabled(False)
+        form.addLayout(row(self.clear, self.trust, None, self.start, self.stop_button))
         form.addWidget(
             label(
-                "Use a certificate trusted by the phone with this IP in its subject alternative names. Blank fields create a temporary test identity. If the browser cannot verify it, use the file workflow.",
+                "HTTPS is automatic. Use TLS… after starting to check trust. Leave both PEM fields empty unless you have a trusted identity. Stop at any warning.",
                 wrap=True,
             )
         )
@@ -198,6 +201,7 @@ class PhoneTab(QWidget):
     def _toggle(self, running):
         for w in (self.host, self.port, self.files, self.find, self.start, self.clear):
             w.setEnabled(not running)
+        self.trust.setEnabled(running)
         self.stop_button.setEnabled(running)
         self.changed.emit()
 

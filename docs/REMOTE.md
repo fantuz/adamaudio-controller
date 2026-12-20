@@ -17,8 +17,8 @@ Check the target in the remote window. You can leave [local automation](AUTOMATI
 
 On **Pairing**, leave **Port** on **Automatic** and choose one connection.
 
-- **This computer** — Click **Start → Open browser**. The default listener uses HTTP on `127.0.0.1` and accepts connections only from this computer.
-- **Phone or tablet** — Select **Allow a phone or tablet**. On a trusted network, enter the computer’s private IPv4 address. For HTTPS, choose a PEM **Certificate chain** trusted by the device and the matching unencrypted PEM **Private key**. The certificate must be valid and include that IP address in its subject alternative names. Keep the key private. Choose **Start** and scan the QR code. Never bypass certificate warnings or forward the port. Use the computer-only option if device trust is unavailable.
+- **This computer** — Click **Start**, check [HTTPS trust](HTTPS.md) via **TLS…**, then choose **Open browser**. The default listener accepts connections only on this computer.
+- **Phone or tablet** — On trusted Wi-Fi select **Allow a phone or tablet** and enter the computer’s private IPv4 address. Leave the files empty for automatic HTTPS or supply an existing trusted pair that covers this address. Choose **Start**, verify trust, then scan the QR code. Never bypass warnings or forward the port.
 
 If **NOT STARTED** names a busy port, choose **Automatic** or another free port and try again. Only use the link from a successful start. The [automation API](AUTOMATION.md#check-the-status-address) has separate ports and credentials.
 

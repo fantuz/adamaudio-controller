@@ -26,16 +26,22 @@ function init(){
   btn.textContent='Pair with desktop';
   out.textContent=btn.disabled?'Scan a new code from the desktop.':'Ready to pair.';
 }
-async function post(path,token){
+async function post(path,token,data={}){
   const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),6500);
   try{
     const r=await fetch(path,{method:'POST',cache:'no-store',signal:controller.signal,
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:'{}'});
-    if(!r.ok)throw Error('request');
+      credentials:'omit',mode:'same-origin',redirect:'error',referrerPolicy:'same-origin',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(data)});
+    if(!r.ok)throw Object.assign(Error('request'),{status:r.status});
     return await r.json();
   }finally{clearTimeout(timer);}
 }
 btn.onclick=async()=>{
+  if(btn.disabled || document.hidden)return;
+  if(location.protocol!=='https:' || !window.isSecureContext){
+    out.textContent='Pairing requires trusted HTTPS. Check certificate trust first.';return;
+  }
+  let displayed=false;
   const turn=generation; btn.disabled=true; out.textContent='Connecting…';
   try{
     if(!key){
@@ -48,13 +54,28 @@ btn.onclick=async()=>{
     const reply=await post('/task',key);
     if(turn!==generation)return;
     const t=reply.task;
+    if(!/^[a-f0-9]{32}$/.test(reply.receipt) || !t || !t.stage || !t.mode || !t.zone || !t.side)
+      throw Error('selection');
     out.textContent='Paired · '+[t.stage,t.mode,t.zone,t.side].join(' · ')+' · '+
         Math.round(performance.now()-start)+' ms for this request';
-  }catch{
-    if(turn===generation)out.textContent=key?
+    displayed=true;
+    if(document.hidden)throw Error('hidden');
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    if(turn!==generation)return;
+    if(document.hidden)throw Error('hidden');
+    const ack=await post('/display',key,{receipt:reply.receipt});
+    if(turn!==generation)return;
+    if(ack?.display!==true)throw Error('receipt');
+    out.textContent+=' · Display confirmed';
+  }catch(error){
+    if(turn!==generation)return;
+    if(error.status===401 || error.status===410){
+      key=invite=''; out.textContent='Invitation or session expired. Scan a new code.';return;
+    }
+    out.textContent=displayed?'Display unconfirmed. Keep this page visible, check Wi-Fi and tap Check again.':key?
       'Selection unavailable. Check Wi-Fi and try again or rescan a new invitation.':
       'Pairing failed. Check the desktop and start a new invitation.';
-  }finally{if(turn===generation)btn.disabled=false;}
+  }finally{if(turn===generation)btn.disabled=!key&&!invite;}
 };
 addEventListener('hashchange',init);init();
 </script></html>""".encode("utf-8")

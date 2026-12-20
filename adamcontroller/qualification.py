@@ -29,6 +29,10 @@ OBSERVATIONS = (
     "Deferred",
 )
 PHASES = ("Read-only checks", "Reversible changes", "Recovery")
+DISCOVERY = ("NOT RUN", "Found", "Unresolved", "Not found", "Blocked")
+READBACK = ("Not checked", "Matched", "Differed", "Incomplete")
+LED_CASES = ("H09", "H10", "H12")
+SNAPSHOT_CASES = ("H03", *LED_CASES, "H26")
 
 
 @dataclass(frozen=True)
@@ -46,8 +50,8 @@ class Case:
 CASES = (
     Case(
         "H01",
-        "Discover monitors",
-        "Connect read-only. Match each model and serial to its cabinet and confirm controls start locked.",
+        "Verify cabinet identity",
+        "Record automatic search separately. Connect read-only, directly if needed. Match model and serial to the cabinet and confirm controls start locked.",
     ),
     Case(
         "H02",
@@ -251,6 +255,8 @@ class Attempt:
     observation: str
     reading: Reading | None
     note: str
+    discovery: str = DISCOVERY[0]
+    readback: str = READBACK[0]
 
 
 class Qualification:
@@ -287,6 +293,44 @@ class Qualification:
         last = self._latest.get((code, side))
         return last.result if last else "NOT RUN"
 
+    def outstanding(self, *, attempted_only=False):
+        return [
+            (case, side, self.status(case.code, side))
+            for case in CASES
+            for side in self.sides
+            if self.status(case.code, side) != "PASS"
+            and (not attempted_only or (case.code, side) in self._latest)
+        ]
+
+    def compare_baseline(self, side, reading):
+        baseline = self._latest.get(("H03", side))
+        if not baseline or baseline.result != "PASS":
+            return "Missing H03 baseline for this monitor."
+        original = baseline.reading
+        if not reading or (reading.binding, reading.source) != (original.binding, original.source):
+            return "Wait for a fresh reading from the original monitor."
+        if reading.panel is None:
+            return "Refresh in Tools → Studio → Snapshot & recovery. Return here within 60 seconds."
+        different = [
+            title
+            for field, title in (
+                ("trim_steps", "Trim"),
+                ("mute", "Mute"),
+                ("sleep", "Sleep"),
+                ("input", "Input"),
+                ("voicing", "Voicing"),
+            )
+            if getattr(original, field) != getattr(reading, field)
+        ]
+        different.extend(
+            spec.label
+            for spec, old, new in zip(SPECS.values(), original.panel, reading.panel)
+            if old != new
+        )
+        if reading != original:
+            return "Values differ from H03 · " + ", ".join(different)
+        return ""
+
     @property
     def count(self):
         return len(self._attempts)
@@ -302,9 +346,9 @@ class Qualification:
             return "Wait for a matching channel reading before recording a pass."
         if code != "H01" and self.status("H01", side) != "PASS":
             return f"Verify H01 for {side} first."
-        if code in ("H03", "H26") and reading.panel is None:
-            return "Refresh in Tools → Studio → Snapshot & recovery. Return here within 60 seconds."
         if code == "H03":
+            if reading.panel is None:
+                return "Refresh in Tools → Studio → Snapshot & recovery. Return here within 60 seconds."
             if reading.trim_steps is None:
                 return "Trim unavailable. Mark this baseline inconclusive."
             previous = next((a for a in self.history(code, side) if a.result == "PASS"), None)
@@ -313,12 +357,8 @@ class Qualification:
         if code >= "H09" and code != "H26":
             if any(self.status(case, s) != "PASS" for s in self.sides for case in ("H01", "H03")):
                 return "Verify H01 and save H03 baselines for every monitor first."
-        if code == "H26":
-            baseline = self._latest.get(("H03", side))
-            if not baseline or baseline.result != "PASS":
-                return "Missing H03 baseline for this monitor."
-            if reading != baseline.reading:
-                return "Current channel values differ from H03. Compare the original before proceeding."
+        if code in LED_CASES or code == "H26":
+            return self.compare_baseline(side, reading)
         return ""
 
     def _append(self, attempt):
@@ -327,6 +367,9 @@ class Qualification:
             _require(attempt.reading.binding == self._keys[self.sides.index(attempt.side)])
             _require(attempt.reading.source == self.source)
         _require(attempt.result in RESULTS and attempt.observation in OBSERVATIONS)
+        _require(attempt.discovery in DISCOVERY and attempt.readback in READBACK)
+        _require(attempt.case == "H01" or attempt.discovery == DISCOVERY[0])
+        _require(attempt.case in LED_CASES or attempt.readback == READBACK[0])
         _require(type(attempt.note) is str and len(attempt.note) <= MAX_NOTE)
         _require(all(c.isprintable() for c in attempt.note))
         _require(
@@ -347,10 +390,25 @@ class Qualification:
                 attempt.observation != "Observed as expected"
             ):
                 raise ValueError("This check needs an operator observation as well as a reading.")
+            if attempt.case in LED_CASES and attempt.readback != "Matched":
+                raise ValueError(
+                    "Verify the intermediate readback separately from the visible LEDs."
+                )
         self._attempts.append(attempt)
         self._latest[attempt.case, attempt.side] = attempt
 
-    def record(self, code, side, result, observation, reading, note=""):
+    def record(
+        self,
+        code,
+        side,
+        result,
+        observation,
+        reading,
+        note="",
+        *,
+        discovery=DISCOVERY[0],
+        readback=READBACK[0],
+    ):
         _require(reading is None or isinstance(reading, Reading))
         self._append(
             Attempt(
@@ -361,6 +419,8 @@ class Qualification:
                 observation,
                 reading,
                 note,
+                discovery,
+                readback,
             )
         )
 
@@ -424,6 +484,10 @@ class Qualification:
                         "attempt": i if item else 0,
                         "recorded_utc": item.recorded_utc if item else "",
                         "result": item.result if item else "NOT RUN",
+                        "automatic_search": item.discovery if item and case.code == "H01" else "",
+                        "operator_readback": item.readback
+                        if item and case.code in LED_CASES
+                        else "",
                         "observation": item.observation if item else "",
                         "channel": item.reading.describe() if item and item.reading else "",
                     }

@@ -3,6 +3,7 @@
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from time import monotonic
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
@@ -41,7 +42,7 @@ PhoneTab > QPushButton:disabled, QWidget#connectionFiles > QPushButton:disabled 
 
 
 def connection_status(owner, server=None):
-    """Inspect the in-process status shared by HTTP/OSC. Do not start or probe services."""
+    """Inspect the in-process status shared by HTTPS/OSC. Do not start or probe services."""
     auto = owner.automation
     gateway = auto.gateway
     remote = owner.browser.remote
@@ -81,15 +82,27 @@ def connection_status(owner, server=None):
             if path in steps
         ]
         progress = " → ".join(complete) or "Listening · no completed requests yet"
+        if "/task" in steps:
+            if "/display" in steps:
+                ms = max(0, steps["/display"] - steps["/task"]) * 1000
+                state = (
+                    "Previous display (over 1 min ago)"
+                    if monotonic() >= steps["/display"] + 60
+                    else "Display confirmed"
+                )
+                progress += f" → {state} ({ms:.0f} ms including rendering)"
+            else:
+                progress += " → Display unconfirmed"
         if all(key in steps for key in ("/", "/pair", "/task")):
-            progress += f" · {max(0, steps['/task'] - steps['/']):.1f} s including user interaction"
+            end = steps.get("/display", steps["/task"])
+            progress += f" · {max(0, end - steps['/']):.1f} s including user interaction"
     return {
         "Controller status": status,
-        "HTTP on this PC": "Listening" if auto.http else "Stopped",
+        "HTTPS on this PC": "Listening" if auto.http else "Stopped",
         "OSC on this PC": "Listening" if auto.osc else "Stopped",
         "Home Assistant": "Local status available · deployment unverified"
         if auto.http and " matches" in status
-        else "Needs a fresh HTTP status",
+        else "Needs a fresh HTTPS status",
         "MIDI input": "Attached · mapping unverified"
         if owner.midi.port is not None
         else "Disconnected",
@@ -143,7 +156,7 @@ class ConnectionDialog(QDialog):
             grid.addRow(label(title), value)
         grid.addRow(
             label(
-                "Status compares the controller with the reading shared by HTTP and OSC. Test external clients separately. Manage listeners, browser permissions and MIDI in Tools → Automation.",
+                "Status compares the controller with the reading shared by HTTPS and OSC. Test external clients separately. Manage listeners, browser permissions and MIDI in Tools → Automation.",
                 wrap=True,
             )
         )

@@ -73,6 +73,7 @@ function companion({ paired = true, rate = 48000, fallback = false, fragment,
       addEventListener: (name,fn) => { events[name] = fn; },
     },
     performance: {now: () => t += 8},
+    requestAnimationFrame: callback => callback(),
     Blob, AbortController, crypto: webcrypto,
     URL: {
       createObjectURL: content => {
@@ -107,7 +108,12 @@ function companion({ paired = true, rate = 48000, fallback = false, fragment,
       }
       switch (path) {
         case "/pair": return success({session});
-        case "/task": return success({task, ticket:"c".repeat(32)});
+        case "/task": return success({task, ticket:"c".repeat(32), receipt:"d".repeat(32)});
+        case "/display":
+          assert.equal(fields.name.textContent, task.zone+" · "+task.side);
+          assert.equal(fields.arm.hidden,true);
+          assert.deepEqual(JSON.parse(options.body), {receipt:"d".repeat(32)});
+          return success({display:true});
         case "/clock": {
           if (action==="timeout" || (action==="one-lost" && exchanges.filter(x=>x==="/clock").length===2))
             throw Object.assign(new Error("Probe timeout"),{name:"AbortError"});
@@ -196,7 +202,7 @@ function companion({ paired = true, rate = 48000, fallback = false, fragment,
   f.standalone.onclick();
   await f.arm.onclick();
   await pairing;
-  assert.deepEqual(c.exchanges,["/pair","/task"]);
+  assert.deepEqual(c.exchanges,["/pair","/task","/display"]);
   assert.equal(f.badge.textContent,"Paired");
   assert.equal(f.arm.hidden,false);
   assert.equal(f.local.hidden,true);
@@ -204,7 +210,7 @@ function companion({ paired = true, rate = 48000, fallback = false, fragment,
   c.scan();
   await f.pair.onclick();
   assert.equal(f.badge.textContent,"Paired");
-  assert.deepEqual(c.exchanges,["/pair","/task"]);
+  assert.deepEqual(c.exchanges,["/pair","/task","/display"]);
 }
 
 // A deliberate local take stays offline. Return to the invitation after discarding it.
@@ -224,7 +230,7 @@ function companion({ paired = true, rate = 48000, fallback = false, fragment,
   f.back.onclick();
   assert.equal(f.arm.hidden,true);
   await f.pair.onclick();
-  assert.deepEqual(c.exchanges,["/pair","/task"]);
+  assert.deepEqual(c.exchanges,["/pair","/task","/display"]);
   assert.equal(f.name.textContent,"Seat · Left");
 }
 
@@ -277,7 +283,7 @@ for (const [fault,diagnosis] of [
   }
   c.setAction("ok");
   await f.pair.onclick();
-  assert.deepEqual(c.exchanges,["/pair","/pair","/task"]);
+  assert.deepEqual(c.exchanges,["/pair","/pair","/task","/display"]);
   assert.equal(f.badge.textContent,"Paired");
 }
 
@@ -299,7 +305,7 @@ for (const [fault,diagnosis] of [
   c.setAction("ok");
   await f.refresh.onclick();
   assert.equal(f.arm.hidden,false);
-  assert.deepEqual(c.exchanges,["/pair","/task","/task"]);
+  assert.deepEqual(c.exchanges,["/pair","/task","/task","/display"]);
   c.setAction({path:"/task",status:401});
   await f.refresh.onclick();
   assert.equal(f.badge.textContent,"Not paired");
@@ -322,7 +328,7 @@ for (const interrupt of ["hidden","pageHide"]) {
   assert.equal(f.record.hidden,true);
   assert.equal(f.badge.textContent,"Paired");
   assert.match(f.message.textContent,/setup interrupted/);
-  assert.deepEqual(c.exchanges,["/pair","/task"]);
+  assert.deepEqual(c.exchanges,["/pair","/task","/display"]);
   c.visible();
   c.setAction("ok");
   await f.arm.onclick();
@@ -346,7 +352,7 @@ for (const [action,diagnosis] of [
   assert.equal(f.badge.textContent,"Paired");
   assert.equal(f.record.hidden,true);
   assert.match(f.message.textContent,diagnosis);
-  assert.deepEqual(c.exchanges,["/pair","/task"]);
+  assert.deepEqual(c.exchanges,["/pair","/task","/display"]);
   assert.equal(c.files.size,0);
 }
 
@@ -391,7 +397,7 @@ for (const [action,diagnosis] of [
   assert.equal(c.fields.discard.hidden,false);
   await c.fields.discard.onclick();
   assert.equal(c.files.size,0);
-  assert.equal(c.exchanges.at(-1),"/task");
+  assert.equal(c.exchanges.at(-1),"/display");
   assert.equal(c.fields.arm.hidden,false);
 }
 
@@ -433,4 +439,82 @@ for (const reason of ["hidden","gap"]) {
   assert.equal(c.uploads.length,0);
   assert.equal(c.files.size,0);
 }
-console.log("Phone page passed pairing-first, local fallback, HTTPS and permission recovery, synthetic audio, timing, retry, ACK retention, stale, WAV, tab and dropout checks.");
+// A successful task request without a display receipt leaves capture disabled.
+{
+  const c=companion(), f=c.fields;
+  const pending=f.pair.onclick();
+  c.hidden();
+  await pending;
+  assert.deepEqual(c.exchanges,["/pair","/task"]);
+  assert.match(f.message.textContent,/Display unconfirmed/);
+  assert.equal(f.arm.hidden,true);
+  assert.equal(c.requested(),0);
+  c.visible();
+  await f.refresh.onclick();
+  assert.equal(c.exchanges.at(-1),"/display");
+  assert.equal(c.requested(),0);
+}
+for (const failure of [{status:409},{network:true},{reply:{display:false}}]) {
+  const c=companion(), f=c.fields;
+  c.setAction({path:"/display", ...failure});
+  await f.pair.onclick();
+  assert.match(f.message.textContent,/Display unconfirmed/);
+  assert.equal(f.arm.hidden,true);
+  await f.arm.onclick();
+  assert.equal(c.requested(),0);
+  c.setAction("ok");
+  await f.refresh.onclick();
+  assert.match(f.message.textContent,/Display confirmed/);
+  assert.equal(c.requested(),0);
+  assert.deepEqual(c.exchanges,["/pair","/task","/display","/task","/display"]);
+}
+
+// Dedicated no-audio page, including a lost receipt and Wi-Fi recovery.
+{
+  const check=readFileSync(new URL("../adamcontroller/pairingpage.py", import.meta.url),"utf8");
+  const fields={pair:{},status:{}}, events={}, calls=[];
+  const location={hash:"#"+'a'.repeat(48),pathname:"/",protocol:"https:"};
+  const receipt='c'.repeat(32);
+  let fail="/task";
+  const frame=vm.createContext({
+    location, history:{replaceState(){location.hash="";}},window:{isSecureContext:true},
+    AbortController, setTimeout, clearTimeout, performance, requestAnimationFrame: fn=>fn(),
+    document:{hidden:false,getElementById:id=>fields[id]},
+    addEventListener:(name,fn)=>{events[name]=fn;},
+    async fetch(path,opts) {
+      calls.push(path);
+      if(path===fail)throw Error("offline");
+      if(fail==="expired")return {ok:false,status:410};
+      if(path==="/display") {
+        assert.deepEqual(JSON.parse(opts.body),{receipt});
+        assert.match(fields.status.textContent,/Before · Check · Desk · Left/);
+      }
+      const data={
+        "/pair":{session:"b".repeat(48)},
+        "/task":{task:{stage:"Before",mode:"Check",zone:"Desk",side:"Left"},receipt},
+        "/display":{display:true},
+      };
+      return {ok:true,json:async()=>data[path]};
+    },
+  });
+  vm.runInContext(check.match(/<script>([\s\S]+)<\/script>/)[1],frame);
+  await fields.pair.onclick();
+  assert.match(fields.status.textContent,/Selection unavailable/);
+  fail="/display";
+  await fields.pair.onclick();
+  assert.match(fields.status.textContent,/Display unconfirmed/);
+  fail="";
+  await fields.pair.onclick();
+  assert.match(fields.status.textContent,/Display confirmed/);
+  assert.deepEqual(calls,["/pair","/task","/task","/display","/task","/display"]);
+  fail="expired";
+  await fields.pair.onclick();
+  assert.match(fields.status.textContent,/expired/);
+  assert.equal(fields.pair.disabled,true);
+  location.hash="#"+'d'.repeat(48);
+  events.hashchange();
+  fail="";
+  await fields.pair.onclick();
+  assert.match(fields.status.textContent,/Display confirmed/);
+}
+console.log("Phone pages passed pairing, display receipts, interruption and recovery, synthetic audio and transfer checks.");

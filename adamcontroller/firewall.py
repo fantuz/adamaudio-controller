@@ -41,7 +41,7 @@ def rule_hint(policy, executable):
     return "allow" if allowed else "missing"
 
 
-def discovery_hint():
+def discovery_hint(*, profiles=None):
     if sys.platform != "win32":
         return ""
     try:
@@ -50,7 +50,15 @@ def discovery_hint():
 
         CoInitialize()
         try:
-            return rule_hint(CreateObject("HNetCfg.FwPolicy2", dynamic=True), sys.executable)
+            policy = CreateObject("HNetCfg.FwPolicy2", dynamic=True)
+            if profiles is not None:
+                active = policy.CurrentProfileTypes
+                profiles.extend(
+                    name
+                    for flag, name in ((1, "Domain"), (2, "Private"), (4, "Public"))
+                    if active & flag
+                )
+            return rule_hint(policy, sys.executable)
         finally:
             CoUninitialize()
     except Exception:

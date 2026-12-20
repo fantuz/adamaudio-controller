@@ -159,6 +159,8 @@ def archive(executable: Path, output: Path) -> None:
     entry = f"adamctl/{executable.name}"
     versions = (LICENSES / "Versions.txt").read_text(encoding="utf-8").splitlines()
     packages = {"Python", "zeroconf", "ifaddr", "PyInstaller", "numpy"}
+    if sys.platform == "win32" and any(line.startswith("comtypes ") for line in versions):
+        packages.add("comtypes")
     cli_versions = [line for line in versions if line.partition(" ")[0] in packages]
     if len(cli_versions) != len(packages):
         raise RuntimeError("Run python build.py --smoke-test to collect dependency notices.")
@@ -176,6 +178,7 @@ def archive(executable: Path, output: Path) -> None:
         zipfile.write(ROOT / "docs" / "EQ.md", "adamctl/docs/EQ.md")
         zipfile.write(ROOT / "docs" / "LAB.md", "adamctl/docs/LAB.md")
         for guide in (
+            "LAN-DIAGNOSTICS.md",
             "INVENTORY-PREVIEW.md",
             "VERIFICATION-PLAN.md",
             "SURVEY.md",
@@ -188,9 +191,11 @@ def archive(executable: Path, output: Path) -> None:
         ):
             zipfile.write(ROOT / "docs" / guide, "adamctl/docs/" + guide)
         zipfile.write(ROOT / "examples" / "response.txt", "adamctl/examples/response.txt")
-        for notice in (LICENSES / "numpy").rglob("*"):
-            if notice.is_file():
-                zipfile.write(notice, "adamctl/licenses/" + notice.relative_to(LICENSES).as_posix())
+        for package in sorted(packages.intersection({"numpy", "comtypes"})):
+            for notice in (LICENSES / package).rglob("*"):
+                if notice.is_file():
+                    name = notice.relative_to(LICENSES).as_posix()
+                    zipfile.write(notice, "adamctl/licenses/" + name)
         for name in (
             "Python.txt",
             "zeroconf/COPYING",

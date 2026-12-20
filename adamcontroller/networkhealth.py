@@ -1,7 +1,7 @@
 """Bounded, passive telemetry. Worker snapshots contain no monitor identifiers."""
 
 import json
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass
 from math import ceil
 from pathlib import Path
@@ -23,6 +23,29 @@ PANEL_FIELDS = (
     "alternate",
 )
 READS = ("poll", "panel_read")
+FILTER_FIELDS = ("bass", "desk", "presence", "treble")
+MAX_CHANGES = 256
+
+
+@dataclass(frozen=True)
+class Change:
+    elapsed_s: float
+    slot: int
+    field: str
+    before: object
+    after: object
+    source: str
+    hint_ms: float | None
+
+    def public(self):
+        # Keep local values out of JSON, including numeric settings.
+        return {
+            "elapsed_s": self.elapsed_s,
+            "slot": self.slot,
+            "field": self.field,
+            "source": self.source,
+            "hint_ms": self.hint_ms,
+        }
 
 
 @dataclass(frozen=True)
@@ -38,6 +61,7 @@ class Frame:
     fields: tuple
     last_hint: float | None
     loopback: bool
+    event_times: tuple = ()
 
 
 class Traffic:
@@ -49,11 +73,15 @@ class Traffic:
         self.replies = self.failures = self.batches = 0
         self.fields = ()
         self.last_hint = None
+        self.event_times = {}
 
     def notified(self, names):
         self.batches += 1
-        self.fields = tuple(sorted(names))
+        self.fields = tuple(sorted(set(names).intersection(EMITTERS.values())))
         self.last_hint = monotonic()
+        # Each of the seven emitters can change between consecutive polls.
+        for name in self.fields:
+            self.event_times[name] = (self.batches, self.last_hint)
 
     def replied(self, start):
         self.replies += 1
@@ -73,6 +101,7 @@ class Traffic:
             self.fields,
             self.last_hint,
             client.ip.startswith("127."),
+            tuple((name, *stamp) for name, stamp in self.event_times.items()),
         )
 
 
@@ -109,19 +138,25 @@ class NetworkHealth:
     def __init__(self, clock=monotonic):
         self.clock = clock
         self.identity = ()
+        self.origin = None
         self.mode = "Disconnected"
         self.reconnects = 0
         self.timeline = deque(maxlen=256)
+        self.history = deque(maxlen=MAX_CHANGES)
         self.begin()
 
     def begin(self, *, preserve=False):
         if not preserve:
             self.started = self.clock()
             self.timeline.clear()
+            self.history.clear()
+            self.change_count = 0
             self.reconnects = 0
         self.peers = ()
         self.channels = ()
         self.panels = {}
+        self.panel_hints = [{}, {}]
+        self.panel_samples = [0, 0]
         self.verified = None
         self.failed = False
         self.hints = self.reads = self.errors = 0
@@ -149,6 +184,50 @@ class NetworkHealth:
             self.hints += 1
             self.add("Notification", fields=safe)
 
+    def remember(self, index, changed, previous, channel, panel, hints):
+        for field in changed:
+            if field in CHANNEL_FIELDS:
+                before, after = getattr(previous, field), getattr(channel, field)
+                hint = hints.get(field)
+            else:
+                before, after = self.panels[index][field], panel[field]
+                # An EQ group hint cannot identify a specific knob. Panel reads may
+                # alternate between slots, so keep the hint until that slot is read.
+                key = "filters" if field in FILTER_FIELDS else field
+                hint = self.panel_hints[index].get(key)
+            source, delay = "Poll", None
+            if hint is not None and 0 <= self.verified - hint < STALE_AFTER:
+                source = "Filter hint" if field in FILTER_FIELDS else "Field hint"
+                delay = round((self.verified - hint) * 1000, 1)
+            self.history.append(
+                Change(
+                    round(self.verified - self.started, 3),
+                    index + 1,
+                    field,
+                    before,
+                    after,
+                    source,
+                    delay,
+                )
+            )
+            self.change_count += 1
+
+    def statistics(self):
+        """Counts in the visible window, including same-target reconnections."""
+        counts = {}
+        for item in self.history:
+            counts.setdefault((item.slot, item.field), Counter())[item.source] += 1
+        return [
+            dict(
+                slot=slot,
+                field=field,
+                field_hint=c["Field hint"],
+                filter_hint=c["Filter hint"],
+                poll=c["Poll"],
+            )
+            for (slot, field), c in sorted(counts.items())
+        ]
+
     def observe(self, result):
         action = result.action
         if action in ("disconnect", "demo"):
@@ -168,7 +247,13 @@ class NetworkHealth:
         connecting = action in ("connect", "connect_single")
         if connecting:
             self.mode = "Loopback" if packets and all(p and p.loopback for p in packets) else "LAN"
-            same = bool(identity and not result.error and identity == self.identity)
+            same = bool(
+                identity
+                and not result.error
+                and identity == self.identity
+                and self.origin == self.mode
+            )
+            self.origin = self.mode
             self.begin(preserve=same)
             self.identity = ()
             if identity and not result.error:
@@ -183,6 +268,8 @@ class NetworkHealth:
         if result.error:
             self.errors += 1
             self.failed = True
+            self.panel_hints = [{}, {}]
+            self.panels.clear()
             self.add("Operation failed")
             return
         if not channels:
@@ -198,10 +285,20 @@ class NetworkHealth:
         for index, channel in enumerate(channels):
             peer = self.peers[index] if index < len(self.peers) else None
             source = "Readback" if not reading else "Poll"
+            hints = {}
             if peer and peer.batches > self.seen[index] and peer.last_hint is not None:
+                events = peer.event_times or (
+                    (name, peer.batches, peer.last_hint) for name in peer.fields
+                )
+                hints = {
+                    name: stamp
+                    for name, batch, stamp in events
+                    if name in EMITTERS.values() and self.seen[index] < batch <= peer.batches
+                }
                 self.seen[index] = peer.batches
                 self.delays[index] = round(max(0.0, self.verified - peer.last_hint) * 1000, 1)
-                self.add("Read after notification", index + 1, peer.fields)
+                self.add("Read after notification", index + 1, hints)
+                self.panel_hints[index].update(hints)
                 source = "After hint"
                 if reading:
                     self.after_hint[index] += 1
@@ -213,11 +310,27 @@ class NetworkHealth:
             elif index < len(getattr(result, "panels", ())):
                 panel = result.panels[index]
             changed = differences(previous, channel, self.panels.get(index), panel)
+            # The panel editor must still reject a changed channel even when
+            # a value becomes unavailable. Filter only the diagnostic timeline.
+            if reading and "level" in changed and None in (previous.level, channel.level):
+                availability = "Trim unavailable" if channel.level is None else "Trim available"
+                self.add(availability, index + 1, ("level",))
+                changed = tuple(k for k in changed if k != "level")
+            if panel and self.panels.get(index):
+                changed = tuple(
+                    k
+                    for k in changed
+                    if k in CHANNEL_FIELDS or (k in panel and k in self.panels[index])
+                )
             if changed and reading:
                 self.changes[index] = changed
                 self.add("Change on read", index + 1, changed)
+                self.remember(index, changed, previous, channel, panel, hints)
             if panel:
                 self.panels[index] = panel.copy()
+                self.panel_hints[index].clear()
+                if action == "panel_read":
+                    self.panel_samples[index] += 1
         self.channels = channels
 
     def report(self):
@@ -244,6 +357,7 @@ class NetworkHealth:
                     notification_batches=p.batches,
                     after_hint=self.after_hint[i],
                     polls_without_hint=self.reads - self.after_hint[i],
+                    panel_reads=self.panel_samples[i],
                     latest_hint_to_read_ms=self.delays[i],
                     observed_changes=list(self.changes[i]),
                 )
@@ -261,6 +375,9 @@ class NetworkHealth:
             notifications=self.hints,
             slots=slots,
             timeline=list(self.timeline),
+            total_changes=self.change_count,
+            changes=[item.public() for item in self.history],
+            changes_by_field=self.statistics(),
         )
 
     def save(self, path):
@@ -283,6 +400,15 @@ def sample_health():
     health.after_hint[0] = 1
     health.delays[0] = 90
     health.changes[0] = ("mute",)
+    health.history.extend(
+        (
+            Change(4.0, 1, "mute", False, True, "Field hint", 90.0),
+            Change(5.0, 2, "desk", 0, -1, "Poll", None),
+            Change(6.0, 2, "desk", -1, 0, "Poll", None),
+        )
+    )
+    health.change_count = len(health.history)
+    health.changes[1] = ("desk",)
     now = 6.0
     health.reads = 3
     health.peers = (

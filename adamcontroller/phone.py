@@ -22,6 +22,7 @@ from .phonepage import PAGE
 _LIFETIME = 20 * 60
 _CLOCK_AGE = 120
 _MAX_BYTES = 35 * 48000 * 2
+_PAIRING_ROUTES = ("/pair", "/task", "/display")
 _NETWORKS = tuple(
     ipaddress.IPv4Network(net)
     for net in ("127.0.0.0/8", "192.168.0.0/16", "172.16.0.0/12", "10.0.0.0/8")
@@ -91,6 +92,7 @@ class PhoneServer:
         self._context = context
         self.check_only = check_only
         self._steps = {}
+        self._receipt = ""
         self._host, self._port = host, port
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -141,6 +143,8 @@ class PhoneServer:
             self._stop.set()
             self._deadline = 0
             self._session = self._invite = self._ticket = ""
+            self._receipt = ""
+            self._steps.clear()
             self._progress = ""
             self._task = self._pending = self._last = None
             self._clocks.clear()
@@ -172,6 +176,15 @@ class PhoneServer:
             self._task = task.copy()
             self._ticket = secrets.token_hex(16)
             self._pending = None
+            self._reset_display()
+            if self._session:
+                self._progress = "Selection changed. Refresh the measurement on your phone."
+
+    def _reset_display(self):
+        # An earlier selection or retry must never confirm the current display.
+        self._receipt = ""
+        self._steps.pop("/task", None)
+        self._steps.pop("/display", None)
 
     def status(self):
         with self._lock:
@@ -186,10 +199,12 @@ class PhoneServer:
     def progress(self):
         """A single local pairing hint. Never keep request content or client details."""
         with self._lock:
+            if "/display" in self._steps and monotonic() >= self._steps["/display"] + 60:
+                return "Previous display receipt is over a minute old. Refresh on the phone."
             return self._progress
 
     def connection_steps(self):
-        """Successful checkpoints only. No invitation, task, address or user agent."""
+        """Page, pairing and latest selection attempt. No credentials or content."""
         with self._lock:
             return dict(self._steps)
 
@@ -197,17 +212,11 @@ class PhoneServer:
         with self._lock:
             if self._stop.is_set():
                 return
-            if status == 200 and route in ("/", "/pair", "/task"):
+            if status == 200 and route in ("/", "/pair"):
                 self._steps.setdefault(route, round(monotonic(), 3))
-            if route == "/task" and self._session and status == 200:
-                self._progress = (
-                    "Check received. Match the side and zone on your phone. Audio disabled."
-                    if self.check_only
-                    else "Measurement requested. Check the side and zone on your phone."
-                )
-            elif self._session:
+            if self._session:
                 # A stale tab or another QR scan must not replace a successful pairing.
-                if route == "/pair" and status == 200:
+                if route == "/pair" and status == 200 and "/task" not in self._steps:
                     self._progress = (
                         "Pairing accepted. If the phone did not receive it, stop and start again."
                     )
@@ -245,7 +254,7 @@ class PhoneServer:
         return bool(key and hmac.compare_digest(token, "Bearer " + key))
 
     def _request(self, route, token, data, pcm=b""):
-        if self.check_only and route not in ("/pair", "/task"):
+        if self.check_only and route not in _PAIRING_ROUTES:
             return 404, {}
         arrival = monotonic() * 1000
         with self._lock:
@@ -259,7 +268,27 @@ class PhoneServer:
             if route == "/task" and not data:
                 if not self._task or self._pending:
                     return 409, {}
-                return 200, {"task": self._task, "ticket": self._ticket}
+                self._reset_display()
+                self._steps["/task"] = monotonic()
+                self._receipt = secrets.token_hex(16)
+                self._progress = (
+                    "Measurement requested. Waiting for the phone to display the selection."
+                )
+                return 200, dict(task=self._task, ticket=self._ticket, receipt=self._receipt)
+            if route == "/display" and data.keys() == {"receipt"}:
+                if not self._receipt or data["receipt"] != self._receipt:
+                    return 409, {}
+                self._receipt = ""
+                now = monotonic()
+                if now >= self._steps["/task"] + 60:
+                    self._progress = "Display request expired. Refresh on your phone."
+                    return 409, {}
+                self._steps["/display"] = now
+                self._progress = (
+                    "Phone displayed the selection. Compare both screens."
+                    + (" Audio disabled." if self.check_only else "")
+                )
+                return 200, {"display": True}
             if route == "/clock" and data.keys() == {"start"}:
                 start = _timestamp(data["start"])
                 nonce = secrets.token_hex(8)
@@ -315,6 +344,8 @@ class PhoneServer:
         }
         self._last = data
         self._ticket = secrets.token_hex(16)
+        self._reset_display()
+        self._progress = "Take received. Refresh the next measurement after review."
         self._clocks.clear()
         return 200, {"accepted": ticket}
 
@@ -438,9 +469,9 @@ class _Handler(socketserver.BaseRequestHandler):
         size = int(size)
         if method == "GET" and path == "/" and not size and not body:
             return 200, CHECK_PAGE if owner.check_only else PAGE
-        if owner.check_only and path not in ("/pair", "/task"):
+        if owner.check_only and path not in _PAIRING_ROUTES:
             return 404, {}
-        if method != "POST" or path not in ("/pair", "/clock", "/task", "/take"):
+        if method != "POST" or path not in (*_PAIRING_ROUTES, "/clock", "/take"):
             return 404, {}
         token = fields.get("authorization", "")
         with owner._lock:

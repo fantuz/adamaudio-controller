@@ -29,6 +29,7 @@ from .phoneui import _qr
 from .remote import MAX_CLIENTS
 from .reviewui import fit_dialog
 from .surveyio import write_new
+from .trustui import trust_button
 
 _STYLE = """
 QTabWidget::pane { border:0; margin-top:6px; }
@@ -185,13 +186,14 @@ class RemoteDialog(QDialog):
         for field, title in ((self.cert, "Certificate chain"), (self.key, "Private key")):
             field.setAccessibleName(title)
             field.setReadOnly(True)
-            field.setPlaceholderText("Choose a PEM file")
+            field.setPlaceholderText("Optional PEM")
             browse = button("Browse…", lambda edit=field: self._browse(edit), "bar")
             browse.setAccessibleName(f"Browse for {title.lower()}")
             fields.addRow(title, row(field, browse))
+        fields.addRow(button("Use automatic HTTPS", self._automatic, "bar"))
         fields.addRow(
             label(
-                "Use trusted Wi-Fi and a certificate the device trusts for this address. "
+                "HTTPS is automatic. Leave both files blank or choose a trusted pair. "
                 "Keep the key on this computer. Never bypass a certificate warning.",
                 wrap=True,
             )
@@ -210,7 +212,8 @@ class RemoteDialog(QDialog):
         box.setSpacing(6)
         self.address = label("", "")
         self.invite = button("New invitation", self._invite, "bar")
-        self.destination = row(self.address, self.invite)
+        self.trust = trust_button(self, lambda: self.bridge.server._context if self.bridge.server else None)
+        self.destination = row(self.address, self.trust, self.invite)
         self.destination.setStretch(0, 1)
         box.addLayout(self.destination)
         self.code = label("")
@@ -266,6 +269,10 @@ class RemoteDialog(QDialog):
         export.setStretch(0, 1)
         page.addLayout(export)
 
+    def _automatic(self):
+        self.cert.clear()
+        self.key.clear()
+
     def _browse(self, field):
         path, _ = QFileDialog.getOpenFileName(
             self, field.accessibleName(), "", "PEM files (*.pem *.crt *.key);;All files (*)"
@@ -285,9 +292,9 @@ class RemoteDialog(QDialog):
         host, cert, key = "127.0.0.1", "", ""
         if self.lan.isChecked():
             host, cert, key = self.host.text().strip(), self.cert.text(), self.key.text()
-            if not (_private(host) and cert and key) or host.startswith("127."):
+            if not _private(host) or bool(cert) != bool(key) or host.startswith("127."):
                 self.badge.setText("NOT STARTED")
-                self.note.setText("Choose a private network address and both PEM files.")
+                self.note.setText("Choose a private address. Supply both PEM files or leave both blank.")
                 return
         try:
             self.bridge.start(host, port, cert, key)
@@ -322,7 +329,7 @@ class RemoteDialog(QDialog):
             self.note.setText("Cannot invite now. Check the current session and browser limit.")
         else:
             self.note.setText("Open the private link once. A new invitation replaces it.")
-            if self._link.startswith("https://"):
+            if not self._link.startswith("https://127.0.0.1:"):
                 self.code.clear()
                 try:
                     self.code.setPixmap(_qr(self._link))
@@ -343,7 +350,7 @@ class RemoteDialog(QDialog):
             self.note.setText("Private invitation copied. Clear the clipboard after use.")
 
     def _open(self):
-        if self._usable() and self._link.startswith("http://127.0.0.1:"):
+        if self._usable() and self._link.startswith("https://127.0.0.1:"):
             if not QDesktopServices.openUrl(QUrl(self._link)):
                 self.note.setText("Cannot open a browser. Use Copy link to open it yourself.")
 
@@ -467,7 +474,7 @@ class RemoteDialog(QDialog):
                 if any(item["permission"] == "pending" for item in clients)
                 else "Invitation ended. Choose New invitation to pair another browser."
             )
-        local = self.address.text().startswith("http://")
+        local = self.address.text().startswith("https://127.0.0.1:")
         self.code.setVisible(bool(self._link) and not local)
         self.open_browser.setVisible(local)
         self.open_browser.setEnabled(local and bool(self._link))
@@ -479,7 +486,7 @@ class RemoteDialog(QDialog):
             help_text = "Choose New invitation to connect another browser."
         elif local:
             help_text = (
-                "Open the link on this computer within two minutes. Approve access on Browsers."
+                "Verify trust via TLS… first. Open locally within two minutes. Never bypass warnings."
             )
         else:
             help_text = (
@@ -519,7 +526,8 @@ class RemoteDialog(QDialog):
         width = self._content_width()
         endpoint = self.address.fontMetrics().horizontalAdvance("https://192.168.100.100:65535")
         invitation = max(self.invite.minimumWidth(), self.invite.sizeHint().width())
-        minimum = max(392, endpoint + invitation + self.destination.spacing())
+        trust = max(self.trust.minimumWidth(), self.trust.sizeHint().width())
+        minimum = max(392, endpoint + trust + invitation + 2 * self.destination.spacing())
         direction = QBoxLayout.TopToBottom if width < minimum else QBoxLayout.LeftToRight
         if direction != self._direction:
             self._direction = direction

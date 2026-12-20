@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .discovery import Scan
 from .models import A_SERIES, PROFILES
 from .platforms import KEY_BANKS
 from .protocol import distinct_targets
@@ -82,8 +83,11 @@ class Setup(QDialog):
             wrap=True,
         )
         layout.addWidget(self.intro)
-        self.search = button("Find monitors on this network", self.scan)
-        layout.addWidget(self.search)
+        self.search = button("Find monitors", self.scan)
+        self.details = button("LAN details…", self.show_details)
+        self._scan = None
+        self.finished.connect(self.stop_scan)
+        layout.addLayout(row(self.search, self.details))
         self.single = QCheckBox("Control one monitor only")
         layout.addWidget(self.single)
         self.positions = QCheckBox("Match saved or ADAM Control positions by serial")
@@ -116,7 +120,13 @@ class Setup(QDialog):
         layout.addWidget(self.help)
         self.flip = button("Swap L / R", self.swap)
         self.link = button("Connect read-only", self.connect_pair, "primary")
-        layout.addLayout(row(self.flip, None, self.link))
+        self.reconnect = button(
+            "Reconnect",
+            self.reconnect_pair,
+            help_text="Verify the previous identities read-only. Timeouts retry after 5 and 15 s.",
+        )
+        self.reconnect.setVisible(parent.verified_link is not None)
+        layout.addLayout(row(self.flip, None, self.reconnect, self.link))
         if getattr(parent, "demo_enabled", True):
             self.demo_model = QComboBox()
             self.demo_model.setAccessibleName("Simulated monitor model")
@@ -128,6 +138,11 @@ class Setup(QDialog):
         if parent.addresses and len(parent.addresses) == 1:
             self.single.setChecked(True)
             self.fields[0].setEditText(parent.addresses[0])
+        for field in self.fields:
+            field.currentTextChanged.connect(self.check_previous)
+        self.single.toggled.connect(self.check_previous)
+        self.check_previous()
+        self.update_search()
         self.adjustSize()
         self.fit_content()
 
@@ -153,24 +168,65 @@ class Setup(QDialog):
         a.setEditText(y)
         b.setEditText(x)
 
+    def show_details(self):
+        from .lanui import LanDetails
+
+        self.retry.cancel()
+        dialog = LanDetails(self)
+        if dialog.exec():
+            self.owner.scan_interface = dialog.adapter.currentData()
+            self.owner.reconnect_once = (
+                self.owner.verified_link if dialog.recover.isChecked() else None
+            )
+            self.update_search()
+            self.help.setText(
+                "Reconnect armed for one read-only interruption. Close this window to resume polling."
+                if self.owner.reconnect_once
+                else "Adapter selected for the next search. Direct connections use system routing."
+            )
+        dialog.deleteLater()
+
+    def update_search(self):
+        address = self.owner.scan_interface
+        self.search.setText(f"Find via {address}" if address else "Find monitors")
+
+    def stop_scan(self):
+        if self._scan:
+            self._scan.cancel.set()
+
     def scan(self, retry=False):
-        if self.owner.dispatch("discover", "retry" if retry else "first"):
+        if self._scan:
+            self.stop_scan()
+            self.help.setText("Cancelling search…")
+            return
+        scan = Scan(self.owner.scan_interface, retry)
+        if retry and self.owner.last_scan:
+            scan.profiles.extend(self.owner.last_scan["windows_profiles"])
+        if self.owner.dispatch("discover", scan):
+            self._scan = scan
             self.retry.begin(retry)
             self._search_fields = tuple(f.currentText() for f in self.fields)
-            self.search.setText("Searching…")
-            for b in [self.link, self.search, self.flip]:
+            self.search.setText("Cancel search")
+            for b in [self.link, self.details, self.flip, self.reconnect]:
                 b.setEnabled(False)
 
     def results(self, result):
-        for b in [self.link, self.search, self.flip]:
+        scan, self._scan = self._scan, None
+        for b in [self.link, self.details, self.flip]:
             b.setEnabled(True)
-        self.search.setText("Search again")
+        self.update_search()
+        self.check_previous()
         original, self._search_fields = self._search_fields, None
+        if scan and scan.cancel.is_set():
+            self.retry.cancel()
+            self.help.setText("Search cancelled. Existing addresses kept.")
+            return
         if original is not None and original != tuple(f.currentText() for f in self.fields):
             self.retry.cancel()
             self.help.setText("Search finished. Kept the addresses you edited.")
             return
-        self.retry.finish(result, "No OCA devices found. Check the LAN or enter an IPv4 address.")
+        status = result.scan["outcome"] if result.scan else "No OCA devices found"
+        self.retry.finish(result, f"{status}. See LAN details or enter an IPv4 address.")
         if result.error or not result.found:
             return
         for i, field in enumerate(self.fields):
@@ -182,12 +238,26 @@ class Setup(QDialog):
             f"Found {len(result.found)} OCA device(s). Check the addresses and channel order. For one speaker, select ‘Control one monitor only’."
         )
 
+    def entered(self):
+        return [
+            f.currentText().split("  ·  ")[0].strip()
+            for f in self.fields[: 1 if self.single.isChecked() else 2]
+        ]
+
+    def check_previous(self):
+        link = self.owner.verified_link
+        self.reconnect.setEnabled(bool(not self._scan and link and link.matches(self.entered())))
+
+    def reconnect_pair(self):
+        self.retry.cancel()
+        link = self.owner.verified_link
+        if link and link.matches(self.entered()) and self.owner.reconnect_verified(link):
+            self.accept()
+
     def connect_pair(self):
         self.retry.cancel()
-        values = [f.currentText().split("  ·  ")[0].strip() for f in self.fields]
+        values = self.entered()
         try:
-            if self.single.isChecked():
-                values = values[:1]
             addresses = [endpoint(v) for v in values]
             if not distinct_targets(addresses):
                 raise ValueError("Select two different speakers.")

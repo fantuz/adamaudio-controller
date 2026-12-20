@@ -2,6 +2,40 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v3.1.0 verification
+
+[Software results](VALIDATION-v3.1.0.csv) · [Deferred A7V tests](VALIDATION-v3.1.0-A7V.csv) · [Release evidence](https://github.com/fantuz/adamaudio-controller/issues/161)
+
+Start with isolated preferences, a Demo pair and all services stopped. Use Windows Sandbox with external networking, audio and video input, printer and clipboard redirection disabled. Use loopback for TLS. Leave the host installation and trust settings alone.
+
+| Check | Required result |
+| --- | --- |
+| [LAN details](LAN-DIAGNOSTICS.md) | Use simulated adapters and delayed advertisements. Confirm cancellation, anonymized results, separate direct verification and rejection of changed identities. A failed connection followed by opening Explorer must send no automatic request. |
+| [Reconnection](LAN-DIAGNOSTICS.md#recover-a-verified-connection) | Simulate a timeout on the second identity and a stale reply. Exhaust the wait budget, cancel during a wait and verify recovery with the original pair. No replay or automatic editing. |
+| [Observation](QUALIFICATION.md) | Rehearse missed and successful LED checks. The countdown cannot issue commands. A visual pass requires separate observation, readback and fresh restoration evidence. Review previous attempts. |
+| [Changes](NETWORK-HEALTH.md) | Check consecutive notification batches, polling and unavailable trim. Confirm that missing readings do not count as setting changes. Inspect redacted exports. |
+| [Phone](CONNECTION-CHECKS.md) | Run both browser simulations. Reject stale display receipts. A served selection must remain unconfirmed until the page acknowledges it. |
+| [Readiness](SURVEY.md) | Compare two matching Demo snapshots. Change one condition, swap identities and delay a response. Rehearse drift, noise, clipping and interruption with no audio device. |
+| [HTTPS](HTTPS.md) | Check four independent listener keys, verified loopback connections, rejected plaintext, wrong-host and untrusted clients, missing credentials, public export and key rotation. |
+
+Run the full suite and both browser simulations. Repeat the [native dialog checks](#v301-dialogs) at 100%, 125%, 150% and 200%. Check the new discovery and readback selectors too. Review the first, middle and last selection of each case list before scrolling. Confirm that the last row fits even at 200% on a short desktop.
+
+### Retests
+
+The [preflight record](https://github.com/fantuz/adamaudio-controller/issues/161#issuecomment-7888622129) covers the earlier 1,427-test snapshot. The next run passed 1,432 tests. A visual review then found a light interval editor on Windows. A dark field, revised heading layout and a new contrast test passed in the revised dialog. The survey comparison also uses a dark scrollbar. An initial preview timed out while waiting for the analysis worker and the helper shut down too early. The retest yielded to the worker while processing events and waited for completion before closing.
+
+Earlier checks caught a wide adapter selector, a clipped final adapter row, an unsolicited Explorer read after a failed simulated connection, repeated redraws on unchanged background reads and two attribution errors in the change history. The regressions cover these cases. The first local TLS runner lacked the project's cryptography and QR packages. The rerun used the isolated dependencies.
+
+The revised list initially passed offscreen but the Windows 200% run still clipped H18. Its last pixel was 199 in a viewport ending at 190 or 188. Starting at the last item could hide H09. The popup now extends over the selector when needed to keep complete rows on screen. The targeted native rerun passed all three popup tests. Keep the initial failure alongside the four-scale matrix.
+
+The [pre-CI source snapshot](https://github.com/fantuz/adamaudio-controller/issues/161#issuecomment-7888776173) passed 1,433 tests in Windows Sandbox. One 100% native Operator result popup closed during a concurrent preview. The exact cause is unknown. Running each native window separately passed 11 checks per scale and two additional 100% runs. The same 11 checks passed offscreen at all four scales, with 49 further regression checks per scale. See [the tracker](https://github.com/fantuz/adamaudio-controller/issues/161) for checks that require hosted builds or published packages.
+
+Windows and Linux CI then exposed a [60-second timing error](https://github.com/fantuz/adamaudio-controller/issues/161#issuecomment-7888989020). With a start of 4.002 s, subtracting it from 64.002 s rounded the result below 60 s. Compare the clock to the deadline directly for snapshot age, delayed reads and phone display receipts. Four checks reproduced the failure. All 19 focused tests passed after the fix. The source sheet preserves the initial Sandbox run. See the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/161) for the corrected build, Windows display disconnect and retests.
+
+### Physical work deferred
+
+The [22-check plan](https://github.com/fantuz/adamaudio-controller/issues/160) is independent of the 26-case qualification log. Keep the earlier bench outcomes intact. Future operators must recheck identity, baseline, source isolation and permissions. Verify each side separately. Never interrupt an active write. Power cycling, physical phones, microphone and playback are outside this session.
+
 ## v3.0.1 dialogs
 
 [Original v3.0.0 defects](https://github.com/fantuz/adamaudio-controller/issues/150) · [Results](VALIDATION-v3.0.1.csv) · [Release verification](https://github.com/fantuz/adamaudio-controller/issues/151)

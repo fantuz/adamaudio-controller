@@ -10,6 +10,7 @@ from pathlib import Path
 from adamcontroller.backplate import SPECS, demo_defaults
 from adamcontroller.qualification import (
     CASES,
+    LED_CASES,
     MAX_BYTES,
     MAX_NOTE,
     MAX_RECORDS,
@@ -33,7 +34,8 @@ class QualificationTests(unittest.TestCase):
 
     def record(self, case, side="Left", reading=None):
         value = self.left if side == "Left" else self.right
-        self.book.record(case, side, "PASS", "Observed as expected", reading or value)
+        options = {"readback": "Matched"} if case in LED_CASES else {}
+        self.book.record(case, side, "PASS", "Observed as expected", reading or value, **options)
 
     def test_all_steps_in_order_and_scoped_independent_channels(self):
         self.assertEqual([c.code for c in CASES], [f"H{i:02d}" for i in range(1, 27)])
@@ -47,6 +49,58 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual(report["scope"], "Hardware NOT RUN")
         self.assertEqual(report["acoustics"], "NOT RUN")
         self.assertEqual(len(report["rows"]), 52)
+
+    def test_discovery_outcome_does_not_confirm_or_reject_cabinet_identity(self):
+        self.book.record(
+            "H01", "Left", "PASS", "Readback checked", self.left, discovery="Not found"
+        )
+        self.book.record(
+            "H01", "Right", "INCONCLUSIVE", "Missing evidence", self.right, discovery="Found"
+        )
+        self.record("H03")
+        with self.assertRaisesRegex(ValueError, "H01"):
+            self.record("H03", "Right")
+        self.assertEqual(len(self.book.outstanding()), 50)
+        self.assertEqual(
+            self.book.outstanding(attempted_only=True), [(CASES[0], "Right", "INCONCLUSIVE")]
+        )
+        self.record("H01", "Right")
+        self.assertFalse(self.book.outstanding(attempted_only=True))
+        self.assertEqual(len(self.book.history("H01", "Right")), 2)
+        with self.assertRaises(ValueError):
+            self.book.record("H01", "Left", "FAIL", "Missing evidence", None, discovery="PRIVATE")
+
+    def test_visible_checks_reject_missing_or_contradictory_evidence_and_retain_retest(self):
+        for side in self.book.sides:
+            self.record("H01", side)
+            self.record("H03", side)
+        for case in LED_CASES:
+            for reading, observation, readback, reason in (
+                (self.left, "Observed as expected", "Not checked", "intermediate"),
+                (self.left, "Observed as expected", "Differed", "intermediate"),
+                (self.left, "Readback checked", "Matched", "observation"),
+                (replace(self.left, panel=None), "Observed as expected", "Matched", "Snapshot"),
+                (replace(self.left, mute=True), "Observed as expected", "Matched", "Mute"),
+            ):
+                with self.assertRaisesRegex(ValueError, reason):
+                    self.book.record(case, "Left", "PASS", observation, reading, readback=readback)
+            self.book.record(
+                case, "Left", "INCONCLUSIVE", "Missing evidence", self.left, readback="Matched"
+            )
+            self.record(case)
+        self.book.save(self.root / "private")
+        copy = Qualification.resume(self.root / "private", PAIR, "Demo")
+        copy.export(self.root / "report", "json")
+        rows = json.loads((self.root / "report").read_bytes())["rows"]
+        left = [r for r in rows if r["case"] == "H09" and r["side"] == "Left"]
+        self.assertEqual(
+            [(r["operator_readback"], r["observation"], r["result"]) for r in left],
+            [
+                ("Matched", "Missing evidence", "INCONCLUSIVE"),
+                ("Matched", "Observed as expected", "PASS"),
+            ],
+        )
+        self.assertEqual(copy.status("H09", "Right"), "NOT RUN")
 
     def test_ambiguous_order_wrong_monitor_and_source_rejected(self):
         for pair in ((), PAIR * 2, (PAIR[0], replace(PAIR[0], serial="private-l"))):

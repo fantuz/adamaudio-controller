@@ -96,16 +96,18 @@ def _entity(field: str, title: str, prefix, caption, target) -> list[str]:
 def home_assistant_yaml(port: int, controls: bool = False, *, target: str = "") -> str:
     """Return a local REST package with one shared poll and optional fixed Demo actions."""
     if type(port) is not int or not 1024 <= port <= 65535:
-        raise ValueError("Choose an HTTP port from 1024 to 65535.")
+        raise ValueError("Choose an HTTPS port from 1024 to 65535.")
     if type(controls) is not bool:
         raise ValueError("Choose whether to include Demo commands.")
-    base = f"http://127.0.0.1:{port}{http_base(target)}"
+    base = f"https://127.0.0.1:{port}{http_base(target)}"
     prefix = f"adam_studio_{target}" if target else "adam_controller"
     commands = prefix if target else "adam_demo"
     caption = f"ADAM Studio {target[:8]}" if target else "ADAM Controller"
     auth = f"Authorization: !secret {prefix}_authorization"
     lines = [
         "# ADAM Controller Home Assistant package for a shared loopback interface.",
+        "# Keep HTTPS verification on. Trust the issuer shown under TLS… on the desktop.",
+        "# Automatic issuer changes on app restart. For unattended use see docs/HTTPS.md.",
         f"# Set {prefix}_authorization in Home Assistant's secrets.yaml.",
         "rest:",
         f'  - resource: "{base}/status"',

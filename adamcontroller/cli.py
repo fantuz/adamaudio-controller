@@ -8,8 +8,9 @@ from pathlib import Path
 
 from . import __version__
 from .analysiscli import add_analysis_commands
-from .discovery import discover
+from .discovery import Scan, adapters, describe_scan, discover
 from .explorer import CONTROLS, inspect_monitor
+from .firewall import discovery_hint
 from .firmware import FIRMWARE_FIELDS
 from .models import PROFILES
 from .panel import watch
@@ -31,8 +32,31 @@ def _text(value):
 def _discover(args):
     if not 0 < args.seconds <= 60:
         raise ValueError("Choose a discovery time above 0 and at most 60 seconds.")
+    if args.list_interfaces:
+        if args.interface or args.diagnostics:
+            raise ValueError("List interfaces separately from a scan.")
+        rows = [{"address": ip, "adapter": name} for ip, name in adapters()]
+        if args.json:
+            print(json.dumps(rows, indent=2))
+        else:
+            for item in rows:
+                print(item["address"], _text(item["adapter"]))
+        return 0 if rows else 1
+    if args.diagnostics:
+        scan = Scan(args.interface)
+        hint = discovery_hint(profiles=scan.profiles)
+        try:
+            matches = discover(args.seconds, scan=scan)
+        except (ValueError, OSError, RuntimeError):
+            report = scan.report(hint, 0, failed=True)
+            print(json.dumps(report, indent=2) if args.json else describe_scan(report))
+            return 2
+        report = scan.report(hint, len(matches))
+        print(json.dumps(report, indent=2) if args.json else describe_scan(report))
+        return 0 if matches else 1
     found = []
-    for _, host, port in discover(args.seconds, include_tcp=True):
+    options = {"scan": Scan(args.interface)} if args.interface else {}
+    for _, host, port in discover(args.seconds, include_tcp=True, **options):
         item = {"ip": host.removeprefix("tcp://"), "port": port}
         if host.startswith("tcp://"):
             item["transport"] = "tcp"
@@ -350,6 +374,13 @@ def main(argv=None):
         help="Desktop folder containing installation.json. Defaults to the frozen executable folder.",
     )
     find = commands.add_parser("discover", help="List local OCA addresses and ports.")
+    find.add_argument("--list-interfaces", action="store_true", help="List local adapters only.")
+    find.add_argument("--interface", default="", metavar="IPv4", help="Browse on this local IPv4.")
+    find.add_argument(
+        "--diagnostics",
+        action="store_true",
+        help="Report anonymous UDP discovery counts and app rule hints like Monitor connection.",
+    )
     find.add_argument(
         "--seconds", type=float, default=3, help="Discovery time (default 3, max 60)."
     )

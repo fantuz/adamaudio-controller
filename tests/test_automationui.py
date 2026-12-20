@@ -52,7 +52,7 @@ class DesktopAutomation(unittest.TestCase):
         self.assertTrue(condition())
 
     def call(self, payload=None):
-        return http_call(self.service.http.port, self.service.gateway.token, payload)
+        return http_call(self.service.http, self.service.gateway.token, payload)
 
     def test_off_by_default_dialog_export_and_stop(self):
         s = self.service
@@ -260,7 +260,7 @@ class DesktopAutomation(unittest.TestCase):
         self.app.processEvents()
         width = d.width()
         text = " ".join(label.text() for label in d.findChildren(QLabel))
-        self.assertIn("HTTP API requires a bearer token", text)
+        self.assertIn("HTTPS API requires a bearer token", text)
         self.assertIn("Tools → Browser remote", text)
 
         def failed(field, endpoint):
@@ -291,20 +291,20 @@ class DesktopAutomation(unittest.TestCase):
                 tcp.listen()
                 port = tcp.getsockname()[1]
                 d.port.setValue(port)
-                failed(d.port, f"HTTP port {port}")
+                failed(d.port, f"HTTPS port {port}")
                 d.close()
                 s.show()
-                self.assertIn(f"HTTP port {port}", d.address.text())
+                self.assertIn(f"HTTPS port {port}", d.address.text())
             failed(d.osc_port, f"OSC port {osc_port}")
-            self.assertIn("HTTP is off", d.address.text())
+            self.assertIn("HTTPS is off", d.address.text())
             with socket.socket() as released:
                 released.bind(("127.0.0.1", port))
         d.start.click()
         self.assertEqual((s.http.port, s.osc.port), (port, osc_port))
         self.assertEqual(d.badge.text(), "READ ONLY")
-        self.assertIn(f"http://127.0.0.1:{port}/v1/status", d.address.text())
+        self.assertIn(f"https://127.0.0.1:{port}/v1/status", d.address.text())
         self.assertNotIn("Not started", d.address.text())
-        self.assertEqual(http_call(port, "")[0], 401)
+        self.assertEqual(http_call(s.http, "")[0], 401)
         self.assertEqual(self.call()[0], 200)
         d.start.click()
         self.assertEqual(d.badge.text(), "STOPPED")

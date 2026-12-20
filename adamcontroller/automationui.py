@@ -19,6 +19,7 @@ from .dialogs import button, card, label, row
 from .homeassistant import home_assistant_dashboard, home_assistant_yaml
 from .listenerror import listen_error
 from .osc import OscServer
+from .trustui import trust_button
 
 
 class ListenerError(OSError):
@@ -26,9 +27,9 @@ class ListenerError(OSError):
 
     def __init__(self, port, osc, cause):
         self.osc = osc
-        self.message = listen_error("OSC" if osc else "HTTP", port, cause)
+        self.message = listen_error("OSC" if osc else "HTTPS", port, cause)
         if osc:
-            self.message += " HTTP is off."
+            self.message += " HTTPS is off."
         super().__init__(cause.errno, self.message)
 
 
@@ -77,7 +78,7 @@ class ListenerStatus:
         if gateway:
             self.failure = ""
             badge = "DEMO CONTROL" if gateway.controls else "READ ONLY"
-            address = f"http://127.0.0.1:{http.port}{gateway.http_base}/status"
+            address = f"https://127.0.0.1:{http.port}{gateway.http_base}/status"
             if osc:
                 address += f"\nOSC   127.0.0.1:{osc.port}   {gateway.osc_base}/status"
         else:
@@ -245,19 +246,19 @@ class AutomationDialog(QDialog):
         layout.addLayout(row(label("Local automation", "heading"), None, self.badge))
         layout.addWidget(
             label(
-                "The /v1/status HTTP API requires a bearer token. For web controls in Demo, "
+                "The /v1/status HTTPS API requires a bearer token. For web controls in Demo, "
                 "choose Tools → Browser remote.",
                 wrap=True,
             )
         )
         frame, box = card()
         self.port = port_box(8765)
-        self.port.setAccessibleName("HTTP port")
+        self.port.setAccessibleName("HTTPS port")
         self.enable_osc = QCheckBox("Enable OSC")
         self.osc_port = port_box(9000)
         self.osc_port.setAccessibleName("OSC port")
         self.enable_osc.toggled.connect(self.refresh)
-        box.addLayout(row(label("HTTP port", ""), self.port, None, self.enable_osc, self.osc_port))
+        box.addLayout(row(label("HTTPS port", ""), self.port, None, self.enable_osc, self.osc_port))
         self.allow = QCheckBox("Allow Demo commands")
         self.start = button("Start", self.toggle, "primary")
         box.addLayout(row(self.allow, None, self.start))
@@ -271,7 +272,8 @@ class AutomationDialog(QDialog):
         self.export = button("Export Home Assistant…", self.export_yaml, "bar")
         self.dashboard = button("Export dashboard…", self.export_dashboard, "bar")
         self.dashboard.setToolTip("Read-only Home Assistant dashboard for the desktop package")
-        box.addLayout(row(self.copy, self.export, self.dashboard, None))
+        self.trust = trust_button(self, lambda: service.http.context)
+        box.addLayout(row(self.copy, self.trust, self.export, self.dashboard, None))
         box.addWidget(
             label(
                 "Keep the token private. Store it in Home Assistant’s secrets.yaml. "
@@ -304,6 +306,7 @@ class AutomationDialog(QDialog):
         self.enable_osc.setEnabled(not running)
         self.osc_port.setEnabled(not running and self.enable_osc.isChecked())
         self.allow.setEnabled(not running and not s.window.live and bool(s.window.pair))
+        self.trust.setEnabled(running)
         self.copy.setEnabled(running)
         self.export.setEnabled(running)
         self.dashboard.setEnabled(running)

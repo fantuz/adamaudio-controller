@@ -44,6 +44,11 @@ class ConnectionCheck(unittest.TestCase):
         self.assertEqual(client.call("/take", b"no audio", meta={})[0], 404)
         self.assertEqual(client.call("/clock", {})[0], 404)
         self.assertEqual(set(server.connection_steps()), {"/", "/pair", "/task"})
+        payload = client.call("/task", {})[1]
+        self.assertEqual(client.call("/display", {"receipt": payload["receipt"]})[0], 200)
+        self.assertIn("/display", server.connection_steps())
+        self.assertIn("Audio disabled", server.progress())
+        self.assertEqual(client.call("/take", b"no audio", meta={})[0], 404)
         self.assertIsNone(server.poll())
 
     def test_fresh_stale_and_mismatched_status_without_exporting_secrets(self):
@@ -66,6 +71,19 @@ class ConnectionCheck(unittest.TestCase):
         report = connection_status(owner)
         self.assertIn("Live matches", report["Controller status"])
         self.assertIn("read only", report["Controller status"])
+        steps = {"/": 0, "/pair": 3, "/task": 4}
+        phone = SimpleNamespace(connection_steps=lambda: steps)
+        self.assertIn("Display unconfirmed", connection_status(owner, phone)["Phone check"])
+        steps["/display"] = 4.125
+        with patch("adamcontroller.connectionui.monotonic", return_value=6):
+            self.assertIn(
+                "Display confirmed (125 ms", connection_status(owner, phone)["Phone check"]
+            )
+        steps["/display"] = 4.002
+        with patch("adamcontroller.connectionui.monotonic", return_value=64.001):
+            self.assertIn("Display confirmed", connection_status(owner, phone)["Phone check"])
+        with patch("adamcontroller.connectionui.monotonic", return_value=64.002):
+            self.assertIn("over 1 min", connection_status(owner, phone)["Phone check"])
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "report.json"
             export_status(path, report)
