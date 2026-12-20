@@ -6,6 +6,8 @@ Use the [quality standard](QUALITY.md) to choose the required cases and the [bla
 
 [Original v3.0.0 defects](https://github.com/fantuz/adamaudio-controller/issues/150) · [Results](VALIDATION-v3.0.1.csv) · [Release verification](https://github.com/fantuz/adamaudio-controller/issues/151)
 
+The [Windows Sandbox source run](https://github.com/fantuz/adamaudio-controller/issues/151#issuecomment-7878826236) passed 1,393 tests. The separate dialog matrix passed 10 checks per scale on both Windows and offscreen Qt. At 200%, an early test tried to capture the phone hint below the viewport. The [retest](https://github.com/fantuz/adamaudio-controller/issues/150#issuecomment-7878772336) scrolled it into view and verified its contrast on both desktop palettes. The results sheet records this source checkpoint. See the release tracker for the subsequent hosted builds, public downloads and installed tests.
+
 Start in A7V Demo with services stopped. Use the controller theme. Run the following command in a fresh process at each `QT_SCALE_FACTOR` of 1, 1.25, 1.5 and 2. Set `QT_QPA_PLATFORM` to `offscreen` first, then `windows` on an active Windows desktop. Repeat with the installed modules. Keep the microphone and playback off.
 
 ```sh
@@ -16,6 +18,20 @@ python -m unittest -v tests.test_qualification_popups tests.test_connection_cont
 2. Under **Tools → Automation → Connection checks**, switch from Services to Phone and back. Inspect the tabs, status, hints, address, port and certificate fields on both light and dark desktop palettes. Require at least 4.5:1 contrast for normal and selected text. Leave pairing stopped.
 3. Under **Tools → Studio → Snapshot & recovery → Operation history**, inspect the unused space after the last column with no entries and with a simulated operation. It should match the section fill across the full width. Verify that the columns still fit their contents.
 4. Repeat the [file and input dialog checks](#file-and-input-dialog-contrast). Record native interaction separately from offscreen rendering, human observation and device testing.
+
+### Windows reference views
+
+These captures use native Qt widgets at 100% scale in Windows Sandbox with synthetic data. The original v3.0.0 menus hid 12 logical pixels of the final row at this scale. Check the lower edge of **Deferred** before moving the selection.
+
+![Evidence menu showing the complete Deferred row](../assets/qualification-evidence-301.png)
+
+The phone form should remain legible with no invitation active. Check the two certificate placeholders, port number and help text.
+
+![Phone tab with readable certificate fields and pairing stopped](../assets/connection-phone-301.png)
+
+The header should continue to the right edge after the final status column, regardless of whether the history contains entries.
+
+![One simulated operation with a continuous dark header](../assets/operation-history-301.png)
 
 ## v3.0.0 monitor qualification
 
