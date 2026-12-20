@@ -61,7 +61,9 @@ class ToolsWindow(QDialog):
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search all tools")
         self.search.setAccessibleName("Search all tools")
-        self.search.setAccessibleDescription("Use Up and Down to browse, then Enter to choose.")
+        self.search.setAccessibleDescription(
+            "Use Up and Down to browse, Page Up and Page Down to skip, then Enter to choose."
+        )
         self.search.setClearButtonEnabled(True)
         self.search.installEventFilter(self)
         header = row(label("Tools", "heading"), self.search)
@@ -106,7 +108,7 @@ class ToolsWindow(QDialog):
         listing.addWidget(self.empty)
         listing.addStretch()
         self.count = label("")
-        self.keys = label("↑ ↓   Browse      Enter   Choose")
+        self.keys = label("↑ ↓   Browse    PgUp PgDn   Skip    Enter   Choose")
         layout.addLayout(row(self.count, None, self.keys, None, button("Close", self.reject)))
         self.search.textChanged.connect(self._filter)
         self.categories.currentRowChanged.connect(self._category)
@@ -174,6 +176,7 @@ class ToolsWindow(QDialog):
             heading.setVisible(count > previous)
         self.empty.setVisible(count == 0)
         self.count.setText(f"{count} tool" + ("" if count == 1 else "s"))
+        self.count.setAccessibleName(self.count.text() + " matching")
         # Reserve the longest available caption even while filtering. Font
         # metrics can differ substantially between native and offscreen Qt.
         widest = max(
@@ -211,12 +214,27 @@ class ToolsWindow(QDialog):
             if widget is self.scroll.viewport() or widget.hasFocus():
                 self.reveal.start(0)
         if event.type() == QEvent.KeyPress and not event.modifiers():
-            if event.key() in (Qt.Key_Up, Qt.Key_Down):
+            arrow = event.key() in (Qt.Key_Up, Qt.Key_Down)
+            page = event.key() in (Qt.Key_PageUp, Qt.Key_PageDown)
+            edge = widget is not self.search and event.key() in (Qt.Key_Home, Qt.Key_End)
+            if arrow or page or edge:
                 targets = [b for b in self.buttons.values() if b.isVisible() and b.isEnabled()]
                 if targets:
-                    forward = event.key() == Qt.Key_Down
+                    forward = event.key() in (Qt.Key_Down, Qt.Key_PageDown, Qt.Key_End)
                     current = targets.index(widget) if widget in targets else (-1 if forward else 0)
-                    target = targets[(current + (1 if forward else -1)) % len(targets)]
+                    if edge:
+                        index = -1 if forward else 0
+                    elif page:
+                        height = max(
+                            1, targets[0].height() + self.scroll.widget().layout().spacing()
+                        )
+                        step = max(1, self.scroll.viewport().height() // height - 1)
+                        index = max(
+                            0, min(len(targets) - 1, current + (step if forward else -step))
+                        )
+                    else:
+                        index = (current + (1 if forward else -1)) % len(targets)
+                    target = targets[index]
                     target.setFocus(Qt.TabFocusReason)
                     self.scroll.ensureWidgetVisible(target, 0, 8)
                 return True

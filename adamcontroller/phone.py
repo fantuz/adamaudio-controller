@@ -107,6 +107,14 @@ class PhoneServer:
         self._clocks = {}
         self._traffic = deque()
 
+    def _now(self):
+        """Session clock. Offline rehearsals override it only on their own instance."""
+        return monotonic()
+
+    def _issue_invitation(self):
+        self._invite = secrets.token_hex(24)
+        self._deadline = self._now() + _LIFETIME
+
     def start(self):
         if self._thread or self._stop.is_set():
             raise RuntimeError("Create a new session to restart pairing.")
@@ -120,8 +128,7 @@ class PhoneServer:
             listener.timeout = 0.15
             port = listener.server_address[1]
             self._address = self._host if port == 443 else f"{self._host}:{port}"
-            self._invite = secrets.token_hex(24)
-            self._deadline = monotonic() + _LIFETIME
+            self._issue_invitation()
             self._thread = threading.Thread(target=self._listen, args=(listener,), daemon=True)
             self._thread.start()
         except BaseException:
@@ -133,7 +140,7 @@ class PhoneServer:
     def _listen(self, listener):
         try:
             with listener:
-                while not self._stop.is_set() and monotonic() < self._deadline:
+                while not self._stop.is_set() and self._now() < self._deadline:
                     listener.handle_request()
         finally:
             self._clear()
@@ -157,7 +164,7 @@ class PhoneServer:
     @property
     def url(self):
         with self._lock:
-            if self._invite and monotonic() < self._deadline:
+            if self._invite and self._now() < self._deadline:
                 return f"https://{self._address}/#{self._invite}"
             return ""
 
@@ -188,7 +195,7 @@ class PhoneServer:
 
     def status(self):
         with self._lock:
-            left = math.ceil(self._deadline - monotonic())
+            left = math.ceil(self._deadline - self._now())
             if left <= 0:
                 return "Session ended" if self._stop.is_set() else "Not started"
             state = "Paired" if self._session else "Waiting for one phone"
@@ -199,7 +206,7 @@ class PhoneServer:
     def progress(self):
         """A single local pairing hint. Never keep request content or client details."""
         with self._lock:
-            if "/display" in self._steps and monotonic() >= self._steps["/display"] + 60:
+            if "/display" in self._steps and self._now() >= self._steps["/display"] + 60:
                 return "Previous display receipt is over a minute old. Refresh on the phone."
             return self._progress
 
@@ -213,7 +220,7 @@ class PhoneServer:
             if self._stop.is_set():
                 return
             if status == 200 and route in ("/", "/pair"):
-                self._steps.setdefault(route, round(monotonic(), 3))
+                self._steps.setdefault(route, round(self._now(), 3))
             if self._session:
                 # A stale tab or another QR scan must not replace a successful pairing.
                 if route == "/pair" and status == 200 and "/task" not in self._steps:
@@ -241,7 +248,7 @@ class PhoneServer:
     def poll(self):
         with self._lock:
             capture, self._pending = self._pending, None
-            if not capture or monotonic() >= self._deadline:
+            if not capture or self._now() >= self._deadline:
                 return None
         import numpy as np
 
@@ -256,9 +263,9 @@ class PhoneServer:
     def _request(self, route, token, data, pcm=b""):
         if self.check_only and route not in _PAIRING_ROUTES:
             return 404, {}
-        arrival = monotonic() * 1000
+        arrival = self._now() * 1000
         with self._lock:
-            if monotonic() >= self._deadline:
+            if self._now() >= self._deadline:
                 return 410, {}
             if not self._authorized(route, token):
                 return 401, {}
@@ -269,7 +276,7 @@ class PhoneServer:
                 if not self._task or self._pending:
                     return 409, {}
                 self._reset_display()
-                self._steps["/task"] = monotonic()
+                self._steps["/task"] = self._now()
                 self._receipt = secrets.token_hex(16)
                 self._progress = (
                     "Measurement requested. Waiting for the phone to display the selection."
@@ -279,7 +286,7 @@ class PhoneServer:
                 if not self._receipt or data["receipt"] != self._receipt:
                     return 409, {}
                 self._receipt = ""
-                now = monotonic()
+                now = self._now()
                 if now >= self._steps["/task"] + 60:
                     self._progress = "Display request expired. Refresh on your phone."
                     return 409, {}
@@ -294,7 +301,7 @@ class PhoneServer:
                 nonce = secrets.token_hex(8)
                 if len(self._clocks) >= 32:
                     del self._clocks[next(iter(self._clocks))]
-                sent = monotonic() * 1000
+                sent = self._now() * 1000
                 self._clocks[nonce] = (start, arrival, sent)
                 return 200, {"id": nonce, "receive": arrival, "send": sent}
             if route == "/take":
@@ -331,7 +338,7 @@ class PhoneServer:
                 return 400, {}
             nonce, stop = item
             probe = self._clocks.get(nonce)
-            if not probe or nonce in probes or monotonic() - probe[2] / 1000 > _CLOCK_AGE:
+            if not probe or nonce in probes or self._now() - probe[2] / 1000 > _CLOCK_AGE:
                 return 409, {}
             probes[nonce] = (*probe, _timestamp(stop))
         timing = _timing(probes.values())

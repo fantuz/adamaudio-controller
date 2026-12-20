@@ -1,5 +1,13 @@
 # Coverage by model, platform and feature
 
+## v3.2.0 · Offline diagnostics and survey analysis
+
+[Software checks](VALIDATION-v3.2.0.csv) · [Procedure](TESTING.md#v320-verification) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/170)
+
+Discovery lab and Virtual phone use invented targets. Services & Security tests temporary loopback endpoints and locally generated configuration formats. Listening area reports relative levels within a matched survey setup. No feature expands the set of supported hardware writes.
+
+The [22 physical A7V checks](VALIDATION-v3.2.0-A7V.csv), real phones, live Home Assistant, physical MIDI, measurement, playback, human Demo sign-off and Windows ARM64 installer execution remain **NOT RUN**. Earlier sign-offs apply only to their recorded builds.
+
 ## v3.1.0 · Connections and calibration readiness
 
 [Procedure](TESTING.md#v310-verification) · [Software results](VALIDATION-v3.1.0.csv) · [A7V checklist](VALIDATION-v3.1.0-A7V.csv) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/161)

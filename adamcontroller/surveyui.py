@@ -2,21 +2,24 @@
 
 from PySide6.QtCore import QObject, QRunnable, QSignalBlocker, Qt, QThreadPool, Signal, Slot
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QComboBox,
     QDialog,
     QFileDialog,
     QGridLayout,
     QMessageBox,
     QScrollArea,
+    QSizePolicy,
     QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from . import survey, surveyio, surveyreadiness
+from . import survey, surveyinsights, surveyio, surveyreadiness
 from .dialogs import button, card, label, row
 from .phoneui import PhoneTab
 from .reviewui import fit_dialog
+from .surveyinsightsui import ListeningArea, Retakes
 from .surveymap import SurveyMap
 from .surveyplayer import SurveyPlayer
 from .surveyreadinessui import CalibrationReadiness
@@ -87,7 +90,7 @@ class SurveyDialog(QDialog):
         self.dirty = False
         self.setStyleSheet("""
             QTabWidget::pane { border:0; margin-top:6px; }
-            QTabBar::tab { background:#1b2029; color:#bac7d7; padding:9px 19px;
+            QTabBar::tab { background:#1b2029; color:#bac7d7; padding:9px 9px;
                 border-bottom:2px solid #35404f; }
             QTabBar::tab:selected { color:#6be6bc; border-color:#6be6bc; }
             QLineEdit, QSpinBox {background:#1b2029; color:#edf2f9; padding:6px; border:1px solid #39424f;}
@@ -100,17 +103,13 @@ class SurveyDialog(QDialog):
         self.load = button("Open…", self.open_file)
         self.save = button("Save as…", self.save_file)
         self.export = button("Export…", self.export_file)
-        layout.addLayout(
-            row(
-                label("Room survey", "heading"),
-                self.count,
-                None,
-                self.reset,
-                self.load,
-                self.save,
-                self.export,
-            )
-        )
+        self.header = QWidget()
+        self.header.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.top = QBoxLayout(QBoxLayout.TopToBottom, self.header)
+        self.top.setContentsMargins(0, 0, 0, 0)
+        self.top.addLayout(row(label("Room survey", "heading"), self.count, None))
+        self.top.addLayout(row(None, self.reset, self.load, self.save, self.export))
+        layout.addWidget(self.header)
         self.tabs = QTabWidget()
         self.tabs.setAccessibleName("Room survey workflow")
         self.condition_warning = label(
@@ -123,14 +122,21 @@ class SurveyDialog(QDialog):
         self.phone = PhoneTab()
         self.review = SurveyMap()
         self.readiness = CalibrationReadiness(self, owner)
+        self.conditions_changed = False
+        self.retakes = Retakes(self)
+        self.area = ListeningArea(self)
+        self.readiness.conditions.connect(self._insights)
         self._capture_page()
         for title, page in (
             ("Capture", self.capture),
             ("Phone", self.phone),
             ("Review", self.review),
             ("Readiness", self.readiness),
+            ("Retakes", self.retakes),
+            ("Listening area", self.area),
         ):
             self.tabs.addTab(_scroll(page), title)
+        self.tabs.setTabToolTip(5, "Listening area")
         layout.addWidget(self.tabs, 1)
         self.status = label(
             "Start with Check. Pair a phone or import a mono recording. No speaker settings are changed.",
@@ -149,8 +155,23 @@ class SurveyDialog(QDialog):
         for box in (self.zone, self.side, self.stage):
             box.currentIndexChanged.connect(self._target)
         self.review.set_rows([])
+        self._insights(False)
         self._mode()
         fit_dialog(self, 1000, 723)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        # Leave enough room for the largest counter and avoid eliding workflow tabs.
+        room = self.width() - 38
+        needed = sum(self.top.itemAt(i).minimumSize().width() for i in range(2))
+        self.top.setDirection(
+            QBoxLayout.TopToBottom if room < needed + 56 else QBoxLayout.LeftToRight
+        )
+        compact = self.tabs.tabBar().fontMetrics().horizontalAdvance("Listening area") > room / 5
+        self.tabs.setTabText(5, "Area" if compact else "Listening area")
+        style = "QTabBar::tab {font-size:12px; padding:9px 5px;}" if compact else ""
+        if self.tabs.tabBar().styleSheet() != style:
+            self.tabs.tabBar().setStyleSheet(style)
 
     def _capture_page(self):
         layout = QVBoxLayout(self.capture)
@@ -238,6 +259,8 @@ class SurveyDialog(QDialog):
         recording = self.player.active
         busy = self.job is not None or recording or self.readiness.stage is not None
         self.readiness.setEnabled(not busy)
+        self.retakes.setEnabled(not busy)
+        self.area.setEnabled(not busy)
         self.readiness.update_evidence()
         demo = bool(self.rows and self.rows[0]["origin"] == "Demo")
         self.phone.paused = busy
@@ -260,7 +283,7 @@ class SurveyDialog(QDialog):
         self.done_button.setEnabled(not self.job and not self.readiness.stage)
         n = len(self.rows)
         prefix = "DEMO" if demo else "SURVEY"
-        self.count.setText(f"{prefix}  ·  {n} / {survey.MAX_ROWS}" + (" *" if self.dirty else ""))
+        self.count.setText(f"{prefix} · {n} / {survey.MAX_ROWS}" + (" *" if self.dirty else ""))
         left = surveyio.missing(self.rows, self.mode.currentText(), self.stage.currentText())
         total = 2 * self.zone.count()
         self.coverage.setText(
@@ -305,6 +328,39 @@ class SurveyDialog(QDialog):
     def notice(self, message):
         self.status.setText(message)
 
+    def _insights(self, changed):
+        self.conditions_changed = changed
+        advice, reports = surveyinsights.analyze(self.rows, changed=changed)
+        self.retakes.update_rows(advice, bool(self.rows))
+        self.area.update_rows(reports)
+
+    def select_retake(self, item):
+        if self.job or self.player.active or self.readiness.stage:
+            return
+        if not item.task:
+            self.tabs.setCurrentIndex(3)
+            return
+        if self.phone.server:
+            self.notice("Stop phone sharing before selecting a retake.")
+            return
+        task = item.task
+        with (
+            QSignalBlocker(self.mode),
+            QSignalBlocker(self.zone),
+            QSignalBlocker(self.side),
+            QSignalBlocker(self.stage),
+        ):
+            self.mode.setCurrentText(task["mode"])
+            self.zone.clear()
+            self.zone.addItems(survey.LOCATIONS[task["mode"]])
+            self.zone.setEnabled(self.zone.count() > 1)
+            self.zone.setCurrentText(task["zone"])
+            self.side.setCurrentText(task["side"])
+            self.stage.setCurrentText(task["stage"])
+        self._target()
+        self.tabs.setCurrentIndex(0)
+        self.notice(f"Match this setup before repeating · {item.setup}")
+
     def _analyze(self, func, *args):
         if self.job or self.player.active:
             return
@@ -347,6 +403,7 @@ class SurveyDialog(QDialog):
         self.review.set_rows(clean)
         self.rows = clean
         self.dirty = dirty
+        self._insights(self.conditions_changed)
         self._refresh()
 
     def _receive(self, packet):

@@ -1,5 +1,20 @@
 # ADAM Controller roadmap
 
+## v3.2.0 · Offline diagnostics and listening area analysis
+
+[Milestone 23](https://github.com/fantuz/adamaudio-controller/milestone/23) · [Release checks #170](https://github.com/fantuz/adamaudio-controller/issues/170) · [Verification](TESTING.md#v320-verification)
+
+| Area | What you can do |
+| --- | --- |
+| [Discovery lab](DISCOVERY-LAB.md) | Rehearse 11 discovery and recovery scenarios on three adapter choices with adjustable delay, jitter and loss. |
+| [Services & Security](SERVICE-CHECKS.md) | Check port conflicts, authenticated loopback access, certificate changes and Home Assistant files. Save a redacted report. |
+| [Virtual phone](VIRTUAL-PHONE.md) | Rehearse invitation, display receipt and upload recovery without a phone, microphone or network connection. |
+| [Retakes](SURVEY.md) | Inspect why a take needs attention and select the corresponding task without starting it. |
+| [Listening area](SURVEY-MAP.md) | Compare matched five-position ranges at 24 frequencies separately by side and export printable HTML or CSV. |
+| [Desktop reliability](TESTING.md#v320-verification) | Use paging and boundary keys in Tools. Rehearse a long session and verify cleanup after a late Workbench result. |
+
+The [22 A7V checks](VALIDATION-v3.2.0-A7V.csv) require new device evidence. Simulations cannot confirm a physical phone display, a specific firewall policy, microphone accuracy or sound quality.
+
 ## v3.1.0 · Silent qualification and automatic HTTPS
 
 [Milestone 22](https://github.com/fantuz/adamaudio-controller/milestone/22) · [Release checks #161](https://github.com/fantuz/adamaudio-controller/issues/161) · [Verification](TESTING.md#v310-verification)

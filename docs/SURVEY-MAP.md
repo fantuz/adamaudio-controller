@@ -18,6 +18,21 @@ adamctl survey --example --mode Roaming --output roaming.json
 
 Use **Open…** to review either JSON file. Simulated and recorded takes must stay in separate surveys.
 
+## Compare the listening area
+
+Open the simulated `guided.json` above and choose **Listening area** (**Area** in a narrow window). Select Left and then Right. Each setup has a separate 24-band table. Select any row to inspect Before and After at the seat and each of the four 20 cm offsets. Use **Retakes** for missing or questionable evidence. A single simulated pass per target is **Indicative**.
+
+**Paired** counts positions with both stages. At each frequency the range is the highest relative level minus the lowest across the same five positions. Change is After range minus Before range. For example, a drop from 6 dB to 4 dB gives −2 dB. The readings became more even in that band. This alone tells you nothing about how close either response is to a target curve.
+
+- The summary identifies the largest narrowing and widening visible at 0.1 dB precision. A dash means there is no qualifying result in that direction.
+- A possible peak or dip requires a difference of at least 3 dB from **both** adjacent bands in the same direction at three or more of the five positions. End bands and comparisons with a withheld neighbour have no shape flag. These are prompts to investigate, with no acoustic diagnosis or automatic EQ.
+- **Repeatable** requires clean preceding checks, voice processing off and two independent, consistent takes per position and stage. Missing checks, unknown voice processing or a single independent take limit confidence to **Indicative**.
+- **Withheld** keeps the raw readings available for troubleshooting. A missing position, incompatible stages, reused data across targets, a failed check or a blocking warning prevents an area comparison. A repeat span over 1 dB suppresses the affected band. **Readiness** reporting changed monitor settings suppresses all comparisons on this page.
+
+**Export area…** writes all Guided setups to a new local printable HTML or CSV file. CSV contains one row per position and band, with the same range repeated across the five positions. Empty comparison cells mean withheld. **Export…** in the main survey header continues to produce the original survey report.
+
+The monitor comparison is session-only. Opening a saved survey or clearing Readiness discards those readings. Always verify the physical setup independently. Area exports carry the reason for withheld comparisons and exclude snapshots, network details and audio. No measurement changes are written to the monitors.
+
 ## What the tiles mean
 
 | Measurement | How to read it |

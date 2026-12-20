@@ -266,6 +266,9 @@ class Controller(QWidget):
         self.presets_action = tools.addAction("Stereo presets…", self.open_presets)
         self.stereo_health_action = tools.addAction("Stereo health…", self.open_stereo_health)
         self.lab_action = tools.addAction("Virtual speaker lab…", self.open_lab)
+        self.discovery_lab = tools.addAction("Discovery lab…", self.open_discovery_lab)
+        self.virtual_phone = tools.addAction("Virtual phone…", self.open_virtual_phone)
+        self.services_action = tools.addAction("Services && Security…", self.open_services)
         self.record_action = tools.addAction("Record and replay…", self.open_recorder)
         self.desktop_action = tools.addAction("Appearance && keys…", self.desktop_options)
         self.guide_action = tools.addAction("Keyboard guide…", self.open_guide)
@@ -331,6 +334,8 @@ class Controller(QWidget):
                     self.network_action,
                     compare,
                     self.lab_action,
+                    self.discovery_lab,
+                    self.virtual_phone,
                     self.record_action,
                     self.readiness_action,
                 ),
@@ -339,6 +344,7 @@ class Controller(QWidget):
                 "Automation",
                 (
                     self.automation_action,
+                    self.services_action,
                     self.browser_action,
                     self.mapping,
                     self.connections_action,
@@ -697,6 +703,23 @@ class Controller(QWidget):
         self.recorder_dialog.show()
         self.recorder_dialog.raise_()
         self.recorder_dialog.activateWindow()
+
+    def open_discovery_lab(self):
+        from .discoverylabui import DiscoveryLabDialog
+
+        if self.demo_enabled and not self.live:
+            DiscoveryLabDialog(self).exec()
+
+    def open_virtual_phone(self):
+        from .virtualphoneui import VirtualPhoneDialog
+
+        if self.demo_enabled and not self.live:
+            VirtualPhoneDialog(self).exec()
+
+    def open_services(self):
+        from .servicetestui import show_services
+
+        show_services(self)
 
     def open_lab(self):
         from .labui import LabDialog
@@ -1505,6 +1528,9 @@ class Controller(QWidget):
         self.browser_action.setVisible(self.demo_enabled)
         self.browser_action.setEnabled(self.browser.available())
         self.lab_action.setVisible(self.demo_enabled)
+        for action in (self.discovery_lab, self.virtual_phone):
+            action.setVisible(self.demo_enabled)
+            action.setEnabled(not self.live)
         self.open_setup.setVisible(not self.compact)
         self.note.setVisible(not self.compact or self.live or not pair)
         self.presets_action.setEnabled(len(pair or ()) == 2)
@@ -1920,6 +1946,8 @@ class Controller(QWidget):
             self.dialog.stop_scan()
         if getattr(self, "connection_checks", None) is not None:
             self.connection_checks.close()
+        if getattr(self, "service_checks", None) is not None:
+            self.service_checks.close()
         self.read_timer.stop()
         if self.read_token is not None:
             self.read_token.set()
@@ -2051,19 +2079,32 @@ def main():
                 from cryptography import x509
 
                 from .bassui import BassDialog
+                from .discoverylabui import DiscoveryLabDialog
                 from .labui import LabDialog
                 from .phonecert import qr_matrix
                 from .presets import execute_preset
                 from .presetui import PresetDialog
+                from .servicetestui import ServiceDialog
                 from .surveyui import SurveyDialog
+                from .virtualphoneui import VirtualPhoneDialog
 
+                discovery = DiscoveryLabDialog(window)
+                services = ServiceDialog(window)
+                phone = VirtualPhoneDialog(window)
+                if not discovery.trace.rowCount() or services.job or phone.trace.rowCount():
+                    app.exit(1)
+                    return
+                for dialog in (discovery, services, phone):
+                    dialog.deleteLater()
                 bass = BassDialog(window)
                 if bass.tabs.count() != 6:
                     raise RuntimeError("Bass Management tabs are missing.")
                 bass.deleteLater()
                 survey = SurveyDialog(window)
                 if (
-                    survey.tabs.count() != 4
+                    survey.tabs.count() != 6
+                    or survey.tabs.widget(4).widget() is not survey.retakes
+                    or survey.tabs.widget(5).widget() is not survey.area
                     or survey.phone.server
                     or survey.player.active
                     or not qr_matrix("https://127.0.0.1/")

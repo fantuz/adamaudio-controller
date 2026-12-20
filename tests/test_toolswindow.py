@@ -80,6 +80,24 @@ class ToolsWindowTests(unittest.TestCase):
         self.assertIs(self.app.focusWidget(), self.owner.tools)
         self.assertEqual(self.calls, [])
 
+    def test_page_and_edge_keys_keep_filter_and_skip_unavailable_actions(self):
+        d = self.dialog
+        d.search.setText("controller")
+        self.key(Qt.Key_Home)
+        self.assertIs(self.app.focusWidget(), d.search)
+        self.assertEqual(d.search.cursorPosition(), 0)
+        self.key(Qt.Key_PageDown)
+        self.key(Qt.Key_End)
+        self.assertIs(self.app.focusWidget(), d.buttons[self.actions[3]])
+        self.key(Qt.Key_Home)
+        self.assertIs(self.app.focusWidget(), d.buttons[self.actions[2]])
+        self.key(Qt.Key_PageDown)
+        self.assertIs(self.app.focusWidget(), d.buttons[self.actions[3]])
+        self.key(Qt.Key_PageUp)
+        self.assertIs(self.app.focusWidget(), d.buttons[self.actions[2]])
+        self.assertEqual(d.count.accessibleName(), "3 tools matching")
+        self.assertEqual(self.calls, [])
+
     def test_global_search_ignores_case_and_order_and_clears_category(self):
         d = self.dialog
         d.resize(800, 500)

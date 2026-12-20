@@ -16,9 +16,25 @@ On **Capture**, open **Measurement**, **Position or area**, **Speaker** or **Sta
 2. Use **Next missing** to select Right. Simulate that check, then switch to **Guided**. Each position has a separate Left and Right take. Use **Next missing** after each successful take, or select a position to repeat it. **Undo last** removes the most recent take.
 3. Switch to **After** and repeat the checks and the positions you want to compare. The stage only labels the measurement. The controller never changes a placement or a setting for you.
 4. Open **Review**. Select a side and frequency, then compare **Change** and the individual **Takes**. Try **Roaming** for a wider listening area. The [map guide](SURVEY-MAP.md) explains how to interpret colour, missing readings, repeatability and variation along a route.
-5. **Save as…** retains up to 120 takes as JSON. **Export…** writes a local HTML report or CSV. Use a new filename each time. Files contain derived readings and warnings and omit recordings, addresses and credentials. **New** clears the survey and stops pairing.
+5. Open **Retakes** for a prioritized list of issues. Choose **Select target** to set up Capture without starting it. Use **Listening area** (**Area** on narrow windows) to compare all 24 bands across the five Guided positions. [See an offline example and how to interpret the ranges](SURVEY-MAP.md#compare-the-listening-area).
+6. **Save as…** retains up to 120 takes as JSON. **Export…** writes a local HTML report or CSV. Use a new filename each time. Files contain derived readings and warnings and omit recordings, addresses and credentials. **New** clears the survey and stops pairing.
 
 A simulated take uses generated samples. The same simulated take repeated twice supplies no additional evidence. Once a survey contains simulated data, pairing, audio playback and recording import are disabled for that survey. An empty survey can still open real tools, even if the controller shows DEMO. For a silent rehearsal use **Simulate take** only.
+
+## Plan retakes
+
+**Retakes** reads the current survey. Choose a recommendation to see its stage, position, channel and input setup. **Select target** changes the Capture selection only. Match the input source, sample rate and voice processing manually. Stop phone sharing before changing targets from this page. **Next missing** on Capture remains useful for starting a new side or route.
+
+| Reason | Next step |
+|---|---|
+| Settings changed | Open Readiness and inspect the differences. Verify the original setup before comparing again. |
+| Clipping, noise, timing or gain | Reduce clipping or background noise, check clock drift and both markers, and keep gain fixed. Repeat both stages if gain changes. |
+| Processing, failed Check or Check first | Verify voice processing and obtain a clean Check before measuring the same side, stage and input setup. A later Check cannot qualify earlier takes. |
+| Duplicate or insufficient | Make two independent takes at each position and stage. A relabelled copy cannot count as evidence for another target. |
+| Variable | Recheck mic position, noise and gain where the repeat span exceeds 1 dB. |
+| Missing or incompatible | Supply the missing stage or position with the matching source, processing and sample rate. Roaming routes are optional. |
+
+Adding a clean take preserves earlier warnings. Save the original survey before using **Undo last** or **New** to repeat a failed sequence. Multiple recommendations can apply to the same measurement. A clear list alone cannot verify physical conditions.
 
 ## Calibration readiness
 
