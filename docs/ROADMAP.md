@@ -1,5 +1,11 @@
 # ADAM Controller roadmap
 
+## v3.0.1 · Dialog readability
+
+[Milestone 21](https://github.com/fantuz/adamaudio-controller/milestone/21) · [Display defects #150](https://github.com/fantuz/adamaudio-controller/issues/150) · [Release checks #151](https://github.com/fantuz/adamaudio-controller/issues/151) · [Verification](TESTING.md#v301-dialogs)
+
+Show complete choices in the six hardware qualification menus. Keep service and phone status readable on both desktop palettes and extend the dark Operation history header through unused space. Monitor and audio permissions stay unchanged.
+
 ## v3.0.0 · A7V qualification and recovery
 
 [Milestone 20](https://github.com/fantuz/adamaudio-controller/milestone/20) · [Release #144](https://github.com/fantuz/adamaudio-controller/issues/144) · [Bench #143](https://github.com/fantuz/adamaudio-controller/issues/143) · [Verification](TESTING.md#v300-monitor-qualification)

@@ -24,13 +24,34 @@ from .reviewui import fit_dialog
 FRESH_SECONDS = 15
 
 
-def _choice(name, values):
-    control = QComboBox()
-    control.addItems(values)
-    control.setAccessibleName(name)
-    control.setMaxVisibleItems(9)
-    control.setSizeAdjustPolicy(QComboBox.AdjustToContents)
-    return control
+class _Choice(QComboBox):
+    def __init__(self, name, values):
+        super().__init__()
+        # Fusion's menu scrollers cover part of a row. Choose a list before
+        # Qt creates the delegate and allow all ten reversible checks.
+        self.setStyleSheet("QComboBox { combobox-popup: 0; }")
+        self.addItems(values)
+        self.setAccessibleName(name)
+        self.setMaxVisibleItems(10)
+        self.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+
+    def showPopup(self):
+        # Compact the rows only on short displays. Let long case titles use
+        # more width than the collapsed selector between Back and Next.
+        space = self.screen().availableGeometry()
+        above = self.mapToGlobal(self.rect().topLeft()).y() - space.top()
+        below = space.height() - above - self.height()
+        available = max(above, below) - 4  # leave room for the popup frame
+        height = max(20, min(28, available // max(1, self.count())))
+        view = self.view()
+        style = (
+            f"QAbstractItemView::item {{ min-height: {height}px; padding: 0 8px; }}"
+            "QAbstractItemView::item:selected { background: #334c53; color: #edf2f9; }"
+        )
+        if view.styleSheet() != style:
+            view.setStyleSheet(style)
+        view.setMinimumWidth(min(view.sizeHintForColumn(0) + 2, space.width() - 4))
+        super().showPopup()
 
 
 class QualificationDialog(QDialog):
@@ -80,9 +101,9 @@ class QualificationDialog(QDialog):
         page.setAttribute(Qt.WA_StyledBackground)
         body = QVBoxLayout(page)
         body.setContentsMargins(0, 0, 8, 0)
-        self.phase = _choice("Test phase", PHASES)
-        self.side = _choice("Monitor for this entry", ())
-        self.step = _choice("Qualification case", ())
+        self.phase = _Choice("Test phase", PHASES)
+        self.side = _Choice("Monitor for this entry", ())
+        self.step = _Choice("Qualification case", ())
         self.step.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.step.setMinimumContentsLength(8)
         self.prev = button("Back", lambda: self.move(-1))
@@ -101,8 +122,8 @@ class QualificationDialog(QDialog):
         for item in (self.criterion, self.warning, self.reading, self.current):
             box.addWidget(item)
         body.addWidget(guide)
-        self.outcome = _choice("Operator result", ("Result…", *RESULTS))
-        self.observed = _choice("Operator observation", ("Evidence…", *OBSERVATIONS))
+        self.outcome = _Choice("Operator result", ("Result…", *RESULTS))
+        self.observed = _Choice("Operator observation", ("Evidence…", *OBSERVATIONS))
         self.evidence = row(self.outcome, self.observed)
         body.addLayout(self.evidence)
         self.note = QLineEdit()
@@ -135,7 +156,7 @@ class QualificationDialog(QDialog):
         self.save = button("Save private…", self.save_copy, "chip")
         self.close_button = button("Hide", self.hide, "chip")
         layout.addLayout(row(self.new, self.resume, self.save, None, self.close_button))
-        self.format = _choice("Report format", ("HTML", "CSV", "JSON"))
+        self.format = _Choice("Report format", ("HTML", "CSV", "JSON"))
         self.export = button("Export report…", self.export_copy)
         layout.addLayout(row(label("Redacted report", wrap=True), self.format, self.export, None))
         self.phase.currentIndexChanged.connect(self.change_phase)
@@ -358,9 +379,9 @@ class QualificationDialog(QDialog):
         self.bar.setValue(complete)
         name = " / ".join(self.book.models)
         dirty = " · Unsaved" if self.dirty else ""
+        entries = "1 entry" if self.book.count == 1 else f"{self.book.count} entries"
         self.progress.setText(
-            f"{name}   ·   {complete}/{len(CASES)} checks passed   ·   "
-            f"{self.book.count} entries{dirty}"
+            f"{name}   ·   {complete}/{len(CASES)} checks passed   ·   {entries}{dirty}"
         )
         reading = self.current_reading()
         self.reading.setText(

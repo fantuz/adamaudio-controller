@@ -1,5 +1,7 @@
 # ADAM Controller
 
+**[v3.0.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.0.1)** fixes clipped menus in Hardware qualification, low contrast in Connection checks and the white strip in Operation history. [Release notes](docs/releases/v3.0.1.md) · [Verification](docs/TESTING.md#v301-dialogs)
+
 **[v3.0.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.0.0)** adds a [26-step hardware checklist](docs/QUALIFICATION.md), [private baselines and interrupted-operation review](docs/PAIR-RECOVERY.md), [network timing and panel changes](docs/NETWORK-HEALTH.md) and [connection checks without audio](docs/CONNECTION-CHECKS.md). [Release notes](docs/releases/v3.0.0.md) · [Bench record](https://github.com/fantuz/adamaudio-controller/issues/143)
 
 An independent, open-source desktop remote for **one ADAM Audio A Series monitor or a stereo pair**. Ethernet carries control and diagnostics. Your audio interface supplies the sound over XLR or RCA.
@@ -27,6 +29,8 @@ The [v2.4.0 project library](docs/LIBRARY.md) keeps local versions of Studio pro
 **Local automation starts off.** HTTP and OSC share read-only status on this computer. You can enable linked level steps, mute and Dim for a Demo pair. These services cannot change physical monitors. Home Assistant must share the controller's loopback interface.
 
 ## Project quality
+
+The [v3.0.1 dialog checks](docs/TESTING.md#v301-dialogs) cover keyboard and pointer selection, both desktop palettes and four display scales. The [Windows Sandbox source run](https://github.com/fantuz/adamaudio-controller/issues/151#issuecomment-7878826236) passed 1,393 tests. See [#151](https://github.com/fantuz/adamaudio-controller/issues/151) for the release and Windows upgrade checks.
 
 **[v2.9.0 software checks passed](docs/TESTING.md#v290-verification-plans).** All 1,341 tests passed on each of six targets. The Windows x64 upgrade from v2.8.0 passed 459 installed tests. Desktop and CLI plans agreed on v2.8.0 exports. [Results](docs/VALIDATION-v2.9.0.csv) separate automated checks from physical testing.
 
@@ -85,7 +89,9 @@ Open [Tools, Channel and the selectors](docs/READINESS.md#controller-windows) in
 
 ![Separate Identify and Channel buttons above the linked level slider](assets/controller-windows.png)
 
-## Try v2.9.0 without hardware
+## Try the controller without hardware
+
+In Demo, open **Tools → Diagnostics → Hardware qualification…**. Choose a case and monitor, then record **NOT RUN** with **Deferred** evidence. Open **History** to review the entry. **Tools → Automation → Connection checks…** shows service status without starting a listener. **Tools → Studio → Snapshot & recovery… → Operation history** shows any interrupted operations for the selected pair.
 
 Enable Demo and open **Tools → Diagnostics → Verification plan… → Demo pair**. Mark a step **Reviewed** in Slot 1 and choose **Attention** for a step in Slot 2. **Hardware NOT RUN** remains visible. Export a copy before changing the inputs. With Demo off, open your own baseline inventory and add a follow-up if you have one.
 
