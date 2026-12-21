@@ -33,6 +33,25 @@ Open the simulated `guided.json` above and choose **Listening area** (**Area** i
 
 The monitor comparison is session-only. Opening a saved survey or clearing Readiness discards those readings. Always verify the physical setup independently. Area exports carry the reason for withheld comparisons and exclude snapshots, network details and audio. No measurement changes are written to the monitors.
 
+## Explore the frequency heatmap
+
+![Simulated 100 Hz response at five positions with optional 10 cm estimates](../assets/listening-area-340.png)
+
+In an empty Demo survey, choose **Listening area → Heatmap example…**. This opens a temporary simulation without adding takes. At **100 Hz** on **Left**, the five-position range falls from **6.80 to 1.87 dB**. Select the **Left** column in that row to see how the position 20 cm left of the seat compares with the seat itself. In **Before**, the difference is +3.88 dB. In **After**, it is +1.05 dB. This example uses its own illustrative levels, separate from the generated WAV and CLI examples.
+
+For an existing Guided survey, select a setup and a frequency in **Listening area**, then choose **Heatmap…**. The badge identifies **SIMULATED** Demo readings or **MEASURED** File or Phone inputs. Use the arrow keys or click a cell to inspect the position diagram. Clicking a tile selects that position in the table. On narrow screens, scroll down to the diagram.
+
+| View | Cell value | Summary for the selected frequency |
+| --- | --- | --- |
+| **Left** or **Right** | The level at the column position minus the level at the selected reference. Try **vs Seat** and **vs 20 cm forward**. | Highest minus lowest level across the five positions, independent of the reference. |
+| **Left − Right** | Left level minus Right level at the same position. A positive value means Left was louder in that band. | Largest absolute difference between the two sides across the five positions. |
+
+**Change** subtracts the Before cell from the After cell. Blue means negative and gold means positive. Colour saturates at ±6 dB. The summary always shows Before → After. The counts of lower and higher bands use the change in the summary metric rounded to 0.1 dB. For stereo, a lower summary means the largest imbalance shrank. A negative cell alone does not imply better balance.
+
+The comparison needs all five positions at both stages. Stereo also requires matching source, sample rate and processing on both sides and uses the lower confidence. A **—** marks missing inputs. **Hold** means the area comparison is withheld. Check **Retakes** or **Readiness** before interpreting the data. If the survey or Readiness changes, reopen the heatmap to review the new results.
+
+**Show interpolated 10 cm estimates** adds a line marked **≈** to each of the four outer tiles. Each estimate averages the displayed quantity at the seat and its 20 cm endpoint in dB before rounding. It illustrates a straight line between observations. Actual room levels can vary sharply in between. These estimates never fill gaps, contribute evidence, enter the summary or change your survey and exports.
+
 ## What the tiles mean
 
 | Measurement | How to read it |
@@ -41,7 +60,7 @@ The monitor comparison is session-only. Opening a saved survey or clearing Readi
 | **Guided** | Five stationary positions at ear height. The center is **Seat**. The other four points are 20 cm left, right, forward and back. The top of the map faces the monitors. |
 | **Roaming** | The four quadrants represent the named areas you walked. **Listening area** and **Room** are separate full walks. Each needs its own recording. Neither is calculated from the quadrants. |
 
-The map uses only positions and routes you label. It does not track movement, interpolate empty spaces or estimate absolute SPL, arrival time or room dimensions. No survey changes speaker settings.
+The **Review** map uses only positions and routes you label. It does not track movement, interpolate empty spaces or estimate absolute SPL, arrival time or room dimensions. No survey changes speaker settings.
 
 - **Before** and **After** show relative levels at the selected band. Blue means below the reference and gold means above. The reference is **Seat** for Guided and the **Listening area** walk for Roaming. The offset is the selected level minus that reference in the same stage. Without a usable reference the levels stay neutral and offsets are unavailable.
 - **Change** is After minus Before at the same location. Blue means a decrease and gold means an increase. Either direction can be useful. The table keeps both original levels visible.

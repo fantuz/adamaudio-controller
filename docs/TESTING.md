@@ -2,6 +2,39 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v3.4.0 verification
+
+[Results sheet](VALIDATION-v3.4.0.csv) · [Release tracker #191](https://github.com/fantuz/adamaudio-controller/issues/191) · [Physical checklist](VALIDATION-v3.4.0-A7V.csv)
+
+Start with the [v3.3 procedures](#v330-verification), including the full suite, fault scenarios, stress tests and browser fixtures, in a fresh Windows Sandbox. Disable external networking, microphone, camera, printer and clipboard redirection. Keep input files read-only and results separate. Use fresh processes for native Windows and offscreen Qt at 100%, 125%, 150%, 175% and 200%. Keep the guest display connected for native popups.
+
+| Case | Acceptance |
+| --- | --- |
+| V1 · Dropdowns | Check [shared controls](DESKTOP.md) and eight selector factories. Verify that a one-pixel crop fails the geometry check. Exercise first open, reopen, short and scrolling lists, keyboard cancellation, disabled and editable fields. |
+| V2 · EQ | Run [the three examples](EQ.md#understand-the-eq-recommendation). Expect Standard, Conservative and No correction. Check both the held-out and full preview benefits, the 0.10 dB threshold, weak evidence, UI, HTML and CLI. |
+| V3 · Heatmap | Compare [24 bands](SURVEY-MAP.md#explore-the-frequency-heatmap) over five positions. Verify signed differences within 0.01 dB, withheld mismatches, channel order, reference changes and optional estimates excluded from the summary. |
+| V4 · Diagnostics | Check partial discovery, direct read success, identity mismatch, stale or incompatible evidence, missing samples, timeouts and retries. Reverse and clear the [advice](DIAGNOSTIC-COMPARISON.md#next-steps). Match CSV content and check redaction. |
+| V5 · Phone | Run 200 rounds of [14 scenarios](VIRTUAL-PHONE.md). Expect 600 direct deliveries, 1,400 recoveries, 800 intentional blocks and no sockets. Reject a late upload after refresh without losing the newer phone display. Check missed confirmation and expired timing messages separately. |
+| V6 · Stability | Sample the A7V Demo dashboard for one hour and navigate Tools 120 times. Require unchanged idle images, restored focus, no unexpected commands, under 1 MiB retained Python heap growth, a completion marker and a clean exit. Record timer gaps over 500 ms. Test crash detection with a simulated exit code. |
+
+Run these focused checks from the repository root in addition to the full suite.
+
+```sh
+python -m unittest tests.test_desktop_choices tests.test_choice_inventory tests.test_interface_monitor
+python -m unittest tests.test_eqrecommendation tests.test_eqvalidationui tests.test_areaheatmap tests.test_areaheatmapui
+python -m unittest tests.test_recoveryadvice tests.test_diagnosticdiffui tests.test_virtualphone tests.test_virtualphoneui tests.test_phone
+python -m tests.stress_interface --seconds 3600
+```
+
+After publication verify a clean installation and an upgrade over v3.3.1 separately. Match installed files to the downloaded Windows x64 ZIP. Compare installed and portable CLI output and retest the menus and new workflows against installed modules. Keep visible human observation separate. Physical equipment, microphone and playback are **NOT RUN** by scope.
+
+### v3.4.0 development observations
+
+- Short menu fixtures reproduced clipping in eight desktop areas. A longer phone scenario title also needed more room at 200%. The shared control and shorter title passed the local five-scale retest.
+- Two heatmap layouts overflowed with a fallback font. Stacking controls fixed the narrow view. A native Windows test then exposed a 14-pixel scrollbar width change during resizing. The heatmap now reserves that space. A separate Studio menu sample changed at 125% without a size change. The keyboard fixture now opens away from the pointer and waits for exposure before comparing exact frames. The original cause remains unconfirmed.
+- A partial search could hide a withdrawn or unresolved peer. Both counters are checked even when the other endpoint is found. Compact diagnostics now keep guidance and context in separate tabs.
+- The host needed its offline dependency set for the phone tests. Two stalled development runs were stopped when a test inspected progress while holding the request lock. The test now reads after completion. A delayed upload could also erase a newer display confirmation. Refresh now retires the previous ticket. The combined phone and diagnostic retest passed all 40 checks.
+
 ## v3.3.1 verification
 
 [Original Windows defect #181](https://github.com/fantuz/adamaudio-controller/issues/181) · [Results sheet](VALIDATION-v3.3.1.csv) · [Release and installed results #182](https://github.com/fantuz/adamaudio-controller/issues/182)

@@ -17,7 +17,7 @@ def _db(value):
     return "—" if value is None else f"{value:+.1f}"
 
 
-def _swatch(value, reference):
+def swatch(value, reference):
     if value is None:
         return QColor("#1b222d")
     if reference is None:
@@ -27,7 +27,7 @@ def _swatch(value, reference):
     return QColor(*(round(a + (b - a) * amount) for a, b in zip((49, 63, 78), end)))
 
 
-class _Map(QWidget):
+class SurveyPlot(QWidget):
     """Only the labeled regions are drawn. Global walks sit outside the room quadrants."""
 
     selected = Signal(str)
@@ -39,11 +39,19 @@ class _Map(QWidget):
         self.mode = None
         self.focus = ""
 
-    def update_cells(self, mode, cells, reference):
+    def update_cells(self, mode, cells, reference, *, estimates=None):
         self.mode, self.cells, self.reference = mode, cells, reference
+        self.estimates = estimates or {}
         self.setAccessibleDescription(
             ", ".join(
-                f"{zone} {_db(value)} dB" for zone, value in cells.items() if value is not None
+                f"{zone} {_db(value)} dB"
+                + (
+                    f", interpolated at 10 cm {_db(self.estimates[zone])} dB"
+                    if zone in self.estimates
+                    else ""
+                )
+                for zone, value in cells.items()
+                if value is not None
             )
             or "No observations for this view"
         )
@@ -104,7 +112,7 @@ class _Map(QWidget):
             text(0, 3, self.width(), 23, title)
             for name, box in self._rectangles().items():
                 value = self.cells.get(name)
-                p.setBrush(_swatch(value, self.reference))
+                p.setBrush(swatch(value, self.reference))
                 p.setPen(
                     QPen(
                         QColor("#8bf3d0" if name == self.focus else "#344151"),
@@ -112,7 +120,7 @@ class _Map(QWidget):
                     )
                 )
                 p.drawRoundedRect(box, 8, 8)
-                y = box.center().y()
+                y = box.center().y() - (9 if name in self.estimates else 0)
                 caption = name.removeprefix("20 cm ").capitalize()
                 text(box.x(), y - 19, box.width(), 16, caption)
                 reading = _db(value) if value is not None or name not in self.cells else "Hold"
@@ -125,6 +133,16 @@ class _Map(QWidget):
                     16,
                     "#f3f6fa" if value is not None else "#9faebe",
                 )
+                if name in self.estimates:
+                    text(
+                        box.x(),
+                        y + 19,
+                        box.width(),
+                        16,
+                        f"10 cm ≈ {_db(self.estimates[name])}",
+                        11,
+                        "#edf2f9",
+                    )
             text(
                 0,
                 self.height() - 25,
@@ -162,7 +180,7 @@ class SurveyMap(QWidget):
         layout.addLayout(row(self.group, None, self.history))
         self.caption = label("", wrap=True)
         layout.addLayout(row(self.band, self.view, None, self.caption))
-        self.plot = _Map()
+        self.plot = SurveyPlot()
         self.plot.selected.connect(self._select)
         self.grid = table(["Zone", "Before", "After", "Change"])
         self.grid.setAccessibleName("Survey values in dB")

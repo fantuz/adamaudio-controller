@@ -10,8 +10,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import survey, surveyio
+from . import areaheatmap, survey, surveyio
 from . import surveyinsights as insights
+from .areaheatmapui import Heatmap
 from .dialogs import button, label, row
 from .reviewui import fit_dialog, populate, summary, table
 from .selectorwindow import ChoiceButton
@@ -322,6 +323,7 @@ class ListeningArea(QWidget):
         super().__init__()
         self.dialog = dialog
         self.reports = []
+        self.viewer = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(1, 5, 7, 4)
         self.group = ChoiceButton(
@@ -330,13 +332,14 @@ class ListeningArea(QWidget):
             "Show setup",
         )
         self.group.currentIndexChanged.connect(self.refresh)
+        self.heatmap = button("Heatmap…", self.open_heatmap)
         self.export = button("Export area…", self.save)
         self.export.setToolTip("Export all Guided setups to a new printable HTML or CSV file.")
         layout.addLayout(row(label("Listening area", "heading"), None, self.export))
         self.group.setStyleSheet("font-size:12px;")
         layout.addWidget(self.group)
         self.headline = summary()
-        layout.addWidget(self.headline)
+        layout.addLayout(row(self.headline, self.heatmap))
         layout.addWidget(
             label(
                 "Five-position range in dB · Smaller means more even levels. Select a band to see "
@@ -359,7 +362,13 @@ class ListeningArea(QWidget):
         layout.addWidget(self.levels, 1)
 
     def update_rows(self, reports):
+        if self.viewer is not None:
+            # A phone upload or changed Readiness can invalidate an open comparison.
+            self.viewer.reject()
         self.reports = reports
+        example = self.dialog.demo_enabled and not self.dialog.rows
+        self.heatmap.setText("Heatmap example…" if example else "Heatmap…")
+        self.heatmap.setEnabled(bool(reports) or example)
         old = self.group.currentData()
         choices = [(insights.setup_name(r["profile"], compact=True), r["profile"]) for r in reports]
         with QSignalBlocker(self.group):
@@ -370,6 +379,23 @@ class ListeningArea(QWidget):
         self.group.setEnabled(len(reports) > 1)
         self.export.setEnabled(bool(reports))
         self.refresh()
+
+    def open_heatmap(self):
+        if not self.heatmap.isEnabled() or self.viewer is not None:
+            return
+        if self.reports:
+            reports, profile, index = self.reports, self.group.currentData(), self.grid.currentRow()
+        elif self.dialog.demo_enabled and not self.dialog.rows:
+            reports = areaheatmap.example()
+            profile, index = reports[0]["profile"], survey.BANDS.index(100)
+        else:
+            return
+        self.viewer = Heatmap(self, reports, profile, max(0, index))
+        try:
+            self.viewer.exec()
+        finally:
+            self.viewer.deleteLater()
+            self.viewer = None
 
     def refresh(self):
         self.grid.setVisible(bool(self.reports))

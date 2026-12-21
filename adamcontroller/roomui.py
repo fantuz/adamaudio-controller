@@ -16,10 +16,11 @@ from PySide6.QtCore import (
     Slot,
 )
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QComboBox, QFileDialog, QGridLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QGridLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from .acoustics import analyze, simulate
 from .art import GOLD, INK, MINT, MUTED
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .roomfiles import RoomFiles, write_file
 from .roominsights import alignment_summary, confidence, screened
@@ -223,8 +224,7 @@ class _Plot(QWidget):
 
 
 def _combo(name, items, tip=""):
-    widget = QComboBox()
-    widget.setAccessibleName(name)
+    widget = ChoiceBox(name)
     widget.addItems(list(items))
     widget.setToolTip(tip)
     return widget

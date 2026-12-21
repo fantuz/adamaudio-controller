@@ -7,7 +7,6 @@ from pathlib import Path
 from PySide6.QtCore import QElapsedTimer, QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import (
     QBoxLayout,
-    QComboBox,
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
@@ -20,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from .art import db
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .projects import MAX_BYTES, Project, _location
 from .reviewui import fit_dialog, summary
@@ -30,10 +30,9 @@ from .timeline import MAX_SECONDS, Cue, Timeline
 
 
 def _select(title):
-    box = QComboBox()
-    box.setAccessibleName(title)
+    box = ChoiceBox(title)
     box.setMinimumContentsLength(12)
-    box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    box.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
     box.currentTextChanged.connect(box.setToolTip)
     return box
 

@@ -4,7 +4,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QFileDialog,
     QTabWidget,
@@ -14,6 +13,7 @@ from PySide6.QtWidgets import (
 
 from . import audit, backup, vendor
 from .art import GOLD, MINT
+from .desktopcontrols import ChoiceBox
 from .diagnostics import STYLE, fill, table
 from .dialogs import button, label, row
 from .presets import SIDES
@@ -48,8 +48,7 @@ class ComparisonPage(QWidget):
         layout.addWidget(self.inputs)
         self.summary = label("", "metric", wrap=True)
         layout.addWidget(self.summary)
-        self.group = QComboBox()
-        self.group.setAccessibleName("Audit category")
+        self.group = ChoiceBox("Audit category")
         self.group.addItems(("All rows", *groups))
         self.group.currentIndexChanged.connect(self.render_table)
         self.differences = QCheckBox("Differences only")
@@ -60,13 +59,11 @@ class ComparisonPage(QWidget):
             self.reverse = button("Swap files", self.swap, "chip")
             controls.addWidget(self.reverse)
         else:
-            self.profile = QComboBox()
+            self.profile = ChoiceBox("ADAM Control profile")
             self.profile.addItems(("Flat", "Manual"))
-            self.profile.setAccessibleName("ADAM Control profile")
             self.profile.currentIndexChanged.connect(self.render)
-            self.side = QComboBox()
+            self.side = ChoiceBox("Backup position")
             self.side.addItems(("Backup position…", *SIDES))
-            self.side.setAccessibleName("Backup position")
             self.side.currentIndexChanged.connect(self.render)
             controls.addWidget(self.profile)
             controls.addWidget(self.side)

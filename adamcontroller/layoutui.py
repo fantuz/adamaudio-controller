@@ -2,11 +2,12 @@
 
 from dataclasses import dataclass
 
-from PySide6.QtWidgets import QComboBox, QDialog, QFileDialog, QGridLayout, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QFileDialog, QGridLayout, QVBoxLayout
 
 from . import vendor
 from .art import GOLD, MINT, MUTED
 from .backplate import SPECS, validate_values
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .models import active_model
 from .positions import SIDES, Positions, key
@@ -88,8 +89,7 @@ class LayoutDialog(QDialog):
         layout.addWidget(self.current)
         self.system = label("", "", True)
         self.system.setMinimumHeight(30)
-        self.profile = QComboBox()
-        self.profile.setAccessibleName("Calibration profile")
+        self.profile = ChoiceBox("Calibration profile")
         self.profile.setMinimumWidth(110)
         self.profile.currentIndexChanged.connect(self.render)
         self.active = button("Active system", self.load, "chip")
@@ -130,8 +130,7 @@ class LayoutDialog(QDialog):
                 wrap=True,
             )
         )
-        self.binding = QComboBox()
-        self.binding.setAccessibleName("Remember speaker positions")
+        self.binding = ChoiceBox("Remember speaker positions")
         self.commit = button("Save and reconnect", self.save_positions)
         if self.live:
             layout.addWidget(label("POSITIONS ON THIS COMPUTER", "kicker"))

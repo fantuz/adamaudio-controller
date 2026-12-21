@@ -1,13 +1,14 @@
 """Compare the same virtual layout with saved alternatives, without touching devices."""
 
 from PySide6.QtCore import QSignalBlocker
-from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QFileDialog, QLineEdit, QVBoxLayout, QWidget
 
 from . import bassio
 from .art import GOLD, MINT
 from .bass import response
 from .bassopt import PRIORITIES
 from .bassplots import FrequencyPlot
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 from .reviewui import populate, table
 
@@ -32,8 +33,7 @@ class CompareTab(QWidget):
         self.remove = button("Remove", lambda: self.update_plan("remove"))
         self.export_button = button("Export…", self.export)
         layout.addLayout(row(self.name, self.add, self.use, self.remove, None, self.export_button))
-        self.priority = QComboBox()
-        self.priority.setAccessibleName("Comparison priority")
+        self.priority = ChoiceBox("Comparison priority")
         self.priority.addItems(PRIORITIES)
         self.priority.setCurrentIndex(1)
         self.priority.currentIndexChanged.connect(self.refresh)

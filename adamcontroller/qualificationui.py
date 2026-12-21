@@ -7,7 +7,6 @@ from PySide6.QtCore import Qt, QTimer, Slot
 from PySide6.QtWidgets import (
     QBoxLayout,
     QCheckBox,
-    QComboBox,
     QDialog,
     QFileDialog,
     QLineEdit,
@@ -19,6 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .qualification import (
     BY_CODE,
@@ -39,53 +39,12 @@ FRESH_SECONDS = 15
 COUNTDOWN = 5
 
 
-class _Choice(QComboBox):
+class _Choice(ChoiceBox):
     def __init__(self, name, values):
-        super().__init__()
-        # Fusion's menu scrollers cover part of a row. Choose a list before
-        # Qt creates the delegate and allow all ten reversible checks.
-        self.setStyleSheet("QComboBox { combobox-popup: 0; }")
+        super().__init__(name)
         self.addItems(values)
-        self.setAccessibleName(name)
         self.setMaxVisibleItems(10)
-        self.setSizeAdjustPolicy(QComboBox.AdjustToContents)
-
-    def showPopup(self):
-        # Compact the rows only on short displays. Let long case titles use
-        # more width than the collapsed selector between Back and Next.
-        space = self.screen().availableGeometry()
-        above = self.mapToGlobal(self.rect().topLeft()).y() - space.top()
-        below = space.height() - above - self.height()
-        available = max(above, below) - 4  # leave room for the popup frame
-        view = self.view()
-        # Keep all rows visible at 200% on a short screen without cropping text.
-        minimum = max(18, view.fontMetrics().height() + 1)
-        height = max(minimum, min(28, available // max(1, self.count())))
-        style = (
-            f"QAbstractItemView::item {{ min-height: {height}px; padding: 0 8px; }}"
-            "QAbstractItemView::item:selected { background: #334c53; color: #edf2f9; }"
-        )
-        if view.styleSheet() != style:
-            view.setStyleSheet(style)
-        view.setMinimumWidth(min(view.sizeHintForColumn(0) + 2, space.width() - 4))
-        super().showPopup()
-        # On a short Windows desktop Qt can clip the list to the space on one
-        # side of the button even though all rows fit on the screen. Let the
-        # popup overlap the button by the deficit, keeping the text full size.
-        popup = view.window()
-        if view.isVisible() and popup is not self.window():
-            content = sum(view.sizeHintForRow(i) for i in range(self.count()))
-            extra = content - view.viewport().height()
-            if extra > 0 and popup.height() + extra <= space.height():
-                rect = popup.geometry()
-                bottom = rect.bottom()
-                rect.setHeight(rect.height() + extra)
-                if rect.top() < self.mapToGlobal(self.rect().topLeft()).y():
-                    rect.moveBottom(bottom)
-                rect.moveTop(max(space.top(), min(rect.top(), space.bottom() - rect.height() + 1)))
-                popup.setGeometry(rect)
-                view.doItemsLayout()
-                view.scrollToTop()
+        self.setSizeAdjustPolicy(ChoiceBox.AdjustToContents)
 
 
 class OutstandingDialog(QDialog):
@@ -184,7 +143,7 @@ class QualificationDialog(QDialog):
         self.phase = _Choice("Test phase", PHASES)
         self.side = _Choice("Monitor for this entry", ())
         self.step = _Choice("Qualification case", ())
-        self.step.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.step.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
         self.step.setMinimumContentsLength(8)
         self.prev = button("Back", lambda: self.move(-1))
         self.next = button("Next", lambda: self.move(1))

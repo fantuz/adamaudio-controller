@@ -4,7 +4,6 @@ from PySide6.QtCore import QSignalBlocker, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
-    QComboBox,
     QDialog,
     QHBoxLayout,
     QLineEdit,
@@ -12,6 +11,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .lab import BUILDS, CHOICES, CONTROLS, MODELS, LabServer, display
 from .models import active_model
@@ -24,8 +24,7 @@ class _Slot:
         self.previous = None
         self.frame, layout = card()
         layout.setSpacing(8)
-        self.model = QComboBox()
-        self.model.setAccessibleName(name + " model")
+        self.model = ChoiceBox(name + " model")
         self.model.addItems([*MODELS, "Off"])
         self.model.setCurrentText("A7V")
         layout.addLayout(row(label(name, "kicker"), None, self.model))
@@ -51,13 +50,11 @@ class _Slot:
             wrap=True,
         )
         layout.addWidget(self.sub_hint)
-        self.setting = QComboBox()
-        self.setting.setAccessibleName(name + " control")
+        self.setting = ChoiceBox(name + " control")
         for key, spec in CONTROLS.items():
             if key != "identify":
                 self.setting.addItem(spec.label, key)
-        self.value = QComboBox()
-        self.value.setAccessibleName(name + " value")
+        self.value = ChoiceBox(name + " value")
         self.apply = button("Apply", self.external, "chip")
         layout.addLayout(row(self.setting, self.value, self.apply))
         self.setting.currentIndexChanged.connect(self.fill_values)
@@ -72,15 +69,13 @@ class _Slot:
         layout.addLayout(row(label("Delay"), self.latency, None, self.offline))
         self.lost = QCheckBox("Apply next write but lose its reply")
         layout.addWidget(self.lost)
-        self.unsupported = QComboBox()
-        self.unsupported.setAccessibleName(name + " unavailable control")
+        self.unsupported = ChoiceBox(name + " unavailable control")
         self.unsupported.addItem("None", "")
         for key, spec in CONTROLS.items():
             self.unsupported.addItem(spec.label, key)
         self.unavailable_caption = label("Unavailable")
         layout.addLayout(row(self.unavailable_caption, None, self.unsupported))
-        self.firmware = QComboBox()
-        self.firmware.setAccessibleName(name + " firmware scenario")
+        self.firmware = ChoiceBox(name + " firmware scenario")
         for key in BUILDS:
             self.firmware.addItem(key.title(), key)
         self.firmware.setCurrentIndex(self.firmware.findData("reference"))

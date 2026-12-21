@@ -7,11 +7,20 @@ from pathlib import Path
 import numpy as np
 
 from . import correction as eq
-from . import multieq
+from . import multieq, roominsights
 from .project import Settings
 
 PROFILES = (multieq.CONSERVATIVE, multieq.STANDARD)
 MAX_POSITIONS = 12
+MIN_BENEFIT = 0.1
+NO_CORRECTION = "No correction"
+RULE = (
+    f"Require at least {MIN_BENEFIT:.2f} dB benefit at every position in both the held-out "
+    "tests and the full preview. If both profiles qualify, prefer Conservative unless "
+    f"Standard adds at least {MIN_BENEFIT:.2f} dB to the held-out mean without lowering "
+    "either minimum. Imported curves need two clear takes per position. Without mic "
+    "correction, only Conservative is eligible for imported curves."
+)
 
 
 @dataclass(frozen=True)
@@ -49,6 +58,19 @@ class Strategy:
     predictions: tuple[Prediction, ...]
     bands: tuple[Band, ...]
     repeated: bool
+    preview_worst: float
+
+    @property
+    def mean_benefit(self):
+        return sum(p.benefit for p in self.predictions) / len(self.predictions)
+
+    @property
+    def worst_benefit(self):
+        return min(p.benefit for p in self.predictions)
+
+    @property
+    def meets_floor(self):
+        return self.worst_benefit >= MIN_BENEFIT and self.preview_worst >= MIN_BENEFIT
 
     @property
     def confidence(self):
@@ -59,7 +81,7 @@ class Strategy:
             return "Repeated input"
         if max(gains) == 0:
             return "No benefit"
-        return "Consistent" if min(gains) >= 0.1 else "Limited"
+        return "Consistent" if min(gains) >= MIN_BENEFIT else "Limited"
 
     @property
     def summary(self):
@@ -69,6 +91,70 @@ class Strategy:
             f"{self.profile} · {self.confidence} · {sum(b > 0 for b in gains)}/{n} improve "
             f"· worst benefit {min(gains):+.3f} dB"
         )
+
+
+@dataclass(frozen=True)
+class Recommendation:
+    profile: str
+    evidence: str
+    reason: str
+
+    @property
+    def title(self):
+        return f"Recommendation · {self.profile}    |    Evidence · {self.evidence}"
+
+
+def _recommend(conservative, standard, evidence):
+    """Screen both the test fits and the actual preview, never the power mean alone."""
+    if conservative.repeated or standard.repeated:
+        return Recommendation(
+            NO_CORRECTION, evidence, "Collect independent measurements at the matching positions."
+        )
+    if evidence not in ("Demo", "Limited", "Repeatable"):
+        return Recommendation(
+            NO_CORRECTION, evidence, "Collect two clear takes at each position before choosing EQ."
+        )
+    if conservative.meets_floor:
+        if not standard.meets_floor:
+            return Recommendation(
+                multieq.CONSERVATIVE, evidence, "Only Conservative helps enough at every position."
+            )
+        if evidence == "Limited":
+            return Recommendation(
+                multieq.CONSERVATIVE, evidence, "Without mic correction, prefer one gentle cut."
+            )
+        if (
+            standard.worst_benefit < conservative.worst_benefit
+            or standard.preview_worst < conservative.preview_worst
+        ):
+            return Recommendation(
+                multieq.CONSERVATIVE, evidence, "Standard lowers a worst-position benefit."
+            )
+        gain = standard.mean_benefit - conservative.mean_benefit
+        if gain < MIN_BENEFIT:
+            return Recommendation(
+                multieq.CONSERVATIVE,
+                evidence,
+                f"Standard adds less than {MIN_BENEFIT:.2f} dB to the held-out mean.",
+            )
+        return Recommendation(
+            multieq.STANDARD,
+            evidence,
+            f"Standard improves the held-out mean by {gain:.3f} dB more.",
+        )
+    if standard.meets_floor:
+        if evidence == "Limited":
+            return Recommendation(
+                NO_CORRECTION, evidence, "Only Standard passes. Verify mic correction first."
+            )
+        return Recommendation(
+            multieq.STANDARD, evidence, "Only Standard helps enough at every position."
+        )
+    if any(min(s.worst_benefit, s.preview_worst) < 0 for s in (conservative, standard)):
+        reason = "At least one position gets worse. Review the losses before changing EQ."
+    else:
+        reason = f"Neither profile clears {MIN_BENEFIT:.2f} dB at every position in both checks."
+    return Recommendation(NO_CORRECTION, evidence, reason)
 
 
 @dataclass(frozen=True)
@@ -82,6 +168,7 @@ class Assessment:
     high: float
     warnings: tuple[str, ...]
     strategies: tuple[Strategy, ...]
+    recommendation: Recommendation
 
     @property
     def heading(self):
@@ -143,10 +230,23 @@ def assessment_steps(curves, settings=Settings(), custom=None):
                     float(delta.mean()),
                 )
             )
-        strategies.append(
-            Strategy(profile, tuple(positions), tuple(bands), multieq.REPEATED in warnings)
+        # The full preview can pick different cuts from every individual test.
+        # Fit it separately after the held-out scoring to avoid leaking test data.
+        cuts = multieq._fit(grid, errors, supports, *limits)
+        response = eq.apply_filters(grid, cuts)
+        preview_worst = min(
+            p.before - eq._rms(error + response) for p, error in zip(positions, errors)
         )
+        strategies.append(
+            Strategy(
+                profile, tuple(positions), tuple(bands), multieq.REPEATED in warnings, preview_worst
+            )
+        )
+        yield f"{profile} · checked the full preview"
     c = curves[0]
+    evidence, _ = roominsights.confidence(
+        c.simulated, False, c.corrected, min(curve.clear_takes for curve in curves)
+    )
     yield Assessment(
         c.side,
         c.tag,
@@ -157,6 +257,7 @@ def assessment_steps(curves, settings=Settings(), custom=None):
         float(grid[-1]),
         tuple(warnings),
         tuple(strategies),
+        _recommend(*strategies, evidence),
     )
 
 
@@ -166,6 +267,7 @@ def cuts_text(p):
 
 def report(result):
     """A self-contained, inert, printable report. Never include the raw curves."""
+    advice = result.recommendation
     html = [
         '<!doctype html><html lang="en"><meta charset="utf-8">',
         """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">""",
@@ -181,13 +283,17 @@ def report(result):
         "Benefit is the reduction in predicted RMS error in dB. Negative values mean worse. "
         "Each row uses a separate fit. These are model predictions only. "
         "No EQ was applied. Verify the result with new measurements.</p>",
+        f"<h2>{escape(advice.title)}</h2><p>{escape(advice.reason)}</p><p>{escape(RULE)}</p>",
         "<p>Conflict means at least one loss. Consistent means all positions improve by at "
         "least 0.1 dB. Limited indicates smaller or mixed gains without losses.</p>",
         *(f"<p>{escape(w)}</p>" for w in result.warnings),
     ]
     for strategy in result.strategies:
         html.append(
-            f"<section><h2>{escape(strategy.summary)}</h2><table><thead><tr>"
+            f"<section><h2>{escape(strategy.summary)}</h2>"
+            f"<p>Held-out mean benefit {strategy.mean_benefit:+.3f} dB. "
+            f"Full preview minimum benefit {strategy.preview_worst:+.3f} dB.</p>"
+            "<table><thead><tr>"
             "<th>Held out</th><th>Before</th><th>Predicted</th><th>Benefit</th>"
             "<th>Result</th><th>Test cuts only</th></tr></thead><tbody>"
         )

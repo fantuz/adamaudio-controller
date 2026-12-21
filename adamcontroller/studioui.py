@@ -17,7 +17,6 @@ from PySide6.QtCore import (
 )
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDoubleSpinBox,
     QFileDialog,
     QGridLayout,
@@ -32,6 +31,7 @@ from PySide6.QtWidgets import (
 from . import __version__
 from .art import GOLD, MINT
 from .correction import TARGETS, check_target_range, eq_text
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .meter import curve_summary, microphone_curve
 from .project import (
@@ -82,8 +82,7 @@ class _Read(QRunnable):
 
 
 def _choose(name, items=()):
-    combo = QComboBox()
-    combo.setAccessibleName(name)
+    combo = ChoiceBox(name)
     combo.addItems(items)
     return combo
 
@@ -126,7 +125,7 @@ class StudioTab(QWidget):
         self.source = _choose("Before response")
         self.after = _choose("After response")
         for combo in (self.source, self.after):
-            combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            combo.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
             combo.setMinimumContentsLength(14)
             combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.target = _choose("Target response", TARGETS)

@@ -6,7 +6,6 @@ from PySide6.QtCore import QMicrophonePermission, QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
-    QComboBox,
     QMessageBox,
     QSizePolicy,
     QVBoxLayout,
@@ -14,14 +13,14 @@ from PySide6.QtWidgets import (
 )
 
 from .audioio import LEVEL, RATE, AudioStream, audio_api
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 
 
 def _selector(name):
-    box = QComboBox()
-    box.setAccessibleName(name)
+    box = ChoiceBox(name)
     box.setMinimumContentsLength(14)
-    box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+    box.setSizeAdjustPolicy(ChoiceBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
     box.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
     box.setMinimumWidth(150)
     return box
@@ -40,8 +39,7 @@ class AudioTools(QWidget):
         self.epoch = 0
         self.mic = _selector("Microphone")
         self.mic.addItem("Simulation" if self.demo_enabled else "Choose microphone…")
-        self.channel = QComboBox()
-        self.channel.setAccessibleName("Microphone channel")
+        self.channel = ChoiceBox("Microphone channel")
         self.channel.addItems(["In 1", "In 2"])
         self.output = _selector("Stereo output for sweeps")
         self.output.addItem("Choose output…")

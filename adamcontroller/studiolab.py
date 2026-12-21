@@ -6,9 +6,10 @@ from threading import Event, Lock
 
 from PySide6.QtCore import QObject, QRunnable, QSignalBlocker, QThreadPool, Signal, Slot
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QComboBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from .art import GOLD, MINT, MUTED
+from .desktopcontrols import ChoiceBox
 from .diagnostics import fill, table
 from .dialogs import button, label, row
 from .explorer import inspect_monitor
@@ -287,8 +288,7 @@ class StudioLab(QWidget):
         self.table.setAccessibleName("Lab peers, target membership and protocol counters")
         self.table.currentCellChanged.connect(self._controls)
         layout.addWidget(self.table, 1)
-        self.fault = QComboBox()
-        self.fault.setAccessibleName("Simulated fault for selected row")
+        self.fault = ChoiceBox("Simulated fault for selected row")
         self.fault.addItems(
             (
                 "Disconnect",

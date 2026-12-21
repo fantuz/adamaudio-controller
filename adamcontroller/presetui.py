@@ -7,7 +7,6 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
-    QComboBox,
     QDialog,
     QFileDialog,
     QHeaderView,
@@ -21,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from .art import GOLD, MINT, MUTED
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 from .presets import LABELS, OPTIONS, SIDES, Recall, display, load_preset, save_preset
 from .recovery import load_package, quarantine, save_journal
@@ -100,8 +100,7 @@ class PresetDialog(QDialog):
                 if key == "model":
                     self.table.setItem(r, 2 * i + 2, QTableWidgetItem("—"))
                     continue
-                edit = QComboBox()
-                edit.setAccessibleName(f"{side} {title}")
+                edit = ChoiceBox(f"{side} {title}")
                 edit.setMaxVisibleItems(12)
                 edit.addItems([display(key, x) for x in OPTIONS[key]])
                 edit.currentIndexChanged.connect(self.render)

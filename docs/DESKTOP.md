@@ -12,11 +12,22 @@ apply only in the open dialog. Moving focus leaves the current values intact.
 | Appearance & keys | Lower level key | Raise level key | Mute key | Dim key |
 | Calibration workbench | Microphone | Stereo & room | Subwoofer | Recall rehearsal with Demo enabled |
 
-Press F4 on a list with choices, use the arrow keys and press Enter to select
-or Escape to cancel. The list can open wider than the field to show long
-choices. It shows up to eight rows, or five for monitor addresses. A closed
-list ignores wheel changes until it has focus. On short screens the connection
-and appearance forms scroll to follow keyboard focus.
+### Dropdowns
+
+Click a field or focus it and press **F4**. Use the arrow keys to move,
+**Enter** to select or **Escape** to keep your current choice. In a long
+list, **Page Up** and **Page Down** move through the choices. **Home**
+and **End** jump to the first and last rows. A closed list ignores wheel
+changes until it has focus.
+
+The controller's dropdowns now use the same sizing and keyboard behavior
+across Calibration, Studio, diagnostics, automation and preferences. The
+list can open wider than its field and overlap it on a short screen to keep
+whole rows visible. Most lists show up to eight rows. The connection form
+shows five addresses, Discovery lab and Virtual phone show six scenarios,
+Studio backups shows six versions, the qualification guide shows ten
+checks and the recall table allows twelve rows. Longer lists scroll.
+System file pickers and action menus use their own controls.
 
 The two Preferences level fields have separate accessible names. Each minus
 and plus button identifies its target, direction and 0.5 dB step. The
@@ -45,12 +56,21 @@ Run from the repository root with the project's test dependencies. Use
 an isolated desktop for the native popup checks described in [Testing](TESTING.md).
 
 ```sh
+python -m unittest tests.test_choice_inventory tests.test_interface_monitor
+python -m unittest tests.test_desktop_choices tests.test_multieq_popups tests.test_survey_popups tests.test_qualification_popups
 python -m unittest tests.test_desktop_access tests.test_discoverylabui tests.test_workbench
 python -m tests.stress_workbench
 python -m tests.stress_demo
 python -m tests.stress_interface --seconds 3600
 ```
 
+- The source inventory checks for direct Qt dropdown imports outside the
+  shared control. Run the popup tests in fresh processes at 100%, 125%,
+  150%, 175% and 200% with the application theme. Check native Windows
+  and offscreen Qt separately. The common test exercises eight selector
+  factories in narrow fields, compares two images per open list, checks
+  scrolling at and beyond the eight-row limit and rejects even a one-pixel
+  cut on the last row. An empty or disabled list must stay closed.
 - The focused tests check keyboard focus, accessible names, popup geometry,
   text clipping, overlap and task timing. Discovery lab reruns the simulation
   and keeps the table intact when the timeline is identical. The test requires
@@ -74,10 +94,16 @@ python -m tests.stress_interface --seconds 3600
   sessions, checks bounded logs and samples idle focus and frames for a
   minute. Retained traced Python heap growth must stay below 1 MiB.
 - The hour exercise checks a fixed idle frame and focus, cycles through Tools
-  with the keyboard every 30 seconds and records a 100 ms timer heartbeat.
+  with Home, End and both paging keys every 30 seconds and records a 100 ms timer heartbeat.
   It reports gaps over 500 ms, the longest interval and traced Python heap
-  change and peak. These diagnostics exclude native Qt allocations. A short
-  run can check the harness, but only 3,600 seconds covers all 120 cycles.
+  change and peak. Retained Python heap growth must stay below 1 MiB.
+  These diagnostics exclude native Qt allocations. A short run can check
+  the harness, but only 3,600 seconds covers all 120 cycles.
+- A parent process requires both a completion marker and a clean exit from
+  the Demo exercise. Unhandled callback or thread exceptions, an early
+  exit, a crash during shutdown, or exceeding the requested duration by
+  60 seconds fails the check. The monitor tests simulate error exits and
+  timeouts without deliberately crashing Python.
 
 On short screens, Discovery lab and Services keep the vertical scrollbar visible when content extends below the window. Its appearance stays steady as the window resizes beneath the pointer.
 

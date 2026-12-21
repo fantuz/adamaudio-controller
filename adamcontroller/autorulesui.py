@@ -4,7 +4,6 @@ from time import monotonic, perf_counter_ns
 
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QDoubleSpinBox,
     QGridLayout,
@@ -13,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from .autorules import ACTIONS, MAX_RULES, SOURCES, Reading, Rule, Rules, preview
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .stereo import MAX_LEVEL, MIN_LEVEL
 
@@ -46,7 +46,8 @@ class RuleDialog(QDialog):
         for i in range(1, MAX_RULES + 1):
             enabled = QCheckBox(str(i))
             enabled.setChecked(i == 1)
-            source, action = QComboBox(), QComboBox()
+            source = ChoiceBox(f"Rule {i} channel")
+            action = ChoiceBox(f"Rule {i} action")
             source.addItems(SOURCES)
             action.addItems(ACTIONS)
             threshold = QDoubleSpinBox()

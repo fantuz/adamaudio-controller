@@ -21,7 +21,6 @@ from PySide6.QtGui import QColor, QKeySequence, QPainter, QPainterPath, QPen, QS
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
-    QComboBox,
     QDialog,
     QFileDialog,
     QFormLayout,
@@ -40,6 +39,7 @@ from PySide6.QtWidgets import (
 
 from . import libraryarchive, librarydata
 from .art import GOLD, INK, MINT
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .library import MAX_LINKS, MAX_VERSIONS, Library
 from .reviewui import fit_dialog, summary
@@ -51,9 +51,6 @@ QTabBar::tab { background:#1b2029; color:#bac7d7; padding:9px 14px;
                border-bottom:2px solid #35404f; }
 QTabBar::tab:selected { color:#6be6bc; border-color:#6be6bc; }
 QTabBar::tab:disabled { color:#778295; }
-QComboBox { combobox-popup:0; }
-QComboBox QAbstractItemView::item { min-height:28px; padding:0 8px; }
-QComboBox QAbstractItemView::item:selected { background:#334c53; color:#edf2f9; }
 QLineEdit, QSpinBox, QPlainTextEdit { border:2px solid #39424f; border-radius:6px;
     background:#171c24; color:#edf2f9; padding:6px 8px; selection-background-color:#33546a; }
 QSpinBox QLineEdit { border:0; padding:0; }
@@ -184,10 +181,8 @@ def _edit(name, length=120):
 
 
 def _choice(title, values=()):
-    choice = QComboBox()
-    choice.setAccessibleName(title)
-    choice.setMaxVisibleItems(8)
-    choice.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    choice = ChoiceBox(title)
+    choice.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
     choice.setMinimumContentsLength(9)
     choice.addItems(values)
     return choice

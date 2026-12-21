@@ -3,7 +3,6 @@
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QFileDialog,
     QHBoxLayout,
@@ -12,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from .art import GOLD, MINT
+from .desktopcontrols import ChoiceBox
 from .diagnostics import STYLE, fill, table
 from .dialogs import button, card, label, row
 from .reports import CATEGORIES, compare_reports, identity_match, load_snapshot
@@ -59,7 +59,7 @@ class Comparison(QDialog):
         self.summary = label("", "", wrap=True)
         self.summary.setMinimumHeight(33)
         layout.addWidget(self.summary)
-        self.category = QComboBox()
+        self.category = ChoiceBox("Settings category")
         self.category.addItems(["All categories", *CATEGORIES])
         self.search = QLineEdit()
         self.search.setObjectName("filter")

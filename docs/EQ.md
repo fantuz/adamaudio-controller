@@ -108,6 +108,20 @@ In **Multi-position EQ**, select a group of 3–12 compatible positions and choo
 
 These labels describe model consistency. Every fit uses the same target and shared frequency range. The omitted position contributes no measured levels or peak candidates to its fit. Verify microphone placement, correction, gain and setup independently. A shared microphone bias can affect all positions. The test applies no EQ and cannot establish an acoustic improvement.
 
+### Understand the EQ recommendation
+
+![Simulated conflict with a 0.437 dB average benefit but a 1.598 dB loss at the worst held-out position](../assets/eq-decision-340.png)
+
+In **Validate EQ…**, read the recommendation above the position table. Select **Why this choice?** to compare the profiles. **Held-out mean** and **Held-out min** summarize the individual test fits. **Preview min** shows the smallest benefit when one set of cuts is fitted to all positions together. The desktop, printable report and command line use the same rules.
+
+1. Each profile needs a reduction in predicted RMS error of at least **0.10 dB at every position** in both tests. **Meets floor** checks these two minima. A positive average can still hide a loss.
+2. When both qualify, prefer **Conservative** unless **Standard** adds at least 0.10 dB to the held-out mean and preserves or improves both minima. If only one qualifies, consider that profile. If neither qualifies, choose **No correction**.
+3. Check **Evidence** before relying on the result. Matching non-flat responses under different labels block both profiles. For measurements, the least repeated position sets the [confidence level](MEASUREMENTS.md#check-repeatability-and-channel-matching). **Unknown** or **Single** means no correction until each position has at least two clear takes. With repeats but no mic correction (**Limited**), only Conservative is eligible. **Repeatable** allows both profiles. Verify the correction file and orientation independently. Room reports without repeat counts can still be reviewed, but use **Add room takes** and save the EQ project to retain those counts.
+
+**Demo** uses simulated responses to demonstrate the decision without establishing measurement confidence. The five-position shared example favors Standard. The conflict example recommends no correction even though Standard improves the held-out average by about 0.44 dB, because error at **20 cm right** increases by about 1.60 dB in its test fit. The full preview predicts a 1.25 dB increase there.
+
+The 0.10 dB threshold is a screening rule for predictions. It establishes neither audibility nor microphone accuracy. The recommendation leaves the selected profile, project and monitors unchanged.
+
 ## Compare before and after
 
 Use a new measurement after applying a change independently. Keep the same channel, microphone, placement, processing, input gain and routing. Import both responses. Adding a second individual response selects comparison automatically. In larger projects select **Before / after** and choose both entries explicitly. Simulated and real curves cannot form one pair.
@@ -141,3 +155,12 @@ adamctl compare-response room.json room.json --before-index 1 --after-index 2
 ```
 
 Indices start at 1. Use `--allow-simulation` with `--eq-text` only for a deliberate synthetic example. These commands read local response files and print results. They do not open an audio stream or contact a speaker.
+
+For a [multi-position recommendation](#understand-the-eq-recommendation), try these commands. The first three print Standard, Conservative and No correction respectively. The one-cut example caps both profiles at one cut and 3 dB. For an EQ project with several groups, supply the group number in the desktop **Source** order, starting at 1. The JSON summary omits file paths, position names, voicing tags and raw curves.
+
+```sh
+adamctl recommend-eq --example shared
+adamctl recommend-eq --example one-cut
+adamctl recommend-eq --example conflict --json
+adamctl recommend-eq --project session.adamproj --group 1 --json
+```

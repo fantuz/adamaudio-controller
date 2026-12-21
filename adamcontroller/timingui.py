@@ -2,10 +2,11 @@
 
 from PySide6.QtCore import QPointF, QRectF, QSignalBlocker, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QComboBox, QDialog, QDoubleSpinBox, QToolTip, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QDoubleSpinBox, QToolTip, QVBoxLayout, QWidget
 
 from .art import GOLD, MINT, MUTED, PANEL
 from .dashboard import duration_text
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .timing import summary
 
@@ -99,8 +100,7 @@ class TimingDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
         layout.setSpacing(12)
-        self.filter = QComboBox()
-        self.filter.setAccessibleName("Filter by action")
+        self.filter = ChoiceBox("Filter by action")
         self.threshold = QDoubleSpinBox()
         self.threshold.setDecimals(0)
         self.threshold.setRange(1, 60000)

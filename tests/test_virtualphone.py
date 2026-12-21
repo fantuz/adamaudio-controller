@@ -57,6 +57,67 @@ class VirtualPhone(unittest.TestCase):
         self.assertIn("timing unavailable", loss.timing)
         self.assertEqual(loss.deliveries, 1)
 
+    def test_sleep_drift_and_display_expiry(self):
+        for rate in (-1000, 1000):
+            report = simulate("sleep", drift=rate)
+            self.assertIn(f"{rate * 0.09:+.2f} ms", repr(report.events))
+            self.assertIn("fresh display", repr(report.events))
+            self.assertEqual((report.probes, report.deliveries), (5, 1))
+        self.assertEqual(simulate("ended").deliveries, 0)
+        server = _OfflineServer()
+        self.addCleanup(server.stop)
+        server.configure(dict(side="Left", mode="Check", stage="Before", zone="Desk"))
+        code, auth = server._request("/pair", "Bearer " + server.url.split("#")[1], {})
+        self.assertEqual(code, 200)
+        token = "Bearer " + auth["session"]
+        server._request("/task", token, {})
+        server.elapsed += 60_000
+        self.assertIn("Wake", server.progress())
+        server._request("/task", token, {})
+        self.assertNotIn("Wake", server.progress())
+
+    def test_delayed_upload_and_fresh_retake(self):
+        queued = simulate("queued", delay=400, jitter=300, drift=1000)
+        self.assertIn("54.750 s", repr(queued.events))
+        self.assertEqual((queued.attempts, queued.deliveries), (1, 1))
+        report = simulate("retake", side="Right", delay=400, jitter=300)
+        self.assertIn("409", repr(report.events))
+        self.assertIn("Retake", repr(report.events))
+        self.assertEqual((report.attempts, report.probes, report.deliveries), (2, 5, 1))
+        status = []
+        original = PhoneServer._request
+
+        def request(server, route, *args):
+            response = original(server, route, *args)
+            # Read progress only after the recorder releases its request lock.
+            if route == "/take":
+                status.append(server.progress())
+            return response
+
+        with patch.object(PhoneServer, "_request", request):
+            simulate("retake")
+        self.assertIn("Timing expired", status[0])
+        self.assertIn("Take received", status[1])
+
+    def test_old_upload_cannot_clear_a_new_display_after_refresh(self):
+        original = PhoneServer._request
+        rejected = []
+
+        def request(server, route, *args):
+            response = original(server, route, *args)
+            if route == "/take" and response[0] == 409:
+                rejected.append(args)
+            if route == "/display" and response[0] == 200 and rejected:
+                before = server.connection_steps(), server.progress()
+                self.assertEqual(original(server, "/take", *rejected[0])[0], 409)
+                self.assertEqual(before, (server.connection_steps(), server.progress()))
+                self.assertIsNone(server.poll())
+            return response
+
+        with patch.object(PhoneServer, "_request", request):
+            self.assertEqual(simulate("retake").deliveries, 1)
+        self.assertEqual(len(rejected), 1)
+
     def test_refresh_rejects_previous_receipts_before_confirming(self):
         for key in ("late", "missing"):
             result = simulate(key)

@@ -1,5 +1,22 @@
 # ADAM Controller
 
+**[v3.4.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.4.0)** adds offline EQ recommendations, a frequency heatmap, network troubleshooting and phone recovery rehearsals. Desktop dropdowns use a shared layout. Automated Demo checks now cover memory growth and shutdown failures. [Release notes](docs/releases/v3.4.0.md) · [Test results](docs/VALIDATION-v3.4.0.csv)
+
+### Try v3.4.0 without equipment
+
+Enable **Demo mode** in Settings, save and check for the **DEMO** badge.
+
+| Question | Try this |
+| --- | --- |
+| Would EQ help every seat? | In [Multi-position EQ](docs/EQ.md#understand-the-eq-recommendation), choose **Five positions · Conflict → Validate EQ…**. See why the decision is **No correction**. |
+| Where does bass vary? | Open **Room survey → Listening area → Heatmap example…** with an empty survey. Select **100 Hz** and compare [the five positions](docs/SURVEY-MAP.md#explore-the-frequency-heatmap). |
+| Why could a search miss a reachable monitor? | In **Tools → Diagnostics → Compare diagnostics**, choose **Example → Next steps**. [Review the evidence](docs/DIAGNOSTIC-COMPARISON.md#next-steps). |
+| What happens if Wi-Fi drops? | In **Tools → Diagnostics → Virtual phone**, run [Retake after Wi-Fi outage](docs/VIRTUAL-PHONE.md). The expired attempt is rejected. One fresh take is delivered. |
+
+These examples use generated data. No microphone, sound output or monitor connection is needed.
+
+### Earlier releases
+
 **[v3.3.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.3.1)** fixes the clipped last option in the **Source** and **Profile** menus in [Multi-position EQ](docs/EQ.md#multi-position-eq) on Windows. Click either menu or focus it and press **F4**. [Release notes](docs/releases/v3.3.1.md) · [Verification](docs/TESTING.md#v331-verification)
 
 [Validated in A7V Demo on Windows x64](docs/TESTING.md#v331-demo-sign-off) on 21 December 2026. The user confirmed that both menus displayed every option in full, with no visible flicker or Python crashes.

@@ -5,10 +5,11 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, QSignalBlocker, Qt, QThreadPool, Signal, Slot
-from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QFileDialog, QVBoxLayout, QWidget
 
 from . import bass, survey
 from .alignment import BAND
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 from .response import alignment_pressure, load_curves
 
@@ -186,10 +187,8 @@ class SurveyBar(QWidget):
         self.values = {}
         self.problem = ""
         self.open_button = button("Guided JSON…", self._browse, "chip")
-        self.profile = QComboBox()
-        self.profile.setAccessibleName("Guided side, source, rate and voice processing")
-        self.stage = QComboBox()
-        self.stage.setAccessibleName("Guided survey stage")
+        self.profile = ChoiceBox("Guided side, source, rate and voice processing")
+        self.stage = ChoiceBox("Guided survey stage")
         self.stage.addItems(survey.STAGES)
         self.clear_button = button("Clear", self.clear, "chip")
         self.clear_button.setAccessibleName("Clear Guided readings")

@@ -12,7 +12,6 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
-    QComboBox,
     QDialog,
     QGridLayout,
     QHBoxLayout,
@@ -21,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .firmware import FIRMWARE_FIELDS
 from .inventory import Inventory
@@ -164,8 +164,7 @@ class DeviceInfo(QDialog):
         flag = label("LAN  ·  READ ONLY" if self.live else "DEMO", "pill")
         if self.live:
             flag.setStyleSheet("background:#203a35;color:#6be6bc;")
-        self.target = QComboBox()
-        self.target.setAccessibleName("Select monitor")
+        self.target = ChoiceBox("Select monitor")
         sides = getattr(owner, "sides", None)
         for i in range(len(self.serials)):
             side = "Monitor" if len(self.serials) == 1 else ("Left", "Right")[i]

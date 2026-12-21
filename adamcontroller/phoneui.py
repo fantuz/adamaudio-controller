@@ -6,7 +6,6 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
-    QComboBox,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 from .listenerror import listen_error
 from .phone import PhoneServer
@@ -69,10 +69,9 @@ class PhoneTab(QWidget):
                 wrap=True,
             )
         )
-        self.host = QComboBox()
+        self.host = ChoiceBox("Private IPv4 address on this computer")
         self.host.setEditable(True)
-        self.host.setAccessibleName("Private IPv4 address on this computer")
-        self.host.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.host.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
         self.host.setMinimumContentsLength(15)
         self.host.lineEdit().setPlaceholderText("Private IPv4 address")
         self.host.lineEdit().setMaxLength(15)

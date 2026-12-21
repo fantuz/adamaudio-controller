@@ -3,9 +3,10 @@
 from dataclasses import replace
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QVBoxLayout
+from PySide6.QtWidgets import QCheckBox, QDialog, QDoubleSpinBox, QVBoxLayout
 
 from .alignment import baseline, finalists, listening_points, locations, rank_location
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 from .placementui import Diagram
 from .reviewui import fit_dialog, populate, summary, table
@@ -28,8 +29,7 @@ class AlignmentDialog(QDialog):
         self.span.setSingleStep(0.05)
         self.span.setValue(0.2)
         self.span.setSuffix(" m")
-        self.seat = QComboBox()
-        self.seat.setAccessibleName("Plot listening point")
+        self.seat = ChoiceBox("Plot listening point")
         layout.addLayout(
             row(
                 label("Simulated alignment", "heading"),
