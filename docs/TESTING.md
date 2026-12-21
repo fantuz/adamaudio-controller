@@ -21,6 +21,21 @@ python -m unittest -v tests.test_multieq_popups tests.test_multiequi tests.test_
 
 After publication, check a clean Windows x64 install separately from an upgrade over v3.3.0. Verify the payload against the release ZIP, then repeat the menu checks against installed code. Distinguish automated results from human Demo sign-off. Hardware, microphone and playback tests remain **NOT RUN**.
 
+### v3.3.1 Demo sign-off
+
+**PASS · Windows x64 · A7V Demo · 21 December 2026.** After upgrading from v3.3.0 to [v3.3.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.3.1) (`be7d14aec15b`), the [user confirmed](https://github.com/fantuz/adamaudio-controller/issues/182#issuecomment-7920810342) that both Multi-position EQ menus rendered correctly with no visible flicker or Python crashes.
+
+| Check | Observation |
+| --- | --- |
+| Installed desktop | All four **Source** rows and both **Profile** rows were fully visible on first open and reopen. Mouse and keyboard selection updated the preview. **Escape** kept the previous selection in each menu. |
+| Simulated preview | **Five positions · Conflict** with **Standard** predicted a 1.254 dB increase in error at **20 cm right**. Switching to **Five positions · Shared peaks** cleared the warning. |
+| Visible stability | Images stayed stable within each sample series. There were 26 samples per menu, 10 of the preview and 10 of the dashboard. The app stayed responsive and Windows logged no matching crash or hang. Sampling can miss brief changes. |
+| Installed modules, offscreen | All 12 focused tests passed. Source (60 frames), Profile (61 frames) and the idle dashboard (598 frames over 60 seconds) each stayed stable. |
+
+The [release workflow](https://github.com/fantuz/adamaudio-controller/actions/runs/50817753497) passed all eight jobs. Separate Windows Sandbox checks covered a [clean install](https://github.com/fantuz/adamaudio-controller/issues/182#issuecomment-7915222205) and an [upgrade](https://github.com/fantuz/adamaudio-controller/issues/182#issuecomment-7915600852). All 378 installed files matched the verified Windows x64 ZIP. The [five-scale automated retest](https://github.com/fantuz/adamaudio-controller/issues/181#issuecomment-7915576855) matched all 30 installed menu captures to the source runs.
+
+The [results sheet](VALIDATION-v3.3.1.csv) retains the v3.3.0 clipping failure and the initial macOS runner allocation block. Windows ARM64 installer execution, physical monitors and restoration, microphone, playback and live integrations remain **NOT RUN**.
+
 ## v3.3.0 verification
 
 [Results sheet](VALIDATION-v3.3.0.csv) · [Release and installed results #179](https://github.com/fantuz/adamaudio-controller/issues/179) · [Deferred A7V checks](VALIDATION-v3.3.0-A7V.csv)

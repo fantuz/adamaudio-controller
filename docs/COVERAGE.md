@@ -4,9 +4,9 @@
 
 [Software checks](VALIDATION-v3.3.1.csv) · [Procedure](TESTING.md#v331-verification) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/182)
 
-The [dropdown defect](https://github.com/fantuz/adamaudio-controller/issues/181) affects the offline preview on Windows. The checks cover both menus with simulated curves, independent of monitor model. Record native Windows interaction, offscreen geometry and the installed x64 build separately. Packaging for other platforms does not establish how their menus appear.
+**[A7V Demo on Windows x64 validated](TESTING.md#v331-demo-sign-off)** on 21 December 2026. The user confirmed that both menus rendered correctly in the installed release. Separate automated checks for [#181](https://github.com/fantuz/adamaudio-controller/issues/181) covered offscreen layout and native Windows interaction at 100%, 125%, 150%, 175% and 200%. Visible menu results apply to Windows x64 only.
 
-Physical controls, microphones, playback and live integrations remain **NOT RUN**. The patch adds no device support or hardware permissions.
+Windows ARM64 installer execution, physical controls, microphones, playback and live integrations remain **NOT RUN**. The patch adds no device support or hardware permissions.
 
 ## v3.3.0 · Offline calibration, recovery and diagnostics
 
