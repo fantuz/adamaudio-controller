@@ -26,6 +26,27 @@ def focus_key(dialog, widget, index):
     return hint
 
 
+def stable_scrollbar(area):
+    # On short Windows desktops the outer scrollbar can animate through
+    # an otherwise unchanged replay. Keep the thumb visible and stationary.
+    area.verticalScrollBar().setStyleSheet("""
+        QScrollBar { widget-animation-duration: 0; }
+        QScrollBar:vertical {
+            width:14px; background:#171b22; margin:0; border:0; border-radius:6px;
+        }
+        QScrollBar::handle:vertical {
+            min-height:30px; background:#71859c; border-radius:6px;
+        }
+        QScrollBar::handle:vertical:pressed { background:#a5d9ff; }
+        QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+            height:0; border:0; background:transparent;
+        }
+        QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+            background:transparent;
+        }
+    """)
+
+
 class ScrollForm(QScrollArea):
     """Keep the form's minimum content size even on a short desktop."""
 

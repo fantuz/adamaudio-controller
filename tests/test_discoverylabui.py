@@ -11,7 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QPalette
 from PySide6.QtTest import QSignalSpy, QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QStyle
 
 from adamcontroller.discoverylabui import DiscoveryLabDialog
 from adamcontroller.theme import STYLE
@@ -92,6 +92,31 @@ class DiscoveryLabUiTests(unittest.TestCase):
                 self.assertEqual(box.currentIndex(), 0)
             finally:
                 box.hidePopup()
+
+    def test_short_window_scrollbar_is_stable_and_reaches_timeline(self):
+        d = DiscoveryLabDialog()
+        self.addCleanup(dispose_window, d)
+        d.resize(575, 320)
+        d.show()
+        QTest.qWait(35)
+        bar = d.area.verticalScrollBar()
+        self.assertTrue(bar.isVisible())
+        self.assertGreater(bar.maximum(), 0)
+        self.assertEqual(bar.style().styleHint(QStyle.SH_Widget_Animation_Duration, None, bar), 0)
+        QTest.keyClick(bar, Qt.Key_End)
+        QTest.qWait(35)
+        self.assertEqual(bar.value(), bar.maximum())
+        view = d.area.viewport()
+        self.assertTrue(view.rect().contains(d.trace.mapTo(view, d.trace.rect().bottomLeft())))
+        before = d.grab().toImage()
+        self.assertFalse(before.isNull())
+        d.replay.click()
+        QTest.qWait(35)
+        after = d.grab().toImage()
+        if before != after:
+            self.fail(f"Replay at bottom: {frame_difference(before, after)}")
+        QTest.keyClick(bar, Qt.Key_Home)
+        self.assertEqual(bar.value(), 0)
 
     def test_keyboard_replay_and_frame_stability(self):
         with patch("socket.socket", side_effect=AssertionError) as net:

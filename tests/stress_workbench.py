@@ -1,4 +1,4 @@
-"""Force the ordinary eight-second A8H deadline to expire during a history open."""
+"""Check the eight-second A8H deadline under slow history opens and commits."""
 
 import os
 import time
@@ -17,8 +17,8 @@ def stress():
     delay = []
 
     @contextmanager
-    def held_open(owner):
-        with original(owner) as connection:
+    def held_open(owner, **options):
+        with original(owner, **options) as connection:
             # Hold the first connection before returning it to the caller.
             if not delay:
                 start = time.perf_counter()
@@ -57,5 +57,32 @@ def stress():
     )
 
 
+def delayed_commits():
+    """Reproduce slow history at a fixed cost per transaction, keeping real commits."""
+    history = test_workbench.rehearsal.History
+    original = history._database
+    delays = []
+
+    @contextmanager
+    def slow_commit(owner, **options):
+        with original(owner, **options) as db:
+            yield db
+            if db.in_transaction:
+                start = time.perf_counter()
+                time.sleep(1.01)
+                delays.append(time.perf_counter() - start)
+
+    case = test_workbench.WorkbenchTests("test_tabs_and_exercises")
+    with patch.object(history, "_database", slow_commit):
+        # The original eight independent records miss 8 s even without I/O.
+        # Both passes must still save both baselines and each panel edit.
+        result = unittest.TestResult()
+        unittest.TestSuite([case]).run(result)
+    assert result.testsRun == 1 and result.wasSuccessful(), result.errors or result.failures
+    assert len(delays) == 6 and min(delays) >= 1.01, delays
+    print(f"Six real commits with {sum(delays):.3f} s added delay met the 8 s deadline.")
+
+
 if __name__ == "__main__":
     stress()
+    delayed_commits()

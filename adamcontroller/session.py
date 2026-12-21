@@ -296,6 +296,19 @@ class Session(QObject):
             ) from exc
         return ""
 
+    def _record_pair(self, channels, panels, reason):
+        """A stereo baseline must be durable for both sides before either changes."""
+        try:
+            left, right = (
+                (history_serial(c.model, c.serial), c.voicing, panel, reason)
+                for c, panel in zip(channels, panels, strict=True)
+            )
+            self.history.record_pair(left, right)
+        except (OSError, ValueError) as exc:
+            raise RuntimeError(
+                f"Could not save the automatic backup. No change sent. {exc}"
+            ) from exc
+
     def _brightness(self, value):
         if not self.enabled:
             raise RuntimeError("Control is locked. No command sent.")

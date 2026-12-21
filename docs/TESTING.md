@@ -26,9 +26,19 @@ python -m unittest -v tests.test_eqvalidationui tests.test_retakehistoryui tests
 python -m unittest -v tests.test_qualification_popups tests.test_connection_contrast tests.test_pairreview_contrast tests.test_file_dialogs
 ```
 
-For [#74](https://github.com/fantuz/adamaudio-controller/issues/74), repeat the Workbench suite ten times with `ADAM_TEST_DIAGNOSTICS=1`. Record the ordinary timing separately. The forced delay must miss the original eight-second deadline, drain the worker, close history and restore the test state. A manufactured delay does not reproduce the unexplained original event. [PR #149](https://github.com/fantuz/adamaudio-controller/pull/149) is a historical comparison for this path.
+For [#74](https://github.com/fantuz/adamaudio-controller/issues/74), repeat the Workbench suite ten times with `ADAM_TEST_DIAGNOSTICS=1`. Record the ordinary timing separately. The forced delay must miss the original eight-second deadline, drain the worker, close history and restore the test state. In a separate exercise add 1.01 seconds per commit. The interrupted A8H rehearsal and restore must retain eight entries in six commits and still finish within eight seconds. Inject a failure on either baseline insert and verify that both roll back before the first change. The [unforced Windows x64 trace](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7901329073) recorded 7,146 ms in history operations and one millisecond from signal to delivery. It does not distinguish slow storage from host scheduling. [PR #149](https://github.com/fantuz/adamaudio-controller/pull/149) is a historical comparison for this path.
 
 Compare the published Windows x64 payload with the portable ZIP, retain an isolated v3.2.0 profile through upgrade, then repeat the focused tests against installed modules. Report image sampling separately from a human viewing the desktop. Physical monitor control, phone, MIDI devices, live Home Assistant, microphone and playback remain **NOT RUN**.
+
+### v3.3.0 failure and retest record
+
+- A development snapshot predated the release notes. The package matrix correctly rejected it. The subsequent suite includes the versioned notes and the missing-package negative test.
+- Changing a reused Check previously changed eligibility for older takes. The original Check must precede the affected measurements. A replacement never turns earlier failed evidence into a pass. Repeated non-flat data cannot establish independent consistency.
+- The first Studio retention logic counted damaged revisions. A failed save could also affect retention. The new tests verify valid revisions, interrupted saves and a disarmed independent copy. The original workspace is preserved.
+- On [Windows x64](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7901527730), history operations took 7,146 ms in an 8,219 ms rehearsal. At 1.01 seconds added per commit, the previous code missed the deadline at 8,221 ms. Stereo baseline entries now share one transaction. The first write includes the database schema. Tests verify all eight entries in six commits, rollback of either failed insert and unchanged full synchronization. The intentional 8.15-second stall must still time out, release both locks and verify both simulated channels.
+- A disconnected Windows Sandbox display prevented native popups from opening. After reconnection, replay still changed the Discovery lab scrollbar on a short screen at 200% in five of six trials. Avoiding duplicate table updates alone was insufficient. Services showed the same change in six of fourteen trials. The pointer crossed the scrollbar during resizing while the scroll position stayed fixed. Both dialogs now use a steady scrollbar. Keep the whole-window pixel checks, original delays and a separate short-window keyboard test.
+
+Use [the release record](https://github.com/fantuz/adamaudio-controller/issues/179) for the tested revisions, timing data and final counts. Sampling does not measure display behavior between frames.
 
 ## v3.2.0 verification
 

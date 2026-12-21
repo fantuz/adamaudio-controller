@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .desktopcontrols import stable_scrollbar
 from .dialogs import button, label, row
 from .discovery import describe_scan
 from .discoverylab import ADAPTERS, SCENARIOS, rehearse
@@ -40,6 +41,7 @@ class DiscoveryLabDialog(QDialog):
         self.area.setWidgetResizable(True)
         self.area.setFocusPolicy(Qt.NoFocus)
         self.area.setFrameShape(QScrollArea.NoFrame)
+        stable_scrollbar(self.area)
         panel = QWidget()
         self.area.setWidget(panel)
         self.area.viewport().setAutoFillBackground(False)

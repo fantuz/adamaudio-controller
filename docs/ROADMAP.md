@@ -13,7 +13,7 @@
 | [Automation rehearsal](AUTOMATION.md#automation-rehearsal) | Replay competing MIDI, OSC and Home Assistant events on a temporary Demo pair. |
 | [Desktop](DESKTOP.md) | Improve keyboard movement, dropdowns, accessible names and feedback during background work. |
 
-The [22 physical A7V checks](VALIDATION-v3.3.0-A7V.csv) remain **NOT RUN**. The [Windows timing investigation](https://github.com/fantuz/adamaudio-controller/issues/74) remains open pending a trace of the original intermittent delay.
+The [22 physical A7V checks](VALIDATION-v3.3.0-A7V.csv) remain **NOT RUN**. The [Windows timing investigation](https://github.com/fantuz/adamaudio-controller/issues/74) captured a slow history write on Windows x64. The Demo rehearsal now saves both baseline rows in one transaction before any change.
 
 ## v3.2.0 · Offline diagnostics and listening area analysis
 

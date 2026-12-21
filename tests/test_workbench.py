@@ -186,11 +186,11 @@ class WorkbenchTests(unittest.TestCase):
                 mark("worker returned")
 
         @contextmanager
-        def traced_database(history):
+        def traced_database(history, **options):
             # Measure the real open/schema, statement and commit/close phases
             # separately. Never record SQL, values, paths or monitor identifiers.
             mark("history open")
-            with database(history) as db:
+            with database(history, **options) as db:
                 mark("history transaction")
                 gate("history transaction")
                 yield db
@@ -225,6 +225,7 @@ class WorkbenchTests(unittest.TestCase):
             for owner, name, label in (
                 (presets, "_read", "read"),
                 (presets, "_capture", "capture"),
+                (rehearsal.Session, "_record_pair", "pair history"),
                 (rehearsal.Session, "_record", "history"),
                 (presets, "save_preset", "backup"),
                 (presets, "load_preset", "verify"),
@@ -253,7 +254,7 @@ class WorkbenchTests(unittest.TestCase):
         stages = [stage for stage, _ in trace]
         first = stages[stages.index("locked") : stages.index("verify") + 1]
         history = [
-            "history",
+            "pair history",
             "history open",
             "history transaction",
             "history commit",
@@ -261,9 +262,14 @@ class WorkbenchTests(unittest.TestCase):
         ]
         self.assertEqual(
             [s for s in first if "returned" not in s and s not in ("deadline", "draining")],
-            ["locked", "read", "capture", *history, *history, "backup", "verify"],
+            ["locked", "read", "capture", *history, "backup", "verify"],
             trace,
         )
+        # One pair baseline and two individual panel records per pass.
+        # Keep the backup, verification and interruption journal outside SQL.
+        self.assertEqual(stages.count("pair history"), 2, trace)
+        self.assertEqual(stages.count("history"), 4, trace)
+        self.assertEqual(stages.count("history closed"), 6, trace)
         if stall == "history transaction":
             self.assertLess(stages.index(stall), stages.index("deadline"), trace)
             self.assertLess(stages.index("deadline"), stages.index("history commit"), trace)

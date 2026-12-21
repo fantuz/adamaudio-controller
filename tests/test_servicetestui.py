@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QSettings, QTimer
-from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton, QScrollArea, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton, QScrollArea, QStyle, QWidget
 
 from adamcontroller.homeassistant import home_assistant_yaml
 from adamcontroller.servicetest import Package, Port, Result, Service
@@ -108,6 +108,10 @@ class ServiceUI(unittest.TestCase):
             dialog.resize(*size)
             self.app.processEvents()
             scroll = dialog.findChild(QScrollArea)
+            bar = scroll.verticalScrollBar()
+            self.assertEqual(
+                bar.style().styleHint(QStyle.SH_Widget_Animation_Duration, None, bar), 0
+            )
             self.assertFalse(scroll.widget().autoFillBackground())
             self.assertFalse(scroll.viewport().autoFillBackground())
             for item in [*dialog.ports.values(), dialog.open_button, dialog.details]:

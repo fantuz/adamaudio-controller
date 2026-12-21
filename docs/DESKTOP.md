@@ -63,8 +63,13 @@ python -m tests.stress_interface --seconds 3600
   commit and close from backup and verification. It omits SQL, values and
   paths. The extra stress exercise deliberately holds the first history
   connection for at least 8.15 seconds. It requires that exact deadline
-  failure, then checks worker completion and restoration. The artificial
-  delay cannot identify the cause of the original intermittent report.
+  failure, then checks worker completion and restoration. A separate test adds 1.01 seconds per commit and checks that
+  the original eight-second limit still holds. In [the Windows trace](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7901329073),
+  database work accounted for most of the delay. Creating a new history
+  table and index now shares the first write transaction. Demo stereo
+  recall saves both baseline entries together, so a failed save on either
+  side leaves neither entry committed. The backup and verification still
+  complete before the first edit. Full synchronization stays enabled.
 - The Demo exercise runs 250,000 linked half-steps across 50 simulated
   sessions, checks bounded logs and samples idle focus and frames for a
   minute. Retained traced Python heap growth must stay below 1 MiB.
@@ -73,6 +78,8 @@ python -m tests.stress_interface --seconds 3600
   It reports gaps over 500 ms, the longest interval and traced Python heap
   change and peak. These diagnostics exclude native Qt allocations. A short
   run can check the harness, but only 3,600 seconds covers all 120 cycles.
+
+On short screens, Discovery lab and Services keep the vertical scrollbar visible when content extends below the window. Its appearance stays steady as the window resizes beneath the pointer.
 
 Automated rendering checks cover sampled frames. Record visible interaction,
 screen reader experience and physical device checks separately.

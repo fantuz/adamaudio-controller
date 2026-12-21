@@ -1,8 +1,10 @@
 """Exercise portable stereo files, verified recall and interrupted recovery without LAN I/O."""
 
 import json
+import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -142,14 +144,41 @@ class StereoPresetTests(unittest.TestCase):
         self.assertEqual(restored.preset.current, self.reading.current)
 
     def test_no_writes_after_failed_backup_on_either_side_or_journal(self):
-        for reason in (
-            patch.object(self.session.history, "record", side_effect=OSError("Left")),
-            patch.object(self.session.history, "record", side_effect=[None, OSError("Right")]),
+        for position in (1, 2):
+            with self.subTest(blocked_insert=position):
+                self.start("A7V")
+                history = self.session.history
+                keys = [history_serial(c.model, c.serial) for c in self.reading.channels]
+                self.assertEqual(history.list(keys[0]), [])
+                # Fail *after* the selected insert, including after a successful Left insert.
+                with closing(sqlite3.connect(history.path)) as db:
+                    db.execute(
+                        "CREATE TRIGGER blocked AFTER INSERT ON history "
+                        f"WHEN (SELECT count(*) FROM history) = {position} "
+                        "BEGIN SELECT RAISE(ABORT, 'blocked snapshot'); END"
+                    )
+                with (
+                    patch("adamcontroller.presets._apply_side") as apply_side,
+                    patch("adamcontroller.presets.save_preset") as backup,
+                    patch("adamcontroller.recovery.save_journal") as journal,
+                    self.assertRaisesRegex(RuntimeError, "No change sent.*blocked snapshot"),
+                ):
+                    self.apply()
+                apply_side.assert_not_called()
+                backup.assert_not_called()
+                journal.assert_not_called()
+                for key in keys:
+                    self.assertEqual(history.list(key), [])
+                self.assertEqual(self.read(), self.reading)
+        self.start("A7V")
+        with (
             patch("adamcontroller.presets.save_preset", side_effect=OSError("Journal")),
+            patch("adamcontroller.presets._apply_side") as apply_side,
+            self.assertRaisesRegex(OSError, "Journal"),
         ):
-            with reason, self.assertRaises((OSError, RuntimeError)):
-                self.apply()
-            self.assertEqual(self.read(), self.reading)
+            self.apply()
+        apply_side.assert_not_called()
+        self.assertEqual(self.read(), self.reading)
 
     def test_whole_pair_preflight_including_same_serial_replacement(self):
         for edit in ({"model": "A4V"}, {"level": 1}, {"level": None}, {"delay": -1}):
