@@ -4,10 +4,11 @@ from time import monotonic
 from types import SimpleNamespace
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QCheckBox, QVBoxLayout, QWidget
 
 from .automation import Gateway, studio_snapshot
 from .automationui import ListenerError, ListenerStatus, port_box, start_listeners
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .homeassistant import home_assistant_yaml
 from .midi import ACTIONS, DIALS, Bindings, _describe
@@ -78,8 +79,7 @@ class StudioAutomation(QWidget):
 
         frame, box = card()
         self.mapping = button("Edit mappings…", self.edit_profile, "bar")
-        self.message = QComboBox()
-        self.message.setAccessibleName("Simulated MIDI message")
+        self.message = ChoiceBox("Simulated MIDI message")
         self.message.currentIndexChanged.connect(self.refresh)
         self.audition = button("Apply in Demo", self.play_message)
         self.rehearsal = button("Rehearsal…", self.rehearse.emit, "bar")

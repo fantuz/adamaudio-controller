@@ -84,6 +84,10 @@ class DiagnosticDialogTests(unittest.TestCase):
         d.resize(540, 440)
         self.app.processEvents()
         for w in (d.load_before, d.load_after, d.export, d.changed, d.grid, d.context):
-            self.assertTrue(d.rect().contains(w.geometry()), w)
+            if w in (d.grid, d.context):
+                d.tabs.setCurrentWidget(w)
+                self.app.processEvents()
+            self.assertTrue(w.isVisible(), w)
+            self.assertTrue(d.rect().contains(w.rect().translated(w.mapTo(d, w.rect().topLeft()))), w)
         self.assertFalse(d.load_before.geometry().intersects(d.load_after.geometry()))
         self.assertTrue(d.grid.accessibleName())

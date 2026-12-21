@@ -3,7 +3,6 @@
 from PySide6.QtCore import QObject, QRunnable, QSignalBlocker, Qt, QThreadPool, Signal, Slot
 from PySide6.QtWidgets import (
     QBoxLayout,
-    QComboBox,
     QDialog,
     QFileDialog,
     QGridLayout,
@@ -16,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import survey, surveyinsights, surveyio, surveyreadiness
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .phoneui import PhoneTab
 from .reviewui import fit_dialog
@@ -55,18 +55,10 @@ class _Analysis(QRunnable):
 
 
 def _choices(title, options):
-    box = QComboBox()
-    # Fusion's menu scrollers consume part of the last row. Use a list popup
-    # for these short selectors, before Qt creates the item view and delegate.
-    box.setStyleSheet("""
-        QComboBox { combobox-popup: 0; }
-        QComboBox QAbstractItemView::item { min-height: 28px; padding: 0 8px; }
-        QComboBox QAbstractItemView::item:selected { background: #334c53; color: #edf2f9; }
-    """)
-    box.setAccessibleName(title)
+    box = ChoiceBox(title)
     box.addItems(options)
     box.setMinimumContentsLength(10)
-    box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    box.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
     return box
 
 

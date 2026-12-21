@@ -206,6 +206,8 @@ class PhoneServer:
     def progress(self):
         """A single local pairing hint. Never keep request content or client details."""
         with self._lock:
+            if self._receipt and self._now() >= self._steps["/task"] + 60:
+                return "Display confirmation timed out. Wake the phone and refresh the selection."
             if "/display" in self._steps and self._now() >= self._steps["/display"] + 60:
                 return "Previous display receipt is over a minute old. Refresh on the phone."
             return self._progress
@@ -276,6 +278,10 @@ class PhoneServer:
                 if not self._task or self._pending:
                     return 409, {}
                 self._reset_display()
+                # A delayed upload for the old page must not invalidate a fresh display.
+                # Exact retries of already delivered takes are acknowledged separately.
+                self._ticket = secrets.token_hex(16)
+                self._clocks.clear()
                 self._steps["/task"] = self._now()
                 self._receipt = secrets.token_hex(16)
                 self._progress = (
@@ -339,6 +345,8 @@ class PhoneServer:
             nonce, stop = item
             probe = self._clocks.get(nonce)
             if not probe or nonce in probes or self._now() - probe[2] / 1000 > _CLOCK_AGE:
+                self._reset_display()
+                self._progress = "Timing expired or invalid. Refresh and record a new take."
                 return 409, {}
             probes[nonce] = (*probe, _timestamp(stop))
         timing = _timing(probes.values())

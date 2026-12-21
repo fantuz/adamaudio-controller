@@ -2,7 +2,6 @@
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QGridLayout,
     QHeaderView,
@@ -12,20 +11,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .reviewui import fit_dialog, populate, summary, table
-from .virtualphone import SCENARIOS, simulate
-
-
-def _choices():
-    # Apply list mode directly before Qt creates the popup delegate.
-    box = QComboBox()
-    box.setStyleSheet("""
-        QComboBox { combobox-popup: 0; }
-        QComboBox QAbstractItemView::item { min-height:28px; padding:0 8px; }
-        QComboBox QAbstractItemView::item:selected { background:#334c53; color:#edf2f9; }
-    """)
-    return box
+from .virtualphone import SCENARIOS, guidance, simulate
 
 
 def _spin(low, high, suffix, help_text):
@@ -78,11 +67,11 @@ class VirtualPhoneDialog(QDialog):
         fields.setHorizontalSpacing(16)
         fields.setVerticalSpacing(6)
         settings.addLayout(fields)
-        self.scenario = _choices()
+        self.scenario = ChoiceBox("Scenario")
         self.scenario.setMaxVisibleItems(6)
         for key, option in SCENARIOS.items():
             self.scenario.addItem(option.name, key)
-        self.side = _choices()
+        self.side = ChoiceBox("Monitor")
         self.side.addItems(("Left", "Right"))
         self.delay = _spin(1, 400, " ms", "One-way delay, applied in both directions.")
         self.jitter = _spin(0, 300, " ms", "Maximum extra return delay on a timing probe.")
@@ -177,7 +166,8 @@ class VirtualPhoneDialog(QDialog):
             f"{report.outcome}  ·  Probes {report.probes}/5  ·  "
             f"Upload attempts {report.attempts}  ·  Deliveries {report.deliveries}"
         )
-        self.timing.setText(report.timing or "No take delivered. Timing unavailable.")
+        timing = report.timing or "No take delivered. Timing unavailable."
+        self.timing.setText(f"{timing}\n{guidance(self.scenario.currentData())}")
         populate(
             self.trace,
             [(f"{ms / 1000:.3f} s", stage, detail) for ms, stage, detail in report.events],

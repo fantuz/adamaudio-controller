@@ -3,7 +3,6 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDial,
     QDialog,
     QHeaderView,
@@ -24,21 +23,16 @@ from .autorehearsal import (
     rehearse,
     title,
 )
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 from .reviewui import fit_dialog
 from .studiorooms import STYLE, Grid
 
 
 def _choice(name, choices):
-    field = QComboBox()
-    field.setStyleSheet("""
-        QComboBox { combobox-popup:0; }
-        QComboBox QAbstractItemView::item { min-height:28px; padding:0 8px; }
-        QComboBox QAbstractItemView::item:selected { background:#334c53; color:#edf2f9; }
-    """)
-    field.setAccessibleName(name)
+    field = ChoiceBox(name)
     field.addItems(list(choices))
-    field.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    field.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
     field.setMinimumContentsLength(9)
     field.currentTextChanged.connect(field.setToolTip)
     field.setToolTip(field.currentText())
@@ -94,7 +88,7 @@ class RehearsalDialog(QDialog):
         examples.setStretch(0, 1)
         layout.addLayout(examples)
         self.source = _choice("Input source", ACTIONS_BY_SOURCE)
-        self.source.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        self.source.setSizeAdjustPolicy(ChoiceBox.AdjustToContents)
         self.control = _choice("Input command", ())
         self.source.currentTextChanged.connect(self.choose_source)
         self.control.currentIndexChanged.connect(self.choose_action)

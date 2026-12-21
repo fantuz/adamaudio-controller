@@ -6,7 +6,6 @@ from PySide6.QtCore import QLockFile, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QComboBox,
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
@@ -25,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from .art import db
 from .audit import load_evidence
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .firmware import build_time
 from .history import _default_path
@@ -165,7 +165,7 @@ class SetupEditor(Editor):
                 ("Subwoofer 1", ("None", *SUB_MODELS)),
                 ("Subwoofer 2", ("None", *SUB_MODELS)),
             ):
-                box = QComboBox()
+                box = ChoiceBox(title)
                 box.addItems(options)
                 self.form.addRow(title, box)
                 self.pickers.append(box)
@@ -491,11 +491,10 @@ class StudioDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 16)
         layout.setSpacing(10)
-        self.target = QComboBox()
+        self.target = ChoiceBox("Studio target")
         self.target.setMinimumWidth(264)
         self.target.setMinimumContentsLength(24)
-        self.target.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.target.setAccessibleName("Studio target")
+        self.target.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
         self.target.currentIndexChanged.connect(self.switch)
         self.tabs = QTabWidget()
         self.message = label("", wrap=True)
@@ -673,8 +672,7 @@ class StudioDialog(QDialog):
             )
         )
         self.distances = {}
-        self.cal_pair = QComboBox()
-        self.cal_pair.setAccessibleName("Calibration pair")
+        self.cal_pair = ChoiceBox("Calibration pair")
         self.cal_pair.currentIndexChanged.connect(self.load_distances)
         self.metres = []
         for side in ("Left", "Right"):

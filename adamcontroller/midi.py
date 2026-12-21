@@ -10,8 +10,9 @@ from hashlib import sha256
 from time import monotonic
 
 from PySide6.QtCore import QObject, QSettings, QTimer, Signal, Slot
-from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QGridLayout, QVBoxLayout
+from PySide6.QtWidgets import QApplication, QDialog, QGridLayout, QVBoxLayout
 
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 
 ACTIONS = {
@@ -390,9 +391,9 @@ class MidiDialog(QDialog):
                 wrap=True,
             )
         )
-        self.devices = QComboBox()
+        self.devices = ChoiceBox("MIDI input")
         self.devices.setMinimumWidth(212)
-        self.devices.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.devices.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
         self.devices.setPlaceholderText("Choose MIDI input")
         self.scan = button("Scan inputs", self.search)
         self.connect_button = button("Connect", self.toggle, "primary")
@@ -402,7 +403,7 @@ class MidiDialog(QDialog):
             self.devices.setCurrentIndex(0)
 
         frame, box = card()
-        self.dial = QComboBox()
+        self.dial = ChoiceBox("Relative dial CC format")
         for up, down in DIALS:
             self.dial.addItem(f"+ {up}   /   − {down}")
         self.dial.currentIndexChanged.connect(self.set_dial)

@@ -3,12 +3,13 @@
 from threading import Event
 
 from PySide6.QtCore import QObject, QRunnable, QSignalBlocker, Qt, QThreadPool, Signal, Slot
-from PySide6.QtWidgets import QCheckBox, QComboBox, QProgressBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QProgressBar, QVBoxLayout, QWidget
 
 from . import bass, bassopt
 from .alignment import BAND
 from .art import GOLD, MINT
 from .bassplots import FrequencyPlot
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 from .reviewui import populate, summary, table
 
@@ -62,10 +63,9 @@ class SearchTab(QWidget):
         self.choices = ()
         body = QVBoxLayout(self)
         body.setContentsMargins(1, 5, 7, 4)
-        self.priority = QComboBox()
+        self.priority = ChoiceBox("Optimisation priority")
         self.priority.addItems(bassopt.PRIORITIES)
         self.priority.setCurrentIndex(1)
-        self.priority.setAccessibleName("Optimisation priority")
         self.move = QCheckBox("Try new positions")
         self.move.setChecked(True)
         self.priority.currentIndexChanged.connect(self._reset)
@@ -98,9 +98,8 @@ class SearchTab(QWidget):
         body.addWidget(self.details)
         self.plot = FrequencyPlot("Level-matched current and proposed responses")
         body.addWidget(self.plot, 2)
-        self.seat = QComboBox()
+        self.seat = ChoiceBox("Compare listening point")
         self.seat.addItems(bassopt.SEATS)
-        self.seat.setAccessibleName("Compare listening point")
         self.seat.currentIndexChanged.connect(self._preview)
         self.info = label("", wrap=True)
         self.use = button("Use in layout", self.accept)

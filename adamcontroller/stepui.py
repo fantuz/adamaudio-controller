@@ -1,7 +1,8 @@
 """Read-only review of repeatable relative step measurements."""
 
-from PySide6.QtWidgets import QComboBox, QDialog, QFileDialog, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QFileDialog, QVBoxLayout
 
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 from .reviewui import fit_dialog, populate, save_text, summary, table
 from .stepcheck import PROFILES, assess, csv_text, load_cycles, simulate
@@ -15,8 +16,7 @@ class StepReview(QDialog):
         self.setWindowTitle("Repeated step check  ·  ADAM Controller")
         fit_dialog(self, 740, 595)
         layout = QVBoxLayout(self)
-        self.profile = QComboBox()
-        self.profile.setAccessibleName("Synthetic microphone profile")
+        self.profile = ChoiceBox("Synthetic microphone profile")
         if self.demo_enabled:
             self.profile.addItems(PROFILES)
         self.target = target

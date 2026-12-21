@@ -23,6 +23,19 @@ def add_analysis_commands(commands, text):
     output.add_argument("--json", action="store_true")
     output.add_argument("--html", action="store_true", help="Print a standalone HTML report.")
     review.set_defaults(run=_review)
+    advice = commands.add_parser(
+        "recommend-eq", allow_abbrev=False, help="Compare multi-position EQ profiles offline."
+    )
+    inputs = advice.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--project", type=Path, help="Read a local EQ project (.adamproj).")
+    inputs.add_argument(
+        "--example", choices=("shared", "one-cut", "conflict"), help="Use five simulated positions."
+    )
+    advice.add_argument("--group", type=int, help="Project group number in Source order, from 1.")
+    advice.add_argument(
+        "--json", action="store_true", help="Print a summary without position names."
+    )
+    advice.set_defaults(run=_recommend_eq)
     curves = commands.add_parser("curves", help="List curves in a REW text file or room report.")
     fit = commands.add_parser(
         "plan", allow_abbrev=False, help="Preview a cut-only EQ prediction offline."
@@ -116,6 +129,80 @@ def _review(args):
             if change["voicing_changed"]:
                 print("Voicing tags differ between runs.")
         print(report["caution"])
+    return 0
+
+
+def _recommend_eq(args):
+    from . import eqvalidation, multieq, project
+
+    if args.example:
+        if args.group is not None:
+            raise ValueError("Use --group only with --project.")
+        group = multieq.example(args.example == "conflict", five=True)
+        settings = (
+            project.Settings(max_filters=1, max_cut=3)
+            if args.example == "one-cut"
+            else project.Settings()
+        )
+        custom = None
+    else:
+        if str(args.project).replace("\\", "/").startswith("//"):
+            raise ValueError("Use a local EQ project.")
+        try:
+            curves, settings, custom = project.read_project(args.project)
+        except OSError:
+            raise ValueError("Cannot read the local EQ project.") from None
+        groups = multieq.groups(curves)
+        if not groups:
+            raise ValueError("Add 3–12 compatible positions for one side to the project.")
+        index = args.group
+        if index is None and len(groups) == 1:
+            index = 1
+        if index is None or not 1 <= index <= len(groups):
+            raise ValueError(f"Choose --group from 1 to {len(groups)} in desktop Source order.")
+        group = groups[index - 1]
+    result = eqvalidation.assess(group, settings, custom)
+    advice = result.recommendation
+    if args.json:
+        _json(
+            {
+                "prediction": True,
+                "simulated": result.simulated,
+                "side": result.side,
+                "target": result.target,
+                "range_hz": [result.low, result.high],
+                "positions": len(group),
+                "recommendation": advice.profile,
+                "evidence": advice.evidence,
+                "reason": advice.reason,
+                "rule": eqvalidation.RULE,
+                "warnings": result.warnings,
+                "profiles": [
+                    {
+                        "profile": s.profile,
+                        "consistency": s.confidence,
+                        "held_out_mean_db": s.mean_benefit,
+                        "held_out_min_db": s.worst_benefit,
+                        "preview_min_db": s.preview_worst,
+                    }
+                    for s in result.strategies
+                ],
+            }
+        )
+    else:
+        source = "SIMULATED" if result.simulated else "Imported"
+        print(f"{source} | {result.side} | {result.target} | {result.low:g}-{result.high:g} Hz")
+        print(f"Prediction only | {len(group)} positions | No EQ applied")
+        print(f"Recommendation | {advice.profile} | Evidence | {advice.evidence}")
+        print(advice.reason)
+        for strategy in result.strategies:
+            print(
+                f"{strategy.profile} | {strategy.confidence} | Held-out mean "
+                f"{strategy.mean_benefit:+.3f} dB | Minimum {strategy.worst_benefit:+.3f} dB "
+                f"| Full preview minimum {strategy.preview_worst:+.3f} dB"
+            )
+        for warning in result.warnings:
+            print("Note |", warning)
     return 0
 
 

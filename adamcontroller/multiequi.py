@@ -38,16 +38,12 @@ class ValidationDialog(QDialog):
         self.setStyleSheet(STYLE)
         reviewui.fit_dialog(self, 900, 570)
         layout = QVBoxLayout(self)
-        layout.addWidget(label("EQ validation", "heading"))
+        self.advice = label("EQ validation", "heading", wrap=True)
+        layout.addWidget(self.advice)
         self.status = label("Testing each position in turn…", wrap=True)
         layout.addWidget(self.status)
-        layout.addWidget(
-            label(
-                "Test cuts are fitted without the selected position. Positive benefit means less "
-                "predicted RMS error. Each row uses a separate fit. No EQ is applied.",
-                wrap=True,
-            )
-        )
+        self.reason = label("Testing each profile. No EQ is applied.", wrap=True)
+        layout.addWidget(self.reason)
         self.summary = reviewui.summary()
         layout.addWidget(self.summary)
         self.tabs = QTabWidget()
@@ -55,7 +51,14 @@ class ValidationDialog(QDialog):
             ["Result", "Held out", "Profile", "Before dB", "Predicted dB", "Benefit dB"]
         )
         self.bands = reviewui.table(["Hz", "Profile", "Improved", "Worse", "Mean benefit dB"])
-        for grid, name in ((self.positions, "Positions"), (self.bands, "Frequency consistency")):
+        self.decision = reviewui.table(
+            ["Profile", "Held-out mean", "Held-out min", "Preview min", "Meets floor"]
+        )
+        for grid, name in (
+            (self.positions, "Positions"),
+            (self.bands, "Frequency consistency"),
+            (self.decision, "Why this choice?"),
+        ):
             grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
             grid.horizontalHeader().setStretchLastSection(True)
             grid.setAccessibleName(name)
@@ -100,6 +103,21 @@ class ValidationDialog(QDialog):
             heading = heading.replace(progress.tag, progress.tag[:27] + "…", 1)
         self.status.setText(heading)
         self.status.setToolTip(f"<span>{escape(progress.heading)}</span>")
+        self.advice.setText(progress.recommendation.title)
+        self.reason.setText(progress.recommendation.reason + " Prediction only. No EQ is applied.")
+        reviewui.populate(
+            self.decision,
+            [
+                (
+                    s.profile,
+                    f"{s.mean_benefit:+.3f} dB",
+                    f"{s.worst_benefit:+.3f} dB",
+                    f"{s.preview_worst:+.3f} dB",
+                    "Yes" if s.meets_floor else "No",
+                )
+                for s in progress.strategies
+            ],
+        )
         self.summary.setText("\n".join(s.summary for s in progress.strategies))
         if any(s.confidence == "Conflict" for s in progress.strategies):
             self.summary.setStyleSheet("font-weight:600; color:" + GOLD)
@@ -143,13 +161,18 @@ class ValidationDialog(QDialog):
     def inspect(self):
         if not self.result:
             return
-        if self.tabs.currentIndex() == 1:
+        if self.tabs.currentWidget() is self.decision:
+            self.detail.setText(eqvalidation.RULE)
+        elif self.tabs.currentWidget() is self.bands:
             self.detail.setText(
                 "Each band counts held-out positions with lower or higher RMS error. Unchanged positions count toward neither."
             )
         elif self.positions.currentRow() >= 0:
             _, p = self.tests[self.positions.currentRow()]
-            self.detail.setText("Test cuts · " + eqvalidation.cuts_text(p))
+            self.detail.setText(
+                "Benefit is the drop in predicted RMS error. Cuts fitted without this position · "
+                + eqvalidation.cuts_text(p)
+            )
 
     def export(self):
         path, _ = QFileDialog.getSaveFileName(

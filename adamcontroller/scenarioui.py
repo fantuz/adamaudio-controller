@@ -4,9 +4,10 @@ from threading import Event
 
 from PySide6.QtCore import QObject, QRunnable, QSignalBlocker, Qt, QThreadPool, Signal, Slot
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QComboBox, QDialog, QFileDialog, QSpinBox, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QFileDialog, QSpinBox, QVBoxLayout
 
 from .art import GOLD, MINT, MUTED
+from .desktopcontrols import ChoiceBox
 from .diagnostics import STYLE, fill, table
 from .dialogs import button, label, row
 from .scenarios import CASES, MODELS, Plan, load_plan, run_plan, save_json
@@ -60,8 +61,7 @@ class Scenarios(QDialog):
                 wrap=True,
             )
         )
-        self.model = QComboBox()
-        self.model.setAccessibleName("Scenario model")
+        self.model = ChoiceBox("Scenario model")
         self.model.addItems(MODELS)
         self.latency = QSpinBox()
         self.latency.setAccessibleName("Latency check delay in milliseconds")

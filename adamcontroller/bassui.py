@@ -9,7 +9,6 @@ import numpy as np
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
@@ -29,6 +28,7 @@ from .basscompare import CompareTab
 from .bassimports import ReferenceBar, SurveyBar
 from .bassplots import PALETTE, FrequencyPlot, RoomView
 from .basssearch import SearchTab
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .placement import LIMITS, SPEED
 from .reviewui import fit_dialog, populate, summary, table
@@ -39,9 +39,6 @@ QTabBar::tab {background:#1b2029; color:#bac7d7; padding:9px 14px;
               border-bottom:2px solid #35404f;}
 QTabBar::tab:selected { color:#6be6bc; border-color:#6be6bc; }
 QTabBar::tab:disabled { color:#778295; }
-QComboBox { combobox-popup: 0; }
-QComboBox QAbstractItemView::item { min-height:28px; padding:0 8px; }
-QComboBox QAbstractItemView::item:selected { background:#334c53; color:#edf2f9; }
 QLineEdit#planName {background:#1b2029; color:#edf2f9; padding:6px; border:1px solid #39424f;}
 QSlider::groove:horizontal { height:5px; border-radius:2px; background:#3f4a59; }
 QSlider::sub-page:horizontal { background:#6be6bc; border-radius:2px; }
@@ -61,8 +58,7 @@ _FILTERS = {
 
 
 def _choice(name, values):
-    box = QComboBox()
-    box.setAccessibleName(name)
+    box = ChoiceBox(name)
     box.addItems(values)
     return box
 
@@ -96,7 +92,7 @@ def _write(widget, value):
     with QSignalBlocker(widget):
         if isinstance(widget, QDoubleSpinBox):
             widget.setValue(value)
-        elif isinstance(widget, QComboBox):
+        elif isinstance(widget, ChoiceBox):
             widget.setCurrentIndex(value)
         else:
             widget.setChecked(value)

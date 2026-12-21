@@ -53,6 +53,26 @@ SCENARIOS = {
         "Lose the reply after delivery. Retry without duplication.",
         "Recovered",
     ),
+    "sleep": Scenario(
+        "Phone wakes after sleep",
+        "Resume after 90 seconds. Confirm a fresh display before collecting new probes.",
+        "Recovered",
+    ),
+    "queued": Scenario(
+        "Delayed upload",
+        "Wait 45 seconds before sending. Check drift and the age of the oldest clock probe.",
+        "Delivered",
+    ),
+    "retake": Scenario(
+        "Retake after Wi-Fi outage",
+        "Reject an expired upload, confirm the selection again and make a fresh take.",
+        "Recovered",
+    ),
+    "ended": Scenario(
+        "Expired during sleep",
+        "Wake after 20 minutes. A new invitation is required.",
+        "Blocked",
+    ),
     "changed": Scenario(
         "Selection changed", "Switch sides before upload. Repeat with the new selection.", "Blocked"
     ),
@@ -70,6 +90,23 @@ class Simulation:
     deliveries: int
     timing: str
     events: tuple[tuple[int, str, str], ...]
+
+
+def guidance(scenario):
+    """Next action for the simulated condition, never a claim about a real phone."""
+    return {
+        "expired": "Start a new invitation and scan its QR code once.",
+        "ended": "Stop the old session. Start a new one and pair again.",
+        "changed": "Discard the old take. Refresh and compare the side on both screens.",
+        "stale": "Repeat the measurement with new probes. Do not reuse the old audio.",
+        "gap": "Keep the page open until the desktop confirms receipt.",
+        "ack": "Check the desktop for the take before repeating a measurement.",
+        "spikes": "Move closer to Wi-Fi and repeat if timing remains unstable.",
+        "untimed": "Network timing is missing. Check acoustic markers separately.",
+        "queued": "Check the desktop for receipt. A late upload does not measure sound travel.",
+        "retake": "Only the new take was delivered. Review it before continuing.",
+        "clean": "Check that the side and position agree before any real recording.",
+    }.get(scenario, "Keep the phone awake. Refresh the selection and compare both screens.")
 
 
 class _OfflineServer(PhoneServer):
@@ -164,24 +201,62 @@ def _run(server, scenario, side, delay, jitter, drift):
     _check(ack.get("display") is True and "/display" in server.connection_steps())
     log("Display", f"Confirmed · Before / Check / Desk / {side}")
 
-    # Five browser probes, 1.2 s timeout. Vary the return path in a reproducible order.
-    for index, quarter in enumerate((2, 1, 4, 0, 3), 1):
-        stage = f"Probe {index}"
-        if scenario == "untimed" or (scenario == "spikes" and index in (2, 4)):
-            server.elapsed += 1200
-            log(stage, "Timeout · excluded")
-            continue
-        start = browser_ms()
-        ping = request("/clock", {"start": start}, extra=jitter * quarter // 4)
-        end = browser_ms()
-        times.append([ping["id"], end])
-        log(stage, f"Round trip {end - start:.2f} ms")
+    def refresh():
+        current = request("/task", {})
+        _check(current["task"] == task and "/display" not in server.connection_steps())
+        request("/display", {"receipt": selection["receipt"]}, expected=409)
+        _check("/display" not in server.connection_steps())
+        _check(request("/display", {"receipt": current["receipt"]}).get("display") is True)
+        log("Resume", f"Old receipt rejected · fresh display confirmed for {side}")
+        return current
 
-    server.elapsed += 5000
-    log("Payload", "5 s synthetic pattern · 44.1 kHz")
-    metadata = dict(
-        ticket=selection["ticket"], rate=_RATE, processing="off", sha256=_DIGEST, times=times
-    )
+    if scenario in ("sleep", "ended"):
+        server.elapsed += 90_000 if scenario == "sleep" else 1_200_000
+        if scenario == "ended":
+            request("/task", {}, expected=410)
+            log("Wake", "410 · Session expired while asleep")
+            return blocked(0)
+        _check("Refresh" in server.progress())
+        log("Wake", f"90 s asleep · browser clock drift {90 * drift / 1000:+.2f} ms")
+        selection = refresh()
+
+    def capture(*, compact=False):
+        # Five browser probes, 1.2 s timeout. Never re-time an old recording.
+        probes = []
+        for index, quarter in enumerate((2, 1, 4, 0, 3), 1):
+            stage = f"Probe {index}"
+            if scenario == "untimed" or (scenario == "spikes" and index in (2, 4)):
+                server.elapsed += 1200
+                log(stage, "Timeout · excluded")
+                continue
+            start = browser_ms()
+            ping = request("/clock", {"start": start}, extra=jitter * quarter // 4)
+            end = browser_ms()
+            probes.append([ping["id"], end])
+            if not compact:
+                log(stage, f"Round trip {end - start:.2f} ms")
+        server.elapsed += 5000
+        log("Retake" if compact else "Payload", "5 s synthetic pattern · 44.1 kHz")
+        return dict(
+            ticket=selection["ticket"], rate=_RATE, processing="off", sha256=_DIGEST, times=probes
+        )
+
+    started = server.elapsed
+    metadata = capture()
+    times = metadata["times"]
+    if scenario == "queued":
+        server.elapsed += 45_000
+        age = server.elapsed - started  # Equal forward delays cancel at server arrival.
+        log("Queue", f"Oldest probe {age / 1000:.3f} s · clock drift {age * drift / 1e6:+.2f} ms")
+    if scenario == "retake":
+        server.elapsed += 125_000
+        request("/take", metadata, _PATTERN, expected=409)
+        _check(server.poll() is None)
+        log("Upload 1", "409 · Wi-Fi restored too late for these probes")
+        selection = refresh()
+        metadata = capture(compact=True)
+        _check(not {v[0] for v in times}.intersection(v[0] for v in metadata["times"]))
+        times = metadata["times"]
     if scenario in ("changed", "stale"):
         if scenario == "changed":
             server.configure(dict(task, side="Right" if side == "Left" else "Left"))
@@ -195,7 +270,7 @@ def _run(server, scenario, side, delay, jitter, drift):
 
     deliveries = 0
     timing = ""
-    for attempt in range(1, 4):
+    for attempt in range(2 if scenario == "retake" else 1, 4):
         started = server.elapsed
         stage = f"Upload {attempt}"
         if scenario == "gap" and attempt < 3:
@@ -220,6 +295,8 @@ def _run(server, scenario, side, delay, jitter, drift):
             log(stage, "Delivered · reply lost")
         server.elapsed += 500 * attempt
     outcome = (
-        "Recovered" if attempt > 1 or scenario in ("missing", "late", "spikes") else "Delivered"
+        "Recovered"
+        if attempt > 1 or scenario in ("missing", "late", "spikes", "sleep")
+        else "Delivered"
     )
     return Simulation(outcome, len(times), attempt, deliveries, timing, tuple(events))

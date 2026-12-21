@@ -7,10 +7,20 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHeaderView,
     QPlainTextEdit,
+    QTabWidget,
     QVBoxLayout,
 )
 
-from .diagnosticdiff import HEADERS, compare, example, load_reports, observations, save
+from .diagnosticdiff import (
+    HEADERS,
+    compare,
+    example,
+    load_reports,
+    observations,
+    recovery_advice,
+    save,
+)
+from .diagnostics import STYLE
 from .dialogs import button, label, row
 from .reviewui import fit_dialog, populate, table
 
@@ -23,15 +33,9 @@ class DiagnosticComparison(QDialog):
         self.after = {}
         self.simulated = False
         layout = QVBoxLayout(self)
+        layout.setSpacing(5)
         self.caption = label("Saved diagnostics", "heading")
         layout.addLayout(row(self.caption, None, label("OFFLINE", "kicker")))
-        layout.addWidget(
-            label(
-                "For each period select up to three JSON files together, one per report type. "
-                "Match slots and observation times yourself. Reports contain no device identities.",
-                wrap=True,
-            )
-        )
         self.load_before = button("Before…", lambda: self.load("before"))
         self.load_after = button("After…", lambda: self.load("after"))
         self.swap = button("Swap", self.reverse)
@@ -50,25 +54,35 @@ class DiagnosticComparison(QDialog):
         self.grid.horizontalHeader().setStretchLastSection(True)
         self.grid.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.grid.setMinimumHeight(85)
-        layout.addWidget(self.grid, 3)
+        self.tabs = QTabWidget()
+        self.tabs.setStyleSheet(STYLE)
+        self.tabs.setAccessibleName("Diagnostic review")
+        self.tabs.addTab(self.grid, "Comparison")
+        self.advice = QPlainTextEdit()
+        self.advice.setReadOnly(True)
+        self.advice.setAccessibleName("Recovery guidance for saved reports")
+        self.advice.setTabChangesFocus(True)
+        self.tabs.addTab(self.advice, "Next steps")
+        layout.addWidget(self.tabs, 3)
         self.context = QPlainTextEdit()
         self.context.setReadOnly(True)
         self.context.setAccessibleName("Interpretation and limitations")
         self.context.setTabChangesFocus(True)
         self.context.setMinimumHeight(58)
         self.context.setStyleSheet("background:#171d26;color:#e7edf8;border:1px solid #475468")
-        layout.addWidget(self.context, 1)
+        self.advice.setStyleSheet(self.context.styleSheet())
+        self.tabs.addTab(self.context, "Context")
         self.notice = label("", wrap=True)
         self.export = button("Export CSV…", self.save)
         layout.addWidget(self.notice)
-        layout.addLayout(
-            row(button("Clear", self.clear), None, self.export, button("Close", self.reject))
-        )
+        actions = row(button("Clear", self.clear), None, self.export, button("Close", self.reject))
+        layout.addLayout(actions)
         fit_dialog(self, 900, 615)
         self.refresh()
 
     def clear(self):
         self.before, self.after = {}, {}
+        self.tabs.setCurrentIndex(0)
         self.simulated = False
         self.refresh()
 
@@ -110,12 +124,20 @@ class DiagnosticComparison(QDialog):
             lines.append(f"{name} · {names}")
         self.sources.setText("\n".join(lines))
         rows = compare(self.before, self.after)
+        suggestions = recovery_advice(self.before, self.after)
+        self.advice.setPlainText("\n\n".join(suggestions))
+        self.tabs.setTabEnabled(1, bool(suggestions))
         self.swap.setEnabled(bool(rows))
         self.export.setEnabled(bool(self.before and self.after))
         shown = [r for r in rows if not self.changed.isChecked() or r[-1] != "Same"]
         populate(self.grid, shown)
         self.summary.setText(f"{len(shown)} of {len(rows)} rows")
         notes = []
+        if not rows:
+            notes.append(
+                "Select LAN details, Network health or Services & Security files together. "
+                "Match observation periods and monitor slots yourself. Reports omit identities."
+            )
         for side, group in (("Before", self.before), ("After", self.after)):
             notes.extend(f"{side} · {line}" for line in observations(group))
         if any(r[-1] == "Incompatible" for r in rows):
@@ -128,7 +150,7 @@ class DiagnosticComparison(QDialog):
         self.notice.setText(
             "Change is After minus Before. CSV includes unchanged rows."
             if rows
-            else "Open LAN details, Network health or Services & Security reports."
+            else "Choose up to three JSON reports per period, one of each type. See Context."
         )
 
     def save(self):

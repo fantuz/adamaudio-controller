@@ -304,6 +304,118 @@ def observations(reports):
     return notes
 
 
+def _route_advice(values):
+    """Keep discovery, identity and recovery outcomes distinct, even after a retry."""
+    search = values.get("Search")
+    direct = values.get("Direct read")
+    if search == "Search failed":
+        yield "Search failed. Check the selected adapter and whether discovery can start."
+    elif search == "Search cancelled":
+        yield "Search was cancelled. Repeat it before drawing conclusions about discovery."
+    if search == "Services withdrawn" or values.get("Withdrawn"):
+        yield "Services withdrew. Confirm power and Ethernet, then repeat discovery."
+    if search == "Service seen without a usable IPv4 endpoint" or values.get("Unresolved"):
+        yield "Advertisements arrived. Check IPv4 on the monitor network and selected adapter."
+    if search == "No OCA advertisement observed" and values.get("Endpoints") == 0:
+        if direct == "Verified read-only":
+            yield (
+                "Discovery missed candidates while direct verification succeeded. Check the "
+                "selected adapter, multicast routing and the app's firewall permission."
+            )
+        else:
+            yield (
+                "No advertisements. Check the adapter and Ethernet link. Compare a separate "
+                "read-only identity check using a known address."
+            )
+    elif values.get("Endpoints") and direct != "Verified read-only":
+        yield "Discovery found candidates. Verify each identity independently before editing."
+    if direct == "Verified read-only":
+        if values.get("Direct timeouts") or (values.get("Attempts") or 0) > 1:
+            yield (
+                "Direct verification succeeded after retries or timeouts. Keep editing locked "
+                "until the readback is stable. Avoid repeated rapid reconnects."
+            )
+    elif direct in ("Failed", "Timeout"):
+        yield (
+            "Direct verification did not finish. Close competing controllers, wait for a "
+            "stable link and verify the saved identities read-only."
+        )
+    elif direct == "Cancelled":
+        yield "Direct verification was cancelled. Identity remains unconfirmed."
+
+
+def recovery_advice(before, after):
+    """Explain saved observations. The anonymous files cannot establish a shared cause."""
+    if not (before or after):
+        return []
+    reports = after or before
+    notes = ["Reviewing After." if after else "Reviewing Before only."]
+    for group in (after, before):
+        if LAN in group and group[LAN].metrics.get("Identity mismatches"):
+            stage = "After" if group is after else "Before"
+            return [
+                f"Stop · {stage} recorded an identity mismatch. Keep editing locked. "
+                "Verify the physical assignments independently before comparing slots or reconnecting."
+            ]
+    if LAN in reports:
+        notes.extend(_route_advice(reports[LAN].metrics))
+    else:
+        notes.append("Add LAN details for discovery and direct verification evidence.")
+    if HEALTH not in reports:
+        notes.append("Add Network health for response times, timeouts and reconnect counts.")
+        return notes
+    current = reports[HEALTH]
+    if current.scope != "LAN":
+        notes.append(
+            f"Network health mode · {current.scope}. These figures cannot establish a "
+            "physical link problem. Assess LAN details separately."
+        )
+    else:
+        notes.append("Network health mode · LAN. Check that the reports cover the same session.")
+    prior = before.get(HEALTH) if after else None
+    if prior and prior.scope != current.scope:
+        notes.append("Different network modes. Compare matching modes for latency changes.")
+        prior = None
+    metrics = current.metrics
+    reconnects = metrics.get("Reconnects")
+    if reconnects:
+        notes.append(
+            f"Same-target reconnects · {reconnects}. Check for session resets before comparing "
+            "counts. Record a fresh, uninterrupted interval."
+        )
+    for slot in (1, 2):
+        prefix = f"Slot {slot} · "
+        if prefix + "Samples" not in metrics:
+            continue
+        facts = []
+        p95 = prefix + "95th percentile (ms)"
+        value = metrics.get(p95)
+        previous = prior.metrics.get(p95) if prior else None
+        if value is not None:
+            if previous is not None and previous != value:
+                direction = "rose" if value > previous else "fell"
+                facts.append(f"p95 {direction} from {_display(previous)} to {_display(value)} ms")
+            else:
+                facts.append(f"p95 {_display(value)} ms")
+        else:
+            facts.append("response timing unavailable")
+        for key in ("Timeouts", "Read retries", "Failed requests"):
+            count = metrics.get(prefix + key)
+            if count:
+                facts.append(f"{key.lower()} {count}")
+        action = "Compare similar traffic and confirm the slot assignment."
+        if len(facts) > 1:
+            action = "Compare a fresh read-only session of similar length."
+        if value is None or (metrics.get(prefix + "Samples") or 0) < 20:
+            action += " Collect more replies before judging slow responses."
+        notes.append(prefix + ", ".join(facts) + ". " + action)
+    notes.append(
+        "P95 describes the slower replies in the retained window. Verify matching slots and "
+        "time periods. Separate reports cannot establish the cause of a delay."
+    )
+    return notes
+
+
 HEADERS = ("Report", "Observation", "Before", "After", "Change")
 
 
@@ -319,6 +431,8 @@ def save(path, before, after, *, simulated=False):
         for stage, reports in (("Before", before), ("After", after)):
             for note in observations(reports):
                 writer.writerow(("Context", stage, note, "", ""))
+        for note in recovery_advice(before, after):
+            writer.writerow(("Next steps", "Offline review", note, "", ""))
 
 
 def example():

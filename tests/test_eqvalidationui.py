@@ -48,6 +48,9 @@ class ValidationUI(unittest.TestCase):
             QTest.qWait(20)
         self.assertEqual(view.positions.rowCount(), 10)
         self.assertIn("Conflict", view.summary.text())
+        self.assertIn("No correction", view.advice.text())
+        self.assertIn("Demo", view.advice.text())
+        self.assertIn("gets worse", view.reason.text())
         self.assertTrue(view.save.isEnabled())
         view.positions.setCurrentCell(5, 0)
         self.assertIn("Hz", view.detail.text())
@@ -55,11 +58,20 @@ class ValidationUI(unittest.TestCase):
         view.tabs.setCurrentIndex(1)
         self.assertGreater(view.bands.rowCount(), 10)
         self.assertIn("RMS", view.detail.text())
+        view.tabs.setCurrentWidget(view.decision)
+        self.assertEqual(view.decision.rowCount(), 2)
+        self.assertIn("0.10 dB", view.detail.text())
+        self.assertAlmostEqual(float(view.decision.item(1, 1).text().split()[0]), 0.437, delta=0.01)
+        self.assertAlmostEqual(
+            float(view.decision.item(1, 3).text().split()[0]), -1.254, delta=0.01
+        )
+        self.assertEqual(view.decision.item(1, 4).text(), "No")
         path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "comparison.html"
         with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")) as choose:
             view.save.click()
             self.assertEqual(choose.call_args.kwargs["options"], QFileDialog.DontConfirmOverwrite)
             self.assertIn("Standard", path.read_text(encoding="utf8"))
+            self.assertIn(view.advice.text(), path.read_text(encoding="utf8"))
             view.save.click()
             self.assertIn("preserved", view.note.text())
 
@@ -70,3 +82,4 @@ class ValidationUI(unittest.TestCase):
         self.assertFalse(view.timer.isActive())
         self.assertIsNone(view.result)
         self.assertFalse(view.save.isEnabled())
+        self.assertNotIn("Recommendation", view.advice.text())

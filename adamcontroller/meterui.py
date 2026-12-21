@@ -7,7 +7,6 @@ import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
-    QComboBox,
     QDoubleSpinBox,
     QFileDialog,
     QGridLayout,
@@ -18,6 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .meter import Meter, curve_summary, microphone_curve
 from .stepcheck import LIMIT, Cycle, Series
@@ -152,13 +152,11 @@ class MeterTab(QWidget):
     def _live_panel(self):
         frame, layout = card()
         self.units = label("", "pill")
-        self.weight = QComboBox()
-        self.weight.setAccessibleName("Frequency weighting")
+        self.weight = ChoiceBox("Frequency weighting")
         self.weight.addItems(["Z", "A", "C"])
         self.weight.setToolTip("Z is flat. Changing weighting resets averages and captures.")
         self.weight.currentIndexChanged.connect(self._restart)
-        self.mode = QComboBox()
-        self.mode.setAccessibleName("Spectrum detail")
+        self.mode = ChoiceBox("Spectrum detail")
         self.mode.addItems(["⅓ octave", "FFT"])
         self.mode.currentIndexChanged.connect(self._display)
         layout.addLayout(
@@ -192,9 +190,8 @@ class MeterTab(QWidget):
     def _check_panel(self):
         frame, layout = card()
         layout.setSpacing(8)
-        self.target = QComboBox()
+        self.target = ChoiceBox("Expected change from A to B")
         self.target.addItems(["−0.5 dB", "+0.5 dB"])
-        self.target.setAccessibleName("Expected change from A to B")
         self.target.currentIndexChanged.connect(self._display)
         layout.addLayout(row(label("STEP CHECK", "kicker"), None, self.target))
         self.instructions = label("", wrap=True)

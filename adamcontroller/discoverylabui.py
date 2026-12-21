@@ -2,7 +2,6 @@
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QGridLayout,
     QHeaderView,
@@ -13,7 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .desktopcontrols import stable_scrollbar
+from .desktopcontrols import ChoiceBox, stable_scrollbar
 from .dialogs import button, label, row
 from .discovery import describe_scan
 from .discoverylab import ADAPTERS, SCENARIOS, rehearse
@@ -58,21 +57,15 @@ class DiscoveryLabDialog(QDialog):
             )
         )
         options = QGridLayout()
-        self.scenario = QComboBox()
+        self.scenario = ChoiceBox("Scenario")
         for key, title in SCENARIOS.items():
             self.scenario.addItem(title, key)
-        self.adapter = QComboBox()
+        self.adapter = ChoiceBox("Adapter")
         self.adapter.addItems(ADAPTERS)
         for line, title, box in (
             (0, "Scenario", self.scenario),
             (1, "Adapter", self.adapter),
         ):
-            box.setAccessibleName(title)
-            box.setStyleSheet("""
-                QComboBox { combobox-popup: 0; }
-                QComboBox QAbstractItemView::item { min-height:28px; padding:0 8px; }
-                QComboBox QAbstractItemView::item:selected { background:#334c53; color:#edf2f9; }
-            """)
             box.setMaxVisibleItems(6)
             options.addWidget(label(title), line, 0)
             options.addWidget(box, line, 1, 1, 3)

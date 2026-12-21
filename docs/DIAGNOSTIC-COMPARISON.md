@@ -10,6 +10,17 @@ Those results can coexist. A direct read uses an address, discovery uses multica
 
 Use **Swap** to reverse the comparison. **Clear** removes both selections from the window. Neither action touches the source files.
 
+## Next steps
+
+Choose **Next steps** to interpret the After group. With only Before loaded, the advice applies to that group. **Swap** reverses the direction. Exported CSV files include the same guidance even when identical rows are hidden.
+
+In the example, direct verification succeeded despite the empty search. Check adapter selection and multicast access separately from the connection to a known address. Slot 2 also recorded a timeout and a retry. Its 95th percentile (p95) rose from 5 to 7 ms. With only five samples, that change deserves a repeat over a longer interval. The files cannot show whether a lost advertisement and a delayed reply had the same cause.
+
+- An identity mismatch in either group takes priority. Confirm the assignments independently before comparing slots or reconnecting.
+- A search may find one endpoint while a second advertisement is withdrawn or lacks IPv4. Check the missing monitor even if the other one responded.
+- A successful direct read after retries is different from an uninterrupted connection. Review the retry and reconnect counts and compare observation windows of similar length. With fewer than 20 replies, there is little information about the slowest 5%.
+- Missing timing or different Network health modes suppress latency trends. No report can verify that the slots refer to the same physical monitors.
+
 ## Compare your own files
 
 1. Choose **Before…** and select up to three JSON files together, one per row below. Choose **After…** for the other period. Start with a matching report type on each side. The first successful file import clears both example groups.

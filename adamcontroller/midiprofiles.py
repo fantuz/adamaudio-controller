@@ -5,7 +5,6 @@ from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QFileDialog,
     QGridLayout,
@@ -15,6 +14,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 from .midi import ACTIONS, BANKS, DIALS, Bindings, MappingBanks, _describe, _unique
 from .reviewui import fit_dialog, populate, save_text, table
@@ -257,8 +257,7 @@ class MappingEditor(QDialog):
             else "No MIDI input needed. Test messages never reach the monitors."
         )
         layout.addWidget(label(description, wrap=True))
-        self.bank = QComboBox(self)
-        self.bank.setAccessibleName("Bank to edit")
+        self.bank = ChoiceBox("Bank to edit", self)
         for key in BANKS:
             self.bank.addItem(f"Bank {key}", key)
         self.bank.setCurrentIndex(BANKS.index(self.banks.active))
@@ -280,8 +279,7 @@ class MappingEditor(QDialog):
         self.grid.verticalHeader().setDefaultSectionSize(24)
         self.grid.setMinimumHeight(130)
         layout.addWidget(self.grid, 1)
-        self.dial = QComboBox()
-        self.dial.setAccessibleName("Draft relative dial format")
+        self.dial = ChoiceBox("Draft relative dial format")
         self.dial.addItems([_pair_text(i) for i in range(len(DIALS))])
         self.dial.setCurrentIndex(self.draft.dial)
         self.dial.currentIndexChanged.connect(self.change_dial)
@@ -297,7 +295,7 @@ class MappingEditor(QDialog):
         )
 
         self.channel = _spin(1, 16)
-        self.kind = QComboBox()
+        self.kind = ChoiceBox("Type")
         self.kind.addItems(["Note", "CC"])
         self.kind.currentIndexChanged.connect(self.change_kind)
         self.number = _spin(0, 127)

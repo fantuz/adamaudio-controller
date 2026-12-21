@@ -1,5 +1,13 @@
 # Coverage by model, platform and feature
 
+## v3.4.0 · Offline calibration and connection recovery
+
+[Software checks](VALIDATION-v3.4.0.csv) · [Procedures](TESTING.md#v340-verification) · [Qualification history](https://github.com/fantuz/adamaudio-controller/issues/191)
+
+EQ advice and listening-area comparisons use saved or simulated data. Numerical checks cover predictions, relative levels and interpolation. The network review reads anonymous reports. Virtual phone cases exercise the recorder in memory. Separate loopback checks cover local services. A successful simulation does not establish microphone accuracy, physical phone recovery or actual LAN behavior.
+
+The desktop checks distinguish automated Windows x64 interaction, offscreen sampling and packaged verification. A native build alone cannot establish display quality. Human Demo sign-off, Windows ARM64 installer execution, [all 22 A7V checks](VALIDATION-v3.4.0-A7V.csv), live integrations and acoustic measurements remain **NOT RUN** unless separately recorded.
+
 ## v3.3.1 · Multi-position EQ menus
 
 [Software checks](VALIDATION-v3.3.1.csv) · [Procedure](TESTING.md#v331-verification) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/182)

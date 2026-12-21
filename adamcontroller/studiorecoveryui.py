@@ -4,7 +4,6 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QFileDialog,
     QHeaderView,
@@ -12,6 +11,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 from .reviewui import fit_dialog
 from .studiorecovery import RETAIN, preview, version_time, versions
@@ -50,15 +50,9 @@ class RecoveryPanel:
                 wrap=True,
             )
         )
-        self.history = QComboBox()
-        self.history.setStyleSheet("""
-            QComboBox { combobox-popup:0; }
-            QComboBox QAbstractItemView::item { min-height:28px; padding:0 8px; }
-            QComboBox QAbstractItemView::item:selected { background:#334c53; color:#edf2f9; }
-        """)
+        self.history = ChoiceBox("Studio version in UTC")
         self.history.setMaxVisibleItems(6)
-        self.history.setAccessibleName("Studio version in UTC")
-        self.history.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.history.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
         self.history.setMinimumContentsLength(18)
         self.history.currentIndexChanged.connect(self.select)
         self.history.blockSignals(True)

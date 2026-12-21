@@ -2,7 +2,6 @@
 
 from PySide6.QtCore import QThreadPool, Slot
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QFileDialog,
     QHeaderView,
@@ -13,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from .art import db
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .matchplan import apply_plan, build_plan, reference, validate_plan
 from .reviewui import fit_dialog, populate, table
@@ -56,10 +56,9 @@ class MatchDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 14, 18, 12)
         layout.setSpacing(8)
-        self.pair = QComboBox()
-        self.pair.setAccessibleName("Stereo pair to match")
+        self.pair = ChoiceBox("Stereo pair to match")
         self.pair.setMinimumContentsLength(14)
-        self.pair.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.pair.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
         for pair in self.studio.targets(self.target):
             self.pair.addItem(owner.names[pair.id], pair.id)
         self.pair.setCurrentIndex(max(0, self.pair.findData(owner.pairs.key())))
@@ -95,8 +94,7 @@ class MatchDialog(QDialog):
         self.example = button("Reference", self.use_reference)
         self.open_pair = button("Open pair…", lambda: self.read(False, False))
         self.session = button("Session…", lambda: self.read(True, False))
-        self.band = QComboBox()
-        self.band.setAccessibleName("Matching band")
+        self.band = ChoiceBox("Matching band")
         self.band.addItems([f"{low}–{high} Hz" for low, high in BANDS])
         self.after_pair = button("After pair…", lambda: self.read(False, True))
         self.after_session = button("After session…", lambda: self.read(True, True))

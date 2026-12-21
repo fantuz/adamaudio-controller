@@ -10,7 +10,6 @@ from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
-    QComboBox,
     QDialog,
     QFileDialog,
     QHBoxLayout,
@@ -25,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from .art import GOLD, MINT, MUTED
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .explorer import EXTRA_CONTROLS, ROOT
 from .firmware import FIRMWARE_FIELDS
@@ -124,12 +124,12 @@ class Diagnostics(QDialog):
         self.flag.setStyleSheet("background:#203a35;color:#6be6bc;")
         self.mode = label("", "kicker")
         layout.addLayout(row(label("AES70 explorer", "heading"), self.flag, None, self.mode))
-        self.target = QComboBox()
+        self.target = ChoiceBox("Monitor address")
         self.target.setEditable(True)
-        self.target.setInsertPolicy(QComboBox.NoInsert)
+        self.target.setInsertPolicy(ChoiceBox.NoInsert)
         self.target.lineEdit().setPlaceholderText("IPv4[:port] or tcp://IPv4:port")
         self.target.setMinimumWidth(230)
-        self.target.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.target.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
         if owner.addresses:
             sides = getattr(owner, "sides", None)
             for i, addr in enumerate(owner.addresses):
