@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .desktopcontrols import stable_scrollbar
 from .dialogs import button, label, row
 from .discovery import describe_scan
 from .discoverylab import ADAPTERS, SCENARIOS, rehearse
@@ -40,6 +41,7 @@ class DiscoveryLabDialog(QDialog):
         self.area.setWidgetResizable(True)
         self.area.setFocusPolicy(Qt.NoFocus)
         self.area.setFrameShape(QScrollArea.NoFrame)
+        stable_scrollbar(self.area)
         panel = QWidget()
         self.area.setWidget(panel)
         self.area.viewport().setAutoFillBackground(False)
@@ -106,6 +108,7 @@ class DiscoveryLabDialog(QDialog):
         body.addWidget(self.status)
         body.addWidget(self.advice)
         self.trace = table(["Time (ms)", "Stage", "Event"])
+        self._timeline = None
         self.trace.setMinimumHeight(155)
         self.trace.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.trace.setAccessibleName("Simulation timeline")
@@ -143,5 +146,9 @@ class DiscoveryLabDialog(QDialog):
             f"Direct read   ·   {report['outcome']}   ·   Attempts {report['attempts']}"
         )
         self.advice.setText(result.advice)
-        populate(self.trace, result.timeline)
+        # Rehearse every time, but avoid queuing a second ResizeToContents
+        # layout of the same cells when only the window size has changed.
+        if self._timeline != result.timeline:
+            populate(self.trace, result.timeline)
+            self._timeline = result.timeline
         self.trace.scrollToTop()

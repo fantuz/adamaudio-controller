@@ -8,7 +8,6 @@ from types import SimpleNamespace
 import numpy as np
 from PySide6.QtCore import QSignalBlocker, Signal
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
@@ -21,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from .art import GOLD, MINT
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .meter import curve_summary, microphone_curve
 from .presets import _checksum, _save_json, _unique
@@ -240,9 +240,9 @@ class _Details(QDialog):
         self.alias = QLineEdit(alias)
         self.alias.setMaxLength(40)
         self.alias.setStyleSheet("background:#252c38; padding:6px;")
-        self.angle = QComboBox()
+        self.angle = ChoiceBox("Microphone orientation")
         self.angle.addItems(ANGLES)
-        self.sign = QComboBox()
+        self.sign = ChoiceBox("Microphone file convention")
         self.sign.addItems(("Mic response    ·    subtract", "Additive correction    ·    add"))
         if profile:
             self.angle.setCurrentText(profile.angle)
@@ -283,10 +283,9 @@ class MicLab(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 6, 0, 0)
         layout.setSpacing(7)
-        self.profile = QComboBox()
-        self.profile.setAccessibleName("Active microphone profile")
+        self.profile = ChoiceBox("Active microphone profile")
         self.profile.setMinimumContentsLength(14)
-        self.profile.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.profile.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
         self.profile.currentIndexChanged.connect(self.refresh)
         self.add = button("Import…", self.import_file)
         self.edit = button("Edit…", self.edit_profile)
@@ -318,8 +317,7 @@ class MicLab(QWidget):
     def _trial_controls(self, layout):
         self.bias = _spin("Mic bias at 1 kHz", " dB", 12, BIAS)
         self.tilt = _spin("Mic response slope", " dB/oct", 3, TILT)
-        self.noise = QComboBox()
-        self.noise.setAccessibleName("Simulated input SNR relative to Left")
+        self.noise = ChoiceBox("Simulated input SNR relative to Left")
         self.noise.addItem("No noise", None)
         for n in (45, 30, 20, 12, 3):
             self.noise.addItem(f"{n} dB", n)
@@ -340,8 +338,7 @@ class MicLab(QWidget):
         )
         content = QHBoxLayout()
         graph = QVBoxLayout()
-        self.side = QComboBox()
-        self.side.setAccessibleName("Preview channel")
+        self.side = ChoiceBox("Preview channel")
         self.side.addItems(("Left", "Right"))
         self.side.currentIndexChanged.connect(self.show_trial)
         raw = label("●  Raw")

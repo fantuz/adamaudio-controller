@@ -6,7 +6,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter, QPalette
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QDoubleSpinBox,
     QFrame,
@@ -18,6 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .desktopcontrols import ChoiceBox, ScrollForm, focus_key
 from .discovery import Scan
 from .models import A_SERIES, PROFILES
 from .platforms import KEY_BANKS
@@ -69,11 +69,11 @@ class Setup(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.setWindowTitle("Monitor connection")
-        self.setMinimumWidth(422)
         self.setModal(True)
         self.owner = parent
         self.fields = []
-        layout = QVBoxLayout(self)
+        self.body = ScrollForm(self)
+        layout = self.body.form
         layout.setContentsMargins(23, 22, 23, 22)
         layout.setSpacing(13)
         layout.addWidget(label("Connect A Series monitors", "heading"))
@@ -100,12 +100,16 @@ class Setup(QDialog):
         for i, side in enumerate(("LEFT", "RIGHT")):
             self.captions.append(label(side + "   /   IPv4 ADDRESS", "kicker"))
             layout.addWidget(self.captions[-1])
-            field = QComboBox()
+            field = ChoiceBox(side.title() + " monitor IPv4 address")
             field.setEditable(True)
-            field.setInsertPolicy(QComboBox.NoInsert)
+            field.setInsertPolicy(ChoiceBox.NoInsert)
+            field.lineEdit().setAccessibleName(field.accessibleName())
             field.lineEdit().setPlaceholderText("Enter IPv4 address or select a monitor")
             field.setEditText(str(parent.settings.value(f"endpoint{i}", "")))
             field.setMaxVisibleItems(5)
+            hint = focus_key(self, field, i + 1)
+            if i == 0:
+                self.first_address_hint = hint
             self.fields.append(field)
             layout.addWidget(field)
         self.help = label(
@@ -128,8 +132,7 @@ class Setup(QDialog):
         self.reconnect.setVisible(parent.verified_link is not None)
         layout.addLayout(row(self.flip, None, self.reconnect, self.link))
         if getattr(parent, "demo_enabled", True):
-            self.demo_model = QComboBox()
-            self.demo_model.setAccessibleName("Simulated monitor model")
+            self.demo_model = ChoiceBox("Simulated monitor model")
             self.demo_model.addItems([p.model for p in PROFILES if p.family == A_SERIES])
             self.demo_model.setCurrentText(getattr(parent, "demo_model", "A7V"))
             self.demo_button = button("Use simulated monitors", self.use_demo)
@@ -143,17 +146,16 @@ class Setup(QDialog):
         self.single.toggled.connect(self.check_previous)
         self.check_previous()
         self.update_search()
-        self.adjustSize()
         self.fit_content()
 
     def fit_content(self):
-        # adjustSize caps a top-level window at two thirds of the screen.
-        # Keep wrapped instructions legible on shorter displays.
-        height = self.layout().totalHeightForWidth(self.width())
-        if height > self.height():
-            self.resize(self.width(), height)
+        self.body.fit(470)
 
     def single_mode(self, checked):
+        name = "Monitor IPv4 address" if checked else "Left monitor IPv4 address"
+        self.fields[0].setAccessibleName(name)
+        self.fields[0].lineEdit().setAccessibleName(name)
+        self.fields[0].setToolTip(f"{name} · {self.first_address_hint}")
         self.captions[0].setText(("MONITOR" if checked else "LEFT") + "   /   IPv4 ADDRESS")
         for widget in (self.fields[1], self.captions[1], self.flip):
             widget.setVisible(not checked)
@@ -284,6 +286,10 @@ class _PreferencesBody(QWidget):
 def _level_row(title, spin):
     # Native dialog buttons can request 80 px each, even for a single symbol.
     minus, plus = button("−", spin.stepDown), button("+", spin.stepUp)
+    spin.setAccessibleName(title)
+    spin.setAccessibleDescription("Use the arrow keys for 0.5 dB steps.")
+    minus.setAccessibleName(f"Decrease {title.lower()} by 0.5 dB")
+    plus.setAccessibleName(f"Increase {title.lower()} by 0.5 dB")
     for step in (minus, plus):
         step.setFixedWidth(48)
     return row(label(title, ""), None, minus, spin, plus)
@@ -346,6 +352,8 @@ class Options(QDialog):
         self.dim.setValue(owner.dim_steps / 2)
         self.dim.setFixedWidth(116)
         layout.addLayout(_level_row("Dim attenuation", self.dim))
+        focus_key(self, self.ceiling, 1)
+        focus_key(self, self.dim, 2)
         self.blink = QCheckBox("Flash front LEDs on changes")
         self.blink.setChecked(owner.blink)
         layout.addWidget(self.blink)
@@ -360,8 +368,8 @@ class Options(QDialog):
         )
         self.keys = QCheckBox("Enable global shortcuts")
         self.keys.setChecked(owner.keys)
-        self.key_bank = QComboBox()
-        self.key_bank.setAccessibleName("Global shortcut keys")
+        self.key_bank = ChoiceBox("Global shortcut keys")
+        focus_key(self, self.key_bank, 3)
         for first in KEY_BANKS:
             self.key_bank.addItem(f"Ctrl + Shift + F{first}–F{first + 3}", first)
         first = getattr(owner, "first_key", 9)

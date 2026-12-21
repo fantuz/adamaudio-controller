@@ -1,5 +1,13 @@
 # Coverage by model, platform and feature
 
+## v3.3.0 · Offline calibration, recovery and diagnostics
+
+[Software checks](VALIDATION-v3.3.0.csv) · [Procedure](TESTING.md#v330-verification) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/179)
+
+EQ validation predicts performance on omitted response curves. Retake selection preserves earlier evidence. Diagnostic comparisons use saved files. Studio recovery and automation rehearsal exercise simulated workspaces and pairs. None of these operations writes to physical monitors.
+
+**NOT RUN** for this build unless separately recorded on the tracker — human Demo sign-off, Windows ARM64 installer execution, [22 physical A7V checks](VALIDATION-v3.3.0-A7V.csv), Left and Right restoration, a real phone, microphone, playback, physical MIDI and live Home Assistant. Prior validations apply to their named builds.
+
 ## v3.2.0 · Offline diagnostics and survey analysis
 
 [Software checks](VALIDATION-v3.2.0.csv) · [Procedure](TESTING.md#v320-verification) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/170)

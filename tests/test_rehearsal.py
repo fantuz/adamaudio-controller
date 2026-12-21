@@ -2,6 +2,7 @@
 
 import json
 import os
+import sqlite3
 import tempfile
 import time
 import unittest
@@ -65,6 +66,27 @@ class RehearsalTests(Isolated):
         self.assertEqual(first.recovery_dir, second.recovery_dir)
         self.assertFalse(first.recovery_dir.parent.exists())
 
+    def test_a8h_interrupted_recall_and_restore_keep_eight_entries_in_six_commits(self):
+        connect = sqlite3.connect
+        commands = []
+
+        def traced(*args, **kwargs):
+            db = connect(*args, **kwargs)
+            db.set_trace_callback(lambda sql: commands.append(sql.split()[0].upper()))
+            return db
+
+        before, target = example("A8H")
+        with patch("adamcontroller.history.sqlite3.connect", traced):
+            result = rehearse(before, target, "interrupt")
+        self.assertTrue(result.outcome.startswith("Restored"), result)
+        self.assertEqual(result.checks[-1].actual.sides, before.sides)
+        # Each fresh pair commits both baselines together, then records the
+        # pre-edit and verified Left panels separately. Right stays untouched.
+        pair = ["BEGIN", "INSERT", "INSERT", "COMMIT"]
+        panel = ["BEGIN", "INSERT", "COMMIT"]
+        writes = [s for s in commands if s in ("BEGIN", "INSERT", "COMMIT", "ROLLBACK")]
+        self.assertEqual(writes, (pair + panel + panel) * 2)
+
     def test_custom_input_and_redacted_evidence(self):
         start, target = example()
         start.sides[1].update(
@@ -101,13 +123,26 @@ class RehearsalTests(Isolated):
     def test_stale_preview_is_rejected_before_backup_or_apply(self):
         with (
             patch("adamcontroller.presets._apply_side") as apply_side,
+            patch("adamcontroller.history.History.record_pair") as baseline,
             patch("adamcontroller.history.History.record") as backup,
         ):
             result = rehearse(*example(), "stale")
         apply_side.assert_not_called()
+        baseline.assert_not_called()
         backup.assert_not_called()
         self.assertTrue(result.outcome.startswith("Blocked as expected"))
         self.assertEqual(result.checks[-1].row(), ["Stale preview", "Match", "Front brightness"])
+
+    def test_panel_history_failure_after_baseline_is_a_failed_checkpoint(self):
+        # The portable backup and journal exist at this point. Retain their
+        # verification evidence without leaking a private storage error.
+        with patch("adamcontroller.history.History.record", side_effect=OSError("PRIVATE")) as edit:
+            result = rehearse(*example(), "complete")
+        edit.assert_called_once()
+        self.assertEqual(result.outcome, "Failed · recall checkpoint mismatch")
+        self.assertEqual(result.checks[1].stage, "Saved backup")
+        self.assertEqual(result.checks[1].actual.sides, result.before.sides)
+        self.assertNotIn("PRIVATE", result.report())
 
     def test_drift_in_untouched_channel_blocks_restoration(self):
         start, target = example()
@@ -224,7 +259,7 @@ class RehearsalWidgetTests(Isolated):
 
     def test_failed_run_discards_previous_export_and_private_errors(self):
         self.run_case("stale")
-        with patch("adamcontroller.history.History.record", side_effect=OSError("PRIVATE")):
+        with patch("adamcontroller.history.History.record_pair", side_effect=OSError("PRIVATE")):
             self.run_case("complete", success=False)
         self.assertIsNone(self.widget.result)
         self.assertIn("failed", self.widget.outcome.text())

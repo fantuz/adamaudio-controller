@@ -3,9 +3,9 @@
 from types import SimpleNamespace
 
 import numpy as np
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, Slot
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QFileDialog,
     QMessageBox,
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 
 from .art import GOLD, MINT
 from .calibration import STYLE
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 from .miclab import MicLab, reference_pair
 from .rehearsal import Rehearsal
@@ -36,6 +37,7 @@ from .stereoreview import (
 )
 from .studioplot import ResponsePlot
 from .subfit import SubFit
+from .taskprogress import JobTimes, TaskProgress
 
 
 class _Signals(QObject):
@@ -48,20 +50,21 @@ class _Read(QRunnable):
         self.paths = paths
         self.correction = correction
         self.signals = _Signals()
+        self.times = JobTimes()
 
     def run(self):
+        self.times.begin()
+        error = ""
         try:
             pair = session_pair(*self.paths) if len(self.paths) == 1 else file_pair(*self.paths)
             if self.correction is not None:
                 pair = pair.correct(self.correction)
         except ValueError as exc:
-            self.signals.done.emit(None, str(exc))
+            pair, error = None, str(exc)
         except Exception:
-            self.signals.done.emit(
-                None, "Could not read these files. Check their format and location."
-            )
-        else:
-            self.signals.done.emit(pair, "")
+            pair, error = None, "Could not read these files. Check their format and location."
+        self.times.end()
+        self.signals.done.emit(pair, error)
 
 
 def reference():
@@ -75,8 +78,7 @@ class StereoReview(QWidget):
         self.pair = self.report = None
         self.before = self.job = None
         self.applied = self.pinned_correction = None
-        self.band = QComboBox()
-        self.band.setAccessibleName("Level matching band")
+        self.band = ChoiceBox("Level matching band")
         self.band.addItems([f"{low}–{high} Hz" for low, high in BANDS])
         self.title = label("", "kicker")
         self.trim = summary()
@@ -84,7 +86,9 @@ class StereoReview(QWidget):
         self.comparison = label("", wrap=True)
         self.notice = label("", wrap=True)
         self.plot = ResponsePlot()
+        self.plot.setAccessibleName("Stereo response by frequency, Left and Right")
         self.grid = table(("Side", "Candidate", "Location", "Level"))
+        self.grid.setAccessibleName("Stereo response findings")
         self.grid.setMinimumHeight(120)
         self.mic = button(
             "Apply mic",
@@ -121,6 +125,8 @@ class StereoReview(QWidget):
         layout.addWidget(self.plot, 3)
         layout.addWidget(self.grid, 2)
         layout.addWidget(self.notice)
+        self.progress = TaskProgress("Stereo import")
+        layout.addWidget(self.progress)
         if demo_enabled:
             self.show_pair(reference())
         else:
@@ -191,10 +197,12 @@ class StereoReview(QWidget):
         self.setEnabled(False)
         self.job = _Read(paths, self.pinned_correction)
         self.job.signals.done.connect(self.loaded)
+        self.progress.watch(self.job.times)
         QThreadPool.globalInstance().start(self.job)
 
     @Slot(object, str)
     def loaded(self, pair, error):
+        self.progress.finish()
         self.job = None
         self.setEnabled(True)
         if pair is None:
@@ -289,6 +297,7 @@ class Workbench(QDialog):
             )
         )
         self.tabs = QTabWidget()
+        self.tabs.setAccessibleName("Calibration workbench pages")
         self.mic = MicLab(self)
         self.stereo = StereoReview(self.mic.selected_correction, demo_enabled=self.demo_enabled)
         self.sub = SubFit(self)
@@ -304,7 +313,14 @@ class Workbench(QDialog):
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
             scroll.setWidget(page)
-            self.tabs.addTab(scroll, title)
+            index = self.tabs.addTab(scroll, title)
+            shortcut = QShortcut(QKeySequence(f"Ctrl+{index + 1}"), self)
+            shortcut.setContext(Qt.WidgetWithChildrenShortcut)
+            shortcut.activated.connect(lambda i=index: self.tabs.setCurrentIndex(i))
+            hint = shortcut.key().toString(QKeySequence.NativeText)
+            name = title.replace("&&", "&")
+            self.tabs.setTabToolTip(index, f"{name} · {hint}")
+            self.tabs.tabBar().setAccessibleTabName(index, f"{name}, {hint}")
         layout.addWidget(self.tabs)
         self.mic.pair_ready.connect(self.trial)
 

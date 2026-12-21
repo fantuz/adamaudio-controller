@@ -1,13 +1,15 @@
-"""Sample Demo frames for 30 minutes, with repeated keyboard navigation in Tools."""
+"""Sample Demo frames, event-loop responsiveness and heap during Tools navigation."""
 
 import argparse
+import gc
 import os
 import time
+import tracemalloc
 from unittest.mock import patch
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -44,6 +46,20 @@ def exercise(seconds):
     app = QApplication([])
     app.setStyleSheet(STYLE)
     window = Controller(smoke=True)
+    heartbeat = QTimer(window)
+    heartbeat.setTimerType(Qt.PreciseTimer)
+    ticks = delayed = 0
+    longest = 0.0
+
+    def beat():
+        nonlocal previous, ticks, delayed, longest
+        now = time.monotonic()
+        gap = now - previous
+        previous = now
+        ticks += 1
+        delayed += gap > 0.5
+        longest = max(longest, gap)
+
     try:
         window.show()
         window.activateWindow()
@@ -55,11 +71,16 @@ def exercise(seconds):
         frame = window.grab().toImage()
         assert not frame.isNull()
         count = window.monitor_log.completed
-        start = time.monotonic()
+        heartbeat.timeout.connect(beat)
+        tracemalloc.start()
+        gc.collect()
+        before = tracemalloc.get_traced_memory()[0]
+        start = previous = time.monotonic()
+        heartbeat.start(100)
         samples = cycles = 0
         while time.monotonic() - start < seconds:
             QTest.qWait(1000)
-            if time.monotonic() - start >= (cycles + 1) * 30:
+            if (cycles + 1) * 30 <= min(time.monotonic() - start, seconds):
                 browse(app, window)
                 cycles += 1
                 print(f"{time.monotonic() - start:.1f}s · {cycles} keyboard cycles", flush=True)
@@ -67,14 +88,28 @@ def exercise(seconds):
             assert window.monitor_log.completed == count
             assert frame == window.grab().toImage(), f"Frame changed at sample {samples + 1}"
             samples += 1
-        print(f"Stable for {time.monotonic() - start:.1f}s · {samples} samples · {cycles} cycles")
+        elapsed = time.monotonic() - start
+        heartbeat.stop()
+        # Include any delay during the final draw or keyboard action.
+        longest = max(longest, time.monotonic() - previous)
+        gc.collect()
+        retained, peak = tracemalloc.get_traced_memory()
+        print(f"Stable for {elapsed:.1f}s · {samples} samples · {cycles} cycles")
+        print(
+            f"100 ms heartbeat · {ticks} ticks · {delayed} gaps over 500 ms · "
+            f"longest interval {longest * 1000:.1f} ms (including tail)"
+        )
+        print(f"Traced Python heap change {retained - before:+} bytes · peak {peak} bytes")
+        assert ticks and cycles == seconds // 30, "Incomplete event delivery or keyboard exercise"
     finally:
+        heartbeat.stop()
+        tracemalloc.stop()
         window.close()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seconds", type=int, default=1800)
+    parser.add_argument("--seconds", type=int, default=3600)
     args = parser.parse_args()
     if not 1 <= args.seconds <= 86400:
         parser.error("Choose between 1 and 86400 seconds")

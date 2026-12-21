@@ -6,6 +6,18 @@ Use the running desktop app as a local source of monitor status. Try [HTTPS](HTT
 
 ![Local automation ready for read-only HTTP and OSC requests](../assets/automation-150.png)
 
+## Automation rehearsal
+
+In Demo, choose **Tools → Automation → Automation rehearsal** or **Studio → Automation → Rehearsal…**. Each replay starts with a private A7V pair at −9.0 / −8.5 dB and a 0 dB ceiling. No sockets, hardware, real credentials, Home Assistant deployment or audio devices are needed.
+
+1. Choose **Conflicting commands** and **Load example**. At 0 ms the Home Assistant mute wins over the MIDI Dim and OSC step. At 750 ms Dim wins over a preset. Select a row to read its simulated input, outcome and pair state after that timestamp.
+2. Choose **Clear** for your own sequence. Pick a source and set **After** to the time since the previous event. Zero puts two requests at the same instant. **Add event** appends and runs the sequence. Use **Undo last** and **Replay** to compare results. The timeline holds 256 inputs over up to one simulated hour.
+3. For MIDI notes, **Press** and **Release** each add one event. A repeated press while held has no effect. For CC 16 use 1 for up or 127 for down. Moving the CC 7 virtual fader sets a target from −20 to 0 dB for the louder channel. Adding an event takes at most one half-step toward it. This is a rehearsal-only control.
+4. For OSC or Home Assistant, vary **Queue age** from 499 to 500 ms. The latter expires. The rehearsal decodes OSC messages in memory and uses the six Home Assistant package actions. No command is sent.
+5. Under **Session**, try the Quiet (−15.0 / −14.5 dB) or Reference (−9.0 / −8.5 dB) preset. Both preserve mute. Disconnect and Disarm block all later events. Choose **Rule priority** and load the example to see Mute win when three rising thresholds coincide. The rule cooldown is three seconds.
+
+The simulator accepts one request per timestamp. In priority order these are Disarm, Disconnect, Mute, Dim, step down, Quiet, Reference, step up, Restore Dim and Unmute. Equal requests use the first event. Losers are marked as conflicts and dropped. Optional **Safety rules** run after the chosen request. This policy explores collisions without changing real gateway scheduling or your MIDI assignments.
+
 ## Try a level rule in Demo
 
 1. Choose the simulated A7V pair. Open **Tools → Local automation… → Demo rules…**. Leave the server stopped. The editor watches the app's simulated Ext trim and has no microphone, network or hardware access.

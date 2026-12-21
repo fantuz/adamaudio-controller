@@ -1,5 +1,20 @@
 # ADAM Controller roadmap
 
+## v3.3.0 · Offline calibration, recovery and diagnostics
+
+[Milestone 24](https://github.com/fantuz/adamaudio-controller/milestone/24) · [Release checks #179](https://github.com/fantuz/adamaudio-controller/issues/179) · [Verification](TESTING.md#v330-verification)
+
+| Area | Scope |
+| --- | --- |
+| [EQ validation](EQ.md#validate-eq-at-held-out-positions) | Fit without each position in turn and compare predicted error there for both strategies. |
+| [Take history](SURVEY.md#keep-and-replace-attempts) | Review replacements, retain warnings and resume a selected task without recording. |
+| [Diagnostic comparisons](DIAGNOSTIC-COMPARISON.md) | Compare local report groups and export only anonymous observations. |
+| [Studio recovery](STUDIO.md#studio-backups) | Keep verified versions, inspect room and group differences and recover a separate copy. |
+| [Automation rehearsal](AUTOMATION.md#automation-rehearsal) | Replay competing MIDI, OSC and Home Assistant events on a temporary Demo pair. |
+| [Desktop](DESKTOP.md) | Improve keyboard movement, dropdowns, accessible names and feedback during background work. |
+
+The [22 physical A7V checks](VALIDATION-v3.3.0-A7V.csv) remain **NOT RUN**. The [Windows timing investigation](https://github.com/fantuz/adamaudio-controller/issues/74) captured a slow history write on Windows x64. The Demo rehearsal now saves both baseline rows in one transaction before any change.
+
 ## v3.2.0 · Offline diagnostics and listening area analysis
 
 [Milestone 23](https://github.com/fantuz/adamaudio-controller/milestone/23) · [Release checks #170](https://github.com/fantuz/adamaudio-controller/issues/170) · [Verification](TESTING.md#v320-verification)
@@ -210,7 +225,7 @@ The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/
 
 | Version | Focus |
 | --- | --- |
-| After 3.1 | Schedule the [22 A7V checks](https://github.com/fantuz/adamaudio-controller/issues/160) when authorized. Keep microphone, acoustic and repeatability checks separate. Extend device qualification only with independent evidence. |
+| After 3.3 | Schedule the [22 A7V checks](https://github.com/fantuz/adamaudio-controller/issues/160) when authorized. Keep microphone, acoustic and repeatability checks separate. Extend device qualification only with independent evidence. |
 
 | Remaining validation | Work | Verification |
 | --- | --- | --- |

@@ -54,7 +54,7 @@ def _vector(values, low, high):
 
 
 def _validate(row):
-    if not isinstance(row, dict) or row.keys() != _FIELDS:
+    if not isinstance(row, dict) or row.keys() - {"replaced_by"} != _FIELDS:
         raise ValueError("Unexpected survey fields.")
     mode = row["mode"]
     if (
@@ -104,6 +104,9 @@ def validate(rows):
     clean = [_validate(r) for r in rows]
     if len({r["origin"] == "Demo" for r in clean}) > 1:
         raise ValueError("Keep simulated and recorded surveys separate.")
+    for number, row in enumerate(clean, 1):
+        if "replaced_by" in row:
+            _check_replacement(clean, number, row["replaced_by"])
     return clean
 
 
@@ -141,6 +144,56 @@ def _signature(row):
 
 def _signatures(takes):
     return {_signature(t) for t, _ in takes}
+
+
+def _check_replacement(rows, old, new):
+    """Take numbers are one-based and always refer to the original capture order."""
+    if type(old) is not int or type(new) is not int or not 1 <= old < new <= len(rows):
+        raise ValueError("Choose a later take from this survey.")
+    source, candidate = rows[old - 1], rows[new - 1]
+    if any(source[k] != candidate[k] for k in (*_PROFILE, "zone", "stage")):
+        raise ValueError("Match the target, source, rate and processing.")
+    if "replaced_by" in candidate or any(
+        r.get("replaced_by") in (old, new) for i, r in enumerate(rows, 1) if i != old
+    ):
+        raise ValueError("Undo the existing replacement first.")
+    if blockers(candidate):
+        raise ValueError("Choose a clean replacement take.")
+    if any(_signature(t) == _signature(candidate) for t in rows[: new - 1]):
+        raise ValueError("Choose a new measurement, not a copy of an earlier take.")
+    if candidate["mode"] != "Check":
+        for earlier in reversed(rows[: new - 1]):
+            if earlier["mode"] == "Check" and all(
+                earlier[k] == candidate[k]
+                for k in ("side", "stage", "origin", "rate", "processing")
+            ):
+                if not blockers(earlier):
+                    return
+                break
+        raise ValueError("Run a clean Check before recording a replacement for this setup.")
+
+
+def choose_replacement(rows, old, new):
+    """Return a detached history. Passing None restores the original to the analysis."""
+    clean = validate(rows)
+    if type(old) is not int or not 1 <= old <= len(clean):
+        raise ValueError("Choose a take in this survey.")
+    if new is None:
+        clean[old - 1].pop("replaced_by", None)
+    else:
+        _check_replacement(clean, old, new)
+        clean[old - 1]["replaced_by"] = new
+    return clean
+
+
+def replacement_choices(rows, old):
+    """Eligible later captures for one original in an already validated survey."""
+    for number in range(old + 1, len(rows) + 1):
+        try:
+            _check_replacement(rows, old, number)
+        except ValueError:
+            continue
+        yield number
 
 
 def _stage(takes):
@@ -262,6 +315,10 @@ def summary(rows):
         check_key = (*key[1:], stage)
         if row["mode"] == "Check":
             checks[check_key] = not blockers(row)
+        # A replacement changes which observations are scored, never the Check
+        # that actually preceded a measurement at capture time.
+        if "replaced_by" in row:
+            continue
         at = groups.setdefault((*key, row["zone"]), {"Before": [], "After": []})
         at[stage].append((row, checks.get(check_key)))
     locations = []
@@ -316,15 +373,19 @@ def load(path):
             or set(obj) != {"format", "schema", "rows", "checksum"}
             or obj["format"] != FORMAT
             or type(obj["schema"]) is not int
-            or obj["schema"] != 1
+            or obj["schema"] not in (1, 2)
         ):
             raise ValueError
         rows = validate(obj["rows"])
-        if not rows or _checksum(rows) != obj["checksum"]:
+        if not rows or _schema(rows) != obj["schema"] or _checksum(rows) != obj["checksum"]:
             raise ValueError
         return rows
     except (ValueError, TypeError, RecursionError, OSError, OverflowError):
         raise ValueError("Cannot open this survey. Check the file format and checksum.") from None
+
+
+def _schema(rows):
+    return 2 if any("replaced_by" in row for row in rows) else 1
 
 
 def _columns(location, band):
@@ -453,8 +514,9 @@ def _html(report, rows):
     for row in rows:
         step = "—" if row["step_error"] is None else f"{row['step_error']:+.2f} dB"
         flags = " ".join(escape(s) for s in dict.fromkeys(row["warnings"] + blockers(row)))
+        status = f"Replaced by take {row['replaced_by']}. " if "replaced_by" in row else ""
         html.append(
-            f"<li>{row['mode']} · {row['stage']} · {row['zone']} · {row['side']} · "
+            f"<li>{status}{row['mode']} · {row['stage']} · {row['zone']} · {row['side']} · "
             f"{row['origin']} · {row['rate']} Hz · Voice processing {row['processing']} · "
             f"SNR {row['snr']:.1f} dB · Peak {row['peak']:.1f} dBFS · "
             f"Drift {row['drift']:.0f} ppm · Step error {step}. {flags}</li>"
@@ -470,7 +532,7 @@ def save(path, rows):
         raise ValueError("Record a take before saving.")
     ext = path.suffix.lower()
     if ext == ".json":
-        data = dict(format=FORMAT, schema=1, rows=rows, checksum=_checksum(rows))
+        data = dict(format=FORMAT, schema=_schema(rows), rows=rows, checksum=_checksum(rows))
         text = json.dumps(data, allow_nan=False, separators=(",", ":")) + "\n"
         if len(text.encode()) > MAX_BYTES:
             raise ValueError("Survey exceeds 1 MiB.")

@@ -29,9 +29,11 @@ from .dialogs import button, card, label, row
 from .firmware import build_time
 from .history import _default_path
 from .lab import BUILDS
+from .presets import _checksum
 from .studio import MAX_NAME, PAIR_MODELS, SUB_MODELS, Studio
 from .studioauto import StudioAutomation
 from .studiolab import StudioLab
+from .studiorecovery import has_history, protected_save
 
 STYLE = """
 QTabWidget::pane { border: 0; }
@@ -448,9 +450,12 @@ class Speakers(QWidget):
 
 
 class StudioDialog(QDialog):
-    def __init__(self, parent=None, path=None):
+    def __init__(self, parent=None, path=None, *, recovery_digest=None):
         super().__init__(parent)
-        self.setWindowTitle("ADAM Controller   ·   Studio")
+        self.recovered = recovery_digest is not None
+        self.setWindowTitle(
+            "ADAM Controller   ·   Studio" + ("   ·   Recovered copy" if self.recovered else "")
+        )
         self.setStyleSheet(STYLE)
         self.path = Path(path) if path else _default_path().with_name("studio.json")
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -458,9 +463,24 @@ class StudioDialog(QDialog):
         if not self.lock.tryLock(0):
             raise ValueError("Studio is already open or the data folder is locked.")
         try:
-            self.studio = Studio.load(self.path) if self.path.exists() else Studio()
-            if not self.path.exists():
+            self.closed = self.dirty = False
+            if not self.path.exists() and not self.recovered and not has_history(self.path):
+                self.studio = Studio()
                 self.studio.save(self.path)
+            else:
+                try:
+                    self.studio = Studio.load(self.path)
+                except ValueError:
+                    if self.recovered:
+                        raise
+                    from .studiorecoveryui import RecoveryPanel
+
+                    self.studio = None
+                    self.recovery = RecoveryPanel(self, self.path, None)
+                    return
+            self.saved_digest = _checksum(self.studio.document())
+            if self.recovered and (self.path.is_symlink() or self.saved_digest != recovery_digest):
+                raise ValueError("Copy changed. Review it again using Browse.")
             self.build()
         except Exception:
             self.lock.unlock()
@@ -468,7 +488,6 @@ class StudioDialog(QDialog):
 
     def build(self):
         self.resize(979, 638)
-        self.closed = self.dirty = False
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 16)
         layout.setSpacing(10)
@@ -485,6 +504,7 @@ class StudioDialog(QDialog):
         self.save.hide()
         self.automation = StudioAutomation(self.studio)
         self.automation.changed.connect(self.changed)
+        self.automation.rehearse.connect(self.open_rehearsal)
         self.lab = StudioLab(self.studio)
         self.speakers = Speakers(self.studio)
         self.lab.status_changed.connect(self.inventory)
@@ -494,12 +514,15 @@ class StudioDialog(QDialog):
             self.open_match,
             help_text="Plan and rehearse a stereo trim using the selected Demo pair.",
         )
+        self.backups = button("Backups…", self.open_backups)
+        self.backups.setVisible(not self.recovered)
         layout.addLayout(
             row(
                 label("Studio", "heading"),
-                label("DEMO", "pill"),
+                label("DEMO COPY" if self.recovered else "DEMO", "pill"),
                 self.match,
                 self.projects,
+                self.backups,
                 None,
                 label("TARGET", "kicker"),
                 self.target,
@@ -521,6 +544,16 @@ class StudioDialog(QDialog):
         from .projectui import ProjectDialog
 
         self._open_tool(ProjectDialog)
+
+    def open_backups(self):
+        from .studiorecoveryui import RecoveryDialog
+
+        self._open_tool(RecoveryDialog)
+
+    def open_rehearsal(self):
+        from .rehearsalui import RehearsalDialog
+
+        self._open_tool(RehearsalDialog)
 
     def open_match(self):
         from .matchui import MatchDialog
@@ -861,9 +894,11 @@ class StudioDialog(QDialog):
 
     def persist(self):
         try:
-            self.studio.save(self.path)
+            self.saved_digest = protected_save(self.studio, self.path, self.saved_digest)
         except ValueError as exc:
             self.dirty = True
+            self.automation.stop()
+            self.lab.stop()
             self.message.setText(f"Unsaved changes. {exc}")
         else:
             self.dirty = False
@@ -889,6 +924,7 @@ class StudioDialog(QDialog):
     def shutdown(self):
         if not self.closed:
             self.closed = True
-            self.automation.stop()
-            self.lab.stop()
+            if self.studio is not None:
+                self.automation.stop()
+                self.lab.stop()
             self.lock.unlock()

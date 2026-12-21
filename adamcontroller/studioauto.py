@@ -21,6 +21,7 @@ class StudioAutomation(QWidget):
     """Background servers only see snapshots. All edits run on the GUI thread."""
 
     changed = Signal()
+    rehearse = Signal()
 
     def __init__(self, studio, parent=None):
         super().__init__(parent)
@@ -81,7 +82,8 @@ class StudioAutomation(QWidget):
         self.message.setAccessibleName("Simulated MIDI message")
         self.message.currentIndexChanged.connect(self.refresh)
         self.audition = button("Apply in Demo", self.play_message)
-        box.addLayout(row(label("SIMULATED MIDI", "kicker"), None, self.mapping))
+        self.rehearsal = button("Rehearsal…", self.rehearse.emit, "bar")
+        box.addLayout(row(label("SIMULATED MIDI", "kicker"), None, self.rehearsal, self.mapping))
         box.addLayout(row(self.message, self.audition))
         box.addWidget(
             label("Mappings stay with this target for this session. No MIDI input is opened.")

@@ -107,18 +107,27 @@ class WorkbenchTests(unittest.TestCase):
         ):
             self.rehearse_a8h(stall="backup")
 
+    def test_slow_history_failed_wait_drains_and_restores(self):
+        self.w.tabs.setCurrentIndex(3)
+        with self.assertRaisesRegex(
+            AssertionError,
+            "Missed 20 ms deadline.*history transaction.*draining.*delivered.*restored",
+        ):
+            self.rehearse_a8h(stall="history transaction")
+
     def rehearse_a8h(self, *, stall=None):
         """Trace the real worker. Never let a missed deadline race fixture teardown."""
         r = self.w.rehearsal
         r.model.setCurrentText("A8H")
         entered, release = threading.Event(), threading.Event()
-        started = time.monotonic()
+        started = time.perf_counter()
         trace, locks = [], []
         work = rehearsal.rehearse
         writer_lock, save = recovery.writer_lock, recovery.save_journal
+        database = rehearsal.History._database
 
         def mark(stage):
-            trace.append((stage, round(1000 * (time.monotonic() - started))))
+            trace.append((stage, round(1000 * (time.perf_counter() - started))))
 
         def gate(stage):
             if stall == stage and not entered.is_set():
@@ -177,6 +186,18 @@ class WorkbenchTests(unittest.TestCase):
                 mark("worker returned")
 
         @contextmanager
+        def traced_database(history, **options):
+            # Measure the real open/schema, statement and commit/close phases
+            # separately. Never record SQL, values, paths or monitor identifiers.
+            mark("history open")
+            with database(history, **options) as db:
+                mark("history transaction")
+                gate("history transaction")
+                yield db
+                mark("history commit")
+            mark("history closed")
+
+        @contextmanager
         def journal(path):
             lock = Path(str(path) + ".lock")
             locks.append(lock)
@@ -194,6 +215,7 @@ class WorkbenchTests(unittest.TestCase):
         with (
             patch.object(rehearsal, "_Run", TracedRun),
             patch.object(rehearsal, "rehearse", worker),
+            patch.object(rehearsal.History, "_database", traced_database),
             patch.object(recovery, "writer_lock", journal),
             patch.object(recovery, "save_journal", slow_save),
             ExitStack() as probes,
@@ -203,6 +225,7 @@ class WorkbenchTests(unittest.TestCase):
             for owner, name, label in (
                 (presets, "_read", "read"),
                 (presets, "_capture", "capture"),
+                (rehearsal.Session, "_record_pair", "pair history"),
                 (rehearsal.Session, "_record", "history"),
                 (presets, "save_preset", "backup"),
                 (presets, "load_preset", "verify"),
@@ -230,11 +253,26 @@ class WorkbenchTests(unittest.TestCase):
 
         stages = [stage for stage, _ in trace]
         first = stages[stages.index("locked") : stages.index("verify") + 1]
+        history = [
+            "pair history",
+            "history open",
+            "history transaction",
+            "history commit",
+            "history closed",
+        ]
         self.assertEqual(
             [s for s in first if "returned" not in s and s not in ("deadline", "draining")],
-            ["locked", "read", "capture", "history", "history", "backup", "verify"],
+            ["locked", "read", "capture", *history, "backup", "verify"],
             trace,
         )
+        # One pair baseline and two individual panel records per pass.
+        # Keep the backup, verification and interruption journal outside SQL.
+        self.assertEqual(stages.count("pair history"), 2, trace)
+        self.assertEqual(stages.count("history"), 4, trace)
+        self.assertEqual(stages.count("history closed"), 6, trace)
+        if stall == "history transaction":
+            self.assertLess(stages.index(stall), stages.index("deadline"), trace)
+            self.assertLess(stages.index("deadline"), stages.index("history commit"), trace)
         if stall == "backup":
             self.assertLess(stages.index("backup"), stages.index("deadline"), trace)
             self.assertLess(stages.index("deadline"), stages.index("verify"), trace)
@@ -244,9 +282,12 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIsNotNone(r.result, trace)
         self.assertTrue(r.result.outcome.startswith("Restored"), trace)
         self.assertEqual(r.result.checks[-1].actual.sides, r.result.before.sides, trace)
+        self.assertFalse(r.progress.timer.isActive())
+        self.assertIn("Delivery", r.progress.text())
         mark("restored")
         if os.environ.get("ADAM_TEST_DIAGNOSTICS"):
             print("A8H rehearsal elapsed ms", trace)
+            print(r.progress.text())
         # A late success is still a failure. Include recovery and both lock releases.
         self.assertTrue(on_time, f"Missed {limit} ms deadline. Elapsed ms {trace}")
 

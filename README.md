@@ -1,5 +1,18 @@
 # ADAM Controller
 
+**[v3.3.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.3.0)** lets you test an EQ plan at a position it has never seen, replace a survey attempt without losing its history and compare saved diagnostics. Studio keeps verified backups and offers recovery to a separate file. You can also rehearse automation in Demo and navigate more dialogs by keyboard. [Release notes](docs/releases/v3.3.0.md) · [Verification](docs/TESTING.md#v330-verification)
+
+To try all six examples, disconnect any live session, open **Settings**, select **Enable Demo mode** and choose **Save**. Check for the **DEMO** badge before you begin.
+
+| Try it without equipment | Where to start |
+| --- | --- |
+| Compare two EQ strategies on omitted positions | [Multi-position EQ → Validate EQ](docs/EQ.md#validate-eq-at-held-out-positions) |
+| Recover a clipped take and resume a task | [Room survey → Retakes → Take history](docs/SURVEY.md#keep-and-replace-attempts) |
+| See why a direct read and discovery can disagree | [Diagnostics → Compare diagnostics](docs/DIAGNOSTIC-COMPARISON.md) |
+| Inspect a previous workspace before opening a copy | [Studio → Backups](docs/STUDIO.md#studio-backups) |
+| Replay MIDI, OSC and Home Assistant events | [Automation → Automation rehearsal](docs/AUTOMATION.md#automation-rehearsal) |
+| Jump to controls and inspect Workbench timing | [Desktop navigation and timing](docs/DESKTOP.md) |
+
 **[v3.2.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.2.0)** adds [Discovery lab](docs/DISCOVERY-LAB.md), [Services & Security](docs/SERVICE-CHECKS.md), [Virtual phone](docs/VIRTUAL-PHONE.md) and [guided retakes and listening area comparisons](docs/SURVEY.md). In Tools, Page Up and Page Down move through results. Home and End jump to the first or last available result. [Release notes](docs/releases/v3.2.0.md) · [Verification](docs/TESTING.md#v320-verification)
 
 **[Validated in A7V Demo on Windows x64](docs/TESTING.md#v320-demo-sign-off)** on 21 December 2026. The user reported normal operation with no visible flicker or Python crashes. [Test results](docs/VALIDATION-v3.2.0.csv) · [Deferred hardware checks](docs/VALIDATION-v3.2.0-A7V.csv)

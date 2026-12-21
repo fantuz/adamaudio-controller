@@ -293,8 +293,9 @@ def _execute_recall(session, plan, path):
         return current
 
     # Save both baseline panels and a complete, portable undo point before any write.
-    for channel, side in zip(current.channels, current.current.sides):
-        session._record(channel, _panel(side), "Before stereo recall")
+    session._record_pair(
+        current.channels, [_panel(side) for side in current.current.sides], "Before stereo recall"
+    )
     # Confirm that the original stereo file can round-trip before changing either side.
     backup = Path(session._demo_dir.path()) / "before-stereo.json"
     save_preset(backup, current.current)

@@ -143,6 +143,8 @@ class SurveyDialog(QDialog):
             wrap=True,
         )
         self.status.setMinimumHeight(36)
+        self.retake_hint = False
+        self.tabs.currentChanged.connect(self._clear_retake_hint)
         self.done_button = button("Close", self.reject)
         footer = row(self.status, self.done_button)
         footer.setStretch(0, 1)
@@ -248,6 +250,7 @@ class SurveyDialog(QDialog):
         self._target()
 
     def _target(self):
+        self._clear_retake_hint()
         task = self.task()
         self.phone.configure(task)
         self.player.configure(task)
@@ -260,6 +263,8 @@ class SurveyDialog(QDialog):
         busy = self.job is not None or recording or self.readiness.stage is not None
         self.readiness.setEnabled(not busy)
         self.retakes.setEnabled(not busy)
+        self.retakes.history.setEnabled(bool(self.rows) and not self.phone.server)
+        self.retakes.example.setEnabled(not self.phone.server)
         self.area.setEnabled(not busy)
         self.readiness.update_evidence()
         demo = bool(self.rows and self.rows[0]["origin"] == "Demo")
@@ -326,7 +331,12 @@ class SurveyDialog(QDialog):
             self._target()
 
     def notice(self, message):
+        self.retake_hint = False
         self.status.setText(message)
+
+    def _clear_retake_hint(self):
+        if self.retake_hint:
+            self.notice("")
 
     def _insights(self, changed):
         self.conditions_changed = changed
@@ -360,6 +370,7 @@ class SurveyDialog(QDialog):
         self._target()
         self.tabs.setCurrentIndex(0)
         self.notice(f"Match this setup before repeating · {item.setup}")
+        self.retake_hint = True
 
     def _analyze(self, func, *args):
         if self.job or self.player.active:
@@ -457,6 +468,11 @@ class SurveyDialog(QDialog):
 
     def undo(self):
         if self.rows and not self.job:
+            if any(r.get("replaced_by") == len(self.rows) for r in self.rows):
+                self.notice(
+                    "Undo the replacement in Retakes → Take history before removing this take."
+                )
+                return
             self._timing()
             self._replace(self.rows[:-1], True)
             self.notice("Removed the last take. Saved files remain unchanged.")

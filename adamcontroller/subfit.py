@@ -7,14 +7,16 @@ from types import SimpleNamespace
 
 import numpy as np
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, Slot
-from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QVBoxLayout, QWidget
 
 from .alignment import BAND
 from .art import GOLD, MINT
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 from .response import Curve, alignment_pressure, alignment_pressures, load_curves
 from .reviewui import populate, summary, table
 from .studioplot import ResponsePlot
+from .taskprogress import JobTimes, TaskProgress
 
 LEGS = ("Either", "Sub only", "Main only")
 CROSSOVERS = range(50, 121, 10)
@@ -153,8 +155,10 @@ class _Import(QRunnable):
         super().__init__()
         self.path, self.role = path, role
         self.events = _Signals()
+        self.times = JobTimes()
 
     def run(self):
+        self.times.begin()
         try:
             traces = load_curves(self.path)
             if len(traces) != 1:
@@ -163,6 +167,7 @@ class _Import(QRunnable):
             alignment_pressure(value)
         except Exception as exc:
             value = str(exc) or "Could not read this trace."
+        self.times.end()
         self.events.loaded.emit(self, value)
 
 
@@ -196,8 +201,7 @@ class SubFit(QWidget):
         box.addWidget(self.names)
         self.check = QCheckBox("Unfiltered traces with shared timing, gain and mic position")
         self.check.toggled.connect(self.calculate)
-        self.output = QComboBox()
-        self.output.setAccessibleName("Available delay output")
+        self.output = ChoiceBox("Available delay output")
         self.output.addItems(LEGS)
         self.output.currentIndexChanged.connect(self.calculate)
         box.addLayout(row(self.check, None, label("Delay on"), self.output))
@@ -227,6 +231,8 @@ class SubFit(QWidget):
         )
         self.notice = label("", wrap=True)
         box.addWidget(self.notice)
+        self.progress = TaskProgress("Subwoofer import")
+        box.addWidget(self.progress)
         if self.demo_enabled:
             self.reset()
         else:
@@ -263,6 +269,7 @@ class SubFit(QWidget):
             self.busy(True)
             self.clear()
             self.notice.setText("Reading response…")
+            self.progress.watch(self.job.times)
             QThreadPool.globalInstance().start(self.job)
 
     def busy(self, active):
@@ -273,6 +280,7 @@ class SubFit(QWidget):
     def loaded(self, job, trace):
         if self.job is not job:
             return
+        self.progress.finish()
         self.job = None
         self.busy(False)
         if not isinstance(trace, Curve):

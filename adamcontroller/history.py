@@ -87,6 +87,31 @@ def _entry(key, row) -> Entry:
     return Entry(identifier, created, reason, mode, values)
 
 
+Snapshot = tuple[HistorySerial, str, dict[str, int], str]
+
+
+def _prepare(serial, mode, values, reason):
+    key = _monitor_key(serial)
+    _validate(mode, values, reason)
+    return key, mode, json.dumps(values, sort_keys=True), reason
+
+
+def _insert(db, key, mode, settings, reason):
+    # The write lock protects the id included in each row's checksum.
+    identifier = db.execute("SELECT coalesce(max(id), 0) FROM history").fetchone()[0] + 1
+    fields = (identifier, datetime.now(timezone.utc).isoformat(), reason, mode, settings)
+    row = (*fields, _checksum(key, fields))
+    entry = _entry(key, row)
+    result = db.execute(
+        "INSERT INTO history(id, created, reason, mode, settings, checksum, monitor) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (*row, key),
+    )
+    if result.rowcount != 1:
+        raise OSError("Monitor history entry was not saved.")
+    return entry
+
+
 class History:
     """Each operation owns and closes its connection, including on a failed commit."""
 
@@ -96,12 +121,16 @@ class History:
             raise ValueError("Use a temporary database file for demo history.")
 
     @contextmanager
-    def _database(self):
+    def _database(self, *, write=False):
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         try:
             with closing(sqlite3.connect(self.path)) as db, db:
                 db.execute("PRAGMA synchronous = FULL")
                 db.execute("PRAGMA fullfsync = ON")
+                # Include creation of a fresh schema in the first durable write.
+                # Otherwise SQLite commits the table and index separately.
+                if write:
+                    db.execute("BEGIN IMMEDIATE")
                 db.execute(
                     """CREATE TABLE IF NOT EXISTS history (
                         id INTEGER PRIMARY KEY, monitor TEXT NOT NULL, created TEXT NOT NULL,
@@ -118,24 +147,17 @@ class History:
         self, serial: HistorySerial, mode: str, values: dict[str, int], reason: str
     ) -> Entry:
         """Save a full snapshot with an app-supplied label free of device identifiers."""
-        key = _monitor_key(serial)
-        _validate(mode, values, reason)
-        settings = json.dumps(values, sort_keys=True)
-        with self._database() as db:
-            # Reserve the next id under the write lock so it is part of the checksum.
-            db.execute("BEGIN IMMEDIATE")
-            identifier = db.execute("SELECT coalesce(max(id), 0) FROM history").fetchone()[0] + 1
-            fields = (identifier, datetime.now(timezone.utc).isoformat(), reason, mode, settings)
-            row = (*fields, _checksum(key, fields))
-            entry = _entry(key, row)
-            result = db.execute(
-                "INSERT INTO history(id, created, reason, mode, settings, checksum, monitor) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (*row, key),
-            )
-            if result.rowcount != 1:
-                raise OSError("Monitor history entry was not saved.")
-        return entry
+        row = _prepare(serial, mode, values, reason)
+        with self._database(write=True) as db:
+            return _insert(db, *row)
+
+    def record_pair(self, left: Snapshot, right: Snapshot) -> tuple[Entry, Entry]:
+        """Commit both baseline snapshots together before starting a Demo recall."""
+        first, second = _prepare(*left), _prepare(*right)
+        if first[0] == second[0]:
+            raise ValueError("A stereo backup requires two different monitors.")
+        with self._database(write=True) as db:
+            return _insert(db, *first), _insert(db, *second)
 
     def list(self, serial: HistorySerial, limit: int = 100) -> list[Entry]:
         key = _monitor_key(serial)

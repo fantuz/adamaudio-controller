@@ -5,7 +5,7 @@ from time import monotonic
 from adamcontroller.servicetest import Service, cycle
 
 
-def stress_https(rounds=125):
+def stress_https(rounds=250):
     started = monotonic()
     keys, pins = set(), set()
     for index in range(rounds):

@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from .automationui import port_box
+from .desktopcontrols import stable_scrollbar
 from .dialogs import button, card, label, row
 from .reviewui import fit_dialog
 from .servicetest import (
@@ -70,6 +71,7 @@ class ServiceDialog(QDialog):
             row(label("Services & Security", "heading"), None, label("LOOPBACK ONLY", "pill"))
         )
         area = QScrollArea()
+        stable_scrollbar(area)
         area.setWidgetResizable(True)
         area.setFrameShape(QScrollArea.NoFrame)
         area.viewport().setAutoFillBackground(False)
