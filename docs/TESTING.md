@@ -4,7 +4,7 @@ Use the [quality standard](QUALITY.md) to choose the required cases and the [bla
 
 ## v3.2.0 verification
 
-[Candidate sheet](VALIDATION-v3.2.0.csv) · [Release and installed results](https://github.com/fantuz/adamaudio-controller/issues/170) · [Deferred A7V checks](VALIDATION-v3.2.0-A7V.csv)
+[Results sheet](VALIDATION-v3.2.0.csv) · [Demo sign-off](#v320-demo-sign-off) · [Release and installed results](https://github.com/fantuz/adamaudio-controller/issues/170) · [Deferred A7V checks](VALIDATION-v3.2.0-A7V.csv)
 
 Use a clean Windows Sandbox with external networking, audio and video inputs, printer and clipboard redirection disabled. Use a read-only input folder, separate results and guest-local preferences. Begin in Demo. Run the [v3.1 checks](#v310-verification) and the following additions. Use separate processes for offscreen and native Qt at 100%, 125%, 150% and 200%. Confirm an active guest desktop before opening native popups.
 
@@ -45,9 +45,24 @@ The [original investigation #74](https://github.com/fantuz/adamaudio-controller/
 - Initial service shutdown testing exposed a late worker callback. Results now travel through a queue. Phone timing tests caught a lost reply charging an extra round trip. At 400 ms one-way delay the first timeout now costs exactly 20 seconds. See [#165](https://github.com/fantuz/adamaudio-controller/issues/165) and [#166](https://github.com/fantuz/adamaudio-controller/issues/166).
 - The first full Windows Sandbox suite passed 1,480 tests, but the separate startup check failed there and in Linux builds because it expected four survey tabs. It now checks all six, including the identity of both new pages, and constructs the new tools with no active service. Isolated Windows startup passed on retest.
 
-The [Windows Sandbox run](https://github.com/fantuz/adamaudio-controller/issues/170#issuecomment-7892924446) passed 1,481 tests, all 256 native and offscreen dialog checks and 196 fallback checks. The 30-minute run retained focus and identical dashboard images across 1,759 samples and 60 keyboard cycles. See the [candidate sheet](VALIDATION-v3.2.0.csv) for 27 completed software cases. The remaining eleven required cases depend on platform builds and publication. Their final evidence belongs on [#170](https://github.com/fantuz/adamaudio-controller/issues/170).
+The [Windows Sandbox run](https://github.com/fantuz/adamaudio-controller/issues/170#issuecomment-7892924446) passed 1,481 tests, all 256 native and offscreen dialog checks and 196 fallback checks. The 30-minute run retained focus and identical dashboard images across 1,759 samples and 60 keyboard cycles. The [tagged sheet](https://github.com/fantuz/adamaudio-controller/blob/v3.2.0/docs/VALIDATION-v3.2.0.csv) recorded 27 passes before publication. The [release record](https://github.com/fantuz/adamaudio-controller/issues/170#issuecomment-7894094143) verified the remaining 11 build, package and installation cases, bringing the release total to 38 passes and 9 deferrals.
 
-Keep source, release packages, installed checks and human observations separate. Follow [release qualification](QUALITY.md) and record post-publication evidence on [#170](https://github.com/fantuz/adamaudio-controller/issues/170). Keep the host installation, system trust, hardware and audio unchanged.
+### v3.2.0 Demo sign-off
+
+**[D3 passed on 21 December 2026](https://github.com/fantuz/adamaudio-controller/issues/170#issuecomment-7899976953).** After the upgrade from v3.1.0 to v3.2.0 (`387115a3a022`), the user confirmed normal A7V Demo operation on Windows x64 with no visible flicker or Python crashes. The [results sheet](VALIDATION-v3.2.0.csv) now records **39 passed and 8 deferred**.
+
+| Evidence | Observation |
+| --- | --- |
+| Installed application | All 378 files matched the verified ZIP. All 156 focused tests against installed modules passed without skips. Windows recorded no matching application errors, hangs or crash reports during the check. |
+| Discovery lab and Virtual phone | The lab rejected a simulated replacement Right monitor and verified the original pair after reset. The virtual phone delivered once in a normal run and once after recovering a missing display receipt. |
+| Services & Security | All four temporary HTTPS services verified access and key rotation on loopback. Selecting port 8765 twice flagged both rows. Restoring Studio to 8766 cleared the warnings and all four checks passed again. |
+| Retakes | The 20-take Guided example produced 24 recommendations. Selecting Left, After, 20 cm forward filled in Capture without starting a recording or changing the take count. |
+| Listening area | Each side showed 24 bands at five positions. Independent calculations matched all 240 CSV rows and 48 printable HTML rows. While reviewing Right, the footer kept the previous Left retake reminder until the next notification. The selected side, values and exports were correct. |
+| Desktop | Page Up, Page Down, Home and End moved focus through Tools. Ten idle captures matched within each of six views. A separate offscreen run produced 603 unchanged dashboard samples over 60.016 seconds with stable focus and no unexpected commands. |
+
+An extra dashboard run was **inconclusive**. One frame changed before minimization interrupted capture, and user input prevented the retry. The 60 completed visible samples exclude that run. Sampling cannot rule out flicker between observations.
+
+Windows ARM64 installer execution, physical monitors, separate Left and Right restoration, microphone and playback, physical MIDI, live Home Assistant and physical phone checks remain **NOT RUN**. All [22 A7V hardware cases](VALIDATION-v3.2.0-A7V.csv) remain deferred under [#160](https://github.com/fantuz/adamaudio-controller/issues/160).
 
 ## v3.1.0 verification
 

@@ -4,9 +4,11 @@
 
 [Software checks](VALIDATION-v3.2.0.csv) · [Procedure](TESTING.md#v320-verification) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/170)
 
+**[Windows x64 A7V Demo validated](TESTING.md#v320-demo-sign-off)** on 21 December 2026. The [user confirmation](https://github.com/fantuz/adamaudio-controller/issues/170#issuecomment-7899976953) adds D3 to the 38 release passes. The [results sheet](VALIDATION-v3.2.0.csv) now records **39 passed and 8 deferred**.
+
 Discovery lab and Virtual phone use invented targets. Services & Security tests temporary loopback endpoints and locally generated configuration formats. Listening area reports relative levels within a matched survey setup. No feature expands the set of supported hardware writes.
 
-The [22 physical A7V checks](VALIDATION-v3.2.0-A7V.csv), real phones, live Home Assistant, physical MIDI, measurement, playback, human Demo sign-off and Windows ARM64 installer execution remain **NOT RUN**. Earlier sign-offs apply only to their recorded builds.
+The [22 physical A7V checks](VALIDATION-v3.2.0-A7V.csv), real phones, live Home Assistant, physical MIDI, microphone capture, playback and Windows ARM64 installer execution remain **NOT RUN**. Earlier sign-offs apply only to their recorded builds.
 
 ## v3.1.0 · Connections and calibration readiness
 
