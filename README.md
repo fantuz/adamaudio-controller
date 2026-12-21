@@ -2,6 +2,8 @@
 
 **[v3.3.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.3.1)** fixes the clipped last option in the **Source** and **Profile** menus in [Multi-position EQ](docs/EQ.md#multi-position-eq) on Windows. Click either menu or focus it and press **F4**. [Release notes](docs/releases/v3.3.1.md) · [Verification](docs/TESTING.md#v331-verification)
 
+[Validated in A7V Demo on Windows x64](docs/TESTING.md#v331-demo-sign-off) on 21 December 2026. The user confirmed that both menus displayed every option in full, with no visible flicker or Python crashes.
+
 **[v3.3.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.3.0)** lets you test an EQ plan at a position it has never seen, replace a survey attempt without losing its history and compare saved diagnostics. Studio keeps verified backups and offers recovery to a separate file. You can also rehearse automation in Demo and navigate more dialogs by keyboard. [Release notes](docs/releases/v3.3.0.md) · [Verification](docs/TESTING.md#v330-verification)
 
 To try all six examples, disconnect any live session, open **Settings**, select **Enable Demo mode** and choose **Save**. Check for the **DEMO** badge before you begin.

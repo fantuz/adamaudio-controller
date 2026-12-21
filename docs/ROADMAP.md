@@ -4,7 +4,7 @@
 
 [Milestone 25](https://github.com/fantuz/adamaudio-controller/milestone/25) · [Release checks #182](https://github.com/fantuz/adamaudio-controller/issues/182) · [Verification](TESTING.md#v331-verification)
 
-Fix [#181](https://github.com/fantuz/adamaudio-controller/issues/181) so the last **Source** and **Profile** choices in [Multi-position EQ](EQ.md#multi-position-eq) are fully visible on Windows. Check mouse and keyboard selection, cancellation and longer lists of project groups at five display scales. EQ calculations, file formats and hardware controls stay unchanged. Physical tests remain deferred.
+**[Validated in A7V Demo on Windows x64](TESTING.md#v331-demo-sign-off)** on 21 December 2026. The user confirmed that the last **Source** and **Profile** choices in [Multi-position EQ](EQ.md#multi-position-eq) are fully visible after the [#181 fix](https://github.com/fantuz/adamaudio-controller/issues/181). Automated checks covered mouse and keyboard selection, cancellation and scrolling at five display scales. Physical tests remain deferred.
 
 ## v3.3.0 · Offline calibration, recovery and diagnostics
 
