@@ -55,29 +55,31 @@ def _solution(flag):
     return "Gain", "Disable automatic gain and compression, then repeat Check."
 
 
-def _duplicates(rows):
+def _duplicate_signatures(rows):
     """A relabelled measurement cannot establish a second position, stage or channel."""
     seen = defaultdict(set)
     for take in rows:
         seen[survey._signature(take)].add((survey.profile(take), take["zone"], take["stage"]))
-    return set().union(*(keys for keys in seen.values() if len(keys) > 1))
+    return {signature for signature, keys in seen.items() if len(keys) > 1}
 
 
-def _reused_checks(rows, duplicates):
+def _reused_checks(rows):
     """Only the most recent Check for this stage and setup applies to a later take."""
+    # Replacing a Check cannot rewrite the provenance of existing measurements.
+    repeated = _duplicate_signatures(rows)
     active = {}
     affected = set()
     for row in rows:
         profile = survey.profile(row)
         key = (*profile[1:], row["stage"])
         if row["mode"] == "Check":
-            active[key] = (profile, row["zone"], row["stage"]) in duplicates
-        elif active.get(key):
-            affected.add(profile)
+            active[key] = survey._signature(row) in repeated
+        elif "replaced_by" not in row and active.get(key):
+            affected.add((profile, row["zone"], row["stage"]))
     return affected
 
 
-def _guidance(locations, duplicates, changed):
+def _guidance(locations, duplicates, reused, changed):
     if changed:
         yield Advice("Settings changed", None, "Readiness", _CHANGED)
     targets = {
@@ -134,6 +136,13 @@ def _guidance(locations, duplicates, changed):
                         task,
                         setup,
                         "A take was reused. Record an independent take for each target.",
+                    )
+                if (profile, zone, s) in reused:
+                    yield Advice(
+                        "Duplicate",
+                        task,
+                        setup,
+                        "A preceding Check was reused. Run an independent Check and repeat the affected takes.",
                     )
                 unstable = [b["hz"] for b in place["bands"] if b[stage]["span_db"] > 1]
                 if unstable:
@@ -220,9 +229,16 @@ def analyze(rows, *, changed=False):
     """Keep separate profiles per side, input, processing and sample rate."""
     clean = survey.validate(rows)
     locations = survey.summary(clean)["locations"]
-    duplicates = _duplicates(clean)
-    reused = _reused_checks(clean, duplicates)
-    advice = list(_guidance(locations, duplicates, changed))
+    active = [row for row in clean if "replaced_by" not in row]
+    repeated = _duplicate_signatures(active)
+    duplicates = {
+        (survey.profile(row), row["zone"], row["stage"])
+        for row in active
+        if survey._signature(row) in repeated
+    }
+    reused = _reused_checks(clean)
+    affected = {profile for profile, _, _ in reused}
+    advice = list(_guidance(locations, duplicates, reused, changed))
     priority = {"Settings changed": 0, "Check first": 2, "Insufficient": 3, "Missing": 4}
     advice.sort(key=lambda item: priority.get(item.reason, 1))
     groups = defaultdict(dict)
@@ -232,7 +248,7 @@ def analyze(rows, *, changed=False):
     reports = []
     for profile, places in groups.items():
         bands = [
-            _area_band(profile, places, i, duplicates, changed, profile in reused)
+            _area_band(profile, places, i, duplicates, changed, profile in affected)
             for i in range(len(survey.BANDS))
         ]
         _shapes(bands)

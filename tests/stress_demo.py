@@ -23,12 +23,13 @@ def stress():
     session = Session()
     log = MonitorLog()
     total = 0
+    started = time.monotonic()
     try:
         for model in ("A4V", "A44H", "A7V", "A77H", "A8H"):
             for _ in range(10):
                 baseline = session.execute("demo", model).channels
                 assert all(c.model == model for c in baseline)
-                for _ in range(1000):
+                for _ in range(2500):
                     for direction in (-1, 1):
                         log.begin("step", direction)
                         result = session.execute("step", direction)
@@ -39,10 +40,11 @@ def stress():
                         )
                 assert result.channels == baseline
         assert (
-            total == log.completed == 100000 and len(log.changes) == 100 and len(log.recent) == 120
+            total == log.completed == 250000 and len(log.changes) == 100 and len(log.recent) == 120
         )
         print(
-            "Passed 100000 linked half-steps in 50 Demo sessions. Bounded log and timing buffers.",
+            f"Passed {total} linked half-steps in 50 Demo sessions in {time.monotonic() - started:.1f}s. "
+            "Bounded log and timing buffers.",
             flush=True,
         )
     finally:

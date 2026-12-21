@@ -1,0 +1,28 @@
+# Compare saved diagnostics
+
+Open **Tools → Diagnostics → Compare diagnostics**. This window reads reports from disk. It never searches for speakers, starts a service or changes your connection.
+
+## Try the example
+
+Enable Demo and disconnect any live session. Choose **Example**, then **Hide identical rows**. The second search finds no candidates, but the direct read still succeeds. Slot 2 has an extra timeout and a slower 95th percentile. Studio's proposed port is in use even though all four temporary HTTPS tests passed.
+
+Those results can coexist. A direct read uses an address, discovery uses multicast, and the HTTPS checks use temporary ports on this computer. A successful HTTPS check cannot tell you whether a monitor is reachable. A busy port may belong to a service you already started.
+
+Use **Swap** to reverse the comparison. **Clear** removes both selections from the window. Neither action touches the source files.
+
+## Compare your own files
+
+1. Choose **Before…** and select up to three JSON files together, one per row below. Choose **After…** for the other period. Start with a matching report type on each side. The first successful file import clears both example groups.
+2. Check the two report lists and the network mode. Match the physical slot assignment, observation time and environment independently. The reports omit device identities and may cover different targets or times.
+3. Read **Change** as After minus Before. A positive latency change means the later replies took longer. Session counters depend on duration and can restart after reconnecting. An unchanged display can hide changes outside the retained window.
+4. Choose **Export CSV…** and a new filename. The export includes unchanged rows, observations and the example label when applicable. It uses fixed labels, counts and timings. It excludes paths, device names, addresses, credentials, port numbers and certificate details.
+
+| File | What the comparison uses |
+| --- | --- |
+| [Network health](NETWORK-HEALTH.md) | Per-slot session and sample counts, median, 95th percentile, maximum response time, errors, retries, timeouts and detection methods. The response window contains up to 256 samples per slot. Field counts cover retained changes. |
+| [LAN details](LAN-DIAGNOSTICS.md) | Last search, candidate counts and the separate direct connection result, including timeouts and identity mismatches. A search and direct connection may concern different monitors. |
+| [Services & Security](SERVICE-CHECKS.md) | Availability of proposed ports, temporary HTTPS outcomes and the optional Home Assistant file check. |
+
+**Unknown** means evidence was absent or incomplete. A missing measurement never becomes a zero. **Incompatible** means the two Network health modes differ. Their readings remain visible without calculating a change. Only compare counts from similar observation windows.
+
+Each report must be at most 1 MiB. If a file is malformed, unsupported or repeats a report type in the same selection, the previous comparison stays intact. Keep original files if you need to investigate a specific event. A CSV comparison is a summary and cannot be loaded as a source report.

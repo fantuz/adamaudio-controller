@@ -34,7 +34,18 @@ A simulated take uses generated samples. The same simulated take repeated twice 
 | Variable | Recheck mic position, noise and gain where the repeat span exceeds 1 dB. |
 | Missing or incompatible | Supply the missing stage or position with the matching source, processing and sample rate. Roaming routes are optional. |
 
-Adding a clean take preserves earlier warnings. Save the original survey before using **Undo last** or **New** to repeat a failed sequence. Multiple recommendations can apply to the same measurement. A clear list alone cannot verify physical conditions.
+Adding a clean take preserves earlier warnings. Multiple recommendations can apply to the same measurement. A clear list alone cannot verify physical conditions.
+
+### Keep and replace attempts
+
+Open **Retakes → Take history…**. For a silent example, start with an empty survey in Demo and choose **Retakes → Retake example**. Select clipped take #2, then **Use replacement** to count clean take #3 once. The original stays visible with its warning. **Undo replacement** includes both attempts again. This example uses invented readings and starts no audio.
+
+- For your own survey, stop phone sharing before editing history. Select an original to see eligible later attempts. The mode, side, position, stage, source, processing and sample rate must match. A clean Check must precede a replacement Guided or Roaming take on the same side, stage and setup. Confirm mic, gain and routing separately.
+- Only a clean, independent later take can replace an original. Reusing an earlier measurement, chaining replacements or assigning one replacement twice is blocked. The original stops contributing to the comparison. Replacing a failed Check cannot qualify earlier measurements retroactively. Repeat those measurements after the clean Check.
+- **Review → Takes** and the full survey HTML report identify replaced originals. CSV and Listening area compare the active takes. To remove the last take if it is a replacement, undo the choice first. A rejected or unreadable recording with no derived readings adds no take.
+- **Save as…** keeps the history and choices in a new file. Reopen it and choose **Take history… → Resume target** to load the selected task into Capture. This does not activate the phone, microphone or playback. Leaving Capture or changing target clears its setup reminder.
+
+Surveys without replacements still use the original JSON format. A survey with replacement choices uses schema 2 and requires v3.3.0 or later. Keep the original if you need it in an older release. The 120-take limit includes replaced attempts.
 
 ## Calibration readiness
 

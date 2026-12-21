@@ -1,11 +1,19 @@
 """Read-only survey retake guidance and listening-area comparison."""
 
 from PySide6.QtCore import QSignalBlocker
-from PySide6.QtWidgets import QAbstractItemView, QFileDialog, QHeaderView, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QDialog,
+    QFileDialog,
+    QHeaderView,
+    QVBoxLayout,
+    QWidget,
+)
 
+from . import survey, surveyio
 from . import surveyinsights as insights
 from .dialogs import button, label, row
-from .reviewui import populate, summary, table
+from .reviewui import fit_dialog, populate, summary, table
 from .selectorwindow import ChoiceButton
 from .surveyinsights import db
 
@@ -33,6 +41,164 @@ def _grid(name, headings, height):
     return grid
 
 
+class TakeHistory(QDialog):
+    """Choose a later retake, undo a choice or return to a specific Capture task."""
+
+    def __init__(self, dialog):
+        super().__init__(dialog)
+        self.setWindowTitle("Take history  ·  ADAM Controller")
+        self.dialog = dialog
+        self.rows = dialog.rows
+        self.targets = {
+            t["replaced_by"]: i for i, t in enumerate(self.rows, 1) if "replaced_by" in t
+        }
+        self.duplicates = set()
+        seen = set()
+        for i, take in enumerate(self.rows, 1):
+            if "replaced_by" in take:
+                continue
+            signature = survey._signature(take)
+            if signature in seen:
+                self.duplicates.add(i)
+            seen.add(signature)
+        fit_dialog(self, 855, 555)
+        layout = QVBoxLayout(self)
+        layout.addWidget(label("Take history", "heading"))
+        layout.addWidget(
+            label(
+                "Select an original and a later clean take with matching settings. "
+                "The replacement counts only once. History and warnings stay in the survey.",
+                wrap=True,
+            )
+        )
+        self.grid = _grid(
+            "Capture order and use in analysis",
+            ("#", "Use", "Side", "Stage", "Mode", "Position", "Peak dBFS", "SNR dB"),
+            115,
+        )
+        populate(
+            self.grid,
+            [
+                (
+                    i,
+                    self.status(i, r),
+                    r["side"],
+                    r["stage"],
+                    r["mode"],
+                    r["zone"],
+                    f"{r['peak']:.1f}",
+                    f"{r['snr']:.1f}",
+                )
+                for i, r in enumerate(self.rows, 1)
+            ],
+        )
+        layout.addWidget(self.grid, 1)
+        self.detail = label("", wrap=True)
+        layout.addWidget(self.detail)
+        self.choice = ChoiceButton(
+            "Replacement",
+            "Only later, clean and independent takes of this target qualify.",
+            "Choose take",
+        )
+        self.apply = button("Use replacement", self.apply_choice)
+        self.resume = button("Resume target", self.resume_target)
+        self.hint = label("", wrap=True)
+        layout.addLayout(row(self.choice, self.apply))
+        layout.addWidget(self.hint)
+        layout.addLayout(row(self.resume, None, button("Cancel", self.reject)))
+        self.grid.currentCellChanged.connect(self.inspect)
+        self.grid.setCurrentCell(0, 0)
+
+    def status(self, i, item):
+        if "replaced_by" in item:
+            return f"Replaced by #{item['replaced_by']}"
+        if i in self.targets:
+            return f"Replaces #{self.targets[i]}"
+        if i in self.duplicates:
+            return "Duplicate"
+        return "Flagged" if survey.blockers(item) else "Included"
+
+    def inspect(self):
+        n = self.grid.currentRow() + 1
+        if not n:
+            return
+        r = self.rows[n - 1]
+        issues = list(dict.fromkeys(r["warnings"] + survey.blockers(r)))
+        self.detail.setText(f"#{n} · {insights.setup_name(survey.profile(r))}  " + " ".join(issues))
+        undo = "replaced_by" in r
+        options = (
+            []
+            if undo
+            else [
+                (
+                    f"#{i} · SNR {self.rows[i - 1]['snr']:.1f} dB · peak {self.rows[i - 1]['peak']:.1f} dBFS",
+                    i,
+                )
+                for i in survey.replacement_choices(self.rows, n)
+            ]
+        )
+        self.choice.reset_choices(options or [("No replacement", None)])
+        self.choice.setEnabled(len(options) > 1)
+        self.choice.setVisible(not undo)
+        self.apply.setEnabled(undo or bool(options) and not self.dialog.conditions_changed)
+        self.apply.setText("Undo replacement" if undo else "Use replacement")
+        if undo:
+            hint = "Restoring the original includes both takes in the analysis."
+        elif self.dialog.conditions_changed:
+            hint = "Review changed monitor settings before choosing a replacement."
+        elif options:
+            hint = (
+                "Save as a new survey to keep your choice. Verify mic gain, routing and placement."
+            )
+        elif n in self.targets:
+            hint = "This take is already a replacement. Undo the original choice to change it."
+        else:
+            hint = "No eligible later take. Run a clean Check before repeating this target."
+        self.hint.setText(hint)
+
+    def available(self):
+        d = self.dialog
+        if (
+            self.rows is not d.rows
+            or d.phone.server
+            or d.player.active
+            or d.job
+            or d.readiness.stage
+        ):
+            self.hint.setText("Survey changed or busy. Close and reopen Take history.")
+            return False
+        return True
+
+    def apply_choice(self):
+        if not self.available() or not self.apply.isEnabled():
+            return
+        i = self.grid.currentRow() + 1
+        new = self.choice.currentData()
+        if new is not None and self.dialog.conditions_changed:
+            self.hint.setText("Review changed monitor settings before choosing a replacement.")
+            return
+        try:
+            self.dialog._replace(survey.choose_replacement(self.rows, i, new), True)
+        except ValueError as exc:
+            self.hint.setText(str(exc))
+            return
+        action = f"Replaced #{i} with #{new}." if new else f"Restored #{i} to the analysis."
+        self.dialog.notice(
+            action + " Original takes retained. Save as a new survey to keep this choice."
+        )
+        self.accept()
+
+    def resume_target(self):
+        if not self.available():
+            return
+        r = self.rows[self.grid.currentRow()]
+        task = {k: r[k] for k in ("mode", "side", "stage", "zone")}
+        self.dialog.select_retake(
+            insights.Advice("Resume", task, insights.setup_name(survey.profile(r)), "")
+        )
+        self.accept()
+
+
 class Retakes(QWidget):
     def __init__(self, dialog):
         super().__init__()
@@ -41,7 +207,9 @@ class Retakes(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(1, 5, 7, 4)
         self.title = summary()
-        layout.addWidget(self.title)
+        self.history = button("Take history…", self.open_history)
+        self.example = button("Retake example", self.load_example)
+        layout.addLayout(row(self.title, None, self.example, self.history))
         layout.addWidget(
             label(
                 "Choose a row to review the next step. Selecting a target only updates Capture. "
@@ -62,7 +230,7 @@ class Retakes(QWidget):
         layout.addWidget(self.action)
         self.go = button("Select target", self.select)
         self.hint = label(
-            "Save the original first. For failed or mismatched takes use New and repeat Check.",
+            "Use Take history to review earlier attempts and choose a replacement.",
             wrap=True,
         )
         controls = row(self.go, self.hint)
@@ -71,7 +239,39 @@ class Retakes(QWidget):
         self.empty_space = QWidget()
         layout.addWidget(self.empty_space, 1)
 
+    def open_history(self):
+        if not self.dialog.rows or not self.history.isEnabled():
+            return
+        view = TakeHistory(self.dialog)
+        try:
+            view.exec()
+        finally:
+            view.deleteLater()
+
+    def load_example(self):
+        d = self.dialog
+        if not d.demo_enabled or d.rows or d.phone.server or not self.example.isEnabled():
+            return
+        # Deliberately constructed derived readings. No stream, recording or player.
+        ref = dict(
+            surveyio.target("Check"),
+            origin="Demo",
+            processing="off",
+            rate=48000,
+            levels=[-30.0] * 24,
+            spread=[0.0] * 24,
+            peak=-9,
+            snr=43,
+            drift=0,
+            step_error=0,
+            warnings=[],
+        )
+        valid = dict(ref, mode="Guided", step_error=None)
+        d._replace([ref, dict(valid, peak=0), valid], True)
+        d.notice("Demo · Open Take history and replace clipped take #2 with #3.")
+
     def update_rows(self, advice, has_data):
+        self.example.setVisible(self.dialog.demo_enabled and not has_data)
         self.advice = advice
         title = "No retakes flagged" if has_data else "Start with Check"
         if advice:

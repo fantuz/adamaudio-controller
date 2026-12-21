@@ -22,7 +22,19 @@ From **DEMO**, open **Tools → Studio • rooms and groups…**. Studio is a se
 2. Select a room and choose **Duplicate…** to copy settings with fresh IDs and empty histories. **Rename…** keeps the original IDs. The room list highlights the subject of the edit. **Use room** or a double-click selects it for control.
 3. Choose **New group…**, name it and check complete pairs in any rooms. Choose **Use group**. Removing a group keeps its rooms. Remove groups referencing a room before removing that room. Changes to room or group definitions stop both the lab and local services.
 
-A workspace holds up to 16 rooms and 16 groups. Names are unique within the workspace. Studio saves its checked JSON file automatically as `studio.json` beside the configuration history. It contains names, local IDs, settings, members and the latest 24 changes per pair. Store it privately. To back it up, close Studio and copy that file. Existing stereo presets and the main Demo recovery journal stay separate. A damaged file blocks opening instead of silently resetting the workspace. Preserve the damaged file and restore a known good copy with Studio closed.
+A workspace holds up to 16 rooms and 16 groups. Names are unique within the workspace. Studio saves its checked JSON file automatically as `studio.json` beside the configuration history. It contains names, local IDs, settings, members and the latest 24 changes per pair. Existing stereo presets, project schedules and the main Demo recovery journal stay separate.
+
+## Studio backups
+
+Before replacing a changed workspace, Studio saves and checks the previous version in `studio.json.backups`. After a successful save it keeps the latest 24 verified versions. An interrupted save can leave an extra checkpoint until the next successful save. Studio skips damaged backups and invalid dates without deleting those files. Repeating a command that changes nothing uses no slot. These files contain room names and settings. Keep them private and keep a separate copy off the computer for disk failure.
+
+1. In Demo, open **Studio** and mute one simulated pair. Choose **Backups…**. This stops Studio automation, Browser remote and Lab. Select a UTC timestamp, or **Browse…** to read a saved Studio file. The list compares rooms and groups by their original IDs. Select a row to inspect its settings and membership. For a dimmed pair, **restore** shows the level increase when you turn off Dim.
+2. Choose **Recover copy…** and a new JSON filename in a writable local folder. The app rechecks the selected file, verifies the copy and refuses an existing destination. **Open copy…** opens a separate Studio marked **DEMO COPY**. Its changes save to that file. No schedule, MIDI connection or listener starts.
+3. Close the copy to return to the original. Use **Browse…** on another day to inspect the recovered file and create a fresh working copy. To make the copy your default manually, close Studio first and preserve the original file.
+
+Studio accepts earlier schema 1 workspaces with a valid checksum and supported fields. Unknown versions, duplicate names, broken membership references and damaged data cannot be recovered from that file. If the primary file is damaged, or missing with backups available, Studio offers recovery instead of loading the example rooms. Choose another version or browse to an intact file. If a backup or save fails, Studio reports unsaved edits. Check the storage folder before **Retry save**. If another editor changed the workspace on disk, reopen it before trying again.
+
+Choose **Automation → Rehearsal…** to [simulate MIDI, OSC and Home Assistant together](AUTOMATION.md#automation-rehearsal). This also stops Studio services and uses its own simulated A7V pair, independent of your selected Studio target.
 
 ## Control a group
 

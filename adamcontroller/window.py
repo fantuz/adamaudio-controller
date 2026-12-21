@@ -268,6 +268,12 @@ class Controller(QWidget):
         self.lab_action = tools.addAction("Virtual speaker lab…", self.open_lab)
         self.discovery_lab = tools.addAction("Discovery lab…", self.open_discovery_lab)
         self.virtual_phone = tools.addAction("Virtual phone…", self.open_virtual_phone)
+        self.compare_diagnostics = tools.addAction(
+            "Compare diagnostics…", self.open_diagnostic_comparison
+        )
+        self.rehearsal_action = tools.addAction(
+            "Automation rehearsal…", self.open_automation_rehearsal
+        )
         self.services_action = tools.addAction("Services && Security…", self.open_services)
         self.record_action = tools.addAction("Record and replay…", self.open_recorder)
         self.desktop_action = tools.addAction("Appearance && keys…", self.desktop_options)
@@ -332,6 +338,7 @@ class Controller(QWidget):
                     self.plan_action,
                     self.qualification_action,
                     self.network_action,
+                    self.compare_diagnostics,
                     compare,
                     self.lab_action,
                     self.discovery_lab,
@@ -344,6 +351,7 @@ class Controller(QWidget):
                 "Automation",
                 (
                     self.automation_action,
+                    self.rehearsal_action,
                     self.services_action,
                     self.browser_action,
                     self.mapping,
@@ -715,6 +723,25 @@ class Controller(QWidget):
 
         if self.demo_enabled and not self.live:
             VirtualPhoneDialog(self).exec()
+
+    def open_diagnostic_comparison(self):
+        from .diagnosticdiffui import DiagnosticComparison
+
+        dialog = DiagnosticComparison(self, demo=self.demo_enabled and not self.live)
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
+
+    def open_automation_rehearsal(self):
+        if self.demo_enabled and not self.live:
+            from .rehearsalui import RehearsalDialog
+
+            dialog = RehearsalDialog(self)
+            try:
+                dialog.exec()
+            finally:
+                dialog.deleteLater()
 
     def open_services(self):
         from .servicetestui import show_services
@@ -1528,7 +1555,7 @@ class Controller(QWidget):
         self.browser_action.setVisible(self.demo_enabled)
         self.browser_action.setEnabled(self.browser.available())
         self.lab_action.setVisible(self.demo_enabled)
-        for action in (self.discovery_lab, self.virtual_phone):
+        for action in (self.discovery_lab, self.virtual_phone, self.rehearsal_action):
             action.setVisible(self.demo_enabled)
             action.setEnabled(not self.live)
         self.open_setup.setVisible(not self.compact)
@@ -2079,11 +2106,13 @@ def main():
                 from cryptography import x509
 
                 from .bassui import BassDialog
+                from .diagnosticdiffui import DiagnosticComparison
                 from .discoverylabui import DiscoveryLabDialog
                 from .labui import LabDialog
                 from .phonecert import qr_matrix
                 from .presets import execute_preset
                 from .presetui import PresetDialog
+                from .rehearsalui import RehearsalDialog
                 from .servicetestui import ServiceDialog
                 from .surveyui import SurveyDialog
                 from .virtualphoneui import VirtualPhoneDialog
@@ -2091,10 +2120,15 @@ def main():
                 discovery = DiscoveryLabDialog(window)
                 services = ServiceDialog(window)
                 phone = VirtualPhoneDialog(window)
+                comparison = DiagnosticComparison(window, demo=True)
+                rehearsal = RehearsalDialog(window)
+                if comparison.grid.rowCount() or rehearsal.events:
+                    app.exit(1)
+                    return
                 if not discovery.trace.rowCount() or services.job or phone.trace.rowCount():
                     app.exit(1)
                     return
-                for dialog in (discovery, services, phone):
+                for dialog in (discovery, services, phone, comparison, rehearsal):
                     dialog.deleteLater()
                 bass = BassDialog(window)
                 if bass.tabs.count() != 6:

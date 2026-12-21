@@ -85,6 +85,25 @@ Only shared frequency coverage contributes. Each response is level matched separ
 
 **Export JSON…** saves the profile, predicted cuts, simulation flag, position labels, voicing tag, RMS results and warnings. Review the labels before sharing. The report contains no audio or source paths and cannot be loaded as a monitor preset.
 
+### Validate EQ at held-out positions
+
+In **Multi-position EQ**, select a group of 3–12 compatible positions and choose **Validate EQ…**. The dialog tests Conservative and Standard side by side. With Demo enabled, try **Five positions · Shared peaks** and then **Five positions · Conflict**.
+
+1. The planner leaves one position out, fits cuts to the others and scores those cuts against the omitted response. It repeats this for every position and both profiles. A five-position example produces ten predictions. Close the dialog to cancel between fits.
+2. In **Positions**, read **Benefit** as the reduction in RMS error in dB. Select a row to inspect the cuts fitted for that test alone. In the conflict example, Standard improves four positions but increases error at **20 cm right**. Each row has its own test cuts. The main preview still fits all positions together.
+3. In **Frequency consistency**, compare how many omitted positions improved or worsened in each band. The table groups the shared analysis grid into roughly third-octave bands from the low end of the common coverage. Averages include positions with zero change.
+4. Use **Printable report…** to save both profiles and the band breakdown to a new local HTML file. Check position and voicing labels before sharing.
+
+| Model result | Meaning across the omitted positions |
+| --- | --- |
+| Conflict | At least one position has higher predicted RMS error. |
+| Repeated input | Two positions have identical non-flat responses in the shared band after level matching. Repeat the measurements independently. A conflict still takes priority. |
+| Consistent | Every position improves by at least 0.1 dB. |
+| Limited | Some benefit, no losses, and at least one improvement below 0.1 dB or no change there. |
+| No benefit | No predicted change at any position. |
+
+These labels describe model consistency. Every fit uses the same target and shared frequency range. The omitted position contributes no measured levels or peak candidates to its fit. Verify microphone placement, correction, gain and setup independently. A shared microphone bias can affect all positions. The test applies no EQ and cannot establish an acoustic improvement.
+
 ## Compare before and after
 
 Use a new measurement after applying a change independently. Keep the same channel, microphone, placement, processing, input gain and routing. Import both responses. Adding a second individual response selects comparison automatically. In larger projects select **Before / after** and choose both entries explicitly. Simulated and real curves cannot form one pair.

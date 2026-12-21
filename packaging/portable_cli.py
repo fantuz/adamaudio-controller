@@ -179,6 +179,11 @@ def archive(executable: Path, output: Path) -> None:
         zipfile.write(ROOT / "docs" / "LAB.md", "adamctl/docs/LAB.md")
         for guide in (
             "LAN-DIAGNOSTICS.md",
+            "NETWORK-HEALTH.md",
+            "DIAGNOSTIC-COMPARISON.md",
+            "AUTOMATION.md",
+            "STUDIO.md",
+            "DESKTOP.md",
             "DISCOVERY-LAB.md",
             "SERVICE-CHECKS.md",
             "HTTPS.md",

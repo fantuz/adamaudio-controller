@@ -1,8 +1,9 @@
 """Local, non-hardware desktop preferences. Keep the physical side explicit."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QLineEdit, QVBoxLayout
+from PySide6.QtWidgets import QCheckBox, QDialog, QLineEdit
 
+from .desktopcontrols import ChoiceBox, ScrollForm, focus_key
 from .dialogs import button, label, row
 
 ACTIONS = {"down": "−0.5 dB", "up": "+0.5 dB", "mute": "Mute", "dim": "Dim"}
@@ -35,7 +36,8 @@ class DesktopOptions(QDialog):
         super().__init__(owner)
         self.setWindowTitle("Appearance & keys")
         self.settings = s = owner.settings
-        layout = QVBoxLayout(self)
+        self.body = ScrollForm(self)
+        layout = self.body.form
         layout.setContentsMargins(22, 20, 22, 20)
         layout.setSpacing(10)
         layout.addWidget(label("Controller window", "heading"))
@@ -49,7 +51,9 @@ class DesktopOptions(QDialog):
             control.setChecked(s.value("desktop/" + key, False, bool))
             self.toggles[key] = control
             layout.addWidget(control)
-        layout.addWidget(label("Stereo labels   ·   local to the left and right slots", "kicker"))
+        layout.addWidget(
+            label("Stereo labels   ·   local to the left and right slots", "kicker", True)
+        )
         self.channels = []
         for i, side in enumerate(("Left", "Right")):
             field = QLineEdit(owner.channel_names[i])
@@ -57,22 +61,23 @@ class DesktopOptions(QDialog):
             field.setPlaceholderText("Optional name")
             field.setMaxLength(10)
             field.setStyleSheet("background:#252c38; padding:6px;")
-            color = QComboBox()
+            color = ChoiceBox(side + " accent")
             color.addItems(list(COLOURS))
-            color.setAccessibleName(side + " accent")
             color.setCurrentText(str(s.value(f"desktop/color{i}", "Default")))
             self.channels.append((field, color))
             layout.addLayout(row(label(side, ""), field, color))
-        layout.addWidget(label("In-app shortcuts   ·   separate from global hotkeys", "kicker"))
+        layout.addWidget(
+            label("In-app shortcuts   ·   separate from global hotkeys", "kicker", True)
+        )
         self.boxes = []
         for title, selected in zip(ACTIONS.values(), keys_for(s)):
-            box = QComboBox()
+            box = ChoiceBox(title + " shortcut")
             box.addItems(KEYS)
-            box.setAccessibleName(title + " shortcut")
             box.setCurrentText(selected)
             layout.addLayout(row(label(title, ""), None, box))
             self.boxes.append(box)
-        self.info = label("The + shortcut also accepts =.")
+            focus_key(self, box, len(self.boxes))
+        self.info = label("The + shortcut also accepts =.", wrap=True)
         layout.addWidget(self.info)
         layout.addLayout(
             row(
@@ -82,6 +87,7 @@ class DesktopOptions(QDialog):
                 button("Save", self.accept, "primary"),
             )
         )
+        self.body.fit(430)
 
     def reset(self):
         for box, key in zip(self.boxes, DEFAULTS):

@@ -11,6 +11,7 @@ from .response import Curve
 
 CONSERVATIVE = "Conservative"
 STANDARD = "Standard"
+REPEATED = "Identical responses at different positions. Repeat with independent measurements."
 
 
 @dataclass(frozen=True)
@@ -177,7 +178,7 @@ def _fit(grid, errors, supports, count, ceiling, conservative):
     return tuple(filters)
 
 
-def optimize(curves, settings=Settings(), custom=None, profile=CONSERVATIVE):
+def _prepare(curves, settings, custom):
     """Require compatible measurements and distinct positions before any interpolation."""
     curves = tuple(curves)
     check_size(curves, custom)
@@ -189,8 +190,6 @@ def optimize(curves, settings=Settings(), custom=None, profile=CONSERVATIVE):
         raise ValueError("Keep one response per position. Remove duplicate positions in Project.")
     first = curves[0]
     s = settings
-    if profile not in (CONSERVATIVE, STANDARD):
-        raise ValueError("Unknown EQ profile.")
     if (
         type(s.max_filters) is not int
         or not 1 <= s.max_filters <= 6
@@ -198,9 +197,6 @@ def optimize(curves, settings=Settings(), custom=None, profile=CONSERVATIVE):
         or not 1 <= s.max_cut <= 6
     ):
         raise ValueError("Check filter count and cut limit.")
-    conservative = profile == CONSERVATIVE
-    count = min(s.max_filters, 1 if conservative else 4)
-    ceiling = min(s.max_cut, 3 if conservative else 6)
     eq._band(s.low, s.high)
     target = s.target
     if target == CUSTOM:
@@ -234,7 +230,35 @@ def optimize(curves, settings=Settings(), custom=None, profile=CONSERVATIVE):
         aligned.append(eq._interp((c.hz, c.db), grid) - offset)
         x = c.hz[measured]
         supports.append(x[c.db[measured] - offset - eq._interp(goal, x) > 0.8])
-    data = np.asarray(aligned)
+    # Compare the non-flat evidence used for fitting, regardless of position labels.
+    # Ignore tiny alignment differences and keep featureless test curves usable.
+    seen = set()
+    for values in aligned:
+        if np.ptp(values) <= 1e-9:
+            continue
+        signature = np.rint(values * 1e9).astype(np.int64).tobytes()
+        if signature in seen:
+            warnings.append(REPEATED)
+            break
+        seen.add(signature)
+    return grid, target_db, np.asarray(aligned), supports, warnings
+
+
+def _limits(settings, profile):
+    if profile not in (CONSERVATIVE, STANDARD):
+        raise ValueError("Unknown EQ profile.")
+    conservative = profile == CONSERVATIVE
+    count = min(settings.max_filters, 1 if conservative else 4)
+    ceiling = min(settings.max_cut, 3 if conservative else 6)
+    return count, ceiling, conservative
+
+
+def optimize(curves, settings=Settings(), custom=None, profile=CONSERVATIVE):
+    """Fit cuts on all compatible positions."""
+    curves = tuple(curves)
+    grid, target_db, data, supports, warnings = _prepare(curves, settings, custom)
+    first = curves[0]
+    count, ceiling, conservative = _limits(settings, profile)
     errors = data - target_db
     cuts = _fit(grid, errors, supports, count, ceiling, conservative)
     change = eq.apply_filters(grid, cuts)
@@ -272,7 +296,7 @@ def optimize(curves, settings=Settings(), custom=None, profile=CONSERVATIVE):
         first.tag,
         first.simulated,
         first.corrected,
-        s.target,
+        settings.target,
         count,
         ceiling,
         cuts,
@@ -282,16 +306,19 @@ def optimize(curves, settings=Settings(), custom=None, profile=CONSERVATIVE):
     )
 
 
-def example(conflict=False):
-    """Three synthetic positions with both a broad shared peak and a local anomaly."""
+def example(conflict=False, *, five=False):
+    """Synthetic positions with both a broad shared peak and a local anomaly."""
     hz = np.geomspace(20, 20000, 721)
 
     def peak(center):
         return np.exp(-0.5 * (np.log2(hz / center) / 0.2) ** 2)
 
     curves = []
-    for i, name in enumerate(("Seat", "20 cm left", "20 cm right")):
-        db = (5.5 - i) * peak(79 + i) + 3 * peak(200 + i)
+    names = ("Seat", "20 cm left", "20 cm right")
+    if five:
+        names += ("20 cm forward", "20 cm back")
+    for i, name in enumerate(names):
+        db = (5.5 - i % 3) * peak(79 + i) + 3 * peak(200 + i)
         if i == 0:
             db += 6 * peak(340)
         elif i == 2 and conflict:

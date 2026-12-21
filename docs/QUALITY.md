@@ -48,6 +48,8 @@ Apply the relevant rows to each change. For a software release, exercise the sup
 | Automation | Start with services off and live HTTP and OSC read-only. Check loopback binding, authorization, stale commands, stop, target changes, missing values and readback. Exercise both package modes and simulated MIDI. | [Automation](AUTOMATION.md), [OSC](OSC.md), [Home Assistant](HOME_ASSISTANT.md) and [MIDI](MIDI.md) tests. Templates and simulated messages qualify only the paths exercised. |
 | Analysis | Cross-check known signals and reference calculations. Reject clipping, invalid ranges and dropouts. Preserve measurement provenance, warnings and desktop/CLI agreement. Distinguish trim, predictions, relative measurements and calibrated SPL. | [Measurement guide](MEASUREMENTS.md) and [earlier regression cases](VALIDATION-v1.0.0.md). Record inputs, expected values, tolerances, actual errors and limitations. |
 
+The [v3.3.0 qualification plan](TESTING.md#v330-verification) raises the Demo target to 250,000 half-steps and one hour of dashboard sampling across 120 keyboard cycles. Run desktop checks separately at five scales including 175%. Preserve deadline misses and verify cleanup even when a late result succeeds.
+
 ## Hardware and interoperability
 
 When hardware is deferred, keep these cases **NOT RUN** for the candidate. Previous [A7V observations](A7V-HARDWARE.md) apply only to the tested combination. Synthetic profiles do not establish physical support. Keep live stereo recall and live group writes disabled pending their own controlled qualification. Sub PRO inspection stays read-only.

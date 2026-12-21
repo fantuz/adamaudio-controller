@@ -7,11 +7,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
-from PySide6.QtWidgets import QComboBox, QFileDialog, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QVBoxLayout, QWidget
 
 from . import __version__
 from .art import GOLD, MINT
 from .backplate import EQ_KEYS, SPECS, demo_defaults
+from .desktopcontrols import ChoiceBox
 from .dialogs import button, label, row
 from .history import History
 from .models import A_SERIES, PROFILES
@@ -19,6 +20,7 @@ from .presets import LABELS, SIDES, Preset, Recall, display, load_preset
 from .reviewui import populate, summary, table
 from .session import Session, VirtualSpeaker
 from .stereo import MAX_LEVEL, MIN_LEVEL
+from .taskprogress import JobTimes, TaskProgress
 
 MODELS = tuple(p.model for p in PROFILES if p.family == A_SERIES)
 CASES = {
@@ -282,13 +284,16 @@ class _Run(QRunnable):
         super().__init__()
         self.args = args
         self.signals = _Signals()
+        self.times = JobTimes()
 
     def run(self):
+        self.times.begin()
         try:
             report = rehearse(*self.args)
         except Exception:
             # Raw errors can include private paths. Never present partial runs as successful.
             report = None
+        self.times.end()
         self.signals.done.emit(report)
 
 
@@ -300,8 +305,7 @@ class Rehearsal(QWidget):
         self.job = self.result = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 6, 0, 0)
-        self.model = QComboBox()
-        self.model.setAccessibleName("Rehearsal pair model")
+        self.model = ChoiceBox("Rehearsal pair model")
         self.model.setToolTip("Changing model resets both presets to the example pair.")
         self.model.addItems(MODELS)
         self.model.setCurrentText("A7V")
@@ -321,18 +325,15 @@ class Rehearsal(QWidget):
         )
         self.sources = label("", wrap=True)
         layout.addWidget(self.sources)
-        self.case = QComboBox()
-        self.case.setAccessibleName("Rehearsal scenario")
+        self.case = ChoiceBox("Rehearsal scenario")
         for key, caption in CASES.items():
             self.case.addItem(caption, key)
-        self.ceiling = QComboBox()
-        self.ceiling.setAccessibleName("Rehearsal trim ceiling")
+        self.ceiling = ChoiceBox("Rehearsal trim ceiling")
         for step in range(MIN_LEVEL, MAX_LEVEL + 1):
             self.ceiling.addItem(display("level", step), step)
         self.ceiling.setCurrentIndex(self.ceiling.findData(0))
-        self.view = QComboBox()
+        self.view = ChoiceBox("Rehearsal report view")
         self.view.addItems(["Changes", "Verification log"])
-        self.view.setAccessibleName("Rehearsal report view")
         layout.addLayout(row(self.case, label("Ceiling"), self.ceiling, None, self.view))
         self.warning = label("", wrap=True)
         self.warning.setMinimumHeight(31)
@@ -349,6 +350,8 @@ class Rehearsal(QWidget):
         layout.addLayout(buttons)
         self.notice = label("", wrap=True)
         layout.addWidget(self.notice)
+        self.progress = TaskProgress("Rehearsal")
+        layout.addWidget(self.progress)
         self.controls = (
             self.model,
             self.example,
@@ -459,10 +462,12 @@ class Rehearsal(QWidget):
             self.ceiling.currentData(),
         )
         self.job.signals.done.connect(self.finished)
+        self.progress.watch(self.job.times)
         QThreadPool.globalInstance().start(self.job)
 
     @Slot(object)
     def finished(self, result):
+        self.progress.finish()
         self.job = None
         for widget in self.controls:
             widget.setEnabled(True)

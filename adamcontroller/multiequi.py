@@ -1,9 +1,20 @@
 """Offline shared EQ comparison for project measurements and two silent examples."""
 
-from PySide6.QtCore import QIODevice, QSaveFile, QSize
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QComboBox, QDialog, QFileDialog, QSizePolicy, QVBoxLayout
+from html import escape
 
+from PySide6.QtCore import QIODevice, QSaveFile, QSize, QTimer
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QFileDialog,
+    QHeaderView,
+    QSizePolicy,
+    QTabWidget,
+    QVBoxLayout,
+)
+
+from . import eqvalidation, reviewui
 from .art import GOLD, MINT
 from .diagnostics import STYLE, fill, table
 from .dialogs import button, label, row
@@ -16,6 +27,147 @@ def _legend(text, color):
     title = label("● " + text)
     title.setStyleSheet("color:" + color)
     return title
+
+
+class ValidationDialog(QDialog):
+    """Show each prediction next to the competing strategy on the same position."""
+
+    def __init__(self, parent, group, settings, custom):
+        super().__init__(parent)
+        self.setWindowTitle("EQ validation  ·  ADAM Controller")
+        self.setStyleSheet(STYLE)
+        reviewui.fit_dialog(self, 900, 570)
+        layout = QVBoxLayout(self)
+        layout.addWidget(label("EQ validation", "heading"))
+        self.status = label("Testing each position in turn…", wrap=True)
+        layout.addWidget(self.status)
+        layout.addWidget(
+            label(
+                "Test cuts are fitted without the selected position. Positive benefit means less "
+                "predicted RMS error. Each row uses a separate fit. No EQ is applied.",
+                wrap=True,
+            )
+        )
+        self.summary = reviewui.summary()
+        layout.addWidget(self.summary)
+        self.tabs = QTabWidget()
+        self.positions = reviewui.table(
+            ["Result", "Held out", "Profile", "Before dB", "Predicted dB", "Benefit dB"]
+        )
+        self.bands = reviewui.table(["Hz", "Profile", "Improved", "Worse", "Mean benefit dB"])
+        for grid, name in ((self.positions, "Positions"), (self.bands, "Frequency consistency")):
+            grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+            grid.horizontalHeader().setStretchLastSection(True)
+            grid.setAccessibleName(name)
+            self.tabs.addTab(grid, name)
+        layout.addWidget(self.tabs, 1)
+        self.detail = label("", wrap=True)
+        layout.addWidget(self.detail)
+        self.save = button("Printable report…", self.export)
+        self.save.setEnabled(False)
+        self.note = label("Close to cancel.", wrap=True)
+        controls = row(self.note, self.save, button("Close", self.reject))
+        controls.setStretch(0, 1)
+        layout.addLayout(controls)
+        self.result = None
+        self.steps = eqvalidation.assessment_steps(group, settings, custom)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.advance)
+        self.finished.connect(self.cancel)
+        self.positions.currentCellChanged.connect(self.inspect)
+        self.tabs.currentChanged.connect(self.inspect)
+        self.timer.start(1)
+
+    def cancel(self):
+        self.timer.stop()
+        self.steps.close()
+
+    def advance(self):
+        try:
+            progress = next(self.steps)
+        except (ValueError, ArithmeticError) as exc:
+            self.cancel()
+            self.status.setText(str(exc))
+            self.note.clear()
+            return
+        if isinstance(progress, str):
+            self.status.setText(progress)
+            return
+        self.cancel()
+        self.result = progress
+        heading = progress.heading
+        if len(progress.tag) > 28:
+            heading = heading.replace(progress.tag, progress.tag[:27] + "…", 1)
+        self.status.setText(heading)
+        self.status.setToolTip(f"<span>{escape(progress.heading)}</span>")
+        self.summary.setText("\n".join(s.summary for s in progress.strategies))
+        if any(s.confidence == "Conflict" for s in progress.strategies):
+            self.summary.setStyleSheet("font-weight:600; color:" + GOLD)
+        self.tests = [
+            (s.profile, p)
+            for pair in zip(*(s.predictions for s in progress.strategies))
+            for s, p in zip(progress.strategies, pair)
+        ]
+        reviewui.populate(
+            self.positions,
+            [
+                (
+                    p.outcome,
+                    p.position,
+                    profile,
+                    f"{p.before:.3f}",
+                    f"{p.predicted:.3f}",
+                    f"{p.benefit:+.3f}",
+                )
+                for profile, p in self.tests
+            ],
+            {"Worse": GOLD, "Improved": MINT},
+        )
+        reviewui.populate(
+            self.bands,
+            [
+                (f"{b.low:.1f}–{b.high:.1f}", s.profile, b.improved, b.worse, f"{b.mean:+.3f}")
+                for pair in zip(*(s.bands for s in progress.strategies))
+                for s, b in zip(progress.strategies, pair)
+            ],
+        )
+        for i, (_, prediction) in enumerate(self.tests):
+            self.positions.item(i, 1).setToolTip(f"<span>{escape(prediction.position)}</span>")
+        self.positions.setCurrentCell(0, 0)
+        self.save.setEnabled(True)
+        self.note.setText(
+            " ".join(progress.warnings) or "Verify predictions with independent measurements."
+        )
+        self.inspect()
+
+    def inspect(self):
+        if not self.result:
+            return
+        if self.tabs.currentIndex() == 1:
+            self.detail.setText(
+                "Each band counts held-out positions with lower or higher RMS error. Unchanged positions count toward neither."
+            )
+        elif self.positions.currentRow() >= 0:
+            _, p = self.tests[self.positions.currentRow()]
+            self.detail.setText("Test cuts · " + eqvalidation.cuts_text(p))
+
+    def export(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Export EQ validation",
+            "eq-validation.html",
+            "HTML (*.html)",
+            options=QFileDialog.DontConfirmOverwrite,
+        )
+        if not path:
+            return
+        try:
+            eqvalidation.save(path, self.result)
+            self.note.setText(
+                "Saved both profiles. Review position names and voicing before sharing."
+            )
+        except ValueError as exc:
+            self.note.setText(str(exc))
 
 
 class MultiEQDialog(QDialog):
@@ -51,6 +203,8 @@ class MultiEQDialog(QDialog):
         if getattr(parent, "demo_enabled", True):
             self.sets.extend((example(), example(conflict=True)))
             self.source.addItems(("Example · Shared peaks", "Example · Conflicting positions"))
+            self.sets.extend((example(five=True), example(True, five=True)))
+            self.source.addItems(("Five positions · Shared peaks", "Five positions · Conflict"))
         self.profile = QComboBox()
         self.profile.setAccessibleName("EQ profile")
         self.profile.addItems((CONSERVATIVE, STANDARD))
@@ -76,6 +230,10 @@ class MultiEQDialog(QDialog):
         self.warning.setStyleSheet("color:" + GOLD)
         self.hint = label("", wrap=True)
         self.save = button("Export JSON…", self.export)
+        self.validate = button("Validate EQ…", self.assess)
+        self.validate.setToolTip(
+            "Fit both profiles while leaving one position out. Use 3–12 positions."
+        )
         self.save.setToolTip("Report includes position labels and voicing. Review before sharing.")
 
         layout = QVBoxLayout(self)
@@ -101,7 +259,7 @@ class MultiEQDialog(QDialog):
         layout.addLayout(graphs, 1)
         layout.addWidget(self.filters)
         layout.addWidget(self.warning)
-        bottom = row(self.hint, self.save, button("Close", self.accept))
+        bottom = row(self.hint, self.validate, self.save, button("Close", self.accept))
         bottom.setStretch(0, 1)
         layout.addLayout(bottom)
 
@@ -110,6 +268,7 @@ class MultiEQDialog(QDialog):
         self.refresh()
 
     def refresh(self):
+        self.validate.setEnabled(False)
         index = self.source.currentIndex()
         if index < 0:
             self.badge.setText("OFFLINE")
@@ -145,6 +304,7 @@ class MultiEQDialog(QDialog):
             self.warning.setText(str(exc))
             return
         self.result = result
+        self.validate.setEnabled(3 <= len(group) <= eqvalidation.MAX_POSITIONS)
         self.save.setEnabled(True)
         p = result.average
         self.context.setText(
@@ -183,6 +343,23 @@ class MultiEQDialog(QDialog):
         current = (self.result.average, *self.result.positions)[index]
         self.title.setText(f"{current.position}   ·   RMS error in dB   ·   Select a row to plot")
         self.chart.render_result(current, False, (current.hz[0], current.hz[-1]))
+
+    def assess(self):
+        index = self.source.currentIndex()
+        if self.result is None or not self.validate.isEnabled():
+            return
+        demo = index >= self.examples
+        view = ValidationDialog(
+            self,
+            self.sets[index],
+            Settings() if demo else self.settings,
+            None if demo else self.custom,
+        )
+        try:
+            view.exec()
+        finally:
+            view.cancel()
+            view.deleteLater()
 
     def export(self):
         if self.result is None:

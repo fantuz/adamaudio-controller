@@ -345,7 +345,10 @@ class SurveyMap(QWidget):
         if self.history.isChecked():
             n, r = self.active[i]
             flags = list(dict.fromkeys(r["warnings"] + survey.blockers(r)))
-            self.detail.setText(f"Take {n} · " + (" ".join(flags) or "No signal warnings."))
+            replaced = f"Replaced by take {r['replaced_by']} · " if "replaced_by" in r else ""
+            self.detail.setText(
+                f"Take {n} · " + replaced + (" ".join(flags) or "No signal warnings.")
+            )
             self.detail.setStyleSheet("color:#edf2f9")
             return
         zone = self.zones[i]

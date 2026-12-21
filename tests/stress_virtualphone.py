@@ -1,4 +1,4 @@
-"""Run python -m tests.stress_virtualphone for 1,000 isolated sessions outside CI."""
+"""Run python -m tests.stress_virtualphone for 2,000 isolated sessions outside CI."""
 
 from collections import Counter
 from time import monotonic
@@ -11,14 +11,15 @@ def stress():
     start = monotonic()
     counts = Counter()
     with patch("socket.socket", side_effect=AssertionError("Offline exercise opened a socket")):
-        for i in range(100):
+        for i in range(200):
+            scale = i % 100
             for key, scenario in SCENARIOS.items():
                 report = simulate(
                     key,
                     side="Left" if i % 2 == 0 else "Right",
-                    delay=1 + i * 399 // 99,
-                    jitter=i * 300 // 99,
-                    drift=i * 2000 // 99 - 1000,
+                    delay=1 + scale * 399 // 99,
+                    jitter=scale * 300 // 99,
+                    drift=scale * 2000 // 99 - 1000,
                 )
                 if report.outcome != scenario.expected or report.deliveries != (
                     scenario.expected != "Blocked"

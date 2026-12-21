@@ -10,13 +10,32 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QPalette
-from PySide6.QtTest import QTest
+from PySide6.QtTest import QSignalSpy, QTest
 from PySide6.QtWidgets import QApplication
 
 from adamcontroller.discoverylabui import DiscoveryLabDialog
 from adamcontroller.theme import STYLE
 from tests.qt_helpers import dispose_window
 from tests.test_file_dialogs import luminance
+
+
+def frame_difference(before, after):
+    """Locate unexpected changes in physical pixels without exporting screenshots."""
+    if before.size() != after.size():
+        return f"render size changed from {before.size()} to {after.size()}"
+
+    def pixels(frame):
+        image = frame.convertToFormat(QImage.Format_RGBA8888)
+        return (
+            np.frombuffer(image.constBits(), np.uint8)
+            .copy()
+            .reshape(image.height(), image.width(), 4)
+        )
+
+    y, x = np.where(np.any(pixels(before) != pixels(after), axis=2))
+    if not len(y):
+        return "image metadata changed"
+    return f"{len(y)} changed pixels inside ({x.min()}, {y.min()})–({x.max()}, {y.max()})"
 
 
 class DiscoveryLabUiTests(unittest.TestCase):
@@ -92,6 +111,7 @@ class DiscoveryLabUiTests(unittest.TestCase):
             self.assertIn("Attempts 3", d.status.text())
             d.reset.click()
             self.assertIn("Verified read-only", d.status.text())
+            changes = QSignalSpy(d.trace.model().dataChanged)
             for width in (575, 920, 575):
                 d.resize(width, 550)
                 QTest.qWait(35)
@@ -102,7 +122,14 @@ class DiscoveryLabUiTests(unittest.TestCase):
                     self.assertTrue(field.parentWidget().rect().contains(field.geometry()))
                 self.assertGreater(d.trace.viewport().height(), d.trace.rowHeight(0))
                 before = d.grab().toImage()
+                self.assertFalse(before.isNull())
                 d.replay.click()
                 QTest.qWait(35)
-                self.assertEqual(before, d.grab().toImage())
+                after = d.grab().toImage()
+                if before != after:
+                    self.fail(f"Replay at {width} px: {frame_difference(before, after)}")
+                self.assertEqual(changes.count(), 0, "Identical results rewrote the timeline")
+            d.inputs["loss"].setValue(100)
+            self.assertGreater(changes.count(), 0)
+            self.assertIn("Timeout", d.status.text())
             net.assert_not_called()

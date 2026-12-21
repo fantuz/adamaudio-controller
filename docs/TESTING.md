@@ -2,6 +2,34 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v3.3.0 verification
+
+[Results sheet](VALIDATION-v3.3.0.csv) · [Release and installed results #179](https://github.com/fantuz/adamaudio-controller/issues/179) · [Deferred A7V checks](VALIDATION-v3.3.0-A7V.csv)
+
+Follow the isolation and startup procedure for [v3.2](#v320-verification). Use a fresh Windows Sandbox desktop with external networking, microphone, camera, printer and clipboard redirection disabled. Use generated inputs and loopback only. Repeat the source checks below and the previous browser, CLI scenario, Studio and packaging checks. Use separate native Windows and offscreen processes at **100%, 125%, 150%, 175% and 200%**. Open native menus only with the guest desktop connected.
+
+| Area | How to check the result |
+| --- | --- |
+| [EQ validation](EQ.md#validate-eq-at-held-out-positions) | Omit each of five positions in turn for both strategies. Compare predicted error independently within 0.01 dB. Check contradictory and identical traces and the printable report. |
+| [Take history](SURVEY.md#keep-and-replace-attempts) | Save, reopen, replace and resume interrupted work. Preserve failed attempts and original Check provenance. Try stale, duplicate and incompatible replacements. Confirm that switching sides removes the previous reminder. |
+| [Diagnostic comparison](DIAGNOSTIC-COMPARISON.md) | Compare two groups of generated reports. Distinguish service, port and search evidence. Withhold missing values. Check the exported CSV for identifiers, credentials and paths. |
+| [Studio backups](STUDIO.md#studio-backups) | Rehearse 1,000 recoveries. Use corrupt and newer schemas, interrupted saves and separate destinations. Compare the original bytes and ensure that recovered automation is disarmed. |
+| [Automation rehearsal](AUTOMATION.md#automation-rehearsal) | Replay 100,000 synthetic events. Check simultaneous commands, stale requests, disarm and deterministic results. Do not open a real port or MIDI device. |
+| [Desktop](DESKTOP.md) | At each scale check keyboard movement, menus, focus, labels, clipping, timed status and stable frames. Replay the same Discovery lab timeline twice, then change a setting. Only the changed data should update. |
+
+Run the [source commands below](#v320-verification) from this revision. The endurance defaults now cover 250,000 linked half-steps in 50 Demo sessions, a one-hour dashboard run with 120 Tools cycles, 1,000 HTTPS starts and 2,000 virtual phone sessions. Add these exercises.
+
+```sh
+python -m tests.stress_rehearsal
+python -m tests.stress_workbench
+python -m unittest -v tests.test_eqvalidationui tests.test_retakehistoryui tests.test_diagnosticdiffui tests.test_rehearsalui tests.test_studiorecoveryui tests.test_desktop_access
+python -m unittest -v tests.test_qualification_popups tests.test_connection_contrast tests.test_pairreview_contrast tests.test_file_dialogs
+```
+
+For [#74](https://github.com/fantuz/adamaudio-controller/issues/74), repeat the Workbench suite ten times with `ADAM_TEST_DIAGNOSTICS=1`. Record the ordinary timing separately. The forced delay must miss the original eight-second deadline, drain the worker, close history and restore the test state. A manufactured delay does not reproduce the unexplained original event. [PR #149](https://github.com/fantuz/adamaudio-controller/pull/149) is a historical comparison for this path.
+
+Compare the published Windows x64 payload with the portable ZIP, retain an isolated v3.2.0 profile through upgrade, then repeat the focused tests against installed modules. Report image sampling separately from a human viewing the desktop. Physical monitor control, phone, MIDI devices, live Home Assistant, microphone and playback remain **NOT RUN**.
+
 ## v3.2.0 verification
 
 [Results sheet](VALIDATION-v3.2.0.csv) · [Demo sign-off](#v320-demo-sign-off) · [Release and installed results](https://github.com/fantuz/adamaudio-controller/issues/170) · [Deferred A7V checks](VALIDATION-v3.2.0-A7V.csv)
