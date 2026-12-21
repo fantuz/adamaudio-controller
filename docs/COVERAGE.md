@@ -1,5 +1,13 @@
 # Coverage by model, platform and feature
 
+## v3.3.1 · Multi-position EQ menus
+
+[Software checks](VALIDATION-v3.3.1.csv) · [Procedure](TESTING.md#v331-verification) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/182)
+
+The [dropdown defect](https://github.com/fantuz/adamaudio-controller/issues/181) affects the offline preview on Windows. The checks cover both menus with simulated curves, independent of monitor model. Record native Windows interaction, offscreen geometry and the installed x64 build separately. Packaging for other platforms does not establish how their menus appear.
+
+Physical controls, microphones, playback and live integrations remain **NOT RUN**. The patch adds no device support or hardware permissions.
+
 ## v3.3.0 · Offline calibration, recovery and diagnostics
 
 [Software checks](VALIDATION-v3.3.0.csv) · [Procedure](TESTING.md#v330-verification) · [Release tracker](https://github.com/fantuz/adamaudio-controller/issues/179)
