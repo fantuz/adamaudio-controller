@@ -4,6 +4,8 @@
 
 [Milestone 23](https://github.com/fantuz/adamaudio-controller/milestone/23) · [Release checks #170](https://github.com/fantuz/adamaudio-controller/issues/170) · [Verification](TESTING.md#v320-verification)
 
+**[Windows x64 A7V Demo validated](TESTING.md#v320-demo-sign-off)** on 21 December 2026. All six areas below were exercised with simulated data or local connections.
+
 | Area | What you can do |
 | --- | --- |
 | [Discovery lab](DISCOVERY-LAB.md) | Rehearse 11 discovery and recovery scenarios on three adapter choices with adjustable delay, jitter and loss. |
