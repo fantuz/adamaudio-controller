@@ -1,11 +1,10 @@
-"""Offline shared EQ comparison for project measurements and two silent examples."""
+"""Offline shared EQ comparison for project measurements and silent examples."""
 
 from html import escape
 
 from PySide6.QtCore import QIODevice, QSaveFile, QSize, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QFileDialog,
     QHeaderView,
@@ -16,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from . import eqvalidation, reviewui
 from .art import GOLD, MINT
+from .desktopcontrols import ChoiceBox
 from .diagnostics import STYLE, fill, table
 from .dialogs import button, label, row
 from .multieq import CONSERVATIVE, STANDARD, example, groups, optimize
@@ -186,9 +186,8 @@ class MultiEQDialog(QDialog):
         self.result = None
 
         self.badge = label("", "pill")
-        self.source = QComboBox()
-        self.source.setAccessibleName("Position group")
-        self.source.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.source = ChoiceBox("Position group")
+        self.source.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
         self.source.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.source.setMinimumContentsLength(16)
         for index, group in enumerate(self.sets):
@@ -205,8 +204,7 @@ class MultiEQDialog(QDialog):
             self.source.addItems(("Example · Shared peaks", "Example · Conflicting positions"))
             self.sets.extend((example(five=True), example(True, five=True)))
             self.source.addItems(("Five positions · Shared peaks", "Five positions · Conflict"))
-        self.profile = QComboBox()
-        self.profile.setAccessibleName("EQ profile")
+        self.profile = ChoiceBox("EQ profile")
         self.profile.addItems((CONSERVATIVE, STANDARD))
         self.profile.setToolTip(
             "Conservative requires improvement at every position. "

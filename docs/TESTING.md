@@ -2,6 +2,25 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v3.3.1 verification
+
+[Original Windows defect #181](https://github.com/fantuz/adamaudio-controller/issues/181) · [Results sheet](VALIDATION-v3.3.1.csv) · [Release and installed results #182](https://github.com/fantuz/adamaudio-controller/issues/182)
+
+In the installed Windows x64 v3.3.0 Demo, **Source** partly hid **Five positions · Conflict** on first open and **Profile** clipped **Standard**. Both were still selectable by keyboard. The dialog used Qt's default dropdowns. v3.3.1 uses the [shared desktop control](DESKTOP.md) for both fields. A successful selection alone cannot rule out clipping.
+
+Use the [Windows Sandbox isolation and regression procedure](#v330-verification) with A7V Demo, guest-local preferences and a connected guest desktop. Run the following in a fresh process for each `QT_SCALE_FACTOR` of 1, 1.25, 1.5, 1.75 and 2. Check `QT_QPA_PLATFORM=offscreen` and native `windows` separately.
+
+```sh
+python -m unittest -v tests.test_multieq_popups tests.test_multiequi tests.test_eqvalidationui
+```
+
+1. Start with an empty project and open [Multi-position EQ](EQ.md#multi-position-eq). Open each list by mouse and by **F4**. Before scrolling, compare the full bounds of all four **Source** rows and both **Profile** rows with their list viewports. No row should be cut off when there is space for the list.
+2. Select the last item, reopen and inspect both ends again. Move the highlight to the first item with **Home** and press **Escape**. The previous selection and preview must remain unchanged, and focus must return to the field. Repeat for both keyboard and pointer selection.
+3. Check **Five positions · Conflict** with **Standard**. The preview should warn of increased error at **20 cm right**. Switch to **Five positions · Shared peaks** and check that the warning clears. Confirm that the preview leaves project data unchanged and starts no audio or monitor connection.
+4. Try ten project groups alongside the four examples. Check that the list shows at most eight rows at once and that **End** and **Home** scroll to a complete row at each end.
+
+After publication, check a clean Windows x64 install separately from an upgrade over v3.3.0. Verify the payload against the release ZIP, then repeat the menu checks against installed code. Distinguish automated results from human Demo sign-off. Hardware, microphone and playback tests remain **NOT RUN**.
+
 ## v3.3.0 verification
 
 [Results sheet](VALIDATION-v3.3.0.csv) · [Release and installed results #179](https://github.com/fantuz/adamaudio-controller/issues/179) · [Deferred A7V checks](VALIDATION-v3.3.0-A7V.csv)

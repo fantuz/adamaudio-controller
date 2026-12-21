@@ -62,7 +62,11 @@ The [A7V’s four rear EQ controls](https://www.adam-audio.com/en/a-series/a7v/)
 
 ## Multi-position EQ
 
-Open **Project → Multi-position EQ…** from **EQ & compare**. The preview finds one set of cuts for a single speaker across several microphone positions. It leaves the open project and speakers unchanged.
+Open **Tools → Calibration → Analysis & calibration → EQ & compare → Project → Multi-position EQ…**. The preview finds one set of cuts for a single speaker across several microphone positions. It leaves the open project and speakers unchanged.
+
+**Source** lists compatible project groups and, with Demo enabled, four examples. **Profile** selects the strategy for the preview. Click either list or press **F4** while it has focus. Use the arrow keys and **Enter** to select a row, or **Escape** to keep your current choice. Longer lists scroll. **End** jumps to the last choice and **Home** returns to the first.
+
+To try the preview in Demo, start with the three-position examples.
 
 1. Choose **Example · Shared peaks**. With **Conservative**, three simulated positions support a cut around 80 Hz. The 340 Hz peak belongs to just one position and gets no dedicated cut.
 2. Choose **Standard** to review a second shared cut near 200 Hz. Select a row to plot its response, target and prediction. **Benefit** is the decrease in RMS error, in dB. The largest individual improvements appear first.
@@ -74,7 +78,7 @@ Open **Project → Multi-position EQ…** from **EQ & compare**. The preview fin
 
 For your own data use **Add room takes** or import a room report with at least two distinct positions. Select the desired group in **Source**. The dialog groups eligible curves by Left or Right, voicing tag, simulated status and mic correction status. It excludes combined, flagged, unlabelled and averaged responses. Keep one curve per position in each group. Duplicate positions need to be resolved in the project. Verify the same mic, correction file, orientation, input gain and routing yourself. Matching labels alone cannot establish this.
 
-Project groups use the target, range, filter count and cut limit from **Plan EQ**. The profiles cap these settings further. Both examples always start from the default flat target at 40–500 Hz.
+Project groups use the target, range, filter count and cut limit from **Plan EQ**. The profiles cap these settings further. All four examples start from the default flat target at 40–500 Hz.
 
 | Profile | Maximum | Rule for accepting a cut |
 | --- | --- | --- |
