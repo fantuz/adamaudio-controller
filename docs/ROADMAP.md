@@ -1,5 +1,18 @@
 # ADAM Controller roadmap
 
+## v3.9.1 · Survey feedback and Tools search
+
+[Milestone 28](https://github.com/fantuz/adamaudio-controller/milestone/28) · [Release checks #205](https://github.com/fantuz/adamaudio-controller/issues/205) · [Procedure](TESTING.md#v391-verification) · [Results](VALIDATION-v3.9.1.csv)
+
+| Issue | Change |
+| --- | --- |
+| [#202](https://github.com/fantuz/adamaudio-controller/issues/202) | Show the saved take count and actual recovery draft status after Undo. Avoid negative zero in Latest take. |
+| [#203](https://github.com/fantuz/adamaudio-controller/issues/203) | Move from a Tools search to the first available action with Enter. Require a separate press to choose. |
+| [#204](https://github.com/fantuz/adamaudio-controller/issues/204) | Explain the result of a manual retry, a clock jump and a single slow reply in Virtual phone. |
+
+The Workbench review retains the current timeout and recovery checks.
+The [physical A7V checklist](VALIDATION-v3.9.1-A7V.csv) remains **NOT RUN**.
+
 ## v3.9.0 · Guided calibration and Studio rehearsal
 
 [Milestone 27](https://github.com/fantuz/adamaudio-controller/milestone/27) · [Release verification #200](https://github.com/fantuz/adamaudio-controller/issues/200) · [Test procedure](TESTING.md#v390-verification) · [Results](VALIDATION-v3.9.0.csv)

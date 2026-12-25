@@ -2,6 +2,70 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v3.9.1 verification
+
+[Results sheet](VALIDATION-v3.9.1.csv) · [Release tracker #205](https://github.com/fantuz/adamaudio-controller/issues/205) · [A7V deferrals](VALIDATION-v3.9.1-A7V.csv)
+
+Repeat the [v3.9.0 checks](#v390-verification) and the full regression suite
+in Windows Sandbox with external networking, clipboard, audio input, camera
+and printer sharing disabled. Use Demo, generated data and loopback only.
+Run native Windows and offscreen UI checks separately at 100%, 125%, 150%,
+175% and 200%. Keep installed and human observations separate.
+
+| Case | Exercise | Expected result |
+| --- | --- | --- |
+| UI1 | Simulate one Check, keep a new draft, add Right, then undo twice. Stop and restart autosave. Interrupt a draft update and choose a fresh file. | The saved count reads 1 take, 2 takes, 1 take and 0 takes. The message describes the actual write. Preserve the previous file on failure. A negative reading that rounds to zero loses its minus sign on display only. |
+| UI2 | Search Tools for Virtual phone. Press Enter, hold it and release. Press Enter again. Repeat with keypad Enter, unavailable and changed actions, no matches and blank input. | First press focuses an enabled result. Repeats launch nothing. The next deliberate press on that result chooses it once. Unavailable or empty searches stay in the field. |
+| UI3 | Run Manual retry, Clock jump and One slow reply at default and extreme timing settings. | Explain one confirmed delivery, when to get fresh probes and how to read overlap. Check wrapped text and reachable controls at 560 × 400. |
+| UI4, D4 | Repeat the popup and two-hour Demo exercises. | 500 pointer selections per environment. Each of 240 keyboard cycles also focuses Virtual phone from search without opening it. Stable idle images and focus, traced growth under 1 MiB, no commands and a clean worker exit. Record gaps over 500 ms. |
+| WB | Run the A8H Workbench timing checks below. | Keep the original deadline, drain late work, verify restoration and release both locks. |
+
+Run these checks in addition to the complete suite.
+
+```sh
+python -m unittest tests.test_toolswindow tests.test_surveydraftui tests.test_virtualphone tests.test_virtualphoneui
+python -m unittest tests.test_workbench tests.test_rehearsal tests.test_history tests.test_presets
+python -m tests.stress_workbench
+python -m tests.stress_popups
+python -m tests.stress_interface --seconds 7200
+```
+
+### Development observations
+
+The first regression cases reproduced incorrect singular counts, a minus
+sign on rounded zero and an Undo message that contradicted the saved draft.
+Restarting autosave could leave a previous warning in the footer. Retests
+check both the recovered rows and the current message. Review, HTML and
+plain CLI output now agree on counts, and JSON still contains numeric counts.
+
+Return and keypad Enter originally left focus in the search field. The
+keyboard cases check the focused control and the number of commands
+separately. In Virtual phone, generic advice suggested refreshing a selection
+after a confirmed delivery. The retest checks the message and delivery count
+for all three affected scenarios, including the narrow dialog.
+
+### Workbench review
+
+[PR #149](https://github.com/fantuz/adamaudio-controller/pull/149#issuecomment-8072977122)
+proposed waiting for queued delivery and retaining timeout evidence.
+The current test already includes both. It times the click itself and checks
+the pair history transaction introduced in [#180](https://github.com/fantuz/adamaudio-controller/pull/180).
+The [original trace](https://github.com/fantuz/adamaudio-controller/issues/74#issuecomment-7901527730)
+recorded 7,146 ms in history operations and 1 ms between signal and delivery.
+Keep the eight-second limit. A deliberately late completion must still count
+as late after successful cleanup. A separate delayed-commit exercise must
+complete all six transactions within the limit and retain eight records.
+
+### Publication
+
+Verify the published downloads, then run a clean setup, Demo opt-in repair
+and uninstall on Windows x64. Separately upgrade from v3.9.0 and compare
+the installed files with the verified ZIP. Check preferences, previous
+projects, installed and portable CLI results and the installed application
+modules at all five scales. Record final results in
+[#205](https://github.com/fantuz/adamaudio-controller/issues/205).
+Hardware, acoustic testing and deployed integrations stay **NOT RUN**.
+
 ## v3.9.0 verification
 
 [Results sheet](VALIDATION-v3.9.0.csv) · [Release tracker #200](https://github.com/fantuz/adamaudio-controller/issues/200) · [A7V deferrals](VALIDATION-v3.9.0-A7V.csv)
@@ -217,7 +281,7 @@ node tests/remote_browser.mjs
 
 ### Workbench timeout review
 
-The [original investigation #74](https://github.com/fantuz/adamaudio-controller/issues/74) remains open. The tests adapt [PR #149](https://github.com/fantuz/adamaudio-controller/pull/149) to time the full click through queued GUI delivery. Set `ADAM_TEST_DIAGNOSTICS=1` and run `python -m unittest -v tests.test_workbench`. The normal A8H request has eight seconds. Two forced delays must miss their 20 ms deadline, then drain within a separate cleanup budget. Verify one completion signal, two released locks, removal of temporary state and exact restoration of both sides. A late success cannot turn the missed deadline into a pass.
+At v3.2.0, [#74](https://github.com/fantuz/adamaudio-controller/issues/74) was still open. See the later [Workbench review](#workbench-review). The tests adapt [PR #149](https://github.com/fantuz/adamaudio-controller/pull/149) to time the full click through queued GUI delivery. Set `ADAM_TEST_DIAGNOSTICS=1` and run `python -m unittest -v tests.test_workbench`. The normal A8H request has eight seconds. Two forced delays must miss their 20 ms deadline, then drain within a separate cleanup budget. Verify one completion signal, two released locks, removal of temporary state and exact restoration of both sides. A late success cannot turn the missed deadline into a pass.
 
 ### Failure and retest history
 
@@ -622,7 +686,7 @@ The corrected source and packaging snapshot has SHA-256 `b68a9b481cd8cdbfe4e8b86
 | A8H recovery in Workbench | [Windows x64](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155367757336) exceeded the eight-second wait. The worker still held a temporary journal lock at cleanup. | [Twelve isolated trials](https://github.com/fantuz/adamaudio-controller/issues/73#issuecomment-7850021600) passed in 0.734–1.469 s each. The first repetition driver omitted Qt class setup and exited before exercising the workflow. The corrected driver used the full class setup. |
 | Preferences contrast | In an additional Sandbox run lasting 207.528 s, one background sample measured 239 against a required lightness below 64. The other 1,136 tests passed. | All 30 isolated trials measured 20, split equally between Windows and fallback fonts. Scrolling and control visibility passed. |
 
-Both cases passed in a further complete Sandbox run (1,137 tests in 209.774 s) and on the [hosted Windows x64 retry](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155380156618) (1,137 in 143.210 s). Neither threshold was changed. [Issue #74](https://github.com/fantuz/adamaudio-controller/issues/74) remains open for the two intermittent observations. Neither has a confirmed cause.
+Both cases passed in a further complete Sandbox run (1,137 tests in 209.774 s) and on the [hosted Windows x64 retry](https://github.com/fantuz/adamaudio-controller/actions/runs/50362454070/job/155380156618) (1,137 in 143.210 s). Neither threshold was changed. [Issue #74](https://github.com/fantuz/adamaudio-controller/issues/74) remained open at that release. See the later [Workbench review](#workbench-review).
 
 ### v2.3.0 native packages
 

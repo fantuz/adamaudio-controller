@@ -25,7 +25,21 @@ A simulated take uses generated samples. The same simulated take repeated twice 
 
 On **Capture**, scroll below **Latest take**. Autosave starts off. Choose **Keep draft…** and pick a new `.adamdraft` file in a private local folder. The app writes the current survey immediately, even if empty. It updates that file after each completed take, replacement, undo or change in the Readiness warning. The counter shows the number of saved takes. An analysis failure leaves the draft alone. Undoing the final take saves an empty survey.
 
+After **Undo last**, read the message at the bottom of Capture. With autosave on,
+the draft should contain one fewer take. If the update fails, autosave stops and
+the window keeps the edited readings. With autosave off, Undo leaves the file
+alone. A separately saved JSON survey stays unchanged in all three cases.
+When you select a new draft, the old stop or failure message clears. Check
+the saved count next to **Stop autosave**. A failed write shows a warning.
+
 The draft contains the derived readings, replacement choices, Capture target at the last checkpoint and a flag for changed monitor settings. It excludes audio, device identifiers, snapshots, network addresses and credentials. The app checks the staged data before replacing its own previous revision. If the file changes elsewhere, becomes unreadable or cannot be updated, autosave stops and displays a warning. Keep the window open and choose a fresh draft name or **Save as…**.
+
+**Latest take** rounds step error to hundredths of a dB and marker drift to
+whole ppm. Values that round to zero appear as +0.00 dB or +0 ppm. The stored
+readings retain their original precision.
+The take count in Review, the HTML report and the command-line summary
+also distinguishes a single take from multiple takes. Numeric JSON and
+CSV values are unchanged.
 
 1. To rehearse, choose **Keep draft…** in an empty Demo survey. Open **Retakes → Retake example**, replace take #2 with #3, then return to Capture. Verify the draft shows three takes.
 2. Choose **Stop autosave** and **New**. Confirm the discard only for this rehearsal. The draft stays on disk. **New**, **Open…** and closing the window also end autosave.

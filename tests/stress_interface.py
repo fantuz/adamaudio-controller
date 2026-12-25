@@ -49,6 +49,12 @@ def browse(app, window, mark=lambda phase: None):
         assert not targets[0].hasFocus() and app.focusWidget() in targets
         press_focused(Qt.Key_PageUp)
         assert targets[0].hasFocus()
+        mark("tools-search")
+        tools.search.setFocus()
+        tools.search.setText("Virtual phone")
+        press_focused(Qt.Key_Return)
+        assert app.activeModalWidget() is tools
+        assert tools.buttons[window.virtual_phone].hasFocus()
     finally:
         mark("tools-close")
         tools.reject()

@@ -203,6 +203,18 @@ class SurveyWorkflow(unittest.TestCase):
         self.assertIsNone(d.phone.server)
         self.assertFalse(d.phone.tick.isActive())
 
+    def test_cli_take_count_in_plain_text_and_json(self):
+        row = surveyio.example(surveyio.target("Check"))
+        for count, label in ((1, "1 take"), (2, "2 takes")):
+            with self.subTest(count=count):
+                path = self.root / f"survey-{count}.json"
+                survey.save(path, [row] * count)
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(cli.main(["survey", "--session", str(path)]), 0)
+                self.assertEqual(out.getvalue().splitlines()[0], f"{label}. {survey.SCOPE}")
+                self.assertEqual(self.command("--session", path)["count"], count)
+
     def test_signals_examples_reports_and_overwrite_guard(self):
         for mode in survey.LOCATIONS:
             path = self.root / (mode + ".wav")

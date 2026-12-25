@@ -77,7 +77,7 @@ def _run(args):
     elif "saved" in result:
         print("Saved", result["saved"], "without starting audio or a server.")
     else:
-        print(f"{result['count']} takes. {result['scope']}")
+        print(f"{survey.take_count(result['count'])}. {result['scope']}")
         for location in result["locations"]:
             band = next((b for b in location["bands"] if b["hz"] == 1000), None)
             if band:

@@ -14,7 +14,7 @@ _TINTS = {"Withheld": "#ffb395", "Repeatable": "#79ebc8", "Indicative": "#b9d8ff
 
 
 def _db(value):
-    return "—" if value is None else f"{value:+.1f}"
+    return "—" if value is None else f"{value:+z.1f}"
 
 
 def swatch(value, reference):
@@ -266,7 +266,7 @@ class SurveyMap(QWidget):
             self.grid.hide()
             return
         mode, _, _, proc, _ = key
-        self.caption.setText(f"{len(self.active)} takes · Voice processing {proc}")
+        self.caption.setText(f"{survey.take_count(len(self.active))} · Voice processing {proc}")
         self.grid.show()
         if history:
             headers = (
@@ -289,7 +289,7 @@ class SurveyMap(QWidget):
                     f"{r['spread'][index]:.1f}" if mode == "Roaming" else "—",
                     f"{r['snr']:.1f}",
                     f"{r['peak']:.1f}",
-                    f"{r['drift']:.0f}",
+                    f"{r['drift']:z.0f}",
                     _db(r["step_error"]),
                 )
                 for i, r in self.active
