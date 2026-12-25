@@ -35,6 +35,25 @@ After publication verify a clean installation and an upgrade over v3.3.1 separat
 - A partial search could hide a withdrawn or unresolved peer. Both counters are checked even when the other endpoint is found. Compact diagnostics now keep guidance and context in separate tabs.
 - The host needed its offline dependency set for the phone tests. Two stalled development runs were stopped when a test inspected progress while holding the request lock. The test now reads after completion. A delayed upload could also erase a newer display confirmation. Refresh now retires the previous ticket. The combined phone and diagnostic retest passed all 40 checks.
 
+### v3.4.0 Demo sign-off
+
+**D3 passed · Windows x64 · A7V Demo · 25 December 2026.** After upgrading from v3.3.1 to [v3.4.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.4.0) (`f9f66f51c13c`), the [user confirmed](https://github.com/fantuz/adamaudio-controller/issues/191#issuecomment-8056235017) normal operation with no visible flicker or Python crashes.
+
+The [automated Windows checks](https://github.com/fantuz/adamaudio-controller/issues/191#issuecomment-8056019356) verified all 378 installed files against the published ZIP and exercised the following examples.
+
+| Feature | Observed in the installed Demo |
+| --- | --- |
+| Dropdowns | Source showed all four choices and Profile showed both. F4 opened the list and End reached the last virtual phone scenario. |
+| EQ recommendation | Standard improved the held-out mean by an extra 0.489 dB for shared peaks. The conflict example recommended **No correction** because Standard made one held-out position 1.598 dB worse. |
+| Heatmap | At 100 Hz and 20 cm left, the simulated stereo difference fell from +0.85 to +0.38 dB. **Change** showed −0.47 dB. Interpolated estimates left the five-position range unchanged. |
+| Network guidance | The example distinguished missed discovery from successful direct reads. **Swap** reversed the slot 2 latency trend and cleared the previous advice. |
+| Virtual phone | A simulated wake-up delivered one take after five probes. An expired invitation blocked the upload and delivered none. |
+| Stability | Keyboard focus returned to Tools. All 170 frames matched within their 11 stationary intervals. Windows logged no matching controller or Python crashes or hangs. Sampling can miss brief changes. |
+
+At each of five scales from 100% to 200%, 50 installed-module checks and three simulated crash-monitor cases passed offscreen. An earlier run passed the 53 cases but failed the isolation check when Python requested the host name. With a synthetic name, the same restrictions held and all five runs exited cleanly. A separate 90.9-second run returned 89 stable dashboard samples and three keyboard cycles with no timer gap over 500 ms.
+
+The [one-hour Sandbox test](https://github.com/fantuz/adamaudio-controller/issues/190#issuecomment-7927003458) recorded ten timer gaps over 500 ms. None recurred in the [15-minute repeat](https://github.com/fantuz/adamaudio-controller/issues/190#issuecomment-7927407695). The cause remains unconfirmed. The [results sheet](VALIDATION-v3.4.0.csv) also retains the original menu and heatmap failures. All [22 physical A7V checks](VALIDATION-v3.4.0-A7V.csv), microphone, playback and live integrations remain **NOT RUN**.
+
 ## v3.3.1 verification
 
 [Original Windows defect #181](https://github.com/fantuz/adamaudio-controller/issues/181) · [Results sheet](VALIDATION-v3.3.1.csv) · [Release and installed results #182](https://github.com/fantuz/adamaudio-controller/issues/182)

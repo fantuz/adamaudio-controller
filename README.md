@@ -2,6 +2,8 @@
 
 **[v3.4.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.4.0)** adds offline EQ recommendations, a frequency heatmap, network troubleshooting and phone recovery rehearsals. Desktop dropdowns use a shared layout. Automated Demo checks now cover memory growth and shutdown failures. [Release notes](docs/releases/v3.4.0.md) · [Test results](docs/VALIDATION-v3.4.0.csv)
 
+[Validated in A7V Demo on Windows x64](docs/TESTING.md#v340-demo-sign-off) on 25 December 2026. The user confirmed normal operation with no visible flicker or Python crashes. Physical monitor and audio tests remain deferred.
+
 ### Try v3.4.0 without equipment
 
 Enable **Demo mode** in Settings, save and check for the **DEMO** badge.
