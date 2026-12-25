@@ -60,6 +60,15 @@ automated observations. The sheet records the source checkpoint. See
 [#205](https://github.com/fantuz/adamaudio-controller/issues/205) for
 the two-hour run, final builds, installer and public package results.
 
+### Hosted package timing
+
+Two initial Intel Mac jobs [reached the 30-minute job limit](https://github.com/fantuz/adamaudio-controller/issues/205#issuecomment-8074196442).
+One passed the suite in 1,503.529 seconds and completed the desktop smoke
+test before the interruption during CLI packaging. The Intel Mac job now
+has 50 minutes for setup, tests, both packages and upload. Other desktop
+jobs retain 30 minutes. Individual test deadlines are unchanged.
+Require complete packages on every platform before release.
+
 ### Workbench review
 
 [PR #149](https://github.com/fantuz/adamaudio-controller/pull/149#issuecomment-8072977122)
