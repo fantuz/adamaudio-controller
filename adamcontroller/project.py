@@ -10,7 +10,7 @@ import numpy as np
 
 from . import __version__
 from .correction import TARGETS, compare, plan
-from .response import Curve
+from .response import Curve, MicCorrection
 
 FORMAT = "adamaudio-controller/project"
 MAX_BYTES = 48 * 1024 * 1024
@@ -109,7 +109,7 @@ def _record(c):
     )
 
 
-def _unpack(record, clear_takes=0):
+def _unpack(record, clear_takes=0, mic=None, total=0):
     if not isinstance(record, dict):
         raise ValueError("Expected a response in the project.")
     data = dict(record)
@@ -133,7 +133,12 @@ def _unpack(record, clear_takes=0):
         if not isinstance(data[k], list) or any(type(v) not in (float, int) for v in data[k]):
             raise ValueError("Expected numeric measurement points.")
         data[k] = np.asarray(data[k], dtype=float)
-    return Curve(**data, clear_takes=clear_takes)
+    return Curve(
+        **data,
+        clear_takes=clear_takes,
+        total_takes=total,
+        mic=MicCorrection(**mic) if mic is not None else None,
+    )
 
 
 def project_text(curves, settings, custom=None):
@@ -149,6 +154,12 @@ def project_text(curves, settings, custom=None):
     # Older project readers can ignore this optional parallel list.
     if any(c.clear_takes for c in curves):
         data["clear_takes"] = [c.clear_takes for c in curves]
+    if any(c.total_takes for c in curves):
+        data["total_takes"] = [c.total_takes for c in curves]
+    if any(c.mic for c in curves):
+        data["mic_corrections"] = [asdict(c.mic) if c.mic else None for c in curves]
+    if custom and custom.mic:
+        data["target_correction"] = asdict(custom.mic)
     raw = json.dumps(data, allow_nan=False, separators=(",", ":")) + "\n"
     if len(raw) > MAX_BYTES:
         raise ValueError("Project exceeds 48 MiB. Remove unused curves.")
@@ -174,8 +185,18 @@ def read_project(path):
         counts = data.get("clear_takes", [0] * len(data["curves"]))
         if not isinstance(counts, list) or len(counts) != len(data["curves"]):
             raise ValueError("Invalid room evidence in project.")
-        curves = [_unpack(c, n) for c, n in zip(data["curves"], counts)]
-        custom = None if data["custom"] is None else _unpack(data["custom"])
+        mics = data.get("mic_corrections", [None] * len(counts))
+        if not isinstance(mics, list) or len(mics) != len(counts):
+            raise ValueError("Invalid mic correction records in project.")
+        totals = data.get("total_takes", [0] * len(counts))
+        if not isinstance(totals, list) or len(totals) != len(counts):
+            raise ValueError("Invalid room take totals in project.")
+        curves = [_unpack(c, n, m, t) for c, n, m, t in zip(data["curves"], counts, mics, totals)]
+        custom = None
+        if data["custom"] is not None:
+            custom = _unpack(data["custom"], mic=data.get("target_correction"))
+        elif "target_correction" in data:
+            raise ValueError("Missing target for mic correction.")
         settings = Settings(**data["settings"])
         _check(settings, curves, custom)
         return curves, settings, custom

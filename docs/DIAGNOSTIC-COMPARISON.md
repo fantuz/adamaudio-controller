@@ -1,5 +1,33 @@
 # Compare saved diagnostics
 
+## Chart a history of sessions
+
+Choose **History…** in Compare diagnostics. Click **Add session…** once per
+observation period, oldest first. Choose one Network health file, one LAN
+details file or both together. Each session adds a column. Select a row
+to chart its values. **Undo last** removes one column. **Clear** starts over.
+The window retains up to 24 sessions in memory. Export the table as CSV
+before closing it. A failed import preserves your timeline.
+
+In Demo, choose **Example**. Slot 2's median rises from 4 to 6 ms in
+session 3 and falls back to 4 ms. Discovery finds zero endpoints in that
+session even though a direct read succeeds. These events can involve
+different devices. Importing a valid file replaces the example.
+
+Each column has equal spacing regardless of elapsed time. Gaps indicate
+missing values. Counts accumulate within a session. Check observation time,
+slot assignment and sample count before drawing conclusions. The chart
+rejects mixed Network health modes but cannot establish physical identity
+or chronology. Saved exports include fixed labels and readings only.
+
+An identity mismatch withholds both slots for that column. Check assignments
+before comparing later sessions. A cancelled, failed or limited search
+leaves gaps for endpoint and unresolved counts. A completed search that
+found nothing can show zero. The per-slot session duration can restart
+after a reconnect even when the total observation window keeps growing.
+
+## Compare two periods
+
 Open **Tools → Diagnostics → Compare diagnostics**. This window reads reports from disk. It never searches for speakers, starts a service or changes your connection.
 
 ## Try the example

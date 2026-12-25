@@ -59,6 +59,16 @@ Read the [audio routing precautions](MEASUREMENTS.md#run-a-live-sweep-when-ready
 4. Inspect the take before sending. **Send to desktop** transfers audio for the selected task. **Delivered** confirms receipt only. The phone disables sending again and keeps **Save WAV on this phone** available. Check the desktop analysis and save the file if needed. **Clear WAV and continue** releases the recording and requests the next task. Before delivery, **Discard and start over** clears the in-page copy.
 5. Refresh the next task. Repeat independently on each side. A lost input, missing audio block, interrupted audio context or hidden tab can cancel capture. If delivery is uncertain, retry the same take or save the WAV. A stale ticket needs a new measurement or a deliberate file import.
 
+## Review a recording on the phone
+
+The recorder follows **Prepare → Record → Review → Finish**. On a paired Guided or Roaming task, the position or area number indicates its place in the route. Check the stage, side and position against the desktop. Advance on the desktop and refresh on the phone. The phone never changes a target or starts playback.
+
+After capture, **Take quality** shows the whole-file peak and RMS in dBFS, the number of samples near full scale, sample rate and browser processing status. The level includes quiet time. A peak below −60 dBFS prompts an input check. Samples at or above 99.9% of full scale prompt a clipping warning. The desktop still checks signal markers, step response and repeatability.
+
+For a rough level comparison, tap **Keep RMS reference**. This is available with processing reported off, sufficient input and no detected clipping. Save or deliver the WAV, clear it and record a second take at the same gain. The phone shows the second RMS minus the reference in dB. Mode, sample rate and paired position and side must match. For standalone WAVs check the side and location yourself. A changed stage is allowed. The browser cannot verify that the mic, routing, signal or room stayed the same. This comparison cannot establish SPL or prescribe EQ.
+
+The reference retains a number and setup labels in the current tab. It survives discarding a WAV. Use **Clear reference** to remove it. It never goes into the upload or survey draft.
+
 ## Use a trusted website or transfer a WAV
 
 Select **Save recorder…** in the desktop app or run the following command.
@@ -78,11 +88,13 @@ adamctl survey --mode Check --side Left --capture phone-left.wav --output first.
 
 ## Timing, retries and privacy
 
-The paired page attempts five timestamp probes over HTTPS on TCP. Each has a 1.2-second timeout. If any fail, the phone warns you and keeps the valid results. Recording can proceed even if all probes time out. Each successful probe records the phone's send time, desktop receive and reply times, and phone receipt time using monotonic clocks. The report subtracts desktop processing time from the round trip and shows the fastest result, median absolute deviation of the round trips and estimated clock offset. Half the fastest round trip is a path uncertainty estimate. It includes connection and browser scheduling overhead. Asymmetric paths can bias the estimate.
+The paired page attempts five timestamp probes over HTTPS on TCP. Each has a 1.2-second timeout. If any fail, the phone warns you and keeps the valid results. Recording can proceed even if all probes time out. Each successful probe records the phone's send time, desktop receive and reply times, and phone receipt time using monotonic clocks.
+
+Both ends subtract desktop processing time from each round trip. Jitter is the median absolute deviation (MAD). For estimating the clock offset, they exclude trips above the median plus the larger of 2 ms and three MADs. Each retained probe gives an offset range assuming nonnegative travel time. With three or more agreeing probes, the midpoint of their overlap estimates desktop minus browser time. Its half-width, at least 0.5 ms for clock rounding, is a path estimate. Disagreement over 1 ms withholds the offset. With fewer than three agreeing probes the desktop labels the fastest-trip estimate as limited. Browser scheduling and path asymmetry can distort the estimate.
 
 Audio timing comes from the captured samples. The stationary check estimates clock drift from marker spacing. Roaming uses a third marker as a consistency check because movement changes acoustic travel time. Network delays do not shift the measurement or set a speaker delay. A walk measures how the response varies along a route. It does not locate points on a floor plan.
 
-The page keeps one take in memory until you clear it, discard it or leave the page. It sends audio only on explicit request, with a SHA-256 digest, sample rate, processing status, available timing evidence and a rotating task ticket. Transient failures get up to three attempts in total. An identical retry after a lost acknowledgement cannot create a second take. A stale task, damaged payload or expired timing evidence is rejected. Use **Save WAV** if the desktop is unavailable. Keep recordings private because they may include speech.
+The page keeps one take in memory until you clear it, discard it or leave the page. It sends audio only on explicit request, with a SHA-256 digest, sample rate, processing status, available timing evidence and a rotating task ticket. Each send allows up to three attempts for transient failures. After that, reconnect and tap **Retry this take**. Reconnecting alone starts no transfer. An identical retry after a lost acknowledgement cannot create a second take. A stale task, damaged payload or expired timing evidence is rejected. Save the WAV before discarding and refreshing a rejected take. Keep recordings private because they may include speech.
 
 The desktop accepts one pending take at a time. It analyzes the samples and saves only derived survey results. The service does not write request logs. The invitation is in the URL fragment, which the recorder removes after reading. Pairing credentials stay in memory. The desktop never shares the private key with the phone.
 

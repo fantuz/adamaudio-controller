@@ -1,5 +1,19 @@
 # Coverage by model, platform and feature
 
+## v3.9.0 · Guided calibration and Studio rehearsal
+
+[Results](VALIDATION-v3.9.0.csv) · [Procedure](TESTING.md#v390-verification) · [Release and installed checks](https://github.com/fantuz/adamaudio-controller/issues/200)
+
+Guided EQ and decay review use saved sessions or generated responses.
+Placement uses the rectangular room model. Browser fixtures simulate a
+microphone stream and HTTPS timing. Routes operate on a detached Studio
+copy. Network history reads anonymous reports. None of these results
+certifies a speaker, microphone, physical phone or room.
+
+The [22 A7V checks](VALIDATION-v3.9.0-A7V.csv), physical integration
+and audio tests are **NOT RUN**. Keep human Demo sign-off and Windows
+ARM64 Setup execution separate from automated desktop and build checks.
+
 ## v3.4.0 · Offline calibration and connection recovery
 
 [Software checks](VALIDATION-v3.4.0.csv) · [Procedures](TESTING.md#v340-verification) · [Qualification history](https://github.com/fantuz/adamaudio-controller/issues/191)

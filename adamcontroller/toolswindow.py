@@ -62,7 +62,8 @@ class ToolsWindow(QDialog):
         self.search.setPlaceholderText("Search all tools")
         self.search.setAccessibleName("Search all tools")
         self.search.setAccessibleDescription(
-            "Use Up and Down to browse, Page Up and Page Down to skip, then Enter to choose."
+            "F6 moves between search, categories and results. Use Up and Down to browse, "
+            "Page Up and Page Down to skip, then Enter to choose."
         )
         self.search.setClearButtonEnabled(True)
         self.search.installEventFilter(self)
@@ -72,6 +73,7 @@ class ToolsWindow(QDialog):
 
         self.categories = QListWidget()
         self.categories.setAccessibleName("Tool categories")
+        self.categories.setAccessibleDescription("Select a category to filter. F6 moves to results.")
         self.categories.addItem("All tools")
         self.categories.setCurrentRow(0)
         self.scroll = QScrollArea()
@@ -113,6 +115,8 @@ class ToolsWindow(QDialog):
         self.search.textChanged.connect(self._filter)
         self.categories.currentRowChanged.connect(self._category)
         QShortcut(QKeySequence.Find, self, activated=self._find)
+        QShortcut(QKeySequence("F6"), self, activated=lambda: self._move_section(1))
+        QShortcut(QKeySequence("Shift+F6"), self, activated=lambda: self._move_section(-1))
         self._refresh()
         self.search.setFocus()
         fit_dialog(self, 590, 548)
@@ -136,6 +140,20 @@ class ToolsWindow(QDialog):
         self.search.setFocus()
         self.search.selectAll()
 
+    def _move_section(self, step):
+        """Change focus only. A narrow window has no category rail."""
+        controls = [self.search]
+        if self.categories.isVisible():
+            controls.append(self.categories)
+        target = next((b for b in self.buttons.values() if b.isVisible() and b.isEnabled()), None)
+        if target:
+            controls.append(target)
+        current = self.focusWidget()
+        if current in self.buttons.values():
+            current = target
+        index = controls.index(current) if current in controls else (-1 if step > 0 else 0)
+        controls[(index + step) % len(controls)].setFocus(Qt.ShortcutFocusReason)
+
     def _filter(self):
         # A search always includes other categories.
         with QSignalBlocker(self.categories):
@@ -153,6 +171,7 @@ class ToolsWindow(QDialog):
         words = self.search.text().casefold().split()
         category = self.categories.currentRow()
         count = 0
+        enabled = []
         for index, (heading, actions) in enumerate(self.sections, 1):
             previous = count
             for action in actions:
@@ -172,11 +191,23 @@ class ToolsWindow(QDialog):
                     entry.setAccessibleName(caption)
                 entry.setEnabled(action.isEnabled())
                 entry.setVisible(shown)
+                if shown:
+                    if action.isEnabled():
+                        enabled.append((entry, heading.text()))
+                    else:
+                        entry.setAccessibleDescription(f"{heading.text()}. Unavailable.")
                 count += int(shown)
             heading.setVisible(count > previous)
         self.empty.setVisible(count == 0)
         self.count.setText(f"{count} tool" + ("" if count == 1 else "s"))
         self.count.setAccessibleName(self.count.text() + " matching")
+        status = f"{len(enabled)} available. F6 moves between sections."
+        if self.count.accessibleDescription() != status:
+            self.count.setAccessibleDescription(status)
+        for i, (entry, section) in enumerate(enabled, 1):
+            detail = f"{section}. {i} of {len(enabled)} available. Enter to open."
+            if entry.accessibleDescription() != detail:
+                entry.setAccessibleDescription(detail)
         # Reserve the longest available caption even while filtering. Font
         # metrics can differ substantially between native and offscreen Qt.
         widest = max(

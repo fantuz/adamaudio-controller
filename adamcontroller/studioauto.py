@@ -83,7 +83,15 @@ class StudioAutomation(QWidget):
         self.message.currentIndexChanged.connect(self.refresh)
         self.audition = button("Apply in Demo", self.play_message)
         self.rehearsal = button("Rehearsal…", self.rehearse.emit, "bar")
-        box.addLayout(row(label("SIMULATED MIDI", "kicker"), None, self.rehearsal, self.mapping))
+        self.routes = button(
+            "Routes…",
+            self.review_routes,
+            "bar",
+            "Rehearse MIDI, OSC and Home Assistant across rooms on a copy.",
+        )
+        box.addLayout(
+            row(label("SIMULATED MIDI", "kicker"), None, self.routes, self.rehearsal, self.mapping)
+        )
         box.addLayout(row(self.message, self.audition))
         box.addWidget(
             label("Mappings stay with this target for this session. No MIDI input is opened.")
@@ -94,6 +102,13 @@ class StudioAutomation(QWidget):
         layout.addWidget(self.notice)
         layout.addStretch()
         self.refresh()
+
+    def review_routes(self):
+        from .roomroutesui import RoutingDialog
+
+        view = RoutingDialog(self.studio, self.target, self)
+        view.exec()
+        view.deleteLater()
 
     def _members(self, target):
         return tuple((p.id, p.model) for p in self.studio.targets(target))

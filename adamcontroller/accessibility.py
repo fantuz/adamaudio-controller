@@ -83,7 +83,7 @@ class KeyboardGuide(QDialog):
         layout.addWidget(label("Controller shortcuts", "heading"))
         layout.addWidget(
             label(
-                "These keys work in the controller window. Adjust shortcuts in Tools → Appearance & keys.",
+                "Controller and Tools shortcuts. Adjust level keys in Tools → Appearance & keys.",
                 wrap=True,
             )
         )
@@ -102,6 +102,7 @@ class KeyboardGuide(QDialog):
                 (mute, "Mute or unmute"),
                 (dim, "Dim or restore"),
                 ("Tab / Shift+Tab", "Move forward or back"),
+                ("F6 / Shift+F6", "Switch sections in Tools"),
                 ("Space", "Press the focused button"),
                 ("F1 / Esc", "Open or close this guide"),
             )

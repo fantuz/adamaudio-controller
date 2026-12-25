@@ -15,7 +15,7 @@ from adamcontroller.multieq import STANDARD, example
 from adamcontroller.multiequi import MultiEQDialog
 from adamcontroller.project import Settings
 from adamcontroller.theme import STYLE
-from tests.qt_helpers import dispose_window
+from tests.qt_helpers import click_popup_row, dispose_window
 
 
 class MultiEQPopups(unittest.TestCase):
@@ -75,10 +75,7 @@ class MultiEQPopups(unittest.TestCase):
                 view = self.open_list(box, mouse=mouse)
                 self.check_rows(box, view)
                 if mouse:
-                    row = view.visualRect(view.model().index(count - 1, 0))
-                    # Qt initially filters a release from the click that opened the list.
-                    QTest.qWait(self.app.doubleClickInterval() + 30)
-                    QTest.mouseClick(view.viewport(), Qt.LeftButton, pos=row.center())
+                    click_popup_row(box, count - 1)
                 else:
                     QTest.keyClick(view, Qt.Key_End)
                     QTest.keyClick(view, Qt.Key_Return)

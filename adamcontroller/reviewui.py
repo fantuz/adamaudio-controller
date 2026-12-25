@@ -24,6 +24,9 @@ def table(headers):
     grid.setSelectionBehavior(QAbstractItemView.SelectRows)
     grid.setSelectionMode(QAbstractItemView.SingleSelection)
     grid.setEditTriggers(QAbstractItemView.NoEditTriggers)
+    # Arrow keys navigate read-only results. Tab must reach the next control
+    # even when the review contains hundreds of observations.
+    grid.setTabKeyNavigation(False)
     grid.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
     grid.verticalHeader().hide()
     grid.setAlternatingRowColors(True)

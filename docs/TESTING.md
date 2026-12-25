@@ -2,6 +2,63 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v3.9.0 verification
+
+[Results sheet](VALIDATION-v3.9.0.csv) · [Release tracker #200](https://github.com/fantuz/adamaudio-controller/issues/200) · [A7V deferrals](VALIDATION-v3.9.0-A7V.csv)
+
+Use the [v3.4 isolation and packaging procedure](#v340-verification)
+with v3.4.0 as the upgrade baseline. Run the regression suite and stress
+programs in Windows Sandbox with external networking, microphone, camera,
+clipboard and printer sharing off. Use fresh processes at 100%, 125%,
+150%, 175% and 200%. Separate native guest windows, offscreen rendering
+and any human observation. Keep physical equipment disconnected from tests.
+
+| Case | Exercise and criteria |
+| --- | --- |
+| V1 | Reopen a saved room session. Match microphone response, sign and orientation. Reject unknown evidence. Run 120 synthetic setups against separate filter calculations within 0.01 dB. Keep individual losses visible. |
+| V2 | Interrupt draft replacement and recover prior data. Test delivery during confirmation. Run both browser fixtures and 200 rounds of 17 virtual phone scenarios. Require 1,000 deliveries, 1,600 recoveries and 800 expected blocks. |
+| V3 | Compare four sessions, test 24 and 25 entries, undo and cancel. Check incomplete discovery, mismatched identity, unavailable timing, fixed labels and anonymous CSV. |
+| V4 | Screen EDT, T20 and T30 over 120 generated linear curves within 1 ms. Withhold poor signals and abrupt drops. Verify alternatives preserve the seat, sub and original sketch. |
+| V5 | Rehearse simultaneous routes, same-model pairs in different rooms, one expired request, ceiling rejection, stale destinations and unchanged original history. Reject event 65. |
+| V6 | Exercise F6, Tab and reverse navigation on short displays. Check 500 popup selections, trace an injected 640 ms delay and record gaps over 500 ms during two hours of Demo. Require 240 cycles, stable dashboard images and focus, under 1 MiB of retained traced growth, no commands and clean shutdown. |
+
+```sh
+python -m unittest tests.test_eqworkflow tests.test_eqworkflowui tests.test_surveydraft tests.test_surveydraftui
+python -m unittest tests.test_networkhistory tests.test_roomreview tests.test_roomroutes tests.test_studiocompact tests.test_desktop_stability
+python -m tests.stress_popups
+python -m tests.stress_virtualphone
+python -m tests.stress_interface --seconds 7200
+node tests/phone_browser.mjs
+node tests/remote_browser.mjs
+```
+
+After publication, compare the public assets to the manifest and
+checksums. Run both clean Setup and an upgrade from v3.4.0 on Windows x64.
+Verify preserved projects, settings, CLI parity, installed bytes and tests
+loaded from installed modules. Record post-publication evidence in #200.
+
+### v3.9.0 development observations
+
+- Initial simulations exposed a stale microphone orientation when moving to
+  raw evidence, a removed Studio group falling back to the first pair,
+  incomplete searches drawn as zeros, and a decay estimate from a bad
+  signal with no warning text. The regression cases failed before each
+  fix. All passed in the [1,630-test Windows rerun](https://github.com/fantuz/adamaudio-controller/issues/200#issuecomment-8067804232).
+- The first staging snapshot omitted the release notes. Packaging caught
+  the missing file. The full rerun included the notes and passed both
+  inventory tests. No incomplete package was published.
+- The compact screen test requested more workspace than native Windows
+  offered at 175% and 200%. The corrected test uses the available work
+  area and keeps the focus and footer assertions. All five scales passed
+  96 feature checks and 11 rendering checks per scale on both native
+  Windows and offscreen Qt. Each environment also passed 500 separate
+  pointer selections. This does not identify the cause of the earlier
+  intermittent Intel macOS test.
+- Use [the release tracker](https://github.com/fantuz/adamaudio-controller/issues/200)
+  for final endurance totals, the exact merge revision, hosted build
+  status, download hashes and installed results. The sheet in the tag
+  records candidate results at the time of the review.
+
 ## v3.4.0 verification
 
 [Results sheet](VALIDATION-v3.4.0.csv) · [Release tracker #191](https://github.com/fantuz/adamaudio-controller/issues/191) · [Physical checklist](VALIDATION-v3.4.0-A7V.csv)

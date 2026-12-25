@@ -167,6 +167,7 @@ class KeyboardTests(unittest.TestCase):
             self.assertGreaterEqual(item.height(), item.heightForWidth(item.width()))
         self.assertIn("K", labels)
         self.assertIn("+ or =", labels)
+        self.assertIn("F6 / Shift+F6", labels)
         self.assertNotIn("M", labels)
         self.key(Qt.Key_K)
         self.key(Qt.Key_L, Qt.ControlModifier)

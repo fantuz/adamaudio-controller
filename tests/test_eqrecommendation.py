@@ -14,6 +14,7 @@ import numpy as np
 from adamcontroller import eqvalidation as validation
 from adamcontroller import multieq, project
 from adamcontroller.cli import main
+from adamcontroller.response import corrected_copy
 
 
 class EQRecommendation(unittest.TestCase):
@@ -84,9 +85,12 @@ class EQRecommendation(unittest.TestCase):
             (2, True, "Repeatable", "Standard"),
         ):
             curves = [
-                replace(c, simulated=False, corrected=corrected, clear_takes=3)
-                for c in multieq.example(five=True)
+                replace(c, simulated=False, clear_takes=3) for c in multieq.example(five=True)
             ]
+            if corrected:
+                curves = [
+                    corrected_copy(c, ([20, 20000], [0, 0]), orientation="90°") for c in curves
+                ]
             curves[-1] = replace(curves[-1], clear_takes=count)
             advice = validation.assess(curves).recommendation
             self.assertEqual((advice.evidence, advice.profile), (evidence, choice))

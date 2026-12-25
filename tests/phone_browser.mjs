@@ -118,6 +118,10 @@ function companion({ paired = true, rate = 48000, fallback = false, fragment,
           if (action==="timeout" || (action==="one-lost" && exchanges.filter(x=>x==="/clock").length===2))
             throw Object.assign(new Error("Probe timeout"),{name:"AbortError"});
           const start = JSON.parse(options.body).start;
+          const probe=exchanges.filter(x=>x==="/clock").length;
+          if(action==="spike" && probe===2) t+=300;
+          if(action==="jump" && probe>=3)
+            return success({id:String(start),receive:start+1702,send:start+1703});
           return success({id:String(start),receive:start+202,send:start+203});
         }
         case "/take": {
@@ -125,7 +129,8 @@ function companion({ paired = true, rate = 48000, fallback = false, fragment,
           const hash = await webcrypto.subtle.digest("SHA-256", options.body);
           assert.equal(meta.sha256, Buffer.from(hash).toString("hex"));
           uploads.push(meta);
-          if (action === "lost-ack" && uploads.length === 1) throw new Error("Disconnected");
+          if ((action==="lost-ack" && uploads.length===1) || action==="offline")
+            throw new Error("Disconnected");
           if (action === "stale") return {ok:false,status:409};
           return success({accepted:meta.ticket});
         }
@@ -153,16 +158,18 @@ function companion({ paired = true, rate = 48000, fallback = false, fragment,
     },
     grant() { grant(); },
     setAction(next) { action = next; },
+    network(online) { events[online ? "online" : "offline"](); },
     hidden() { browser.document.hidden = true; events.visibilitychange(); },
     visible() { browser.document.hidden = false; events.visibilitychange(); },
     pageHide() { events.pagehide(); },
-    block(skip = 0) {
+    block(skip = 0, value = -0.125) {
       worklet.currentFrame += skip;
-      const keep = processor.process([[new Float32Array(128).fill(-0.125)]]);
+      const keep = processor.process([[new Float32Array(128).fill(value)]]);
       worklet.currentFrame += 128;
       return keep;
     },
-    async record(seconds=10) {
+    async record(seconds=10,value=-0.125) {
+      const previousUploads=uploads.length;
       await fields.arm.onclick();
       assert.equal(fields.record.hidden,false, fields.message.textContent);
       if (action==="timeout" || action==="one-lost") {
@@ -170,17 +177,17 @@ function companion({ paired = true, rate = 48000, fallback = false, fragment,
         assert.doesNotMatch(fields.message.textContent,/permission/);
       }
       fields.record.onclick();
-      for (let i=0;i<Math.ceil(seconds*rate/128);i++) this.block();
+      for (let i=0;i<Math.ceil(seconds*rate/128);i++) this.block(0,value);
       assert.equal(track.stopped,true);
       assert.equal(fields.save.hidden,false);
-      assert.equal(uploads.length,0);
+      assert.equal(uploads.length,previousUploads);
       const audio=Buffer.from(await files.get(fields.save.href).arrayBuffer());
       assert.equal(audio.length,44+seconds*rate*2);
       assert.equal(audio.readUInt32LE(24),rate);
       assert.equal(audio.readUInt16LE(22),1);
       assert.equal(audio.readUInt16LE(34),16);
       assert.equal(audio.readUInt32LE(40),audio.length-44);
-      assert.equal(audio.readInt16LE(44),-4096);
+      assert.equal(audio.readInt16LE(44),Math.max(-32768,Math.min(32767,Math.round(value*32768))));
     },
   };
 }
@@ -204,6 +211,7 @@ function companion({ paired = true, rate = 48000, fallback = false, fragment,
   await pairing;
   assert.deepEqual(c.exchanges,["/pair","/task","/display"]);
   assert.equal(f.badge.textContent,"Paired");
+  assert.match(f.route.textContent,/Position 1 of 5 · Before · Left/);
   assert.equal(f.arm.hidden,false);
   assert.equal(f.local.hidden,true);
   assert.equal(c.requested(),0);
@@ -425,6 +433,80 @@ for (const [action,valid] of [["one-lost",4],["timeout",0]]) {
   assert.equal(c.uploads[0].processing,"unknown");
   assert.equal(c.files.size,1);
   assert.match(c.fields.message.textContent,/expired/);
+  assert.equal(c.fields.upload.hidden,true);
+  await c.fields.upload.onclick();
+  assert.equal(c.uploads.length,1);
+  await c.fields.discard.onclick();
+  assert.equal(c.exchanges.at(-1),"/display");
+}
+
+// Whole-file level comparison is local only. Clipping and different setups suppress it.
+{
+  const c=companion({paired:false,rate:44100}), f=c.fields;
+  await c.record();
+  assert.match(f.quality.textContent,/Peak -18.1 dBFS · RMS -18.1 dBFS · 0 near full scale/);
+  assert.equal(f.pin.hidden,false);
+  f.pin.onclick();
+  f.discard.onclick();
+  assert.equal(c.files.size,0);
+  assert.match(f.comparison.textContent,/Local Check/);
+  await c.record(10,-0.0625);
+  assert.match(f.comparison.textContent,/This take -6.0 dB/);
+  f.discard.onclick();
+  f.mode.value="Guided";
+  f.mode.onchange();
+  await c.record();
+  assert.match(f.comparison.textContent,/withheld/);
+  f.forget.onclick();
+  assert.equal(f.reference.hidden,true);
+  assert.equal(f.comparison.textContent,"");
+  f.discard.onclick();
+  for (const [value,warning] of [[0,/Very low/],[-1,/Clipping risk/]]) {
+    await c.record(10,value);
+    assert.match(f.advice.textContent,warning);
+    assert.equal(f.pin.hidden,true);
+    f.discard.onclick();
+  }
+  assert.deepEqual(c.exchanges,[]);
+}
+{
+  const c=companion({fallback:true}), f=c.fields;
+  await f.pair.onclick();
+  await c.record();
+  assert.match(f.advice.textContent,/processing is unknown/);
+  assert.equal(f.pin.hidden,true);
+}
+for (const [scenario,quality] of [
+  ["spike",/Clock overlap 4\/5/],["jump",/Clock disagreement/],["timeout",/Timing unavailable/]
+]) {
+  const c=companion(), f=c.fields;
+  await f.pair.onclick();
+  c.setAction(scenario);
+  await f.arm.onclick();
+  assert.match(f.linkQuality.textContent,quality);
+  assert.equal(f.linkQuality.hidden,false);
+  f.stop.onclick();
+  assert.equal(c.uploads.length,0);
+}
+{
+  const c=companion(), f=c.fields;
+  await f.pair.onclick();
+  await c.record();
+  c.setAction("offline");
+  await f.upload.onclick();
+  assert.equal(c.uploads.length,3);
+  assert.equal(f.upload.textContent,"Retry this take");
+  c.network(false);
+  assert.match(f.message.textContent,/Offline/);
+  c.setAction("ok");
+  c.network(true);
+  assert.match(f.message.textContent,/Nothing sent automatically/);
+  assert.equal(c.uploads.length,3);
+  await f.upload.onclick();
+  assert.equal(c.requested(),1);
+  assert.equal(c.uploads.length,4);
+  for(const request of c.uploads) assert.deepEqual(request,c.uploads[0]);
+  assert.match(f.message.textContent,/Delivered/);
 }
 
 for (const reason of ["hidden","gap"]) {

@@ -5,6 +5,7 @@ Only the explicitly selected file is opened. Headers are data, never file refere
 """
 
 import csv
+import hashlib
 import io
 import json
 import math
@@ -23,6 +24,7 @@ from .roomreport import averages
 _MAX_BYTES = 32 * 1024 * 1024
 _MAX_POINTS = 524288
 _MAX_CURVES = 128
+ORIENTATIONS = ("Unknown", "0°", "45°", "90°")
 _MARKER = "* ADAM Controller: "
 _COLUMNS = (
     "simulated,tag,position,side,rate_hz,sweep_dbfs,corrected,quality,"
@@ -53,6 +55,35 @@ def _vector(values):
     raise ValueError(f"Use between 2 and {_MAX_POINTS:,} finite numbers per curve column.")
 
 
+@dataclass(frozen=True)
+class MicCorrection:
+    """Identity of the applied compensation, independent of path and file formatting."""
+
+    digest: str
+    sign: str
+    orientation: str
+
+    def __post_init__(self):
+        if (
+            not isinstance(self.digest, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", self.digest)
+            or self.sign not in ("add", "subtract")
+            or self.orientation not in ORIENTATIONS
+        ):
+            raise ValueError("Invalid mic correction identity, sign or orientation.")
+
+    @property
+    def description(self):
+        return f"{self.sign} · {self.orientation} · {self.digest[:8]}"
+
+    @classmethod
+    def from_values(cls, hz, gain, sign, orientation):
+        # Normalize signed zero and byte order before hashing parsed numeric pairs.
+        points = np.column_stack((hz, gain)).astype(">f8")
+        points[points == 0] = 0.0
+        return cls(hashlib.sha256(points.tobytes()).hexdigest(), sign, orientation)
+
+
 @dataclass(frozen=True, eq=False)
 class Curve:
     name: str
@@ -66,6 +97,8 @@ class Curve:
     warnings: tuple[str, ...] = ()
     corrected: bool = False
     clear_takes: int = 0
+    mic: MicCorrection | None = None
+    total_takes: int = 0
 
     def __post_init__(self):
         for value in (self.name, self.side, self.position, self.tag):
@@ -76,8 +109,14 @@ class Curve:
             raise ValueError("Choose Left, Right, Both or no speaker label.")
         if type(self.simulated) is not bool or type(self.corrected) is not bool:
             raise ValueError("Invalid simulation or correction flag.")
+        if self.mic is not None and (not isinstance(self.mic, MicCorrection) or not self.corrected):
+            raise ValueError("Only corrected curves can carry a mic correction identity.")
         if type(self.clear_takes) is not int or not 0 <= self.clear_takes <= 120:
             raise ValueError("Invalid number of clear room takes.")
+        if type(self.total_takes) is not int or (
+            self.total_takes != 0 and not self.clear_takes <= self.total_takes <= 120
+        ):
+            raise ValueError("Invalid number of room takes.")
         if not isinstance(self.warnings, (list, tuple)) or len(self.warnings) > 16:
             raise ValueError("Invalid measurement warnings.")
         object.__setattr__(self, "warnings", tuple(_label(w) for w in self.warnings))
@@ -92,6 +131,16 @@ class Curve:
             raise ValueError("Frequencies must be positive and strictly increasing.")
         if self.hz[-1] > 1_000_000 or np.max(np.abs(self.db)) > 500:
             raise ValueError("Check units. Use Hz up to 1 MHz and levels within ±500 dB.")
+
+    @property
+    def mic_known(self):
+        return self.mic is not None and self.mic.orientation != "Unknown"
+
+    @property
+    def mic_description(self):
+        if self.mic:
+            return self.mic.description
+        return "corrected · unknown file" if self.corrected else "uncorrected"
 
     def require_eq_input(self):
         """Apply the same quality rule to measured baselines and custom targets."""
@@ -136,7 +185,7 @@ def alignment_pressures(curves, *, shared_reference=False):
     if not isinstance(curves, (tuple, list)) or len(curves) not in (2, 3):
         raise ValueError("Choose one main and one or two subwoofer responses.")
     pressures = tuple(alignment_pressure(c) for c in curves)
-    if len({(c.simulated, c.corrected) for c in curves}) != 1:
+    if len({(c.simulated, c.corrected, c.mic) for c in curves}) != 1:
         raise ValueError("Use matching sources and the same microphone correction for all traces.")
     for a, b in combinations(pressures, 2):
         if np.array_equal(a, b):
@@ -155,8 +204,12 @@ def comparison_warnings(a: Curve, b: Curve) -> list[str]:
         notes.append(
             "Mixed mic correction. Only one curve records a correction. Check both files before interpreting changes."
         )
+    elif a.mic != b.mic:
+        notes.append("Mixed mic correction. Check the file, sign and orientation on both curves.")
+    elif a.corrected and not a.mic_known:
+        notes.append("Both corrected. File or orientation unknown. Verify both independently.")
     elif a.corrected:
-        notes.append("Both corrected. Verify the same mic file and orientation.")
+        notes.append("Matching correction and orientation. Verify microphone placement and gain.")
     if a.warnings or b.warnings:
         notes.append("Flagged recording. Check the original take before drawing conclusions.")
     if a.side != b.side or a.position != b.position:
@@ -164,7 +217,7 @@ def comparison_warnings(a: Curve, b: Curve) -> list[str]:
     return notes
 
 
-def corrected_copy(curve: Curve, correction) -> Curve:
+def corrected_copy(curve: Curve, correction, *, sign="add", orientation="Unknown") -> Curve:
     """Create a magnitude-only copy on shared coverage, preserving source provenance."""
     if curve.corrected:
         raise ValueError("This response already has microphone correction. Select the original.")
@@ -182,11 +235,22 @@ def corrected_copy(curve: Curve, correction) -> Curve:
         db=curve.db[use] + gain,
         phase=curve.phase[use] if curve.phase is not None else None,
         corrected=True,
+        mic=MicCorrection.from_values(hz, db, sign, orientation),
     )
 
 
 def _room_curve(
-    side, position, tag, simulated, corrected, hz, db, phase=None, warnings=(), clear_takes=0
+    side,
+    position,
+    tag,
+    simulated,
+    corrected,
+    hz,
+    db,
+    phase=None,
+    warnings=(),
+    clear_takes=0,
+    total_takes=0,
 ):
     if side not in ("Left", "Right", "Both") or not _label(position) or not _label(tag):
         raise ValueError("Check the speaker, position and voicing in the room report.")
@@ -202,6 +266,7 @@ def _room_curve(
         warnings,
         corrected,
         clear_takes,
+        total_takes=total_takes,
     )
 
 
@@ -224,10 +289,10 @@ def from_takes(takes, simulated: bool, *, history=None) -> list[Curve]:
     screened_takes = []
     curves = []
     for take in takes:
-        count = 0
+        count = total = 0
         if history is not None:
             take, check = screened(take, history)
-            count = check.clean
+            count, total = check.clean, check.count
         screened_takes.append(take)
         m = take.reading
         curves.append(
@@ -242,6 +307,7 @@ def from_takes(takes, simulated: bool, *, history=None) -> list[Curve]:
                 m.phase_deg,
                 m.warnings,
                 count,
+                total,
             )
         )
     curves.extend(_average(item, simulated) for item in averages(screened_takes))
@@ -427,6 +493,11 @@ def load_curves(path) -> list[Curve]:
     try:
         if not path.is_file():
             raise ValueError("Choose a regular response file.")
+        if path.suffix.lower() == ".adamroom":
+            from .roomsession import read_session
+
+            session = read_session(path, require_native=True)
+            return from_takes(session.latest.values(), session.simulated, history=session.history)
         with path.open("rb") as stream:
             raw = stream.read(_MAX_BYTES + 1)
     except OSError:

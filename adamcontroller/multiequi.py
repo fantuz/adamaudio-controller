@@ -196,13 +196,14 @@ class ValidationDialog(QDialog):
 class MultiEQDialog(QDialog):
     """A read-only view. Only the explicit report export writes a local file."""
 
-    def __init__(self, parent, curves, settings, custom=None):
+    def __init__(self, parent, curves, settings, custom=None, *, example_follow_up=False):
         super().__init__(parent)
         self.setWindowTitle("Multi-position EQ  ·  ADAM Controller")
         self.setStyleSheet(STYLE)
         space = self.screen().availableGeometry().size() - QSize(32, 48)
         self.resize(QSize(990, 625).boundedTo(space))
         self.settings, self.custom = settings, custom
+        self.example_follow_up = example_follow_up
         self.total = len(curves)
         self.sets = groups(curves)
         self.examples = len(self.sets)
@@ -216,7 +217,7 @@ class MultiEQDialog(QDialog):
         for index, group in enumerate(self.sets):
             c = group[0]
             origin = "Demo" if c.simulated else "Project"
-            mic = "corrected" if c.corrected else "uncorrected"
+            mic = c.mic_description
             self.source.addItem(
                 f"{origin} · {c.side} · {c.tag or 'Untagged'} · {mic} · {len(group)} curves"
             )
@@ -252,6 +253,8 @@ class MultiEQDialog(QDialog):
         self.hint = label("", wrap=True)
         self.save = button("Export JSON…", self.export)
         self.validate = button("Validate EQ…", self.assess)
+        self.follow_up = button("Follow-up…", self.verify)
+        self.follow_up.setToolTip("Check this preview against a separate saved measurement.")
         self.validate.setToolTip(
             "Fit both profiles while leaving one position out. Use 3–12 positions."
         )
@@ -280,7 +283,9 @@ class MultiEQDialog(QDialog):
         layout.addLayout(graphs, 1)
         layout.addWidget(self.filters)
         layout.addWidget(self.warning)
-        bottom = row(self.hint, self.validate, self.save, button("Close", self.accept))
+        bottom = row(
+            self.hint, self.validate, self.follow_up, self.save, button("Close", self.accept)
+        )
         bottom.setStretch(0, 1)
         layout.addLayout(bottom)
 
@@ -290,6 +295,7 @@ class MultiEQDialog(QDialog):
 
     def refresh(self):
         self.validate.setEnabled(False)
+        self.follow_up.setEnabled(False)
         index = self.source.currentIndex()
         if index < 0:
             self.badge.setText("OFFLINE")
@@ -325,6 +331,7 @@ class MultiEQDialog(QDialog):
             self.warning.setText(str(exc))
             return
         self.result = result
+        self.follow_up.setEnabled(True)
         self.validate.setEnabled(3 <= len(group) <= eqvalidation.MAX_POSITIONS)
         self.save.setEnabled(True)
         p = result.average
@@ -380,6 +387,18 @@ class MultiEQDialog(QDialog):
             view.exec()
         finally:
             view.cancel()
+            view.deleteLater()
+
+    def verify(self):
+        from .eqworkflowui import FollowUpDialog
+
+        if self.result is None:
+            return
+        demo = self.source.currentIndex() >= self.examples or self.example_follow_up
+        view = FollowUpDialog(self, self.result, example=demo)
+        try:
+            view.exec()
+        finally:
             view.deleteLater()
 
     def export(self):

@@ -48,6 +48,17 @@ SCENARIOS = {
     "gap": Scenario(
         "Wi-Fi interrupted", "Lose two upload attempts and retry the same take.", "Recovered"
     ),
+    "queue_spike": Scenario(
+        "One slow reply", "Delay one probe by 300 ms. Check how many paths agree.", "Delivered"
+    ),
+    "clock_step": Scenario(
+        "Clock jump", "Jump the browser clock forward. Withhold the network offset.", "Delivered"
+    ),
+    "resume": Scenario(
+        "Manual retry",
+        "Lose the upload reply and two retries. Send the identical take again after reconnecting.",
+        "Recovered",
+    ),
     "ack": Scenario(
         "Lost delivery receipt",
         "Lose the reply after delivery. Retry without duplication.",
@@ -229,9 +240,11 @@ def _run(server, scenario, side, delay, jitter, drift):
                 server.elapsed += 1200
                 log(stage, "Timeout · excluded")
                 continue
-            start = browser_ms()
-            ping = request("/clock", {"start": start}, extra=jitter * quarter // 4)
-            end = browser_ms()
+            step = 1500 if scenario == "clock_step" and index >= 3 else 0
+            start = browser_ms() + step
+            extra = 300 if scenario == "queue_spike" and index == 4 else jitter * quarter // 4
+            ping = request("/clock", {"start": start}, extra=extra)
+            end = browser_ms() + step
             probes.append([ping["id"], end])
             if not compact:
                 log(stage, f"Round trip {end - start:.2f} ms")
@@ -270,15 +283,20 @@ def _run(server, scenario, side, delay, jitter, drift):
 
     deliveries = 0
     timing = ""
-    for attempt in range(2 if scenario == "retake" else 1, 4):
+    for attempt in range(2 if scenario == "retake" else 1, 5 if scenario == "resume" else 4):
         started = server.elapsed
         stage = f"Upload {attempt}"
-        if scenario == "gap" and attempt < 3:
+        if scenario == "resume" and attempt in (2, 3):
+            server.elapsed += 20_000
+            log(stage, "Offline · WAV retained")
+        elif scenario == "gap" and attempt < 3:
             # Neither request reaches the recorder during this interruption.
             _check(server.poll() is None)
             server.elapsed += 20_000
             log(stage, "Wi-Fi down · no delivery")
         else:
+            if scenario == "resume" and attempt == 4:
+                log("Resume", "User retries the same take · no new recording")
             ack = request("/take", metadata, _PATTERN)
             _check(ack.get("accepted") == selection["ticket"])
             capture = server.poll()
@@ -287,7 +305,7 @@ def _run(server, scenario, side, delay, jitter, drift):
                 deliveries += 1
                 timing = capture["timing"]
             _check(deliveries == 1 and server.poll() is None)
-            if scenario != "ack" or attempt != 1:
+            if scenario not in ("ack", "resume") or attempt != 1:
                 log(stage, "Delivered once" if capture else "Retry confirmed · no duplicate")
                 break
             # The browser starts its timeout before sending the request.

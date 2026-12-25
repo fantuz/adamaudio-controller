@@ -59,9 +59,25 @@ def _timing(probes):
     best, offset = min(values)
     center = median(rtt for rtt, _ in values)
     jitter = median(abs(rtt - center) for rtt, _ in values)
+    summary = f"TCP · {len(values)} probes · best RTT {best:.1f} ms · jitter (MAD) {jitter:.1f} ms"
+    # Each four-timestamp exchange brackets the clock offset if both one-way
+    # paths are nonnegative. Ignore long queues, then intersect the intervals
+    # instead of treating the fastest trip as symmetric. Mirror in phonepage.py.
+    usable = [(d, x) for d, x in values if d <= center + max(2, 3 * jitter)]
+    low = max(x - d / 2 for d, x in usable)
+    high = min(x + d / 2 for d, x in usable)
+    if low > high + 1:
+        return summary + " · Clock disagreement · offset withheld · use acoustic markers only"
+    if len(usable) < 3:
+        source = "Limited timing · fastest trip"
+        uncertainty = max(0.5, best / 2)
+    else:
+        source = f"Clock overlap {len(usable)}/{len(values)}"
+        offset = (low + high) / 2
+        uncertainty = max(0.5, (high - low) / 2)
     return (
-        f"TCP · {len(values)} probes · best RTT {best:.1f} ms · jitter (MAD) {jitter:.1f} ms"
-        f" · desktop minus browser clock {offset:+.1f} ms (±{best / 2:.1f} ms path estimate)"
+        f"{summary} · {source} · desktop minus browser clock {offset:+.1f} ms "
+        f"(±{uncertainty:.1f} ms path estimate)"
     )
 
 

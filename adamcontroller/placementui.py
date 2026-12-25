@@ -173,6 +173,12 @@ class PlacementTab(QWidget):
                 grid.addWidget(label(title), i, 2 * n)
                 grid.addWidget(self.field(key, defaults[key], title), i, 2 * n + 1)
         self.sub = QCheckBox("Include sub")
+        self.review = button(
+            "Room review…",
+            self.review_plan,
+            "chip",
+            "Compare main speaker placements or inspect saved decay curves.",
+        )
         self.invert = QCheckBox("Invert sub")
         self.align = button(
             "Optimise sub…",
@@ -189,8 +195,9 @@ class PlacementTab(QWidget):
                 label("Sub delay · ms"),
                 self.field("delay", 0, "Sub delay in milliseconds"),
                 self.align,
+                self.review,
                 None,
-                label("X from left   ·   Y from front   ·   Z from floor"),
+                label("X left · Y front · Z floor", wrap=True),
             )
         )
         self.info = label("", "", wrap=True)
@@ -283,6 +290,15 @@ class PlacementTab(QWidget):
                     self.table.setItem(index, j, item)
                 item.setText(value)
         self.table.setUpdatesEnabled(True)
+
+    def review_plan(self):
+        from .roomreviewui import RoomReview
+
+        dialog = RoomReview(self, self.map.plan, self.demo_enabled)
+        if dialog.exec() and dialog.choice is not None:
+            self.map.reference = self.map.plan
+            self.set_plan(dialog.choice)
+        dialog.deleteLater()
 
     def optimise(self):
         from .alignmentui import AlignmentDialog

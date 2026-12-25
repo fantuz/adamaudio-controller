@@ -15,6 +15,7 @@ from PySide6.QtCore import (
     Signal,
     Slot,
 )
+from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
@@ -47,11 +48,19 @@ from .project import (
     project_text,
     read_project,
 )
-from .response import Curve, comparison_warnings, corrected_copy, from_takes, load_curves, rew_text
+from .response import (
+    ORIENTATIONS,
+    Curve,
+    comparison_warnings,
+    corrected_copy,
+    from_takes,
+    load_curves,
+    rew_text,
+)
 from .roominsights import confidence
 from .studioplot import LILAC, ResponsePlot
 
-FORMATS = "Responses (*.txt *.frd *.dat *.csv *.json *.tsv);;All files (*)"
+FORMATS = "Responses (*.adamroom *.txt *.frd *.dat *.csv *.json *.tsv);;All files (*)"
 PROJECTS = "Controller project (*.adamproj);;All files (*)"
 
 COMPACT_STYLE = """
@@ -151,9 +160,20 @@ class StudioTab(QWidget):
         )
         mic_menu.addAction("Mic response · subtract dB…", lambda: self._correct(True))
         mic_menu.addAction("Correction · add dB…", lambda: self._correct(False))
+        orientation = mic_menu.addMenu("Orientation · Unknown")
+        self.orientation = QActionGroup(orientation)
+        for angle in ORIENTATIONS:
+            action = orientation.addAction(angle)
+            action.setCheckable(True)
+            self.orientation.addAction(action)
+            action.setChecked(angle == "Unknown")
+        self.orientation.triggered.connect(
+            lambda action: orientation.setTitle("Orientation · " + action.text())
+        )
         self.projects, project_menu = _menu("Project")
         project_menu.addAction("Open project…", lambda: self._open("project"))
         self.save_project = project_menu.addAction("Save project…", lambda: self._save("project"))
+        self.guide = project_menu.addAction("Guided EQ…", self._guide)
         self.multi_eq = project_menu.addAction("Multi-position EQ…", self._multi_eq)
         project_menu.addSeparator()
         self.rename = project_menu.addAction("Rename selected response…", self._rename)
@@ -326,9 +346,12 @@ class StudioTab(QWidget):
         )
         if not path:
             return
+        angle = self.orientation.checkedAction().text()
         try:
             mic = microphone_curve(path, response=response)
-            copy = corrected_copy(original, mic)
+            copy = corrected_copy(
+                original, mic, sign="subtract" if response else "add", orientation=angle
+            )
             check_size([*self.curves, copy], self.custom)
         except (OSError, ValueError) as exc:
             self._message(str(exc), True)
@@ -347,7 +370,8 @@ class StudioTab(QWidget):
                 "Preview microphone correction",
                 f"{direction} the selected Before curve?\n{curve_summary(mic)}\n\n"
                 f"Corrected copy keeps {size}. The original stays in the project. "
-                "Confirm the file sign, mic and orientation. This cannot calibrate absolute SPL.",
+                f"Orientation · {angle}. Confirm the file sign and mic. "
+                "Unknown orientation prevents a shared recommendation.",
                 QMessageBox.Yes | QMessageBox.Cancel,
                 QMessageBox.Cancel,
             )
@@ -358,6 +382,16 @@ class StudioTab(QWidget):
     def example(self):
         if self.demo_enabled:
             self.add_curves(example())
+
+    def _guide(self):
+        from .eqworkflowui import GuideDialog
+
+        dialog = GuideDialog(self)
+        try:
+            if dialog.exec() and dialog.selection:
+                self.add_curves(dialog.selection)
+        finally:
+            dialog.deleteLater()
 
     def _multi_eq(self):
         from .multiequi import MultiEQDialog
@@ -524,7 +558,7 @@ class StudioTab(QWidget):
             f"Before confidence · {title}\nMic correction "
             + ("on" if source.corrected else "unverified")
         )
-        self.confidence.setToolTip(detail)
+        self.confidence.setToolTip(detail + "\n" + source.mic_description)
         try:
             result = analyze(self.curves, s, self.custom)
         except (ValueError, ArithmeticError) as exc:

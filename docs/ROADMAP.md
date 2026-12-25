@@ -1,5 +1,23 @@
 # ADAM Controller roadmap
 
+## v3.9.0 · Guided calibration and Studio rehearsal
+
+[Milestone 27](https://github.com/fantuz/adamaudio-controller/milestone/27) · [Release verification #200](https://github.com/fantuz/adamaudio-controller/issues/200) · [Test procedure](TESTING.md#v390-verification) · [Results](VALIDATION-v3.9.0.csv)
+
+The v3.5 to v3.9 work is delivered as one upgrade from v3.4.0. These
+are development stages within a single release.
+
+| Stage | Work and acceptance |
+| --- | --- |
+| 3.5 · Calibration confidence | [Guided EQ, mic identity and follow-up #194](https://github.com/fantuz/adamaudio-controller/issues/194) compare independent evidence per position. [Survey recovery #195](https://github.com/fantuz/adamaudio-controller/issues/195) checkpoints completed takes. [Network history #196](https://github.com/fantuz/adamaudio-controller/issues/196) charts up to 24 periods with gaps for incompatible readings. |
+| 3.6 · Room acoustics | [Room review #197](https://github.com/fantuz/adamaudio-controller/issues/197) screens broadband decay and ranks nearby main speaker layouts across three seats. |
+| 3.7 · Phone companion | [Browser guidance and timing #195](https://github.com/fantuz/adamaudio-controller/issues/195) add local level comparisons, clock agreement and explicit retry. |
+| 3.8 · Studio automation | [Room routes #198](https://github.com/fantuz/adamaudio-controller/issues/198) rehearse simultaneous requests from three integrations across selected rooms, pairs and groups. |
+| 3.9 · Accessibility and performance | [Desktop verification #199](https://github.com/fantuz/adamaudio-controller/issues/199) covers keyboard navigation, smaller Studio windows, repeated selections, timing traces and endurance. |
+
+These stages do not extend physical model qualification. The last human
+Windows Demo sign-off before this release was for v3.4.0.
+
 ## v3.4.0 · Offline calibration and connection recovery
 
 [Milestone 26](https://github.com/fantuz/adamaudio-controller/milestone/26) · [Release checks #191](https://github.com/fantuz/adamaudio-controller/issues/191) · [Verification](TESTING.md#v340-verification)
@@ -248,7 +266,8 @@ The [v1.5.0 milestone](https://github.com/fantuz/adamaudio-controller/milestone/
 
 | Version | Focus |
 | --- | --- |
-| After 3.4 | Schedule the [22 A7V checks](https://github.com/fantuz/adamaudio-controller/issues/160) when authorized. Keep microphone, acoustic and repeatability checks separate. Extend device qualification only with independent evidence. |
+| After 3.9 | Review the installed release in Demo. Schedule the [22 A7V checks](https://github.com/fantuz/adamaudio-controller/issues/160) when authorized. Keep microphone, acoustic and repeatability checks separate. Extend device qualification only with independent evidence. |
+| 4.0 proposal | Consolidate the studio workflows after independent device and calibration validation. Keep physical claims limited to the tested configuration. |
 
 | Remaining validation | Work | Verification |
 | --- | --- | --- |

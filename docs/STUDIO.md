@@ -8,6 +8,10 @@ From **DEMO**, open **Tools → Studio • rooms and groups…**. Studio is a se
 
 ## Organize rooms
 
+On a short display the workspace scrolls, keeping the bottom status and
+**Done** controls available. Use arrow keys in review tables and Tab to
+reach the next control.
+
 ![Five example rooms and the Main and desk group](../assets/rooms-160.png)
 
 | First launch | Pair A | Pair B | Read-only subwoofers |
@@ -23,6 +27,34 @@ From **DEMO**, open **Tools → Studio • rooms and groups…**. Studio is a se
 3. Choose **New group…**, name it and check complete pairs in any rooms. Choose **Use group**. Removing a group keeps its rooms. Remove groups referencing a room before removing that room. Changes to room or group definitions stop both the lab and local services.
 
 A workspace holds up to 16 rooms and 16 groups. Names are unique within the workspace. Studio saves its checked JSON file automatically as `studio.json` beside the configuration history. It contains names, local IDs, settings, members and the latest 24 changes per pair. Existing stereo presets, project schedules and the main Demo recovery journal stay separate.
+
+## Rehearse multi-room routes
+
+Open **Studio → Automation → Routes…**. Each replay starts from a checked
+copy of the workspace as it was when the window opened. This includes
+your room groups and pair ceilings. No servers or MIDI inputs are needed.
+The rehearsal has no action to install a route or change Studio.
+
+1. Try **Example**. A Home Assistant mute wins over a simultaneous MIDI
+   step in the first room. An OSC step goes to the last room. A 500 ms
+   old unmute expires. Check each pair's starting and ending dB values,
+   mute, Dim and number of changes.
+2. Choose **Clear**. Select a room, group or pair and add a MIDI note
+   tap, OSC or Home Assistant command. Set **After** to zero to compete
+   with the last event. **Age** applies to OSC and Home Assistant.
+3. Use **Undo last** or **Replay** to inspect the sequence. A timeline
+   holds 64 commands. Choose **Export CSV…** to share the simulation
+   without room names or local IDs. Pair 2.1 means the first pair of
+   the second room. Match these numbers to the target menu locally.
+
+Simultaneous commands can run in different rooms. Overlapping routes
+follow Mute, Dim, step down, step up, Restore Dim, then Unmute, with the
+first request winning a tie. A losing group skips all of its members.
+Even a blocked winner reserves its pairs for that instant. A single
+pair at its limit blocks a linked step. A MIDI toggle turns on unless
+all selected pairs are already on. If Studio changes during review,
+reopen Routes to refresh the starting state. These policies apply only
+to the offline rehearsal with its example MIDI notes.
 
 ## Studio backups
 

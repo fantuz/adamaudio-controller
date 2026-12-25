@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import survey, surveyinsights, surveyio, surveyreadiness
+from . import survey, surveydraft, surveyinsights, surveyio, surveyreadiness
 from .desktopcontrols import ChoiceBox
 from .dialogs import button, card, label, row
 from .phoneui import PhoneTab
@@ -80,6 +80,7 @@ class SurveyDialog(QDialog):
         self.rows = []
         self.job = None
         self.dirty = False
+        self.draft = None
         self.setStyleSheet("""
             QTabWidget::pane { border:0; margin-top:6px; }
             QTabBar::tab { background:#1b2029; color:#bac7d7; padding:9px 9px;
@@ -130,6 +131,10 @@ class SurveyDialog(QDialog):
             self.tabs.addTab(_scroll(page), title)
         self.tabs.setTabToolTip(5, "Listening area")
         layout.addWidget(self.tabs, 1)
+        self.draft_error = label("", wrap=True)
+        self.draft_error.setStyleSheet("color:#ffc57a")
+        self.draft_error.hide()
+        layout.addWidget(self.draft_error)
         self.status = label(
             "Start with Check. Pair a phone or import a mono recording. No speaker settings are changed.",
             wrap=True,
@@ -224,6 +229,19 @@ class SurveyDialog(QDialog):
         self.timing.setVisible(False)
         body.addWidget(self.timing)
         layout.addWidget(result)
+        self.draft_panel, local = card()
+        self.keep_draft = button("Keep draft…", self.toggle_draft)
+        self.open_draft = button("Recover draft…", self.recover_draft)
+        self.draft_label = label("Autosave off", wrap=True)
+        local.addLayout(row(self.draft_label, None, self.keep_draft, self.open_draft))
+        local.addWidget(
+            label(
+                "Optional local copy of readings and take history after each edit. "
+                "No audio or connection details. Recovery leaves autosave off.",
+                wrap=True,
+            )
+        )
+        layout.addWidget(self.draft_panel)
         layout.addStretch(1)
 
     def task(self):
@@ -264,6 +282,7 @@ class SurveyDialog(QDialog):
         self.tabs.tabBar().setEnabled(not recording and not self.readiness.stage)
         self.tabs.setTabEnabled(1, not demo and not busy)
         self.target_panel.setEnabled(not busy)
+        self.draft_panel.setEnabled(not busy)
         self.reset.setEnabled(not busy)
         self.load.setEnabled(not busy)
         self.save.setEnabled(bool(self.rows) and not busy)
@@ -331,6 +350,8 @@ class SurveyDialog(QDialog):
             self.notice("")
 
     def _insights(self, changed):
+        if self.draft and self.conditions_changed != changed:
+            self._checkpoint(changed)
         self.conditions_changed = changed
         advice, reports = surveyinsights.analyze(self.rows, changed=changed)
         self.retakes.update_rows(advice, bool(self.rows))
@@ -345,7 +366,11 @@ class SurveyDialog(QDialog):
         if self.phone.server:
             self.notice("Stop phone sharing before selecting a retake.")
             return
-        task = item.task
+        self._select_task(item.task)
+        self.notice(f"Match this setup before repeating · {item.setup}")
+        self.retake_hint = True
+
+    def _select_task(self, task):
         with (
             QSignalBlocker(self.mode),
             QSignalBlocker(self.zone),
@@ -361,8 +386,6 @@ class SurveyDialog(QDialog):
             self.stage.setCurrentText(task["stage"])
         self._target()
         self.tabs.setCurrentIndex(0)
-        self.notice(f"Match this setup before repeating · {item.setup}")
-        self.retake_hint = True
 
     def _analyze(self, func, *args):
         if self.job or self.player.active:
@@ -407,6 +430,8 @@ class SurveyDialog(QDialog):
         self.rows = clean
         self.dirty = dirty
         self._insights(self.conditions_changed)
+        if self.draft and dirty:
+            self._checkpoint(self.conditions_changed)
         self._refresh()
 
     def _receive(self, packet):
@@ -484,6 +509,7 @@ class SurveyDialog(QDialog):
 
     def clear(self):
         if self.discard():
+            self._detach_draft()
             self.phone.stop()
             self.readiness.reset()
             self._timing()
@@ -500,6 +526,7 @@ class SurveyDialog(QDialog):
                 rows = survey.load(path)
                 if not self.discard():
                     return
+                self._detach_draft()
                 self.phone.stop()
                 self.readiness.reset()
                 self._timing()
@@ -510,6 +537,80 @@ class SurveyDialog(QDialog):
                 )
             except ValueError as e:
                 self.notice(str(e))
+
+    def _detach_draft(self):
+        self.draft = None
+        self.keep_draft.setText("Keep draft…")
+        self.draft_label.setText("Autosave off")
+        self.draft_error.hide()
+
+    def _checkpoint(self, changed):
+        try:
+            self.draft.save(self.rows, self.task(), changed)
+        except ValueError as exc:
+            self._detach_draft()
+            self.draft_error.setText(f"Autosave off. {exc} Current readings remain in this window.")
+            self.draft_error.show()
+        else:
+            self.draft_label.setText(f"Draft saved · {len(self.rows)} takes")
+            self.keep_draft.setText("Stop autosave")
+            self.draft_error.hide()
+
+    def toggle_draft(self):
+        if not self.draft_panel.isEnabled():
+            return
+        if self.draft:
+            self._detach_draft()
+            self.notice("Autosave stopped. Your last draft stays on disk.")
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Keep a local recovery draft",
+            "survey.adamdraft",
+            "Survey draft (*.adamdraft)",
+            options=QFileDialog.DontConfirmOverwrite,
+        )
+        if path and self.draft_panel.isEnabled():
+            self.draft = surveydraft.Draft(path)
+            self._checkpoint(self.conditions_changed)
+
+    def recover_draft(self):
+        if not self.draft_panel.isEnabled():
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Recover a local survey draft", "", "Survey draft (*.adamdraft)"
+        )
+        if not path:
+            return
+        try:
+            state = surveydraft.recover(path)
+        except ValueError as exc:
+            self.notice(str(exc))
+            return
+        if state.rows and state.rows[0]["origin"] == "Demo" and not self.demo_enabled:
+            self.notice("Enable Demo before recovering simulated takes.")
+            return
+        previous = self.rows
+        if not self.draft_panel.isEnabled() or not self.discard():
+            return
+        # The confirmation dialog runs an event loop. Never discard a phone
+        # take that arrived while the operator was reviewing that question.
+        if self.rows is not previous or not self.draft_panel.isEnabled():
+            self.notice("Survey changed during recovery. Review the new take first.")
+            return
+        self._detach_draft()
+        self.phone.stop()
+        self.player.reset_route()
+        self.readiness.reset()
+        self._timing()
+        self.conditions_changed = state.changed
+        self.condition_warning.setVisible(state.changed)
+        self._replace(state.rows, bool(state.rows))
+        self._select_task(state.target)
+        self.notice(
+            "Draft recovered. Phone sharing, playback and autosave are off. "
+            "Check the setup before recording. Use Keep draft to start a new copy."
+        )
 
     def save_file(self):
         self._write("Save a new survey", "survey.json", "Survey (*.json)")
@@ -536,5 +637,6 @@ class SurveyDialog(QDialog):
             self.player.stop()
             return
         if not self.job and not self.readiness.stage and self.discard():
+            self._detach_draft()
             self.phone.stop()
             super().reject()

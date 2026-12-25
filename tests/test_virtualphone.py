@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import patch
 
-from adamcontroller.phone import PhoneServer
+from adamcontroller.phone import PhoneServer, _timing
 from adamcontroller.virtualphone import SCENARIOS, _OfflineServer, simulate
 
 
@@ -56,6 +56,26 @@ class VirtualPhone(unittest.TestCase):
         self.assertEqual(loss.probes, 0)
         self.assertIn("timing unavailable", loss.timing)
         self.assertEqual(loss.deliveries, 1)
+
+    def test_clock_overlap_handles_asymmetry_queues_and_limited_evidence(self):
+        # Equal RTTs from opposite asymmetric paths bracket +50 ms to ±1 ms.
+        probes = [(0, 51, 52, 11), (20, 79, 81, 32), (40, 95, 96, 51)]
+        agreement = _timing(probes)
+        self.assertIn("Clock overlap 3/3", agreement)
+        self.assertIn("+50.0 ms (±1.0 ms", agreement)
+        self.assertIn("Limited timing", _timing(probes[:2]))
+        self.assertIn("Clock overlap 4/5", simulate("queue_spike").timing)
+        report = simulate("clock_step")
+        self.assertIn("Clock disagreement", report.timing)
+        self.assertIn("offset withheld", report.timing)
+        self.assertNotIn("path estimate", report.timing)
+        self.assertEqual(report.deliveries, 1)
+
+    def test_manual_resume_after_three_lost_replies_is_exactly_once(self):
+        report = simulate("resume")
+        self.assertEqual((report.probes, report.attempts, report.deliveries), (5, 4, 1))
+        self.assertIn("User retries", repr(report.events))
+        self.assertIn("no duplicate", report.events[-1][2])
 
     def test_sleep_drift_and_display_expiry(self):
         for rate in (-1000, 1000):

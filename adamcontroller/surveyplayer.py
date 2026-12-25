@@ -250,6 +250,15 @@ class SurveyPlayer(QWidget):
             self._refresh()
             self.changed.emit(False)
 
+    def reset_route(self):
+        """Restored data never inherits an output route or an open selector."""
+        self.stop()
+        self.route = None
+        if self.devices is not None:
+            self.devices.deleteLater()
+            self.devices = None
+        self._refresh()
+
     def _cancel(self):
         self.stop()
         self.message.emit("Playback stopped. Repeat with a fresh recording.")
