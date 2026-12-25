@@ -43,6 +43,7 @@ class SharedPlan:
     average: Position
     positions: tuple[Position, ...]
     warnings: tuple[str, ...]
+    sources: tuple[Curve, ...]
 
     def ranked_cuts(self):
         """Mean increase in per-position error when one cut is left out."""
@@ -94,7 +95,7 @@ def _key(curve):
         raise ValueError("Select responses labelled Left or Right.")
     if curve.position.strip().casefold() in ("", "average", "power mean"):
         raise ValueError("Use individual labelled positions. Exclude position averages.")
-    return curve.side, curve.tag, curve.simulated, curve.corrected
+    return curve.side, curve.tag, curve.simulated, curve.corrected, curve.mic
 
 
 def groups(curves):
@@ -185,7 +186,10 @@ def _prepare(curves, settings, custom):
     if len(curves) < 2:
         raise ValueError("Choose two or more microphone positions.")
     if len({_key(c) for c in curves}) != 1:
-        raise ValueError("Match speaker side, voicing tag, simulation status and mic correction.")
+        raise ValueError(
+            "Match speaker side, voicing tag, simulation status and mic correction "
+            "including file, sign and orientation."
+        )
     if len({c.position.strip().casefold() for c in curves}) != len(curves):
         raise ValueError("Keep one response per position. Remove duplicate positions in Project.")
     first = curves[0]
@@ -219,6 +223,8 @@ def _prepare(curves, settings, custom):
         warnings.append("Limited midrange. Levels matched in the selected band.")
     if not first.simulated and any(c.clear_takes < 2 for c in curves):
         warnings.append("Repeat each position before relying on this preview.")
+    if first.corrected and not first.mic_known:
+        warnings.append("Unknown mic file or orientation. Review only, no joint recommendation.")
     target_db = eq._interp(goal, grid)
     goal_ref = eq._interp(goal, ref)
     aligned, supports = [], []
@@ -303,6 +309,7 @@ def optimize(curves, settings=Settings(), custom=None, profile=CONSERVATIVE):
         average,
         tuple(rows),
         tuple(warnings),
+        curves,
     )
 
 

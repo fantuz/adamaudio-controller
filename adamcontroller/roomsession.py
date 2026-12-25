@@ -155,7 +155,7 @@ def _unique(fields):
     return obj
 
 
-def read_session(path):
+def read_session(path, *, require_native=False):
     """Validate every take before allowing a session to replace the displayed data."""
     with Path(path).open("rb") as stream:
         raw = stream.read(MAX_BYTES + 1)
@@ -171,6 +171,8 @@ def read_session(path):
             or type(data["simulated"]) is not bool
         ):
             raise ValueError("Open a room session or full room JSON report.")
+        if require_native and data["format"] != FORMAT:
+            raise ValueError("Open the original full .adamroom session. Import reports as JSON.")
         items = data["measurements"]
         if not isinstance(items, list) or not 1 <= len(items) <= MAX_TAKES:
             raise ValueError("Expected 1–120 room measurements.")

@@ -247,6 +247,13 @@ def assessment_steps(curves, settings=Settings(), custom=None):
     evidence, _ = roominsights.confidence(
         c.simulated, False, c.corrected, min(curve.clear_takes for curve in curves)
     )
+    recommendation = _recommend(*strategies, evidence)
+    if c.corrected and not c.mic_known:
+        recommendation = Recommendation(
+            NO_CORRECTION,
+            "Unknown mic",
+            "Use original curves with a known mic file and orientation.",
+        )
     yield Assessment(
         c.side,
         c.tag,
@@ -257,7 +264,7 @@ def assessment_steps(curves, settings=Settings(), custom=None):
         float(grid[-1]),
         tuple(warnings),
         tuple(strategies),
-        _recommend(*strategies, evidence),
+        recommendation,
     )
 
 

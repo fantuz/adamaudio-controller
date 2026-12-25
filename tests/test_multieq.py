@@ -9,7 +9,7 @@ import numpy as np
 from adamcontroller.correction import apply_filters
 from adamcontroller.multieq import CONSERVATIVE, STANDARD, example, groups, optimize
 from adamcontroller.project import CUSTOM, Settings
-from adamcontroller.response import Curve
+from adamcontroller.response import Curve, corrected_copy
 
 
 class SharedCuts(unittest.TestCase):
@@ -193,7 +193,14 @@ class SharedCuts(unittest.TestCase):
         self.assertFalse(groups([self.a, self.a]))
 
     def test_mic_repeat_evidence(self):
-        real = [replace(c, simulated=False, corrected=True, clear_takes=2) for c in self.curves]
+        real = [
+            corrected_copy(
+                replace(c, simulated=False, clear_takes=2),
+                ([20, 20000], [0, 0]),
+                orientation="90°",
+            )
+            for c in self.curves
+        ]
         self.assertFalse(optimize(real).warnings)
         real[1] = replace(real[1], clear_takes=1)
         self.assertIn("Repeat", " ".join(optimize(real).warnings))
