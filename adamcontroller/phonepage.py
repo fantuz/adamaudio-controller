@@ -33,6 +33,13 @@ meter,progress{accent-color:var(--mint);width:100%;display:block;height:1rem;mar
 #message{font-size:.94rem;margin:.85rem 0;overflow-wrap:anywhere}
 #message:empty{display:none}
 #message.warn{color:#ffc57a}
+#steps{display:grid;grid-template-columns:repeat(4,1fr);gap:.35rem;margin:.75rem 0 1rem}
+#steps span{font-size:.79rem;color:var(--sub);border-top:3px solid #435062;padding-top:.4rem}
+#steps .current{color:var(--mint);border-color:currentColor;font-weight:700}
+#route{color:var(--mint);font-weight:650}
+#review{padding:.8rem;background:#11161c;border:1px solid #364353;border-radius:.65rem}
+#quality{font-variant-numeric:tabular-nums}
+#advice.warn{color:#ffc57a}
 footer{padding:.5rem .2rem}
 </style>
 <header><span>ADAM Controller</span><span id="badge">On this phone</span></header>
@@ -52,11 +59,30 @@ footer{padding:.5rem .2rem}
 </section>
 <p role="status" aria-live="polite" id="message"></p>
 <section id="recorder" hidden>
+<div id="steps" aria-hidden="true">
+<span id="prepareStep">Prepare</span><span id="recordStep">Record</span>
+<span id="reviewStep">Review</span><span id="finishStep">Finish</span>
+</div>
 <div class="row"><h2 id="step">1 · Check the mic</h2><span id="elapsed"></span></div>
+<p class="hint" id="route"></p>
 <p id="guide"></p>
+<p class="hint" id="linkQuality" hidden></p>
+<div id="inputMeter">
 <meter id="level" min="-72" max="0" low="-60" high="-6" optimum="-24" value="-72"
  aria-label="Digital input peak in dBFS"></meter>
 <div class="row hint"><span id="peak">Mic off</span><span id="rate"></span></div>
+</div>
+<div id="review" hidden>
+<h2>Take quality</h2>
+<p id="quality"></p><p id="advice"></p>
+<small>Whole recording, including quiet time. Check acoustic markers and repeatability on the desktop.</small>
+<button id="pin" hidden>Keep RMS reference</button>
+</div>
+<div id="reference" hidden>
+<p id="comparison" role="status"></p>
+<small>Level only, kept in this tab. Match the microphone, gain and placement manually.</small>
+<button id="forget">Clear reference</button>
+</div>
 <progress id="progress" max="1" value="0" aria-label="Recording time" hidden></progress>
 <button class="primary" id="arm" hidden>Enable microphone</button>
 <button class="primary" id="record" hidden>Start recording</button>
@@ -79,6 +105,7 @@ const credential = value => typeof value==='string' && /^[a-f0-9]{48}$/.test(val
 let invite = '', localOnly = true;
 let key = '', task = null, ticket = '', state = 'idle', generation = 0;
 let ctx, stream, node, source, timeout, capture, probes = [], processing = 'unknown';
+let reading=null, reference=null;
 const mode = () => task ? task.mode : el('mode').value;
 const duration = () => mode()==='Roaming' ? 34 : 10;
 const now = () => performance.now();
@@ -92,6 +119,37 @@ function show(id, enabled) { el(id).hidden=!enabled; }
 function canArm() {
   return state==='idle' && !document.hidden && (localOnly || !!(key && task && ticket));
 }
+function positionGuide() {
+  if(!task) return 'Local WAV · '+mode();
+  const route={
+    Check:['Seat'],
+    Guided:['Seat','20 cm left','20 cm right','20 cm forward','20 cm back'],
+    Roaming:['Listening area','Room','Front left','Front right','Rear left','Rear right']
+  }[task.mode];
+  const index=route.indexOf(task.zone);
+  if(index<0 || task.mode==='Check') return 'Check the desktop selection before recording.';
+  return (task.mode==='Guided'?'Position ':'Area ')+(index+1)+' of '+route.length+
+    ' · '+task.stage+' · '+task.side;
+}
+function compareLevel() {
+  show('pin',state==='review' && !!reading && !reference);
+  show('reference',!!reference && ['idle','review','delivered'].includes(state));
+  if(!reference) {el('comparison').textContent='';return;}
+  let text='Reference · '+reference.label+' · '+reference.db.toFixed(1)+' dBFS RMS';
+  if(reading && reading!==reference && reading.profile===reference.profile) {
+    const delta=reading.db-reference.db;
+    text+=' · This take '+(delta>=0?'+':'')+delta.toFixed(1)+' dB';
+  } else if((state==='review' || state==='delivered') && reading!==reference) {
+    text+=' · Comparison withheld. Match the target, sample rate and input settings.';
+  }
+  el('comparison').textContent=text;
+}
+el('pin').onclick=()=>{
+  if(state!=='review' || !reading || reference) return;
+  reference=reading;
+  compareLevel();
+};
+el('forget').onclick=()=>{reference=null;compareLevel();};
 function render(next) {
   state=next;
   const idle=state==='idle', ready=state==='ready', recording=state==='recording', review=state==='review';
@@ -108,8 +166,18 @@ function render(next) {
   show('progress',recording);
   show('stop',ready || recording || state==='starting');
   const delivered=state==='delivered';
+  const finishing=delivered || state==='sending';
+  const step=finishing ? 3 : review ? 2 : ready || recording ? 1 : 0;
+  ['prepareStep','recordStep','reviewStep','finishStep'].forEach((id,i)=>
+    el(id).classList.toggle('current',i===step));
+  el('route').textContent=positionGuide();
+  show('review',review || finishing);
+  compareLevel();
+  show('inputMeter',!review && !finishing);
+  show('linkQuality',!!key && (ready || recording || review || finishing));
   show('save',review || delivered);
-  show('upload',review && !!key);
+  show('upload',review && !!key && !!capture && !capture.rejected);
+  el('upload').textContent=capture?.retry ? 'Retry this take' : 'Send to desktop';
   show('discard',review || delivered);
   el('discard').textContent=delivered ? 'Clear WAV and continue' : 'Discard and start over';
   el('badge').textContent=key ? 'Paired' : pairing ? 'Pairing…' : invited ? 'Not paired' : 'On this phone';
@@ -119,9 +187,11 @@ function render(next) {
   el('step').textContent=recording ? 'Recording' : ready ? '2 · Ready' :
     review ? '3 · Review' : delivered ? 'Delivered' : state==='sending' ? 'Sending…' :
     state==='starting' ? 'Preparing…' : '1 · Check the mic';
-  el('guide').textContent=mode()==='Roaming'
+  el('guide').textContent=review || finishing
+    ? 'Mic off. Keep gain, position and phone orientation unchanged for a repeat.'
+    : mode()==='Roaming'
     ? 'Stay still through the first five seconds of the signal. Move slowly in this zone during steady noise. Keep recording through the last marker.'
-    : mode()==='Guided' ? 'Hold still at ear height. Keep the phone in the same orientation for both speakers.'
+    : mode()==='Guided' ? 'Hold still at ear height. Keep Left connected for the timing chirps. Complete both sides before moving.'
     : 'Hold still in a quiet room throughout the stepped level check.';
   el('elapsed').textContent=duration()+' s';
   el('prompt').textContent=pairing ? 'Contacting the desktop…' :
@@ -248,10 +318,29 @@ el('pair').onclick=async()=>{
   return refresh();
 };
 
+function median(values) {
+  const sorted=values.slice().sort((a,b)=>a-b), n=sorted.length;
+  return (sorted[Math.floor((n-1)/2)]+sorted[Math.floor(n/2)])/2;
+}
+// Match phone._timing. The path estimate never shifts any audio samples.
+function linkQuality(values) {
+  if(!values.length) return 'Timing unavailable · use acoustic markers only.';
+  const delays=values.map(v=>v.delay), center=median(delays);
+  const mad=median(delays.map(d=>Math.abs(d-center)));
+  const usable=values.filter(v=>v.delay<=center+Math.max(2,3*mad));
+  const low=Math.max(...usable.map(v=>v.offset-v.delay/2));
+  const high=Math.min(...usable.map(v=>v.offset+v.delay/2));
+  const label='RTT median '+center.toFixed(1)+' ms · jitter '+mad.toFixed(1)+' ms · ';
+  if(low>high+1) return label+'Clock disagreement. Offset withheld.';
+  if(usable.length<3) return label+'Limited timing. Fewer than three usable probes.';
+  return label+'Clock overlap '+usable.length+'/'+values.length+
+    ' · desktop minus phone '+((low+high)/2).toFixed(1)+' ms (±'+
+    Math.max(0.5,(high-low)/2).toFixed(1)+' ms path estimate).';
+}
 async function measureLink(epoch) {
   probes=[];
   if(!key) return;
-  const delays=[];
+  const paths=[];
   for(let i=0;i<5;i++) {
     const start=now();
     let ping;
@@ -267,10 +356,11 @@ async function measureLink(epoch) {
     const delay=end-start-(ping.send-ping.receive);
     if(delay < -1 || delay > 10000) continue;
     probes.push([ping.id,end]);
-    delays.push(Math.max(0,delay));
+    paths.push({delay:Math.max(0,delay),offset:((ping.receive-start)+(ping.send-end))/2});
   }
-  el('timing').textContent=(delays.length ? delays.length+' of 5 HTTPS probes · best round trip '+
-    Math.min(...delays).toFixed(1)+' ms.' : 'Network timing unavailable.')+
+  el('linkQuality').textContent=linkQuality(paths);
+  el('timing').textContent=(paths.length ? paths.length+' of 5 HTTPS probes · best round trip '+
+    Math.min(...paths.map(v=>v.delay)).toFixed(1)+' ms.' : 'Network timing unavailable.')+
     ' Only the acoustic markers align the audio.';
 }
 
@@ -388,7 +478,7 @@ el('arm').onclick=async()=>{
     node=new AudioWorkletNode(ctx,'room-recorder',{numberOfOutputs:0});
     const pcm=new ArrayBuffer(rate*duration()*2);
     const view=new DataView(pcm);
-    let count=0, peak=0;
+    let count=0, peak=0, energy=0, clipped=0;
     node.port.onmessage=e=>{
       if(epoch!==generation) return;
       const {x,active,done,gap}=e.data;
@@ -396,7 +486,15 @@ el('arm').onclick=async()=>{
       let level=0;
       for(const s of x) {
         level=Math.max(level,Math.abs(s));
-        if(active) view.setInt16(2*count++,Math.max(-32768,Math.min(32767,Math.round(s*32768))),true);
+        if(active) {
+          if(!Number.isFinite(s) || count>=pcm.byteLength/2) {
+            cancel('Invalid input data. Please repeat.'); return;
+          }
+          const value=Math.max(-32768,Math.min(32767,Math.round(s*32768)));
+          view.setInt16(2*count++,value,true);
+          energy+=(value/32768)**2;
+          if(Math.abs(s)>=0.999) clipped++;
+        }
       }
       const db=Math.max(-72,20*Math.log10(level));
       el('level').value=db;
@@ -409,6 +507,19 @@ el('arm').onclick=async()=>{
       if(done) {
         closeMic();
         if(count!==rate*duration()) {cancel('Capture incomplete. Please repeat.');return;}
+        const dbfs=x=>x>0 ? (20*Math.log10(x)).toFixed(1)+' dBFS' : 'silent';
+        el('quality').textContent='Peak '+dbfs(Math.min(1,peak))+' · RMS '+dbfs(Math.sqrt(energy/count))+
+          ' · '+clipped+' near full scale · '+(rate/1000)+' kHz · processing '+processing;
+        el('advice').textContent=clipped ? 'Clipping risk. Reduce the source level and repeat.' :
+          peak<0.001 ? 'Very low input. Check the microphone and routing before repeating.' :
+          processing!=='off' ? 'Speech processing is '+processing+'. Treat comparisons cautiously.' :
+          'No clipping detected. Compare repeated takes before adjusting EQ.';
+        el('advice').classList.toggle('warn',!!clipped || peak<0.001 || processing!=='off');
+        reading=clipped || peak<0.001 || processing!=='off' ? null : {
+          profile:JSON.stringify([localOnly, mode(),task?.zone,task?.side,rate,processing]),
+          label:task ? [task.stage,task.mode,task.zone,task.side].join(' · ') : 'Local '+mode(),
+          db:10*Math.log10(energy/count)
+        };
         capture={pcm,rate,processing,ticket,times:probes};
         el('save').href=URL.createObjectURL(wav(pcm,rate));
         render('review');
@@ -448,17 +559,19 @@ function wav(pcm,rate) {
 function discard() {
   URL.revokeObjectURL(el('save').href);
   el('save').removeAttribute('href');
-  capture=null;
+  capture=reading=null;
+  el('quality').textContent=el('advice').textContent=el('linkQuality').textContent='';
   render('idle');
 }
 el('discard').onclick=()=>{
-  const delivered=state==='delivered';
+  if(!['review','delivered'].includes(state)) return;
+  const needsRefresh=state==='delivered' || !!capture?.rejected;
   discard();
-  if(delivered) return refresh();
+  if(needsRefresh) return refresh();
   message('Take discarded.');
 };
 el('upload').onclick=async()=>{
-  if(state!=='review' || !capture || !key) return;
+  if(state!=='review' || !capture || !key || capture.rejected || document.hidden) return;
   render('sending');
   try {
     const {pcm,rate,ticket,times,processing}=capture;
@@ -479,11 +592,21 @@ el('upload').onclick=async()=>{
     render('delivered');
     message('Delivered. Check the desktop analysis. Save the WAV if needed before clearing it.');
   } catch(e) {
+    capture.rejected=[401,403,409,410,415,422].includes(e.status);
+    capture.retry=!capture.rejected;
     render('review');
-    message(e.status===409?'Measurement changed or timing expired. Save a WAV or repeat with the current task.':
+    message(e.status===409?'Measurement changed or timing expired. Save a WAV or discard and refresh.':
+      capture.rejected?'Upload rejected. Save the WAV before discarding and checking pairing.':
       'Delivery unconfirmed. Retry this same take or save a WAV.',true);
   }
 };
+function linkChanged(online) {
+  if(state==='review' && key && capture && !capture.rejected)
+    message(online ? 'Connection available. Send this same take when ready. Nothing sent automatically.' :
+      'Offline. Keep this tab open to retry, or save the WAV now.',!online);
+}
+window.addEventListener('online',()=>linkChanged(true));
+window.addEventListener('offline',()=>linkChanged(false));
 function interruptMic() {
   if(state==='starting')
     cancel('Microphone setup interrupted. Keep this tab visible and tap Enable microphone again.');

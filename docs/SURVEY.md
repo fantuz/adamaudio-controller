@@ -21,6 +21,19 @@ On **Capture**, open **Measurement**, **Position or area**, **Speaker** or **Sta
 
 A simulated take uses generated samples. The same simulated take repeated twice supplies no additional evidence. Once a survey contains simulated data, pairing, audio playback and recording import are disabled for that survey. An empty survey can still open real tools, even if the controller shows DEMO. For a silent rehearsal use **Simulate take** only.
 
+## Recover a survey draft
+
+On **Capture**, scroll below **Latest take**. Autosave starts off. Choose **Keep draft…** and pick a new `.adamdraft` file in a private local folder. The app writes the current survey immediately, even if empty. It updates that file after each completed take, replacement, undo or change in the Readiness warning. The counter shows the number of saved takes. An analysis failure leaves the draft alone. Undoing the final take saves an empty survey.
+
+The draft contains the derived readings, replacement choices, Capture target at the last checkpoint and a flag for changed monitor settings. It excludes audio, device identifiers, snapshots, network addresses and credentials. The app checks the staged data before replacing its own previous revision. If the file changes elsewhere, becomes unreadable or cannot be updated, autosave stops and displays a warning. Keep the window open and choose a fresh draft name or **Save as…**.
+
+1. To rehearse, choose **Keep draft…** in an empty Demo survey. Open **Retakes → Retake example**, replace take #2 with #3, then return to Capture. Verify the draft shows three takes.
+2. Choose **Stop autosave** and **New**. Confirm the discard only for this rehearsal. The draft stays on disk. **New**, **Open…** and closing the window also end autosave.
+3. Choose **Recover draft…** and select the file. Enable Demo first for simulated takes. A damaged draft leaves the current survey intact. Recovery restores the target and readings, stops phone sharing and clears the playback route. No device check runs. Verify the setup again before recording.
+4. Inspect **Retakes → Take history…**. The replacement remains selected. **Undo replacement** changes the recovered copy only. Use **Keep draft…** with a new name to resume autosave or **Save as…** to keep a normal survey JSON. The unsaved indicator refers to the normal survey.
+
+The [mobile companion](MOBILE.md#review-a-recording-on-the-phone) shows the selected position and checks input levels before upload. Only completed desktop analyses enter the draft. Save any unsent WAV separately before leaving the phone page.
+
 ## Plan retakes
 
 **Retakes** reads the current survey. Choose a recommendation to see its stage, position, channel and input setup. **Select target** changes the Capture selection only. Match the input source, sample rate and voice processing manually. Stop phone sharing before changing targets from this page. **Next missing** on Capture remains useful for starting a new side or route.

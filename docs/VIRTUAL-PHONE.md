@@ -18,6 +18,9 @@ upload attempts should still produce just one delivery.
 | Missing display receipt | No display confirmation until the selection is refreshed |
 | Late display receipt | 409 after one minute. Only the fresh receipt confirms the display |
 | Wi-Fi delay spikes | Two probes time out. The recorder uses the three that returned |
+| One slow reply | With default settings, the delayed reply falls outside the timing filter. The remaining four probes bound the offset |
+| Clock jump | A 1.5-second step splits the clock intervals. The offset is withheld and the synthetic take still arrives |
+| Manual retry | A delivery reply and two retries are lost. A fourth attempt after reconnection confirms the same ticket with one delivery |
 | All probes lost | One delivery with network timing unavailable |
 | Wi-Fi interrupted | Two upload attempts never reach the desktop. The third succeeds |
 | Lost delivery receipt | The same payload is accepted again with no duplicate take |
@@ -39,6 +42,11 @@ of the desktop. With the defaults, the fastest round trip is 30 ms, jitter
 (median absolute deviation) is 2 ms and the estimated desktop offset is
 −25 ms with a ±15 ms path estimate. An asymmetric path can bias that offset.
 These values cannot determine acoustic delay or adjust recorded samples.
+
+**Clock overlap** counts round trips retained after filtering long queues.
+The comparison uses the common range of clock offsets consistent with those
+trips. Fewer than three usable probes show limited timing. Disagreement
+suppresses the offset. See [the phone timing guide](MOBILE.md#timing-retries-and-privacy).
 
 ## Scope and verification
 
@@ -63,8 +71,8 @@ python -m tests.stress_virtualphone
 ```
 
 The existing phone tests use loopback HTTPS. The separate stress run forbids
-socket creation and checks 200 rounds of all 14 scenarios. Expect 600 direct
-deliveries, 1,400 recoveries and 800 intentional blocks. For each Qt scale
+socket creation and checks 200 rounds of all 17 scenarios. Expect 1,000 direct
+deliveries, 1,600 recoveries and 800 intentional blocks. For each Qt scale
 (100%, 125%, 150%, 175% and 200%), use a fresh process for `tests.test_virtualphoneui`.
 Check that End reaches the last fully visible choice, Enter selects it, Escape
 preserves the prior selection and the result stays readable in a narrow window.

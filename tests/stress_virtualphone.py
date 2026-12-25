@@ -1,4 +1,4 @@
-"""Run python -m tests.stress_virtualphone for 2,800 isolated sessions outside CI."""
+"""Run python -m tests.stress_virtualphone for 3,400 isolated sessions outside CI."""
 
 from collections import Counter
 from time import monotonic
