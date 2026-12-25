@@ -13,7 +13,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QScrollArea
 
 from adamcontroller.theme import STYLE
-from adamcontroller.virtualphone import SCENARIOS
+from adamcontroller.virtualphone import SCENARIOS, guidance
 from adamcontroller.virtualphoneui import VirtualPhoneDialog
 from tests.qt_helpers import dispose_window
 
@@ -103,23 +103,29 @@ class VirtualPhoneUI(unittest.TestCase):
     def test_narrow_window_wraps_long_text_and_keeps_actions_reachable(self):
         d = self.d
         d.resize(560, 400)
-        d.scenario.setCurrentIndex(d.scenario.findData("late"))
         d.delay.setValue(400)
         d.jitter.setValue(300)
         d.drift.setValue(1000)
-        d.run_button.click()
-        QTest.qWait(30)
         area = d.findChild(QScrollArea)
-        for item in (d.hint, d.result, d.timing):
-            with self.subTest(text=item.text()):
-                self.assertGreaterEqual(item.height(), item.heightForWidth(item.width()))
-                area.ensureWidgetVisible(item, 0, 0)
-                self.assertTrue(item.visibleRegion().boundingRect().contains(item.rect()))
-        for item in (d.run_button, d.reset_button):
-            self.assertTrue(item.visibleRegion().boundingRect().contains(item.rect()))
-        for row in range(d.trace.rowCount()):
-            detail = d.trace.item(row, 2)
-            self.assertEqual(detail.toolTip(), detail.text())
+        for key in ("late", "resume", "clock_step", "queue_spike"):
+            with self.subTest(scenario=key):
+                d.scenario.setCurrentIndex(d.scenario.findData(key))
+                self.assertIn("virtual link only", d.timing.text())
+                d.run_button.click()
+                QTest.qWait(30)
+                self.assertIn("Deliveries 1", d.result.text())
+                self.assertEqual(d.timing.text().splitlines()[-1], guidance(key))
+                if key != "late":
+                    self.assertNotIn("Refresh the selection", d.timing.text())
+                for item in (d.hint, d.result, d.timing):
+                    self.assertGreaterEqual(item.height(), item.heightForWidth(item.width()))
+                    area.ensureWidgetVisible(item, 0, 0)
+                    self.assertTrue(item.visibleRegion().boundingRect().contains(item.rect()))
+                for item in (d.run_button, d.reset_button):
+                    self.assertTrue(item.visibleRegion().boundingRect().contains(item.rect()))
+                for row in range(d.trace.rowCount()):
+                    detail = d.trace.item(row, 2)
+                    self.assertEqual(detail.toolTip(), detail.text())
 
     def test_unexpected_response_does_not_show_a_previous_delivery(self):
         d = self.d

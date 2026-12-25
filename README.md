@@ -1,10 +1,10 @@
 # ADAM Controller
 
-**[v3.9.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.9.0)** brings the v3.5–3.9 roadmap together in one release. Review the evidence for EQ, compare main speaker positions, recover a survey or rehearse a multi-room command without connecting equipment. [Release notes](docs/releases/v3.9.0.md) · [Test results](docs/VALIDATION-v3.9.0.csv) · [Release checks](https://github.com/fantuz/adamaudio-controller/issues/200)
+**[v3.9.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.9.1)** clarifies [survey autosave and Undo](docs/SURVEY.md#recover-a-survey-draft), adds keyboard selection to [Tools search](docs/DESKTOP.md#navigate-tools-by-section) and explains [virtual phone](docs/VIRTUAL-PHONE.md) retry and timing results. [Release notes](docs/releases/v3.9.1.md) · [Test results](docs/VALIDATION-v3.9.1.csv) · [Release checks](https://github.com/fantuz/adamaudio-controller/issues/205)
 
-### Try v3.9.0 without equipment
+### Try v3.9.1 without equipment
 
-Enable **Demo mode** in Settings, save and check for the **DEMO** badge. Open Tools and use **F6** to move between search, categories and results.
+Enable **Demo mode** in Settings, save and check for the **DEMO** badge. Open Tools and use **F6** to move between search, categories and results. Type a search and press **Enter** to focus the first available match. Press **Enter** again to choose the highlighted action.
 
 | Question | Try this |
 | --- | --- |

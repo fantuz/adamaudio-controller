@@ -43,6 +43,73 @@ class SurveyDraftUI(unittest.TestCase):
         self.d.show()
         self.app.processEvents()
 
+    def test_draft_count_and_undo_describe_the_saved_revision(self):
+        d = self.d
+        d.keep_draft.click()
+        self.assertEqual(d.draft_label.text(), "Draft saved · 0 takes")
+        d._replace([take()], True)
+        self.assertEqual(d.draft_label.text(), "Draft saved · 1 take")
+        d._replace([take(), take(1)], True)
+        self.assertEqual(d.draft_label.text(), "Draft saved · 2 takes")
+        for count in ("1 take", "0 takes"):
+            d.remove.click()
+            self.assertEqual(d.draft_label.text(), f"Draft saved · {count}")
+            self.assertEqual(surveydraft.recover(self.path).rows, d.rows)
+            self.assertIn("Recovery draft updated", d.status.text())
+
+    def test_undo_distinguishes_failed_and_stopped_autosave(self):
+        d = self.d
+        d._replace([take(), take(1)], True)
+        d.keep_draft.click()
+        saved = self.path.read_bytes()
+        with patch("adamcontroller.surveydraft.os.replace", side_effect=OSError):
+            d.remove.click()
+        self.assertEqual(d.rows, [take()])
+        self.assertIsNone(d.draft)
+        self.assertEqual(d.draft_label.text(), "Autosave off")
+        self.assertTrue(d.draft_error.isVisible())
+        self.assertIn("Recovery draft could not be updated", d.status.text())
+        self.assertEqual(self.path.read_bytes(), saved)
+        d.remove.click()
+        self.assertIn("Saved files remain unchanged", d.status.text())
+        self.assertEqual(self.path.read_bytes(), saved)
+
+    def test_new_draft_clears_stopped_and_failed_undo_messages(self):
+        d = self.d
+        d._replace([take(), take(1)], True)
+        d.keep_draft.click()
+        d.keep_draft.click()
+        self.assertIn("Autosave stopped", d.status.text())
+        for name in ("second", "third"):
+            path = self.path.with_name(f"{name}.adamdraft")
+            with patch.object(QFileDialog, "getSaveFileName", return_value=(str(path), "")):
+                d.keep_draft.click()
+            self.assertEqual(surveydraft.recover(path).rows, d.rows)
+            self.assertFalse(d.draft_error.isVisible())
+            with self.subTest(name=name):
+                self.assertNotIn("Autosave stopped", d.status.text())
+                self.assertNotIn("could not be updated", d.status.text())
+            if name == "second":
+                with patch("adamcontroller.surveydraft.os.replace", side_effect=OSError):
+                    d.remove.click()
+                self.assertIn("could not be updated", d.status.text())
+
+    def test_latest_check_rounds_signed_zero_without_changing_readings(self):
+        d = self.d
+        d.keep_draft.click()
+        for step, drift, error_text, drift_text in (
+            (-0.004, -0.4, "+0.00", "+0"),
+            (-0.006, -0.6, "-0.01", "-1"),
+            (0.006, 0.6, "+0.01", "+1"),
+        ):
+            with self.subTest(step=step, drift=drift):
+                row = take(mode="Check", step_error=step, drift=drift)
+                d._replace([row], True)
+                self.assertIn(f"step error {error_text} dB", d.last.text())
+                self.assertIn(f"Marker drift {drift_text} ppm", d.last.text())
+                self.assertEqual(d.rows, [row])
+                self.assertEqual(surveydraft.recover(self.path).rows, [row])
+
     def test_take_failure_undo_and_recover_with_devices_off(self):
         d = self.d
         self.assertIsNone(d.draft)
@@ -57,6 +124,7 @@ class SurveyDraftUI(unittest.TestCase):
             self.assertEqual(len(d.rows), 1)
         d.remove.click()
         self.assertFalse(surveydraft.recover(self.path).rows)
+        self.assertIn("Recovery draft updated", d.status.text())
         d._replace([take(origin="Phone", side="Right")], True)
         d._insights(True)
         saved = self.path.read_bytes()

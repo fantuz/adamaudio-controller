@@ -226,6 +226,20 @@ class SurveyTests(unittest.TestCase):
                 path.write_bytes(corrupt)
                 survey.load(path)
 
+    def test_html_take_counts_and_rounded_zero(self):
+        row = take(mode="Check", step_error=-0.004, drift=-0.4)
+        for count, label in ((1, "1 take"), (2, "2 takes")):
+            target = self.root / f"report-{count}.html"
+            survey.save(target, [row] * count)
+            html = target.read_text("utf-8")
+            for expected in (
+                f"RECORDED · {label}</strong>",
+                f"Before · {label} · 1 distinct",
+                "Drift 0 ppm · Step error +0.00 dB",
+            ):
+                with self.subTest(count=count, expected=expected):
+                    self.assertTrue(expected in html, expected)
+
     def test_exports_retain_status_and_preserve_files(self):
         rows = [
             take(origin="Demo"),
@@ -302,6 +316,19 @@ class SurveyMapTests(unittest.TestCase):
         w.set_rows(rows[1:-1])
         self.assertIsNone(w.plot.reference)
         self.assertIn("Offsets withheld", w.legend.text())
+
+    def test_takes_use_active_group_count_and_hide_negative_zero(self):
+        w = self.map
+        rows = [take(), take(mode="Check", step_error=-0.004, drift=-0.4)]
+        w.set_rows(rows)
+        w.history.click()
+        self.assertEqual(w.grid.item(0, 7).text(), "0")
+        self.assertEqual(w.grid.item(0, 8).text(), "+0.0")
+        self.assertEqual(w.caption.text(), "1 take · Voice processing off")
+        w.set_rows([*rows, take(mode="Check", step_error=-0.06, drift=-0.6)])
+        self.assertEqual(w.caption.text(), "2 takes · Voice processing off")
+        self.assertEqual(w.grid.item(1, 7).text(), "-1")
+        self.assertEqual(w.grid.item(1, 8).text(), "-0.1")
 
     def test_spread_holds_and_take_history(self):
         w = self.map

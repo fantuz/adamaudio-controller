@@ -326,10 +326,11 @@ class SurveyDialog(QDialog):
                 f"{r['rate'] / 1000:g} kHz",
             ]
             if r["step_error"] is not None:
-                parts.append(f"step error {r['step_error']:+.2f} dB")
+                parts.append(f"step error {r['step_error']:+z.2f} dB")
             self.last.setText(
                 "  ·  ".join(parts)
-                + f"\nSNR {r['snr']:.1f} dB     Peak {r['peak']:.1f} dBFS     Marker drift {r['drift']:+.0f} ppm     Processing {r['processing']}"
+                + f"\nSNR {r['snr']:.1f} dB     Peak {r['peak']:.1f} dBFS     "
+                + f"Marker drift {r['drift']:+z.0f} ppm     Processing {r['processing']}"
             )
 
     def advance(self):
@@ -491,8 +492,15 @@ class SurveyDialog(QDialog):
                 )
                 return
             self._timing()
+            autosaving = self.draft is not None
             self._replace(self.rows[:-1], True)
-            self.notice("Removed the last take. Saved files remain unchanged.")
+            if self.draft is not None:
+                detail = "Recovery draft updated."
+            elif autosaving:
+                detail = "Recovery draft could not be updated."
+            else:
+                detail = "Saved files remain unchanged."
+            self.notice("Removed the last take. " + detail)
 
     def discard(self):
         return (
@@ -552,7 +560,7 @@ class SurveyDialog(QDialog):
             self.draft_error.setText(f"Autosave off. {exc} Current readings remain in this window.")
             self.draft_error.show()
         else:
-            self.draft_label.setText(f"Draft saved · {len(self.rows)} takes")
+            self.draft_label.setText(f"Draft saved · {survey.take_count(len(self.rows))}")
             self.keep_draft.setText("Stop autosave")
             self.draft_error.hide()
 
@@ -571,6 +579,7 @@ class SurveyDialog(QDialog):
             options=QFileDialog.DontConfirmOverwrite,
         )
         if path and self.draft_panel.isEnabled():
+            self.notice("")
             self.draft = surveydraft.Draft(path)
             self._checkpoint(self.conditions_changed)
 

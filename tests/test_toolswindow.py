@@ -5,8 +5,8 @@ import unittest
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QAccessible, QAction
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QAccessible, QAction, QKeyEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QPushButton, QWidget
 
@@ -78,6 +78,48 @@ class ToolsWindowTests(unittest.TestCase):
         self.key(Qt.Key_Escape)
         self.assertIsNone(self.app.activeModalWidget())
         self.assertIs(self.app.focusWidget(), self.owner.tools)
+        self.assertEqual(self.calls, [])
+
+    def test_search_enter_selects_then_requires_a_fresh_press(self):
+        d = self.dialog
+        d.search.setText("current level")
+        entry = d.buttons[self.actions[3]]
+        self.key(Qt.Key_Return)
+        self.assertIs(self.app.focusWidget(), entry)
+        held = QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier, "\r", True)
+        self.app.sendEvent(entry, held)
+        self.assertEqual(self.calls, [])
+        self.key(Qt.Key_Return)
+        self.assertEqual(self.calls, [(self.actions[3].text(), None)])
+
+    def test_search_keypad_enter_skips_disabled_and_handles_changed_results(self):
+        d = self.dialog
+        d.resize(355, 300)
+        self.actions[2].setEnabled(False)
+        d.search.setText("controller")
+        self.key(Qt.Key_Enter, Qt.KeypadModifier)
+        self.assertIs(self.app.focusWidget(), d.buttons[self.actions[3]])
+        self.actions[3].setEnabled(False)
+        self.key(Qt.Key_Enter, Qt.KeypadModifier)
+        self.assertIs(self.app.focusWidget(), d.search)
+        self.assertFalse(self.calls)
+        self.actions[2].setEnabled(True)
+        self.key(Qt.Key_Enter, Qt.KeypadModifier)
+        self.assertIs(self.app.focusWidget(), d.buttons[self.actions[2]])
+        self.assertFalse(self.calls)
+        self.key(Qt.Key_Enter, Qt.KeypadModifier)
+        self.assertEqual(self.calls, [(self.actions[2].text(), None)])
+
+    def test_search_enter_leaves_empty_or_unavailable_search_alone(self):
+        d = self.dialog
+        for text in ("", "   ", "no matches", "recall"):
+            d.search.setText(text)
+            self.key(Qt.Key_Return)
+            self.assertIs(self.app.focusWidget(), d.search)
+        d.search.setText("studio")
+        held = QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier, "\r", True)
+        self.app.sendEvent(d.search, held)
+        self.assertIs(self.app.focusWidget(), d.search)
         self.assertEqual(self.calls, [])
 
     def test_page_and_edge_keys_keep_filter_and_skip_unavailable_actions(self):

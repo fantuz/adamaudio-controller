@@ -62,8 +62,9 @@ class ToolsWindow(QDialog):
         self.search.setPlaceholderText("Search all tools")
         self.search.setAccessibleName("Search all tools")
         self.search.setAccessibleDescription(
-            "F6 moves between search, categories and results. Use Up and Down to browse, "
-            "Page Up and Page Down to skip, then Enter to choose."
+            "F6 moves between search, categories and results. In a search, Enter focuses "
+            "the first available match. Press Enter again to choose. Use Up and Down "
+            "to browse and Page Up and Page Down to skip."
         )
         self.search.setClearButtonEnabled(True)
         self.search.installEventFilter(self)
@@ -73,7 +74,9 @@ class ToolsWindow(QDialog):
 
         self.categories = QListWidget()
         self.categories.setAccessibleName("Tool categories")
-        self.categories.setAccessibleDescription("Select a category to filter. F6 moves to results.")
+        self.categories.setAccessibleDescription(
+            "Select a category to filter. F6 moves to results."
+        )
         self.categories.addItem("All tools")
         self.categories.setCurrentRow(0)
         self.scroll = QScrollArea()
@@ -200,6 +203,11 @@ class ToolsWindow(QDialog):
             heading.setVisible(count > previous)
         self.empty.setVisible(count == 0)
         self.count.setText(f"{count} tool" + ("" if count == 1 else "s"))
+        self.keys.setText(
+            "↑ ↓   Browse    Enter   Focus, then choose"
+            if words and enabled
+            else "↑ ↓   Browse    PgUp PgDn   Skip    Enter   Choose"
+        )
         self.count.setAccessibleName(self.count.text() + " matching")
         status = f"{len(enabled)} available. F6 moves between sections."
         if self.count.accessibleDescription() != status:
@@ -273,8 +281,16 @@ class ToolsWindow(QDialog):
 
     def keyPressEvent(self, event):
         if event.key() in (Qt.Key_Enter, Qt.Key_Return):
+            if event.isAutoRepeat() or event.modifiers() & ~Qt.KeypadModifier:
+                return
             focused = self.focusWidget()
-            if isinstance(focused, QPushButton) and not event.isAutoRepeat():
+            # Some results immediately change a level. A search can only move focus.
+            if focused is self.search and self.search.text().strip():
+                for entry in self.buttons.values():
+                    if entry.isVisible() and entry.isEnabled():
+                        entry.setFocus(Qt.TabFocusReason)
+                        break
+            elif isinstance(focused, QPushButton):
                 focused.click()
             return
         super().keyPressEvent(event)

@@ -18,9 +18,9 @@ upload attempts should still produce just one delivery.
 | Missing display receipt | No display confirmation until the selection is refreshed |
 | Late display receipt | 409 after one minute. Only the fresh receipt confirms the display |
 | Wi-Fi delay spikes | Two probes time out. The recorder uses the three that returned |
-| One slow reply | With default settings, the delayed reply falls outside the timing filter. The remaining four probes bound the offset |
-| Clock jump | A 1.5-second step splits the clock intervals. The offset is withheld and the synthetic take still arrives |
-| Manual retry | A delivery reply and two retries are lost. A fourth attempt after reconnection confirms the same ticket with one delivery |
+| One slow reply | Check **Clock overlap** for the number of usable probes. With the defaults, four bound the offset |
+| Clock jump | A 1.5-second step splits the clock intervals. The offset is withheld and the synthetic take still arrives. Use fresh probes when the clock is stable |
+| Manual retry | A delivery reply and two retries are lost. A fourth attempt confirms one delivery. No new recording is needed |
 | All probes lost | One delivery with network timing unavailable |
 | Wi-Fi interrupted | Two upload attempts never reach the desktop. The third succeeds |
 | Lost delivery receipt | The same payload is accepted again with no duplicate take |

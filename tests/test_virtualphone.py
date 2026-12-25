@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from adamcontroller.phone import PhoneServer, _timing
-from adamcontroller.virtualphone import SCENARIOS, _OfflineServer, simulate
+from adamcontroller.virtualphone import SCENARIOS, _OfflineServer, guidance, simulate
 
 
 class VirtualPhone(unittest.TestCase):
@@ -76,6 +76,20 @@ class VirtualPhone(unittest.TestCase):
         self.assertEqual((report.probes, report.attempts, report.deliveries), (5, 4, 1))
         self.assertIn("User retries", repr(report.events))
         self.assertIn("no duplicate", report.events[-1][2])
+
+    def test_delivered_take_guidance_distinguishes_retries_and_clock_quality(self):
+        for key, advice in (
+            ("resume", "confirmed one delivery"),
+            ("clock_step", "fresh probes"),
+            ("queue_spike", "clock overlap"),
+        ):
+            with self.subTest(scenario=key):
+                self.assertEqual(simulate(key).deliveries, 1)
+                self.assertIn(advice, guidance(key).lower())
+                self.assertNotIn("refresh", guidance(key).lower())
+        # The slow reply is an outlier only for some return-delay distributions.
+        self.assertIn("Clock overlap 5/5", simulate("queue_spike", jitter=300).timing)
+        self.assertNotIn("4/5", guidance("queue_spike"))
 
     def test_sleep_drift_and_display_expiry(self):
         for rate in (-1000, 1000):

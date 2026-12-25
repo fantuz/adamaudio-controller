@@ -1,5 +1,14 @@
 # Coverage by model, platform and feature
 
+## v3.9.1 · Desktop feedback
+
+[Checks](TESTING.md#v391-verification) · [Results](VALIDATION-v3.9.1.csv) · [Release verification](https://github.com/fantuz/adamaudio-controller/issues/205)
+
+The changes use the same survey, Tools and Virtual phone controls across
+models. The recovery exercise uses simulated readings. The Workbench test
+uses an interrupted A8H rehearsal. All [22 A7V checks](VALIDATION-v3.9.1-A7V.csv)
+are deferred. Model permissions and real-device coverage are unchanged.
+
 ## v3.9.0 · Guided calibration and Studio rehearsal
 
 [Results](VALIDATION-v3.9.0.csv) · [Procedure](TESTING.md#v390-verification) · [Release and installed checks](https://github.com/fantuz/adamaudio-controller/issues/200)

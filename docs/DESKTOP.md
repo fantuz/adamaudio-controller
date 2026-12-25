@@ -22,6 +22,13 @@ search text and never runs an action. Press **Ctrl+F** (**Command+F** on macOS)
 to select the current search text. The **F1** guide in the main window
 includes the section shortcut.
 
+To use the keyboard from search, type **Virtual phone** and press **Enter**.
+Focus moves to the first available match. Check the highlight, then press
+**Enter** again to open it. This also works with keypad Enter. Some actions,
+including **Recall reference**, can change a level immediately on activation.
+Holding Enter in search does not activate a result. A blank query or a search
+with no available matches leaves focus in the field.
+
 Within the results, use **Up**, **Down**, **Page Up**, **Page Down**, **Home**
 or **End**. **Enter** opens the focused tool. **Escape** returns to the
 Tools button. The result count includes unavailable matches. The accessible

@@ -41,6 +41,10 @@ SCOPE = (
 )
 
 
+def take_count(count: int) -> str:
+    return f"{count} {'take' if count == 1 else 'takes'}"
+
+
 def _number(value, low, high):
     if not isinstance(value, Real) or isinstance(value, bool) or not low <= value <= high:
         raise ValueError("Invalid survey measurement.")
@@ -471,7 +475,7 @@ def _html(report, rows):
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
         """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">""",
         f"<title>ADAM Controller · Room survey</title><style>{_STYLE}</style><body>",
-        f"<header><strong>{origin} · {len(rows)} takes</strong><h1>Room survey</h1>",
+        f"<header><strong>{origin} · {take_count(len(rows))}</strong><h1>Room survey</h1>",
         f"<p>{SCOPE}</p></header>",
         "<p>Each band uses the power mean of distinct takes. Span is the repeat range. "
         "Spread is the widest 90th to 10th percentile gap across roaming passes. "
@@ -491,7 +495,7 @@ def _html(report, rows):
             if s:
                 detail = " · ".join(escape(x) for x in s["blocked"])
                 html.append(
-                    f"<p>{stage} · {s['count']} takes · {s['distinct']} distinct. {detail}</p>"
+                    f"<p>{stage} · {take_count(s['count'])} · {s['distinct']} distinct. {detail}</p>"
                 )
         html.append(
             '<div class="scroll"><table><thead><tr><th>Hz</th><th>Before</th><th>After</th>'
@@ -512,14 +516,14 @@ def _html(report, rows):
         html.append("</tbody></table></div></section>")
     html.append("<section><h2>Capture history</h2><ol>")
     for row in rows:
-        step = "—" if row["step_error"] is None else f"{row['step_error']:+.2f} dB"
+        step = "—" if row["step_error"] is None else f"{row['step_error']:+z.2f} dB"
         flags = " ".join(escape(s) for s in dict.fromkeys(row["warnings"] + blockers(row)))
         status = f"Replaced by take {row['replaced_by']}. " if "replaced_by" in row else ""
         html.append(
             f"<li>{status}{row['mode']} · {row['stage']} · {row['zone']} · {row['side']} · "
             f"{row['origin']} · {row['rate']} Hz · Voice processing {row['processing']} · "
             f"SNR {row['snr']:.1f} dB · Peak {row['peak']:.1f} dBFS · "
-            f"Drift {row['drift']:.0f} ppm · Step error {step}. {flags}</li>"
+            f"Drift {row['drift']:z.0f} ppm · Step error {step}. {flags}</li>"
         )
     return "\n".join([*html, "</ol></section></body></html>\n"])
 
