@@ -36,6 +36,15 @@ Record the date, operator or runner, version and commit, OS and architecture, mo
 
 ## Software acceptance criteria
 
+For the [v3.9.0 software milestone](TESTING.md#v390-verification), extend
+the one-hour baseline to two hours and 240 keyboard cycles. Trace intervals
+over 500 ms by operation. Retain the first failure when retesting a menu,
+and exercise 500 pointer selections across the five display scales.
+For EQ, verify per-position errors against an independent numerical
+reference within 0.01 dB. Withhold scores for missing or incompatible
+follow-ups. Decay estimates are checked against generated energy curves.
+These tolerances describe the software, with no claim of acoustic accuracy.
+
 Apply the relevant rows to each change. For a software release, exercise the supported workflows together. Run the full regression suite and explain any difference in coverage. Use the current test inventory. Treat past test counts as build-specific evidence.
 
 | Area | Required observation | Evidence |

@@ -2,6 +2,41 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v3.9.0 verification
+
+[Results sheet](VALIDATION-v3.9.0.csv) · [Release tracker #200](https://github.com/fantuz/adamaudio-controller/issues/200) · [A7V deferrals](VALIDATION-v3.9.0-A7V.csv)
+
+Use the [v3.4 isolation and packaging procedure](#v340-verification)
+with v3.4.0 as the upgrade baseline. Run the regression suite and stress
+programs in Windows Sandbox with external networking, microphone, camera,
+clipboard and printer sharing off. Use fresh processes at 100%, 125%,
+150%, 175% and 200%. Separate native guest windows, offscreen rendering
+and any human observation. Keep physical equipment disconnected from tests.
+
+| Case | Exercise and criteria |
+| --- | --- |
+| V1 | Reopen a saved room session. Match microphone response, sign and orientation. Reject unknown evidence. Run 120 synthetic setups against separate filter calculations within 0.01 dB. Keep individual losses visible. |
+| V2 | Interrupt draft replacement and recover prior data. Test delivery during confirmation. Run both browser fixtures and 200 rounds of 17 virtual phone scenarios. Require 1,000 deliveries, 1,600 recoveries and 800 expected blocks. |
+| V3 | Compare four sessions, test 24 and 25 entries, undo and cancel. Check incomplete discovery, mismatched identity, unavailable timing, fixed labels and anonymous CSV. |
+| V4 | Screen EDT, T20 and T30 over 120 generated linear curves within 1 ms. Withhold poor signals and abrupt drops. Verify alternatives preserve the seat, sub and original sketch. |
+| V5 | Rehearse simultaneous routes, same-model pairs in different rooms, one expired request, ceiling rejection, stale destinations and unchanged original history. Reject event 65. |
+| V6 | Exercise F6, Tab and reverse navigation on short displays. Check 500 popup selections, trace an injected 640 ms delay and record gaps over 500 ms during two hours of Demo. Require 240 cycles, stable dashboard images and focus, under 1 MiB of retained traced growth, no commands and clean shutdown. |
+
+```sh
+python -m unittest tests.test_eqworkflow tests.test_eqworkflowui tests.test_surveydraft tests.test_surveydraftui
+python -m unittest tests.test_networkhistory tests.test_roomreview tests.test_roomroutes tests.test_studiocompact tests.test_desktop_stability
+python -m tests.stress_popups
+python -m tests.stress_virtualphone
+python -m tests.stress_interface --seconds 7200
+node tests/phone_browser.mjs
+node tests/remote_browser.mjs
+```
+
+After publication, compare the public assets to the manifest and
+checksums. Run both clean Setup and an upgrade from v3.4.0 on Windows x64.
+Verify preserved projects, settings, CLI parity, installed bytes and tests
+loaded from installed modules. Record post-publication evidence in #200.
+
 ## v3.4.0 verification
 
 [Results sheet](VALIDATION-v3.4.0.csv) · [Release tracker #191](https://github.com/fantuz/adamaudio-controller/issues/191) · [Physical checklist](VALIDATION-v3.4.0-A7V.csv)

@@ -1,12 +1,27 @@
 # ADAM Controller
 
-**[v3.4.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.4.0)** adds offline EQ recommendations, a frequency heatmap, network troubleshooting and phone recovery rehearsals. Desktop dropdowns use a shared layout. Automated Demo checks now cover memory growth and shutdown failures. [Release notes](docs/releases/v3.4.0.md) · [Test results](docs/VALIDATION-v3.4.0.csv)
+**[v3.9.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.9.0)** brings the v3.5–3.9 roadmap together in one release. Review the evidence for EQ, compare main speaker positions, recover a survey or rehearse a multi-room command without connecting equipment. [Release notes](docs/releases/v3.9.0.md) · [Test results](docs/VALIDATION-v3.9.0.csv) · [Release checks](https://github.com/fantuz/adamaudio-controller/issues/200)
 
-[Validated in A7V Demo on Windows x64](docs/TESTING.md#v340-demo-sign-off) on 25 December 2026. The user confirmed normal operation with no visible flicker or Python crashes. Physical monitor and audio tests remain deferred.
+### Try v3.9.0 without equipment
 
-### Try v3.4.0 without equipment
+Enable **Demo mode** in Settings, save and check for the **DEMO** badge. Open Tools and use **F6** to move between search, categories and results.
 
-Enable **Demo mode** in Settings, save and check for the **DEMO** badge.
+| Question | Try this |
+| --- | --- |
+| Did a proposed EQ help every seat? | In **Analysis & calibration → EQ & compare → Project**, choose [Guided EQ…](docs/EQ.md#guided-eq-from-a-saved-room-session), then **Example → Preview EQ…**. Use [Follow-up…](docs/EQ.md#check-an-independent-follow-up) to find a seat that got worse despite a better average. |
+| Could moving my monitors help? | In [Room planner → Room review…](docs/PLACEMENT.md#review-the-main-speakers-and-decay), compare the starting layout with nearby positions at three seats. Switch to **Decay estimates → Example** for a simulated 420 ms decay. |
+| How do I save an unfinished survey? | Under **Room survey → Capture**, choose [Keep draft…](docs/SURVEY.md#recover-a-survey-draft) before adding takes. **Recover draft…** restores the readings with sharing off. |
+| What happens if phone timing jumps? | Run [Virtual phone → Clock jump](docs/VIRTUAL-PHONE.md). See how the controller withholds an inconsistent clock offset. |
+| Is a network problem recurring? | Open **Diagnostics → Compare diagnostics → [History…](docs/DIAGNOSTIC-COMPARISON.md#chart-a-history-of-sessions) → Example**. Select Slot 2's median to chart its recovery. |
+| Which room gets a command? | Try [Studio → Automation → Routes…](docs/STUDIO.md#rehearse-multi-room-routes) and choose **Example**. Compare the overlapping requests and inspect each pair's final state. |
+
+The examples are synthetic. A prediction cannot establish the response of your speakers. Physical and acoustic validation remain separate.
+
+### Earlier releases
+
+**[v3.4.0](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.4.0)** added offline EQ recommendations, a frequency heatmap, network troubleshooting and phone recovery rehearsals. [A7V Demo validation on Windows x64](docs/TESTING.md#v340-demo-sign-off) · [Release notes](docs/releases/v3.4.0.md) · [Results](docs/VALIDATION-v3.4.0.csv)
+
+<details><summary>Try the v3.4.0 examples</summary>
 
 | Question | Try this |
 | --- | --- |
@@ -17,7 +32,7 @@ Enable **Demo mode** in Settings, save and check for the **DEMO** badge.
 
 These examples use generated data. No microphone, sound output or monitor connection is needed.
 
-### Earlier releases
+</details>
 
 **[v3.3.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.3.1)** fixes the clipped last option in the **Source** and **Profile** menus in [Multi-position EQ](docs/EQ.md#multi-position-eq) on Windows. Click either menu or focus it and press **F4**. [Release notes](docs/releases/v3.3.1.md) · [Verification](docs/TESTING.md#v331-verification)
 
