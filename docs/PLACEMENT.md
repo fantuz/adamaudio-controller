@@ -1,5 +1,45 @@
 # Room and subwoofer planner
 
+## Review the main speakers and decay
+
+In **Room planner → Room review…**, select **Main speaker placement**.
+The first row keeps your starting sketch. The rows below compare up to
+24 alternatives. Move the two monitors towards or away from their side
+walls together, change their common front gap, or combine the two.
+Offsets are 0, 10 or 20 cm in either direction. Other inputs, including
+the optional subwoofer, stay fixed.
+
+Each row shows the horizontal angle between monitors, path timing difference
+at the main seat and the standard deviation of the predicted level at 161
+log-spaced frequencies from 40 to 200 Hz. The three positions are the seat
+and points 20 cm to either side. Alternatives are ranked by the largest
+of those three deviations. Compare individual seats before choosing
+**Preview in planner**. It pins the old layout as a reference. Closing
+without this action leaves the plan alone.
+
+The comparison requires the seat between the two mains and behind their
+front line, three valid listening positions and 30 cm between source
+centres. It screens out alternatives more than 10° away from 60° or
+over 0.15 ms off centre unless the starting layout is already further off
+in that metric. In that case the alternative must be no worse on it.
+These are search constraints for the sketch. Check cabinet clearance,
+directivity, furniture and the actual response independently.
+
+**Decay estimates** works even without a sketch. Try the 420 ms linear
+example in Demo or open a full room session. This tab reads the saved
+broadband reverse-integrated energy from 0 to 500 ms. EDT fits 0 to
+−10 dB, T20 fits −5 to −25 dB and T30 fits −5 to −35 dB. Each result
+extrapolates its fitted slope to a 60 dB fall. R² describes the fit
+within that interval only.
+
+The screen requires an unflagged take, a falling curve, 5 dB of extra
+range beyond the fit, at least 11 one-millisecond samples, endpoints
+within 1 dB of the requested levels, no step over 3 dB inside the fit
+and R² of at least 0.97. A dash means no estimate. An estimate can still
+be biased by noise or a short recording. Treat it as a comparison aid.
+Use **Export CSV…** on either tab to save the displayed table. No
+microphone, playback, discovery or speaker control starts here.
+
 To compare two subwoofers or see how a crossover affects five listening positions, open your saved layout in [Bass management](BASS.md). Save the comparison as a new workspace to keep the original layout.
 
 Open **Tools → Analysis & calibration → Room planner**. This tab runs entirely on geometry and generated data. It makes no monitor, sound card or microphone requests. **S** marks an optional simulated subwoofer. It does not require an ADAM subwoofer or change its settings.
