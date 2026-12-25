@@ -41,7 +41,10 @@ class DiagnosticComparison(QDialog):
         self.swap = button("Swap", self.reverse)
         self.demo = button("Example", self.show_example)
         self.demo.setVisible(demo)
-        layout.addLayout(row(self.load_before, self.load_after, self.swap, None, self.demo))
+        self.history = button("History…", self.show_history)
+        layout.addLayout(
+            row(self.load_before, self.load_after, self.swap, self.history, None, self.demo)
+        )
         self.sources = label("", wrap=True)
         layout.addWidget(self.sources)
         self.changed = QCheckBox("Hide identical rows")
@@ -79,6 +82,13 @@ class DiagnosticComparison(QDialog):
         layout.addLayout(actions)
         fit_dialog(self, 900, 615)
         self.refresh()
+
+    def show_history(self):
+        from .networkhistoryui import History
+
+        view = History(self, not self.demo.isHidden())
+        view.exec()
+        view.deleteLater()
 
     def clear(self):
         self.before, self.after = {}, {}
