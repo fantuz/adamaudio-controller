@@ -17,16 +17,22 @@ from PySide6.QtWidgets import QApplication
 from adamcontroller.theme import STYLE
 from adamcontroller.toolswindow import ToolsWindow
 from adamcontroller.window import Controller
-from tests.interface_monitor import check_callbacks, supervise
+from tests.interface_monitor import Heartbeat, check_callbacks, supervise
 from tests.qt_helpers import dispose_window, press_focused
 
 
-def browse(app, window):
+def browse(app, window, mark=lambda phase: None):
+    mark("tools-open")
     window.open_tools()
     QTest.qWait(50)
     tools = app.activeModalWidget()
     assert isinstance(tools, ToolsWindow) and tools.search.hasFocus()
     try:
+        mark("tools-navigate")
+        press_focused(Qt.Key_F6, Qt.ShiftModifier)
+        assert app.focusWidget() in tools.buttons.values()
+        press_focused(Qt.Key_F6)
+        assert tools.search.hasFocus()
         QTest.keyClick(tools.search, Qt.Key_Down)
         press_focused(Qt.Key_End)
         QTest.qWait(50)
@@ -44,6 +50,7 @@ def browse(app, window):
         press_focused(Qt.Key_PageUp)
         assert targets[0].hasFocus()
     finally:
+        mark("tools-close")
         tools.reject()
     QTest.qWait(50)
     assert window.tools.hasFocus() and not app.activeModalWidget()
@@ -55,18 +62,6 @@ def exercise(seconds):
     window = Controller(smoke=True)
     heartbeat = QTimer(window)
     heartbeat.setTimerType(Qt.PreciseTimer)
-    ticks = delayed = 0
-    longest = 0.0
-
-    def beat():
-        nonlocal previous, ticks, delayed, longest
-        now = time.monotonic()
-        gap = now - previous
-        previous = now
-        ticks += 1
-        delayed += gap > 0.5
-        longest = max(longest, gap)
-
     try:
         window.show()
         window.activateWindow()
@@ -78,37 +73,41 @@ def exercise(seconds):
         frame = window.grab().toImage()
         assert not frame.isNull()
         count = window.monitor_log.completed
-        heartbeat.timeout.connect(beat)
         tracemalloc.start()
         gc.collect()
         before = tracemalloc.get_traced_memory()[0]
-        start = previous = time.monotonic()
+        trace = Heartbeat()
+        start = trace.start
+        heartbeat.timeout.connect(trace.beat)
         heartbeat.start(100)
         samples = cycles = 0
-        while time.monotonic() - start < seconds:
+        while time.monotonic() - start < seconds or cycles < seconds // 30:
+            trace.mark("idle")
             QTest.qWait(1000)
             if (cycles + 1) * 30 <= min(time.monotonic() - start, seconds):
-                browse(app, window)
+                browse(app, window, trace.mark)
                 cycles += 1
+                trace.mark("report")
                 print(f"{time.monotonic() - start:.1f}s · {cycles} keyboard cycles", flush=True)
+            trace.mark("dashboard-check")
             assert window.tools.hasFocus() and not window.live and not window.busy
             assert window.monitor_log.completed == count
             assert frame == window.grab().toImage(), f"Frame changed at sample {samples + 1}"
             samples += 1
         elapsed = time.monotonic() - start
         heartbeat.stop()
-        # Include any delay during the final draw or keyboard action.
-        longest = max(longest, time.monotonic() - previous)
+        trace.beat(tail=True)
         gc.collect()
         retained, peak = tracemalloc.get_traced_memory()
         print(f"Stable for {elapsed:.1f}s · {samples} samples · {cycles} cycles")
         print(
-            f"100 ms heartbeat · {ticks} ticks · {delayed} gaps over 500 ms · "
-            f"longest interval {longest * 1000:.1f} ms (including tail)"
+            f"100 ms heartbeat · {trace.ticks} ticks · {trace.delayed} gaps over 500 ms · "
+            f"longest interval {trace.longest * 1000:.1f} ms (including tail)"
         )
+        print("Tick distribution (ms) ·", " ".join(f"p{p}={trace.percentile(p)}" for p in (50, 95, 99)))
         print(f"Traced Python heap change {retained - before:+} bytes · peak {peak} bytes")
         assert retained - before < 1024 * 1024, "Retained Python heap grew by 1 MiB or more"
-        assert ticks and cycles == seconds // 30, "Incomplete event delivery or keyboard exercise"
+        assert trace.ticks and cycles == seconds // 30, "Incomplete event delivery or keyboard exercise"
     finally:
         heartbeat.stop()
         tracemalloc.stop()
@@ -117,7 +116,7 @@ def exercise(seconds):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seconds", type=int, default=3600)
+    parser.add_argument("--seconds", type=int, default=7200)
     parser.add_argument("--worker-marker", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if not 1 <= args.seconds <= 86400:

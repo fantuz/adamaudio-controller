@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAccessible, QAction
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QPushButton, QWidget
 
@@ -97,6 +97,47 @@ class ToolsWindowTests(unittest.TestCase):
         self.assertIs(self.app.focusWidget(), d.buttons[self.actions[2]])
         self.assertEqual(d.count.accessibleName(), "3 tools matching")
         self.assertEqual(self.calls, [])
+
+    def test_keyboard_sections_and_announced_positions(self):
+        d = self.dialog
+        d.resize(850, 500)
+        self.app.processEvents()
+        self.key(Qt.Key_F6)
+        self.assertIs(self.app.focusWidget(), d.categories)
+        self.key(Qt.Key_Down)
+        self.key(Qt.Key_Down)
+        self.assertEqual(d.categories.currentRow(), 2)
+        self.key(Qt.Key_F6)
+        first = d.buttons[self.actions[2]]
+        self.assertIs(self.app.focusWidget(), first)
+        detail = QAccessible.queryAccessibleInterface(first).text(QAccessible.Description)
+        self.assertIn("controller. 1 of 2 available", detail.casefold())
+        self.assertIn("2 available", d.count.accessibleDescription())
+        self.assertIn("Unavailable", d.buttons[self.actions[-1]].accessibleDescription())
+        self.key(Qt.Key_Down)
+        self.key(Qt.Key_F6, Qt.ShiftModifier)
+        self.assertIs(self.app.focusWidget(), d.categories)
+        self.key(Qt.Key_F6, Qt.ShiftModifier)
+        self.assertIs(self.app.focusWidget(), d.search)
+        self.assertEqual(d.categories.currentRow(), 2)
+        self.assertFalse(self.calls)
+
+    def test_sections_skip_hidden_rail_and_unavailable_matches(self):
+        d = self.dialog
+        d.resize(355, 300)
+        self.app.processEvents()
+        self.assertFalse(d.categories.isVisible())
+        d.search.setText("recall")
+        self.key(Qt.Key_F6)
+        self.assertIs(self.app.focusWidget(), d.search)
+        self.assertIn("0 available", d.count.accessibleDescription())
+        self.actions[-1].setEnabled(True)
+        self.key(Qt.Key_F6)
+        self.assertIs(self.app.focusWidget(), d.buttons[self.actions[-1]])
+        self.key(Qt.Key_F6)
+        self.assertIs(self.app.focusWidget(), d.search)
+        self.assertEqual(d.search.text(), "recall")
+        self.assertFalse(self.calls)
 
     def test_global_search_ignores_case_and_order_and_clears_category(self):
         d = self.dialog
