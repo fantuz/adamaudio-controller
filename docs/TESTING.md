@@ -44,6 +44,22 @@ separately. In Virtual phone, generic advice suggested refreshing a selection
 after a confirmed delivery. The retest checks the message and delivery count
 for all three affected scenarios, including the narrow dialog.
 
+### Windows source results
+
+The [isolated Windows x64 rerun](https://github.com/fantuz/adamaudio-controller/issues/205#issuecomment-8073474323)
+at `88f7e63` passed all 1,641 tests in 837.851 seconds. The first pass
+covered 1,637 tests before the final draft and report checks. The rerun
+verified all five simulated models, 250,000 half-steps and restoration
+after 4,000 intended writes to loopback peers.
+
+The [display matrix](https://github.com/fantuz/adamaudio-controller/issues/205#issuecomment-8073679092)
+passed 106 feature tests and 11 rendering tests per scale in each
+environment, plus 500 pointer selections per environment. Studio and
+Survey produced 480 stable comparisons with no focus changes. These are
+automated observations. The sheet records the source checkpoint. See
+[#205](https://github.com/fantuz/adamaudio-controller/issues/205) for
+the two-hour run, final builds, installer and public package results.
+
 ### Workbench review
 
 [PR #149](https://github.com/fantuz/adamaudio-controller/pull/149#issuecomment-8072977122)
