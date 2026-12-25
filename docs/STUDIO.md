@@ -8,6 +8,10 @@ From **DEMO**, open **Tools → Studio • rooms and groups…**. Studio is a se
 
 ## Organize rooms
 
+On a short display the workspace scrolls, keeping the bottom status and
+**Done** controls available. Use arrow keys in review tables and Tab to
+reach the next control.
+
 ![Five example rooms and the Main and desk group](../assets/rooms-160.png)
 
 | First launch | Pair A | Pair B | Read-only subwoofers |

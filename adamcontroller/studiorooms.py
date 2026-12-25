@@ -24,12 +24,13 @@ from PySide6.QtWidgets import (
 
 from .art import db
 from .audit import load_evidence
-from .desktopcontrols import ChoiceBox
+from .desktopcontrols import ChoiceBox, ScrollForm, stable_scrollbar
 from .dialogs import button, card, label, row
 from .firmware import build_time
 from .history import _default_path
 from .lab import BUILDS
 from .presets import _checksum
+from .reviewui import fit_dialog
 from .studio import MAX_NAME, PAIR_MODELS, SUB_MODELS, Studio
 from .studioauto import StudioAutomation
 from .studiolab import StudioLab
@@ -63,6 +64,7 @@ class Grid(QTableWidget):
         self.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.setSelectionMode(QAbstractItemView.SingleSelection)
         self.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.setTabKeyNavigation(False)
         self.setShowGrid(False)
         self.setAlternatingRowColors(True)
         self.verticalHeader().hide()
@@ -487,9 +489,11 @@ class StudioDialog(QDialog):
             raise
 
     def build(self):
-        self.resize(979, 638)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 16)
+        fit_dialog(self, 979, 638)
+        self.body = ScrollForm(self)
+        stable_scrollbar(self.body)
+        layout = self.body.form
+        layout.setContentsMargins(12, 18, 12, 0)
         layout.setSpacing(10)
         self.target = ChoiceBox("Studio target")
         self.target.setMinimumWidth(264)
@@ -505,6 +509,7 @@ class StudioDialog(QDialog):
         self.automation.changed.connect(self.changed)
         self.automation.rehearse.connect(self.open_rehearsal)
         self.lab = StudioLab(self.studio)
+        self.lab.table.setTabKeyNavigation(False)
         self.speakers = Speakers(self.studio)
         self.lab.status_changed.connect(self.inventory)
         self.projects = button("Projects…", self.open_projects)
@@ -535,8 +540,11 @@ class StudioDialog(QDialog):
         self.tabs.addTab(self.automation, "Automation")
         self.tabs.addTab(self.lab, "Lab")
         footer = row(self.message, self.save, button("Done", self.accept, "primary"))
+        footer.setContentsMargins(12, 0, 12, 16)
         footer.setStretch(0, 1)
-        layout.addLayout(footer)
+        # Keep save failures, Retry and Done visible while the workspace scrolls.
+        self.layout().setSpacing(10)
+        self.layout().addLayout(footer)
         self.rebuild(self.studio.rooms[0].id)
 
     def open_projects(self):
