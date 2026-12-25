@@ -47,6 +47,11 @@ class CompactStudio(unittest.TestCase):
         self.assertLessEqual(d.width(), room.width())
         self.assertLessEqual(d.height(), room.height())
         for width, height in ((882, 523), (768, 452)):
+            # Native Windows clamps oversized requests to the guest work area.
+            # Exercise both offsets from the actual available screen size.
+            if self.app.platformName() == "windows":
+                width = min(width, room.width() - (32 if width == 882 else 48))
+                height = min(height, room.height() - (48 if height == 523 else 64))
             d.resize(width, height)
             QTest.qWait(30)
             self.assertEqual((d.width(), d.height()), (width, height))

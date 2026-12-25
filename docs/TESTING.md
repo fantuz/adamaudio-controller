@@ -37,6 +37,28 @@ checksums. Run both clean Setup and an upgrade from v3.4.0 on Windows x64.
 Verify preserved projects, settings, CLI parity, installed bytes and tests
 loaded from installed modules. Record post-publication evidence in #200.
 
+### v3.9.0 development observations
+
+- Initial simulations exposed a stale microphone orientation when moving to
+  raw evidence, a removed Studio group falling back to the first pair,
+  incomplete searches drawn as zeros, and a decay estimate from a bad
+  signal with no warning text. The regression cases failed before each
+  fix. All passed in the [1,630-test Windows rerun](https://github.com/fantuz/adamaudio-controller/issues/200#issuecomment-8067804232).
+- The first staging snapshot omitted the release notes. Packaging caught
+  the missing file. The full rerun included the notes and passed both
+  inventory tests. No incomplete package was published.
+- The compact screen test requested more workspace than native Windows
+  offered at 175% and 200%. The corrected test uses the available work
+  area and keeps the focus and footer assertions. All five scales passed
+  96 feature checks and 11 rendering checks per scale on both native
+  Windows and offscreen Qt. Each environment also passed 500 separate
+  pointer selections. This does not identify the cause of the earlier
+  intermittent Intel macOS test.
+- Use [the release tracker](https://github.com/fantuz/adamaudio-controller/issues/200)
+  for final endurance totals, the exact merge revision, hosted build
+  status, download hashes and installed results. The sheet in the tag
+  records candidate results at the time of the review.
+
 ## v3.4.0 verification
 
 [Results sheet](VALIDATION-v3.4.0.csv) · [Release tracker #191](https://github.com/fantuz/adamaudio-controller/issues/191) · [Physical checklist](VALIDATION-v3.4.0-A7V.csv)
