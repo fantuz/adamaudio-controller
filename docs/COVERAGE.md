@@ -6,7 +6,9 @@
 
 EQ advice and listening-area comparisons use saved or simulated data. Numerical checks cover predictions, relative levels and interpolation. The network review reads anonymous reports. Virtual phone cases exercise the recorder in memory. Separate loopback checks cover local services. A successful simulation does not establish microphone accuracy, physical phone recovery or actual LAN behavior.
 
-The desktop checks distinguish automated Windows x64 interaction, offscreen sampling and packaged verification. A native build alone cannot establish display quality. Human Demo sign-off, Windows ARM64 installer execution, [all 22 A7V checks](VALIDATION-v3.4.0-A7V.csv), live integrations and acoustic measurements remain **NOT RUN** unless separately recorded.
+**[A7V Demo on Windows x64 validated](TESTING.md#v340-demo-sign-off)** on 25 December 2026. The user reported normal operation with no visible flicker or Python crashes. Automated checks sampled the running desktop. Separate offscreen tests exercised the installed modules at five display scales.
+
+Windows ARM64 installer execution, [all 22 physical A7V checks](VALIDATION-v3.4.0-A7V.csv), microphone, playback, physical phone and other live integrations remain **NOT RUN**.
 
 ## v3.3.1 · Multi-position EQ menus
 

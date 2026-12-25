@@ -4,6 +4,8 @@
 
 [Milestone 26](https://github.com/fantuz/adamaudio-controller/milestone/26) · [Release checks #191](https://github.com/fantuz/adamaudio-controller/issues/191) · [Verification](TESTING.md#v340-verification)
 
+**[Validated in A7V Demo on Windows x64](TESTING.md#v340-demo-sign-off)** on 25 December 2026 after upgrading from v3.3.1. The [results sheet](VALIDATION-v3.4.0.csv) records the six improvements and the user's confirmation separately.
+
 | Issue | What changed |
 | --- | --- |
 | [#185](https://github.com/fantuz/adamaudio-controller/issues/185) | Share [dropdown behavior](DESKTOP.md) across the desktop and check row visibility at five display scales. |
