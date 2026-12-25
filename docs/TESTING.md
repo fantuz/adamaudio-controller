@@ -30,6 +30,36 @@ python -m tests.stress_popups
 python -m tests.stress_interface --seconds 7200
 ```
 
+### v3.9.1 Windows Demo validation
+
+**D3 passed on 25 December 2026.** After the Windows x64 upgrade from
+v3.9.0 to [v3.9.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.9.1)
+(`b021823`), the [user confirmed](https://github.com/fantuz/adamaudio-controller/issues/205#issuecomment-8077344771)
+that the A7V Demo worked normally with no visible flicker or Python crashes.
+The [results sheet](VALIDATION-v3.9.1.csv) records 27 passes and eight
+deferred checks. It retains four earlier failures and one blocked build.
+
+The following observations came from automated checks on the installed app.
+
+| Area | Result |
+| --- | --- |
+| Room survey | The draft followed 1, 2, 1 and 0 takes. Undo updated the active draft and left the stopped draft unchanged. Restarting autosave cleared the old notice. Review, HTML and CLI used “1 take”. The small negative step error rounded to zero without a minus sign. The saved reading retained full precision. |
+| Tools | Enter and keypad Enter focused a matching tool. A second press opened it. Blank and unmatched searches launched nothing. |
+| Virtual phone | Manual retry confirmed one delivery after four attempts. Clock jump withheld the offset and requested fresh probes. One slow reply explained the 4/5 overlap. |
+| Visible window | Across seven views, 116 stationary frames yielded 109 comparisons with no changes. Sampling cannot rule out flicker between frames. Windows recorded no matching application crash or hang during the check interval. |
+| Isolated processes | Across five scales from 100% to 200%, 650 application checks and 15 simulated crash-monitor checks passed. A separate 91-second run recorded 89 stable samples, a longest timer interval of 141 ms and a clean exit. |
+
+The earlier [two-hour runs](https://github.com/fantuz/adamaudio-controller/issues/205#issuecomment-8075409325)
+recorded seven and eight timer intervals over 500 ms. Both completed 240
+keyboard cycles. The [installed package checks](https://github.com/fantuz/adamaudio-controller/issues/205#issuecomment-8076728536)
+passed after two [verification script interruptions](https://github.com/fantuz/adamaudio-controller/issues/205#issuecomment-8076680220)
+before the 125% tests. The shipped application did not change.
+
+Windows ARM64 installer execution, physical monitors and subwoofers,
+microphone, playback, physical phone, MIDI and live Home Assistant checks
+remain **NOT RUN**. All [22 physical A7V checks](VALIDATION-v3.9.1-A7V.csv)
+remain deferred.
+
 ### Development observations
 
 The first regression cases reproduced incorrect singular counts, a minus
@@ -56,7 +86,7 @@ The [display matrix](https://github.com/fantuz/adamaudio-controller/issues/205#i
 passed 106 feature tests and 11 rendering tests per scale in each
 environment, plus 500 pointer selections per environment. Studio and
 Survey produced 480 stable comparisons with no focus changes. These are
-automated observations. The sheet records the source checkpoint. See
+automated observations. The sheet preserves this source checkpoint. See
 [#205](https://github.com/fantuz/adamaudio-controller/issues/205) for
 the two-hour run, final builds, installer and public package results.
 

@@ -4,6 +4,10 @@
 
 [Checks](TESTING.md#v391-verification) · [Results](VALIDATION-v3.9.1.csv) · [Release verification](https://github.com/fantuz/adamaudio-controller/issues/205)
 
+The [installed Windows x64 A7V Demo](TESTING.md#v391-windows-demo-validation)
+passed the visible interaction check (D3) after upgrading from v3.9.0.
+The user reported normal operation with no flicker or Python crashes.
+
 The changes use the same survey, Tools and Virtual phone controls across
 models. The recovery exercise uses simulated readings. The Workbench test
 uses an interrupted A8H rehearsal. All [22 A7V checks](VALIDATION-v3.9.1-A7V.csv)

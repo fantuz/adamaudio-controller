@@ -2,6 +2,8 @@
 
 **[v3.9.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.9.1)** clarifies [survey autosave and Undo](docs/SURVEY.md#recover-a-survey-draft), adds keyboard selection to [Tools search](docs/DESKTOP.md#navigate-tools-by-section) and explains [virtual phone](docs/VIRTUAL-PHONE.md) retry and timing results. [Release notes](docs/releases/v3.9.1.md) · [Test results](docs/VALIDATION-v3.9.1.csv) · [Release checks](https://github.com/fantuz/adamaudio-controller/issues/205)
 
+**[Validated in Windows x64 A7V Demo](docs/TESTING.md#v391-windows-demo-validation)** on 25 December 2026. The user confirmed normal operation with no visible flicker or Python crashes. [Physical A7V checks](docs/VALIDATION-v3.9.1-A7V.csv) remain **NOT RUN**.
+
 ### Try v3.9.1 without equipment
 
 Enable **Demo mode** in Settings, save and check for the **DEMO** badge. Open Tools and use **F6** to move between search, categories and results. Type a search and press **Enter** to focus the first available match. Press **Enter** again to choose the highlighted action.

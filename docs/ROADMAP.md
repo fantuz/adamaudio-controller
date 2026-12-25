@@ -10,6 +10,8 @@
 | [#203](https://github.com/fantuz/adamaudio-controller/issues/203) | Move from a Tools search to the first available action with Enter. Require a separate press to choose. |
 | [#204](https://github.com/fantuz/adamaudio-controller/issues/204) | Explain the result of a manual retry, a clock jump and a single slow reply in Virtual phone. |
 
+The [Windows x64 A7V Demo check](TESTING.md#v391-windows-demo-validation)
+passed on 25 December 2026 after the v3.9.0 upgrade.
 The Workbench review retains the current timeout and recovery checks.
 The [physical A7V checklist](VALIDATION-v3.9.1-A7V.csv) remains **NOT RUN**.
 
