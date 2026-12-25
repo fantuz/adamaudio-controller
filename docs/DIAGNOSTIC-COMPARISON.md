@@ -20,6 +20,12 @@ slot assignment and sample count before drawing conclusions. The chart
 rejects mixed Network health modes but cannot establish physical identity
 or chronology. Saved exports include fixed labels and readings only.
 
+An identity mismatch withholds both slots for that column. Check assignments
+before comparing later sessions. A cancelled, failed or limited search
+leaves gaps for endpoint and unresolved counts. A completed search that
+found nothing can show zero. The per-slot session duration can restart
+after a reconnect even when the total observation window keeps growing.
+
 ## Compare two periods
 
 Open **Tools → Diagnostics → Compare diagnostics**. This window reads reports from disk. It never searches for speakers, starts a service or changes your connection.

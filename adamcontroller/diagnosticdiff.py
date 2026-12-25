@@ -129,6 +129,7 @@ def _lan(data):
         )
         if scan.get("limited") is True:
             metrics["Endpoints"] = None
+            metrics["Unresolved"] = None
     if data.get("connection"):
         link = _mapping(data["connection"])
         metrics["Direct read"] = _choice(

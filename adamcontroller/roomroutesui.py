@@ -31,7 +31,8 @@ class RoutingDialog(QDialog):
         self.target.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
         for key, text in destinations(studio):
             self.target.addItem(text, key)
-        self.target.setCurrentIndex(max(0, self.target.findData(target)))
+        self.target.setPlaceholderText("Choose a target")
+        self.target.setCurrentIndex(self.target.findData(target) if target else -1)
         self.target.currentIndexChanged.connect(self.describe)
         self.description = label("", wrap=True)
         self.description.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -47,6 +48,14 @@ class RoutingDialog(QDialog):
             (self.age, "Queue age in ms"),
         ):
             field.setRange(0, 5000)
+            field.setButtonSymbols(QSpinBox.PlusMinus)
+            field.setStyleSheet("""
+                QSpinBox { background:#262d37; color:#edf2f9; border:1px solid #475468;
+                    border-radius:6px; padding:5px; min-height:19px; }
+                QSpinBox:focus { border-color:#a5d9ff; }
+                QSpinBox:disabled { color:#a8b5c6; }
+                QSpinBox QLineEdit { background:transparent; border:0; padding:0; }
+            """)
             field.setSuffix(" ms")
             field.setAccessibleName(name)
         self.delay.setValue(250)
@@ -82,7 +91,6 @@ class RoutingDialog(QDialog):
             )
         )
         self.commands()
-        self.describe()
         self.routes = ()
         self.run(())
 
@@ -101,7 +109,14 @@ class RoutingDialog(QDialog):
         self.age.setEnabled(source != MIDI)
 
     def describe(self):
-        self.description.setText(self.target.currentText())
+        self.description.setText(
+            self.target.currentText() or "Select a room, pair or group to add a command."
+        )
+        self.add.setEnabled(
+            self.report is not None
+            and self.target.currentIndex() >= 0
+            and len(self.routes) < MAX_ROUTES
+        )
 
     def example(self):
         rooms = self.baseline["rooms"]
@@ -116,6 +131,8 @@ class RoutingDialog(QDialog):
         )
 
     def append(self):
+        if self.target.currentIndex() < 0:
+            return
         when = self.routes[-1].event.ms if self.routes else 0
         source = self.source.currentText()
         event = Event(
@@ -143,7 +160,7 @@ class RoutingDialog(QDialog):
         self.events.scrollToBottom()
         populate(self.states, self.report.pairs)
         self.undo.setEnabled(bool(routes))
-        self.add.setEnabled(len(routes) < MAX_ROUTES)
+        self.describe()
         self.export.setEnabled(bool(routes))
         self.notice.setText(
             f"{len(routes)} / {MAX_ROUTES} events · Pair numbers are room.pair · "

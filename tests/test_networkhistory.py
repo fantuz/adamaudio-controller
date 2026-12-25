@@ -7,6 +7,8 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog
 
 from adamcontroller import networkhistory as nh
@@ -33,6 +35,30 @@ class Timeline(unittest.TestCase):
             self.assertIn("Example,1,2,3,4,5", csv)
             self.assertIn("Endpoints,2,2,0,2,Unknown", csv)
 
+    def test_identity_breaks_slot_trends(self):
+        group = nh.rehearsal()[0]
+        lan = parse(
+            dict(search=None, connection={"outcome": "Failed", "checks": [{"status": "Mismatch"}]})
+        )
+        sessions = group, {**group, nh.LAN: lan}, group
+        self.assertEqual(nh.series(sessions, nh.HEALTH, "Slot 1 · Median (ms)"), (4, None, 4))
+        self.assertIn("Identity mismatches,0,1,0", nh.export(sessions))
+
+    def test_incomplete_scans_are_gaps(self):
+        empty = {"outcome": "No OCA advertisement observed", "endpoints": 0, "unresolved": 0}
+        sessions = tuple(
+            {nh.LAN: parse(dict(search=search, connection=None))}
+            for search in (
+                empty,
+                dict(empty, limited=True),
+                dict(empty, outcome="Search cancelled"),
+                dict(empty, outcome="Search failed"),
+            )
+        )
+        for key in ("Endpoints", "Unresolved"):
+            self.assertEqual(nh.series(sessions, nh.LAN, key), (0, None, None, None))
+        self.assertIn("Search failed", nh.export(sessions))
+
     def test_limits_mode_and_empty(self):
         group = nh.rehearsal()[0]
         h = (group,) * (nh.LIMIT - 1)
@@ -45,6 +71,24 @@ class Timeline(unittest.TestCase):
             nh.export(())
         with self.assertRaises(ValueError):
             nh.append((), {})
+
+    def test_tab_leaves_full_history(self):
+        app = QApplication.instance() or QApplication([])
+        view = History(None, True)
+        self.addCleanup(dispose_window, view)
+        view.set_history((nh.rehearsal()[0],) * nh.LIMIT, True)
+        view.show()
+        view.activateWindow()
+        view.grid.setFocus()
+        app.processEvents()
+        self.assertTrue(view.grid.verticalHeader().isVisible())
+        self.assertEqual(view.grid.columnCount(), nh.LIMIT)
+        self.assertIn("Median", view.grid.verticalHeaderItem(1).text())
+        view.grid.setCurrentCell(1, 1)
+        QTest.keyClick(view.grid, Qt.Key_Down)
+        self.assertEqual(view.grid.currentRow(), 2)
+        QTest.keyClick(view.grid, Qt.Key_Tab)
+        self.assertTrue(view.export.hasFocus())
 
     def test_ui_cancel_failure_and_undo(self):
         app = QApplication.instance() or QApplication([])

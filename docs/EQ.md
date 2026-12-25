@@ -45,6 +45,10 @@ Choose **Unknown** when the orientation is uncertain. If a corrected curve lacks
 
 ## Guided EQ from a saved room session
 
+Changing to an uncorrected group or opening another raw session resets
+the mic choices to **Subtract** and **Unknown**. Use **Undo** within the
+same group to try another file while keeping your current choices.
+
 Open **EQ & compare → Project → Guided EQ…**. The guide works with saved files even when Demo is off. It never opens the microphone or contacts a monitor.
 
 1. Choose **Open session…** for a full `.adamroom` file, **Current project** for the curves already open or **Example** for five simulated positions with Demo enabled. The app checks the session's integrity and screens the latest take at each position against the full repeat history. Saved JSON and CSV reports have **Unknown** repeat counts.

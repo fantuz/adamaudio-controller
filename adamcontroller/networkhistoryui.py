@@ -14,6 +14,7 @@ class Trend(QWidget):
         super().__init__()
         self.setMinimumHeight(84)
         self.values = ()
+        self.selected = -1
         self.setAccessibleName("Trend by session, values in the selected table row")
 
     def paintEvent(self, event):
@@ -25,10 +26,18 @@ class Trend(QWidget):
             painter.drawText(12, 26, "Select a numeric row with available readings.")
             return
         peak = max(points) or 1
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(QColor("#c4d4e8"))
+        margin = max(36, painter.fontMetrics().horizontalAdvance(f"{peak:g}") + 12)
+        for level, y in ((peak, 14), (0, self.height() - 28)):
+            painter.drawText(6, y + 4, f"{level:g}")
+            painter.setPen(QColor("#36424f"))
+            painter.drawLine(margin, y, self.width() - 12, y)
+            painter.setPen(QColor("#c4d4e8"))
         previous = None
         for i, value in enumerate(self.values):
-            x = 26 + i * (self.width() - 52) / max(1, len(self.values) - 1)
-            painter.setPen(QColor("#c4d4e8"))
+            x = margin + i * (self.width() - margin - 20) / max(1, len(self.values) - 1)
+            painter.setPen(QColor("#ffcc79" if i == self.selected else "#c4d4e8"))
             painter.drawText(int(x - 5), self.height() - 6, str(i + 1))
             if value is None:
                 previous = None
@@ -38,7 +47,8 @@ class Trend(QWidget):
             painter.setPen(QPen(QColor("#68e4bd"), 2))
             if previous is not None:
                 painter.drawLine(previous, point)
-            painter.drawEllipse(point, 3, 3)
+            painter.setBrush(QColor("#ffcc79" if i == self.selected else "#171c24"))
+            painter.drawEllipse(point, 4, 4)
             previous = point
 
 
@@ -68,11 +78,21 @@ class History(QDialog):
                 self.example,
             )
         )
-        self.status = label("")
+        self.status = label("", wrap=True)
         layout.addWidget(self.status)
-        self.grid = table(["Reading"])
+        self.grid = table([])
+        self.grid.verticalHeader().show()
+        self.grid.setStyleSheet(
+            self.grid.styleSheet()
+            + """
+            QTableCornerButton::section, QHeaderView { background:#26313e; border:0; }
+        """
+        )
+        self.grid.horizontalHeader().setStretchLastSection(True)
+        self.grid.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.grid.setAccessibleName("Network readings by session")
-        self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self.grid.horizontalHeader().setDefaultSectionSize(135)
         self.grid.currentCellChanged.connect(self.refresh)
         layout.addWidget(self.grid, 2)
         self.title = label("", wrap=True)
@@ -105,24 +125,32 @@ class History(QDialog):
         self.history, self.simulated = history, simulated and bool(history)
         mode = next((g[nh.HEALTH].scope for g in history if nh.HEALTH in g), "LAN details")
         prefix = "Example" if self.simulated else "Saved"
+        if self.simulated:
+            mode = "Synthetic sessions"
         self.status.setText(
             f"{prefix} · {len(history)} / {nh.LIMIT}" + (f" · {mode}" if history else "")
         )
+        if any(nh.mismatch(group) for group in history):
+            self.status.setText(
+                self.status.text()
+                + " · Identity mismatch. Check assignments. Affected slot trends withheld."
+            )
         self.undo.setEnabled(bool(history))
         self.export.setEnabled(bool(history))
         self.notice.clear()
         current = self.grid.currentRow()
-        self.grid.setColumnCount(len(history) + 1)
-        self.grid.setHorizontalHeaderLabels(
-            ["Reading", *(f"#{i + 1}" for i in range(len(history)))]
-        )
-        populate(self.grid, nh.rows(history) if history else ())
+        self.grid.setColumnCount(len(history))
+        self.grid.setHorizontalHeaderLabels([f"#{i + 1}" for i in range(len(history))])
+        rows = nh.rows(history) if history else ()
+        populate(self.grid, [r[1:] for r in rows])
+        self.grid.setVerticalHeaderLabels([r[0] for r in rows])
         if history:
-            self.grid.setCurrentCell(current if current >= 0 else 1, len(history))
+            self.grid.setCurrentCell(current if current >= 0 else 1, len(history) - 1)
         self.refresh()
 
     def refresh(self):
         index = self.grid.currentRow()
+        self.plot.selected = self.grid.currentColumn()
         if index < 0:
             self.title.setText("Choose a row to chart its values.")
             self.plot.values = ()
@@ -131,9 +159,14 @@ class History(QDialog):
             values = nh.series(self.history, family, key)
             self.plot.values = values
             numeric = [x for x in values if isinstance(x, (float, int))]
-            self.title.setText(
-                key + (f" · range {min(numeric):g} to {max(numeric):g}" if numeric else "")
-            )
+            selected = self.plot.selected
+            text = key
+            if 0 <= selected < len(values):
+                text += f" · #{selected + 1}  {nh._display(values[selected])}"
+            if numeric:
+                text += f" · range {min(numeric):g} to {max(numeric):g}"
+            self.title.setText(text)
+        self.plot.setAccessibleDescription(self.title.text())
         self.plot.update()
 
     def save(self):

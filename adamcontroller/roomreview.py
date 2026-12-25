@@ -7,6 +7,7 @@ from math import atan2, degrees, dist
 import numpy as np
 
 from .placement import SPEED, Plan, response
+from .roominsights import screened
 
 
 @dataclass(frozen=True)
@@ -32,7 +33,7 @@ def decay_fits(times, energy_db, *, warnings=()):
 
     def estimate(name, start, end):
         if warnings:
-            return DecayFit(name, None, None, "Check take warnings")
+            return DecayFit(name, None, None, "Check signal quality")
         if y[-1] > end - 5:
             return DecayFit(name, None, None, "Too little range")
         chosen = (y <= start) & (y >= end)
@@ -54,7 +55,8 @@ def decay_fits(times, energy_db, *, warnings=()):
 
 def session_rows(session):
     for index, take in enumerate(session.history, 1):
-        r = take.reading
+        checked, _ = screened(take, (take,))
+        r = checked.reading
         try:
             fits = decay_fits(r.decay_ms, r.decay_db, warnings=r.warnings)
         except ValueError:

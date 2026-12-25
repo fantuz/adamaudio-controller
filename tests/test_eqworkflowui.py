@@ -19,6 +19,7 @@ from adamcontroller.calibration import Calibration
 from adamcontroller.desktopcontrols import ChoiceBox
 from adamcontroller.eqworkflowui import FollowUpDialog, GuideDialog
 from adamcontroller.multiequi import MultiEQDialog
+from adamcontroller.response import corrected_copy
 from adamcontroller.theme import STYLE
 from tests.qt_helpers import dispose_window
 from tests.test_eqworkflow import room_takes, save_room
@@ -91,6 +92,32 @@ class EQWorkflowUI(unittest.TestCase):
         w.reject()
         self.assertFalse(self.studio.curves)
         self.assertFalse(self.studio.dirty)
+
+    def test_raw_group_does_not_inherit_another_groups_mic_settings(self):
+        raw = multieq.example()
+        corrected = [
+            corrected_copy(c, ([20, 20000], [1, 1]), sign="add", orientation="90°") for c in raw
+        ]
+        self.studio.add_curves([*corrected, *raw])
+        w = self.view(GuideDialog(self.studio))
+        w.source.setCurrentIndex(0)
+        self.assertEqual((w.sign.currentText(), w.angle.currentText()), ("Add", "90°"))
+        self.assertFalse(w.correct.isEnabled())
+        w.source.setCurrentIndex(1)
+        self.assertTrue(w.correct.isEnabled())
+        self.assertEqual((w.sign.currentText(), w.angle.currentText()), ("Subtract", "Unknown"))
+        w.source.setCurrentIndex(0)
+        self.assertEqual((w.sign.currentText(), w.angle.currentText()), ("Add", "90°"))
+        session = self.folder / "raw.adamroom"
+        save_room(session, self.takes)
+        self.choose(w, session)
+        self.assertEqual((w.sign.currentText(), w.angle.currentText()), ("Subtract", "Unknown"))
+        mic = self.folder / "microphone.cal"
+        mic.write_text("20 1\n20000 1")
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(mic), "")):
+            w.correct.click()
+        self.assertTrue(w.undo.isEnabled())
+        self.assertTrue(all(c.mic.sign == "subtract" and not c.mic_known for c in w.selection))
 
     def test_full_session_import_corrupt_retry_and_batch_copy(self):
         w = self.view(GuideDialog(self.studio))

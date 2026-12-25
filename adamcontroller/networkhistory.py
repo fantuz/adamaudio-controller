@@ -11,6 +11,8 @@ METRICS = (
     *((HEALTH, f"Slot {slot} · {field}") for slot in (1, 2) for field in SLOT_FIELDS),
     (HEALTH, "Reconnects"),
     (HEALTH, "Duration (s)"),
+    (HEALTH, "Slot 1 · Session (s)"),
+    (HEALTH, "Slot 2 · Session (s)"),
     (LAN, "Endpoints"),
     (LAN, "Unresolved"),
     (LAN, "Search"),
@@ -39,9 +41,25 @@ def rehearsal():
     return tuple({k: g[k] for k in (HEALTH, LAN)} for g in (good, good, fault, good))
 
 
+def mismatch(group):
+    return LAN in group and bool(group[LAN].metrics.get("Identity mismatches"))
+
+
+def _reading(group, family, name):
+    if family not in group:
+        return None
+    metrics = group[family].metrics
+    if family == HEALTH and name.startswith("Slot ") and mismatch(group):
+        return None
+    if family == LAN and name in ("Endpoints", "Unresolved"):
+        if metrics.get("Search") in ("Search cancelled", "Search failed"):
+            return None
+    return metrics.get(name)
+
+
 def series(history, family, name):
     """Keep incomplete sessions as gaps. A slot is not a device identifier."""
-    return tuple(group[family].metrics.get(name) if family in group else None for group in history)
+    return tuple(_reading(group, family, name) for group in history)
 
 
 def rows(history):

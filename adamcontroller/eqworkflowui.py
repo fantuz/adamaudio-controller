@@ -86,7 +86,7 @@ class GuideDialog(_FileDialog):
         self.source.setSizeAdjustPolicy(ChoiceBox.AdjustToMinimumContentsLengthWithIcon)
         self.source.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.source.setMinimumContentsLength(12)
-        self.source.currentIndexChanged.connect(self.select)
+        self.source.currentIndexChanged.connect(lambda _: self.select())
         self.body.addLayout(row(label("2  Review positions", wrap=True), self.source))
         self.grid = _table("Evidence for shared EQ", ["Use", "Position", "Clear takes", "Review"])
         self.body.addWidget(self.grid, 1)
@@ -98,7 +98,7 @@ class GuideDialog(_FileDialog):
         self.angle = ChoiceBox("Mic orientation")
         self.angle.addItems(ORIENTATIONS)
         self.correct = button("Mic file…", self.apply)
-        self.undo = button("Undo", self.select)
+        self.undo = button("Undo", lambda: self.select(keep_mic=True))
         self.undo.setToolTip("Return to this group's original curves.")
         self.body.addLayout(
             row(
@@ -166,7 +166,7 @@ class GuideDialog(_FileDialog):
         self.source.blockSignals(False)
         self.select()
 
-    def select(self):
+    def select(self, *, keep_mic=False):
         index = self.source.currentIndex()
         group = self.groups[index] if index >= 0 else ()
         self.selection = tuple(r.curve for r in group if r.included)
@@ -174,6 +174,10 @@ class GuideDialog(_FileDialog):
             mic = group[0].curve.mic
             self.sign.setCurrentIndex(0 if mic.sign == "subtract" else 1)
             self.angle.setCurrentText(mic.orientation)
+        elif not keep_mic:
+            # Only Undo retries the same group. New evidence has no known orientation.
+            self.sign.setCurrentIndex(0)
+            self.angle.setCurrentText("Unknown")
         self._populate(group)
         self._refresh(False)
 

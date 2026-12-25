@@ -13,9 +13,9 @@ from PySide6.QtWidgets import QApplication, QFileDialog
 from adamcontroller.acoustics import analyze, simulate
 from adamcontroller.placement import Plan
 from adamcontroller.roomreport import Take
-from adamcontroller.roomreview import decay_fits, rank_mains
+from adamcontroller.roomreview import decay_fits, rank_mains, session_rows
 from adamcontroller.roomreviewui import RoomReview
-from adamcontroller.roomsession import pack_take, session_bytes
+from adamcontroller.roomsession import Session, pack_take, session_bytes
 from adamcontroller.theme import STYLE
 from tests.qt_helpers import dispose_window
 
@@ -43,6 +43,13 @@ class RoomReviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 decay_fits(t, y)
         self.assertIsNone(decay_fits(t, -60 * (t / 500) ** 3)[0].milliseconds)
+
+    def test_signal_quality_is_checked_even_without_warning_text(self):
+        r = replace(analyze(simulate()), warnings=(), decay_db=-0.12 * np.arange(501))
+        for field, bad in (("snr_db", 7), ("peak_dbfs", 0), ("clock_ppm", -501)):
+            take = Take("Seat", "Pure", -36, False, replace(r, **{field: bad}))
+            rows = tuple(session_rows(Session((take,), True, 0)))
+            self.assertEqual([row[2] for row in rows], ["—"] * 3)
 
     def test_alternatives(self):
         base, *options = rank_mains(Plan())

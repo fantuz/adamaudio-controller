@@ -32,7 +32,8 @@ broadband reverse-integrated energy from 0 to 500 ms. EDT fits 0 to
 extrapolates its fitted slope to a 60 dB fall. R² describes the fit
 within that interval only.
 
-The screen requires an unflagged take, a falling curve, 5 dB of extra
+The screen requires an unflagged take passing the [signal checks](MEASUREMENTS.md#check-repeatability-and-channel-matching),
+a falling curve, 5 dB of extra
 range beyond the fit, at least 11 one-millisecond samples, endpoints
 within 1 dB of the requested levels, no step over 3 dB inside the fit
 and R² of at least 0.97. A dash means no estimate. An estimate can still

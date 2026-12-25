@@ -75,6 +75,18 @@ class RoutingTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 preview(self.original, self.s, invalid)
 
+    def test_removed_target_never_selects_the_first_room(self):
+        self.s.remove_group(self.group)
+        dialog = RoutingDialog(self.s, self.group)
+        self.addCleanup(dispose_window, dialog)
+        self.assertFalse(dialog.add.isEnabled())
+        self.assertIsNone(dialog.target.currentData())
+        dialog.target.setCurrentIndex(dialog.target.findData(self.same.id))
+        self.assertTrue(dialog.add.isEnabled())
+        dialog.add.click()
+        self.assertEqual(dialog.report.pairs[3][-1], 1)
+        self.assertEqual(dialog.report.pairs[0][-1], 0)
+
     def test_dialog_example_replay_and_stale(self):
         dialog = RoutingDialog(self.s, self.group)
         self.addCleanup(dispose_window, dialog)
