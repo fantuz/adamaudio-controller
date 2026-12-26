@@ -5,7 +5,7 @@ Use a measured Left–Right difference to plan a trim for **one simulated pair**
 ## A first run with an A7V pair
 
 1. Start in **DEMO**. Open **Tools → Studio • rooms and groups…**. Select **Main studio** or the **Main and desk** group and highlight the A7V row in Control.
-2. Choose **Match…**. Studio stops Lab and Automation to prevent competing changes. The **Pair** selector lists only the A Series pairs within the current target. A group is never adjusted as a unit here. Switching the pair reloads the generated reference.
+2. Choose **Stereo match…**. Studio stops Lab and Automation to prevent competing changes. The **Pair** selector lists only the A Series pairs within the current target. A group is never adjusted as a unit here. Switching the pair reloads the generated reference.
 3. Look at **Measurement**. In the 500–2000 Hz band the reference has Left 1.50 dB louder. With the starting examples, Left moves from −9.0 to −10.5 dB. Right stays at −8.5 dB. The predicted gap is 0.00 dB. Different trims can produce the same acoustic level because the speakers and room contribute to the measurement.
 4. Choose **Test interruption**. The simulation stops after toggling mute, before changing trim. Confirm **Interruption recovered**. Only report export is available on this path.
 5. Choose **Back to review → Rehearse**. Check the six events. Both the complete and interrupted paths must return to the starting settings and preserve every other pair. The original Studio remains unchanged during the exercise.
@@ -52,6 +52,6 @@ adamctl match --session before.json --after-session after.json --band 200-2000 -
 
 Each command creates an independent example Studio. Select A4V, A44H, A7V (default), A77H or A8H. The CLI uses the first example pair of the requested model and runs by its generated ID. Omitting input uses the synthetic reference. Only pass `--same-reference` after checking the setup. An after measurement requires an imported baseline.
 
-`--json` writes a deterministic report to stdout. A successful complete run reports `verified`. An intentional interruption reports `recovered` only after restoration. Both exit 0. Invalid inputs or failed checks exit 2. Use `--project-out` on a complete run and open the file via **Studio → Projects… → Open…**. No command applies a change to an existing Studio.
+`--json` writes a deterministic report to stdout. A successful complete run reports `verified`. An intentional interruption reports `recovered` only after restoration. Both exit 0. Invalid inputs or failed checks exit 2. Use `--project-out` on a complete run and open the file via **Studio → Studio projects… → Open…**. No command applies a change to an existing Studio.
 
 [Coverage and limitations](https://github.com/fantuz/adamaudio-controller/blob/main/docs/COVERAGE.md) · [Working with projects](https://github.com/fantuz/adamaudio-controller/blob/v2.0.0/docs/PROJECTS.md)

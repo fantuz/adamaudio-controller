@@ -31,11 +31,11 @@ These windows are available in v2.1.0. The older v2.0.0 download uses a Tools me
 
 ![Demo model window showing the current A7V and five choices](../assets/model-window.png)
 
-## Run the ten checks
+## Run the eleven checks
 
 Open **Tools → Checks & recovery… → Self-test** and choose **Run self-test**. A fresh simulation runs in the background. There is no discovery, playback, microphone access or write to your Studio. The test sends no commands to connected speakers. Choose **Export JSON…** and a new filename to keep the latest result.
 
-![Offline results for ten synthetic checks on Windows](../assets/checks-190.png)
+![Offline results for the synthetic checks on Windows](../assets/checks-190.png)
 
 | Cases | Pass condition |
 | --- | --- |
@@ -45,6 +45,7 @@ Open **Tools → Checks & recovery… → Self-test** and choose **Run self-test
 | Scene recall | A stale preview is rejected. A/B returns to its starting state without changing a second A7V pair. |
 | Cue timing | Repeating a tick and catching up late execute two cues exactly once. |
 | Stereo match | A generated 1.50 dB gap from 500 Hz to 2 kHz reads within 0.10 dB. Only Left receives a suggested 1.5 dB cut. |
+| Studio review | Seven offline stages, the 22-check field/bench crosswalk and stopped independent recovery complete while hardware, acoustics, microphone, playback and phone stay NOT RUN. |
 
 The self-test report includes the build version, operating system, architecture, UTC completion time, case results, elapsed milliseconds and untested scopes. Timings include scheduling and vary by computer. No time limit determines a pass. Failures omit private exception text. A failed check leaves later cases available. Repeat it, check the installation and include the failing case and version when reporting an issue.
 
@@ -93,4 +94,4 @@ The [versioned results](VALIDATION-v1.9.0.csv) and [release tracker](https://git
 | Linux x64 and ARM64 | Native suite, packaged startup, CLI and file check | Archive checks only | Deferred | Deferred | Simulations only |
 | macOS Intel and Apple silicon | Native suite, packaged startup and standalone CLI | Archive checks only | Deferred | Deferred | Simulations only |
 
-Visible flicker, screen reader speech, real MIDI and a running Home Assistant instance require separate observations. A passing local self-test covers the ten examples above. Full release qualification follows the [project quality standard](QUALITY.md).
+Visible flicker, screen reader speech, real MIDI and a running Home Assistant instance require separate observations. A passing local self-test covers the eleven examples above. Full release qualification follows the [project quality standard](QUALITY.md).

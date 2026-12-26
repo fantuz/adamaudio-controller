@@ -1,15 +1,16 @@
 # ADAM Controller
 
-**[v3.9.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.9.1)** clarifies [survey autosave and Undo](docs/SURVEY.md#recover-a-survey-draft), adds keyboard selection to [Tools search](docs/DESKTOP.md#navigate-tools-by-section) and explains [virtual phone](docs/VIRTUAL-PHONE.md) retry and timing results. [Release notes](docs/releases/v3.9.1.md) · [Test results](docs/VALIDATION-v3.9.1.csv) · [Release checks](https://github.com/fantuz/adamaudio-controller/issues/205)
+**v4.0.0 candidate** adds one [Studio Review workspace](docs/STUDIO.md#review-a-studio-workflow) for stopped workflow preparation, stale-safe handoffs, a redacted Explorer evidence ledger and an explicit field/bench qualification crosswalk. [Release notes](docs/releases/v4.0.0.md) · [Test plan](docs/TESTING.md#v400-verification) · [Milestone](https://github.com/fantuz/adamaudio-controller/milestone/29) · [Tracker #208](https://github.com/fantuz/adamaudio-controller/issues/208)
 
 **[Validated in Windows x64 A7V Demo](docs/TESTING.md#v391-windows-demo-validation)** on 25 December 2026. The user confirmed normal operation with no visible flicker or Python crashes. [Physical A7V checks](docs/VALIDATION-v3.9.1-A7V.csv) remain **NOT RUN**.
 
-### Try v3.9.1 without equipment
+### Try v4.0.0 without equipment
 
 Enable **Demo mode** in Settings, save and check for the **DEMO** badge. Open Tools and use **F6** to move between search, categories and results. Type a search and press **Enter** to focus the first available match. Press **Enter** again to choose the highlighted action.
 
 | Question | Try this |
 | --- | --- |
+| Is a Studio ready for a controlled test? | Open **Studio → Review**. Work through the anonymous target, topology, backup, calibration, project, route and qualification stages. Verify the stopped recovery copy, then export a redacted bundle. Hardware remains **NOT RUN**. |
 | Did a proposed EQ help every seat? | In **Analysis & calibration → EQ & compare → Project**, choose [Guided EQ…](docs/EQ.md#guided-eq-from-a-saved-room-session), then **Example → Preview EQ…**. Use [Follow-up…](docs/EQ.md#check-an-independent-follow-up) to find a seat that got worse despite a better average. |
 | Could moving my monitors help? | In [Room planner → Room review…](docs/PLACEMENT.md#review-the-main-speakers-and-decay), compare the starting layout with nearby positions at three seats. Switch to **Decay estimates → Example** for a simulated 420 ms decay. |
 | How do I save an unfinished survey? | Under **Room survey → Capture**, choose [Keep draft…](docs/SURVEY.md#recover-a-survey-draft) before adding takes. **Recover draft…** restores the readings with sharing off. |
@@ -49,7 +50,7 @@ To try all six examples, disconnect any live session, open **Settings**, select 
 | Compare two EQ strategies on omitted positions | [Multi-position EQ → Validate EQ](docs/EQ.md#validate-eq-at-held-out-positions) |
 | Recover a clipped take and resume a task | [Room survey → Retakes → Take history](docs/SURVEY.md#keep-and-replace-attempts) |
 | See why a direct read and discovery can disagree | [Diagnostics → Compare diagnostics](docs/DIAGNOSTIC-COMPARISON.md) |
-| Inspect a previous workspace before opening a copy | [Studio → Backups](docs/STUDIO.md#studio-backups) |
+| Inspect a previous workspace before opening a copy | [Studio → Studio backups…](docs/STUDIO.md#studio-backups) |
 | Replay MIDI, OSC and Home Assistant events | [Automation → Automation rehearsal](docs/AUTOMATION.md#automation-rehearsal) |
 | Jump to controls and inspect Workbench timing | [Desktop navigation and timing](docs/DESKTOP.md) |
 
@@ -186,7 +187,7 @@ For recording later, use a [trusted HTTPS connection or a mono WAV](docs/MOBILE.
 
 ![Simulated 1 kHz changes across five positions with the left monitor selected](assets/survey-220.png)
 
-In **Demo**, open **Tools → Studio • rooms and groups → Projects → Calibration → Calibrate pair…**. The three-seat example recommends reducing Left by 1.0 dB. It predicts a worst gap of 0.50 dB. Choose **Measurements → Example follow-up** and return to **Review** to compare the separate simulated result of 0.40 dB.
+In **Demo**, open **Tools → Studio • rooms and groups → Studio projects… → Calibration → Calibrate pair…**. The three-seat example recommends reducing Left by 1.0 dB. It predicts a worst gap of 0.50 dB. Choose **Measurements → Example follow-up** and return to **Review** to compare the separate simulated result of 0.40 dB.
 
 ![Three bands across three listening positions](assets/balance-210.png)
 
@@ -194,7 +195,7 @@ In **Demo**, open **Tools → Studio • rooms and groups → Projects → Calib
 
 ## Single-position matching
 
-In **DEMO**, open **Tools → Studio • rooms and groups… → Match…**. The A7V reference has Left 1.50 dB louder. The plan reduces Left by 1.5 dB and predicts a zero gap. **Test interruption** checks recovery on a private copy. Then choose **Back to review → Rehearse** to check both planned levels and restore the starting point.
+In **DEMO**, open **Tools → Studio • rooms and groups… → Stereo match…**. The A7V reference has Left 1.50 dB louder. The plan reduces Left by 1.5 dB and predicts a zero gap. **Test interruption** checks recovery on a private copy. Then choose **Back to review → Rehearse** to check both planned levels and restore the starting point.
 
 ![A single A7V pair with a 1.50 dB measured gap and a Left-only cut](assets/match-200.png)
 
@@ -204,7 +205,7 @@ Try `adamctl match --json` or `adamctl match --interrupt --json` with the standa
 
 ## Keyboard and offline checks
 
-In **Demo**, press **F1** to see your shortcuts. Press **Esc**, then **Ctrl+L** (**⌘L** on macOS) and use the arrow keys for 0.5 dB steps. In **Tools → Checks & recovery…**, choose **Run self-test**. Review ten simulated checks or export a JSON report. The same checks are available with `adamctl self-test --json`.
+In **Demo**, press **F1** to see your shortcuts. Press **Esc**, then **Ctrl+L** (**⌘L** on macOS) and use the arrow keys for 0.5 dB steps. In **Tools → Checks & recovery…**, choose **Run self-test**. Review eleven simulated checks or export a JSON report. The same checks are available with `adamctl self-test --json`.
 
 ![Offline self-test showing the five monitor profiles, subwoofer boundaries, scene recovery and stereo matching](assets/checks-190.png)
 
@@ -212,7 +213,7 @@ In **Demo**, press **F1** to see your shortcuts. Press **Esc**, then **Ctrl+L** 
 
 ## Rehearse a scene
 
-In **DEMO**, open **Tools → Studio • rooms and groups…**, choose **Group · Main and desk**, then click **Projects… → Example**. Preview the Evening scene. The two selected pairs drop by 3 dB in the example. The A7Vs in Secondary studio stay unchanged.
+In **DEMO**, open **Tools → Studio • rooms and groups…**, choose **Group · Main and desk**, then click **Studio projects… → Example**. Preview the Evening scene. The two selected pairs drop by 3 dB in the example. The A7Vs in Secondary studio stay unchanged.
 
 ![Preview showing a three-decibel reduction on two selected Demo pairs](assets/scenes-180.png)
 

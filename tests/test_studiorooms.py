@@ -196,6 +196,17 @@ class StudioDesktop(unittest.TestCase):
             self.assertIs(focus, d.focusWidget())
         self.assertEqual(d.speakers.table.currentRow(), 3)
 
+    def test_review_tab_stops_lab_and_automation(self):
+        d = self.d
+        d.lab.start()
+        d.automation.start(0, 0, True)
+        self.assertIsNotNone(d.lab.lab)
+        self.assertIsNotNone(d.automation.gateway)
+        d.tabs.setCurrentWidget(d.workflow)
+        self.assertIsNone(d.lab.lab)
+        self.assertIsNone(d.automation.gateway)
+        self.assertIn("stopped before", d.workflow.notice.text())
+
     def test_open_from_controller_stops_single_pair_access(self):
         controller = Controller(smoke=True)
         self.addCleanup(controller.close)
