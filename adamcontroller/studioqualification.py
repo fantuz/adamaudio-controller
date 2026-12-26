@@ -208,7 +208,8 @@ def load_progress(path, studio, target_id):
     try:
         if path.is_symlink() or not path.is_file():
             raise ValueError
-        data = path.read_bytes()
+        with path.open("rb") as stream:
+            data = stream.read(MAX_BYTES + 1)
         if len(data) > MAX_BYTES:
             raise ValueError
         wrapper = json.loads(data.decode("utf-8"), object_pairs_hook=_unique)

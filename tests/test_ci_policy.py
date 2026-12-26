@@ -17,7 +17,8 @@ class CiPolicy(unittest.TestCase):
         self.assertIn("pull_request:", header)
         self.assertIn("workflow_dispatch:", header)
         self.assertNotIn("branches: ['**']", header)
-        self.assertIn("github.head_ref || github.ref", header)
+        self.assertIn("github.event.pull_request.number || github.ref", header)
+        self.assertNotIn("github.head_ref", header)
         self.assertIn("github.event_name == 'pull_request'", header)
 
     def test_complete_matrix_and_release_chain_stay_intact(self):

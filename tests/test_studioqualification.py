@@ -11,6 +11,7 @@ from adamcontroller.presets import _checksum
 from adamcontroller.studio import Studio
 from adamcontroller.studioqualification import (
     FIELD_CHECKS,
+    MAX_BYTES,
     STAGES,
     build_bundle,
     bundle_html,
@@ -84,6 +85,12 @@ class StudioQualificationTests(unittest.TestCase):
     def test_corrupt_or_link_like_progress_never_changes_studio(self):
         before = self.path.read_bytes()
         self.store.write_text('{"progress": {"reviews": "PRIVATE"}}', encoding="utf-8")
+        progress, status = load_progress(self.store, self.studio, self.target)
+        self.assertEqual(status, "corrupt")
+        self.assertFalse(progress["reviews"])
+        self.assertEqual(self.path.read_bytes(), before)
+
+        self.store.write_bytes(b" " * (MAX_BYTES + 1))
         progress, status = load_progress(self.store, self.studio, self.target)
         self.assertEqual(status, "corrupt")
         self.assertFalse(progress["reviews"])

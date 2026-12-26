@@ -1,5 +1,6 @@
 """Studio review and qualification preparation, entirely offline."""
 
+from copy import deepcopy
 from functools import partial
 
 from PySide6.QtWidgets import QDialog, QFileDialog, QHeaderView, QVBoxLayout, QWidget
@@ -162,12 +163,13 @@ class StudioQualification(QWidget):
         keys = self.grid.property("stageKeys") or []
         return keys[index] if 0 <= index < len(keys) else None
 
-    def _save(self):
+    def _save(self, candidate):
         try:
-            save_progress(self.store, self.progress)
+            save_progress(self.store, candidate)
         except ValueError as exc:
             self.notice.setText(str(exc))
             return False
+        self.progress = candidate
         self.refresh()
         return True
 
@@ -178,11 +180,12 @@ class StudioQualification(QWidget):
         if self.progress["digest"] != workflow_digest(self.owner.studio, self.target_id()):
             self.reload()
             return
+        candidate = deepcopy(self.progress)
         if state is None:
-            self.progress["reviews"].pop(key, None)
+            candidate["reviews"].pop(key, None)
         else:
-            self.progress["reviews"][key] = state
-        if self._save():
+            candidate["reviews"][key] = state
+        if self._save(candidate):
             self.notice.setText(
                 "Review mark saved separately from the Studio. Hardware remains NOT RUN."
             )
@@ -223,11 +226,13 @@ class StudioQualification(QWidget):
 
     def capture_evidence(self):
         try:
-            self.progress["evidence"] = summarize_evidence(self._attached())
+            evidence = summarize_evidence(self._attached())
         except ValueError as exc:
             self.notice.setText(str(exc))
             return
-        if self._save():
+        candidate = deepcopy(self.progress)
+        candidate["evidence"] = evidence
+        if self._save(candidate):
             self.notice.setText(
                 "Saved an anonymous evidence ledger. Source attachments remain unchanged."
             )
@@ -235,8 +240,9 @@ class StudioQualification(QWidget):
     def verify_recovery(self):
         self.owner.automation.stop()
         self.owner.lab.stop()
-        self.progress["recovery_verified"] = recovery_round_trip(self.owner.studio)
-        if self._save():
+        candidate = deepcopy(self.progress)
+        candidate["recovery_verified"] = recovery_round_trip(self.owner.studio)
+        if self._save(candidate):
             self.notice.setText(
                 "Verified an independent stopped copy. No service, device or audio access was used."
             )

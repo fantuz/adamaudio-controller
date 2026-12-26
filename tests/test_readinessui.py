@@ -41,8 +41,9 @@ class ReadinessDialogTests(unittest.TestCase):
         self.assertIs(self.dialog.focusWidget(), page.run_button)
         QTest.keyClick(page.run_button, Qt.Key_Space)
         self.wait(page)
-        self.assertEqual(page.grid.rowCount(), 10)
-        self.assertIn("10 of 10", page.status.text())
+        self.assertEqual(page.grid.rowCount(), 11)
+        self.assertEqual(page.grid.item(10, 1).text(), "Studio review")
+        self.assertIn("11 of 11", page.status.text())
         file = self.folder / "report.json"
         with patch.object(QFileDialog, "getSaveFileName", return_value=(str(file), "")):
             page.export.click()

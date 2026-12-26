@@ -551,6 +551,7 @@ class StudioDialog(QDialog):
 
         self.workflow = StudioQualification(self)
         self.tabs.addTab(self.workflow, "Review")
+        self.tabs.currentChanged.connect(self._tab_changed)
         order = (
             self.workflow.grid,
             self.workflow.open,
@@ -567,6 +568,18 @@ class StudioDialog(QDialog):
         self.setTabOrder(self.tabs, order[0])
         for before, after in zip(order, order[1:]):
             self.setTabOrder(before, after)
+
+    def _tab_changed(self, index):
+        if self.tabs.widget(index) is not self.workflow:
+            return
+        active = self.automation.gateway is not None or self.lab.lab is not None
+        self.automation.stop()
+        self.lab.stop()
+        self.inventory()
+        if active:
+            self.workflow.notice.setText(
+                "Lab and automation stopped before the offline software review."
+            )
 
     def open_projects(self):
         from .projectui import ProjectDialog

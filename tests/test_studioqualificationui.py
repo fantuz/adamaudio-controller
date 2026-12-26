@@ -13,6 +13,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QFileDialog
 
 from adamcontroller.audit import firmware_example
+from adamcontroller.studioqualification import STAGES
 from adamcontroller.studiorooms import StudioDialog
 from adamcontroller.verificationplanui import VerificationPlanDialog
 from tests.qt_helpers import dispose_window
@@ -136,6 +137,26 @@ class StudioQualificationUiTests(unittest.TestCase):
         QTimer.singleShot(0, inspect)
         self.view.checks.click()
         self.assertEqual(observed, [22])
+
+    def test_failed_progress_save_cannot_enable_export_after_refresh(self):
+        view = self.view
+        for row in range(len(STAGES) - 1):
+            view.grid.selectRow(row)
+            view.reviewed.click()
+        view.verify.click()
+        before = json.loads(json.dumps(view.progress))
+        view.grid.selectRow(len(STAGES) - 1)
+        with patch(
+            "adamcontroller.studioqualificationui.save_progress",
+            side_effect=ValueError("Storage stopped."),
+        ):
+            view.reviewed.click()
+        self.assertEqual(view.progress, before)
+        self.assertIn("Storage stopped", view.notice.text())
+        self.assertFalse(view.export_json.isEnabled() or view.export_html.isEnabled())
+        view.refresh()
+        self.assertEqual(view.progress, before)
+        self.assertFalse(view.export_json.isEnabled() or view.export_html.isEnabled())
 
 
 if __name__ == "__main__":

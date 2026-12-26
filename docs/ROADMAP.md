@@ -6,7 +6,7 @@
 
 One Studio **Review** page now coordinates the existing target, topology, backup, calibration, project, route and verification tools. Progress stays separate from Studio and portable projects. Target digests stop stale handoffs; a stopped independent copy must verify before export. Explorer attachments can be summarized into a persistent redacted ledger without serials, addresses, names, paths, notes or tokens.
 
-The A01–A22 field plan and H01–H26 bench notebook gain a visible crosswalk, but never share results. Hardware, acoustics, microphone, playback, phone and deployed integrations remain **NOT RUN**. The [single v4 pull request](https://github.com/fantuz/adamaudio-controller/issues/208) also removes duplicate feature-branch CI runs while retaining the six native platforms, Windows installers and the main-only release gate.
+The A01–A22 field plan and H01–H26 bench notebook gain a visible crosswalk, but never share results. Hardware, acoustics, microphone, playback, phone and deployed integrations remain **NOT RUN**. The [single v4 pull request](https://github.com/fantuz/adamaudio-controller/pull/209) also removes duplicate feature-branch CI runs while retaining the six native platforms, Windows installers and the main-only release gate.
 
 ## v3.9.1 · Survey feedback and Tools search
 
