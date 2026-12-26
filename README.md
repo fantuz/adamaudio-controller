@@ -1,15 +1,16 @@
 # ADAM Controller
 
-**[v3.9.1](https://github.com/fantuz/adamaudio-controller/releases/tag/v3.9.1)** clarifies [survey autosave and Undo](docs/SURVEY.md#recover-a-survey-draft), adds keyboard selection to [Tools search](docs/DESKTOP.md#navigate-tools-by-section) and explains [virtual phone](docs/VIRTUAL-PHONE.md) retry and timing results. [Release notes](docs/releases/v3.9.1.md) · [Test results](docs/VALIDATION-v3.9.1.csv) · [Release checks](https://github.com/fantuz/adamaudio-controller/issues/205)
+**v4.0.0 candidate** adds one [Studio Review workspace](docs/STUDIO.md#review-a-studio-workflow) for stopped workflow preparation, stale-safe handoffs, a redacted Explorer evidence ledger and an explicit field/bench qualification crosswalk. [Release notes](docs/releases/v4.0.0.md) · [Test plan](docs/TESTING.md#v400-verification) · [Milestone](https://github.com/fantuz/adamaudio-controller/milestone/29) · [Tracker #208](https://github.com/fantuz/adamaudio-controller/issues/208)
 
 **[Validated in Windows x64 A7V Demo](docs/TESTING.md#v391-windows-demo-validation)** on 25 December 2026. The user confirmed normal operation with no visible flicker or Python crashes. [Physical A7V checks](docs/VALIDATION-v3.9.1-A7V.csv) remain **NOT RUN**.
 
-### Try v3.9.1 without equipment
+### Try v4.0.0 without equipment
 
 Enable **Demo mode** in Settings, save and check for the **DEMO** badge. Open Tools and use **F6** to move between search, categories and results. Type a search and press **Enter** to focus the first available match. Press **Enter** again to choose the highlighted action.
 
 | Question | Try this |
 | --- | --- |
+| Is a Studio ready for a controlled test? | Open **Studio → Review**. Work through the anonymous target, topology, backup, calibration, project, route and qualification stages. Verify the stopped recovery copy, then export a redacted bundle. Hardware remains **NOT RUN**. |
 | Did a proposed EQ help every seat? | In **Analysis & calibration → EQ & compare → Project**, choose [Guided EQ…](docs/EQ.md#guided-eq-from-a-saved-room-session), then **Example → Preview EQ…**. Use [Follow-up…](docs/EQ.md#check-an-independent-follow-up) to find a seat that got worse despite a better average. |
 | Could moving my monitors help? | In [Room planner → Room review…](docs/PLACEMENT.md#review-the-main-speakers-and-decay), compare the starting layout with nearby positions at three seats. Switch to **Decay estimates → Example** for a simulated 420 ms decay. |
 | How do I save an unfinished survey? | Under **Room survey → Capture**, choose [Keep draft…](docs/SURVEY.md#recover-a-survey-draft) before adding takes. **Recover draft…** restores the readings with sharing off. |

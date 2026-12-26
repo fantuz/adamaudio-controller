@@ -2,6 +2,29 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v4.0.0 verification
+
+[Candidate results](VALIDATION-v4.0.0.csv) · [Release tracker #208](https://github.com/fantuz/adamaudio-controller/issues/208) · [A7V deferrals](VALIDATION-v4.0.0-A7V.csv)
+
+Use one branch and one pull request. GitHub runs the full six-platform matrix for the PR and again on `main`, but not for a duplicate feature-branch push. Superseded PR revisions cancel. Preserve the installer and release dependency chain.
+
+In source and the packaged Windows app, start in Demo and open **Studio → Review**. Cover a room, group and individual pair. Mark and clear each stage, switch targets, edit topology, reopen, attach synthetic Explorer evidence, verify stopped recovery and export new JSON and HTML names. The saved ledger and bundle must contain no Studio names, IDs, serials, paths, addresses, notes or tokens. Corrupt, stale and interrupted progress must leave Studio unchanged. The crosswalk contains A01–A22 and related H cases but leaves hardware **NOT RUN**.
+
+Run focused checks before the complete regression:
+
+```sh
+python -m unittest -v tests.test_studioqualification tests.test_studioqualificationui tests.test_ci_policy
+python -m unittest -v tests.test_studiorooms tests.test_studiocompact tests.test_qualification tests.test_qualificationui tests.test_verificationplan tests.test_verificationplanui
+python -m ruff check .
+python -m unittest discover -s tests -v
+```
+
+Repeat source, clean install and v3.9.1 upgrade checks in Windows Sandbox with external networking, audio input, camera, clipboard, printer and input redirection disabled. Exercise the Review tab at 100%, 125%, 150%, 175% and 200%, including 768 × 452, long labels, keyboard traversal, repeated open/close and stable idle frames. Compare installed files with the tested archive. Keep six hosted builds, Windows installers and publication evidence separate. Physical A7V, microphone, playback, phone, MIDI hardware and Home Assistant deployment remain **NOT RUN**.
+
+### v4.0.0 candidate checkpoint
+
+On 26 December 2026, the exact Windows x64 portable archive with SHA-256 `2A09826814A97DDF752D12A0BD5F88AF1D7C309083BF2C2C23D07BEE13CD634E` passed an offline Windows Sandbox run. The guest verified all 371 manifest entries, all 11 packaged self-tests—including the seven-stage Studio Review and 22-check crosswalk—Demo matching and desktop smoke startup. External networking, audio input, camera, clipboard and printer redirection were disabled. This automated offscreen run does not establish native five-scale rendering, visible flicker, installation or upgrade behavior; those stay **NOT RUN** until tested separately.
+
 ## v3.9.1 verification
 
 [Results sheet](VALIDATION-v3.9.1.csv) · [Release tracker #205](https://github.com/fantuz/adamaudio-controller/issues/205) · [A7V deferrals](VALIDATION-v3.9.1-A7V.csv)

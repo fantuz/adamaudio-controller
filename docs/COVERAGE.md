@@ -1,5 +1,13 @@
 # Coverage by model, platform and feature
 
+## v4.0.0 · Studio workflow and evidence handoff
+
+[Candidate checks](VALIDATION-v4.0.0.csv) · [Procedure](TESTING.md#v400-verification) · [Tracker #208](https://github.com/fantuz/adamaudio-controller/issues/208)
+
+The Studio Review workspace operates on the existing Demo model only. It stores anonymous review marks and redacted Explorer summaries separately from Studio and portable project files. A01–A22 field rows and H01–H26 bench cases are cross-referenced but never share outcomes. Software recovery means only that an independent Studio document round-tripped while services were stopped.
+
+No v4 software result establishes a physical model, firmware, acoustic response, microphone, playback path or phone. The [22 A7V field checks](VALIDATION-v4.0.0-A7V.csv), hardware qualification, acoustic checks and deployed integrations remain **NOT RUN**.
+
 ## v3.9.1 · Desktop feedback
 
 [Checks](TESTING.md#v391-verification) · [Results](VALIDATION-v3.9.1.csv) · [Release verification](https://github.com/fantuz/adamaudio-controller/issues/205)

@@ -512,13 +512,13 @@ class StudioDialog(QDialog):
         self.lab.table.setTabKeyNavigation(False)
         self.speakers = Speakers(self.studio)
         self.lab.status_changed.connect(self.inventory)
-        self.projects = button("Projects…", self.open_projects)
+        self.projects = button("Studio projects…", self.open_projects)
         self.match = button(
-            "Match…",
+            "Stereo match…",
             self.open_match,
             help_text="Plan and rehearse a stereo trim using the selected Demo pair.",
         )
-        self.backups = button("Backups…", self.open_backups)
+        self.backups = button("Studio backups…", self.open_backups)
         self.backups.setVisible(not self.recovered)
         layout.addLayout(
             row(
@@ -539,33 +539,54 @@ class StudioDialog(QDialog):
         self.tabs.addTab(self.calibration(), "Calibration")
         self.tabs.addTab(self.automation, "Automation")
         self.tabs.addTab(self.lab, "Lab")
-        footer = row(self.message, self.save, button("Done", self.accept, "primary"))
+        self.done_button = button("Done", self.accept, "primary")
+        footer = row(self.message, self.save, self.done_button)
         footer.setContentsMargins(12, 0, 12, 16)
         footer.setStretch(0, 1)
         # Keep save failures, Retry and Done visible while the workspace scrolls.
         self.layout().setSpacing(10)
         self.layout().addLayout(footer)
         self.rebuild(self.studio.rooms[0].id)
+        from .studioqualificationui import StudioQualification
+
+        self.workflow = StudioQualification(self)
+        self.tabs.addTab(self.workflow, "Review")
+        order = (
+            self.workflow.grid,
+            self.workflow.open,
+            self.workflow.reviewed,
+            self.workflow.attention,
+            self.workflow.clear,
+            self.workflow.capture,
+            self.workflow.verify,
+            self.workflow.checks,
+            self.workflow.export_json,
+            self.workflow.export_html,
+            self.done_button,
+        )
+        self.setTabOrder(self.tabs, order[0])
+        for before, after in zip(order, order[1:]):
+            self.setTabOrder(before, after)
 
     def open_projects(self):
         from .projectui import ProjectDialog
 
-        self._open_tool(ProjectDialog)
+        self._open_tool(ProjectDialog, "Studio projects")
 
     def open_backups(self):
         from .studiorecoveryui import RecoveryDialog
 
-        self._open_tool(RecoveryDialog)
+        self._open_tool(RecoveryDialog, "Studio backups")
 
     def open_rehearsal(self):
         from .rehearsalui import RehearsalDialog
 
-        self._open_tool(RehearsalDialog)
+        self._open_tool(RehearsalDialog, "automation rehearsal")
 
     def open_match(self):
         from .matchui import MatchDialog
 
-        self._open_tool(MatchDialog)
+        self._open_tool(MatchDialog, "stereo match")
 
     def open_balance(self):
         from .projectui import ProjectDialog
@@ -575,17 +596,26 @@ class StudioDialog(QDialog):
             dialog.tabs.setCurrentIndex(3)
             return dialog
 
-        self._open_tool(calibration_project)
+        self._open_tool(calibration_project, "calibration history")
 
-    def _open_tool(self, dialog_type):
+    def open_verification_plan(self):
+        from .verificationplanui import VerificationPlanDialog
+
+        self._open_tool(lambda owner: VerificationPlanDialog(owner, demo=True), "verification plan")
+
+    def _open_tool(self, dialog_type, title="Studio tool"):
         self.automation.stop()
         self.lab.stop()
+        if hasattr(self, "workflow"):
+            self.workflow.begin_handoff(title)
         dialog = dialog_type(self)
         try:
             dialog.exec()
         finally:
             dialog.deleteLater()
             self.refresh()
+            if hasattr(self, "workflow"):
+                self.workflow.finish_handoff()
             if not self.dirty:
                 self.message.setText("Lab and automation stopped. Start them again when needed.")
 
@@ -670,7 +700,7 @@ class StudioDialog(QDialog):
             row(
                 label("Stereo balance preview", "heading"),
                 None,
-                button("Multi-position calibration…", self.open_balance),
+                button("Studio calibration log…", self.open_balance),
             )
         )
         layout.addWidget(
@@ -787,6 +817,8 @@ class StudioDialog(QDialog):
         self.cal_pair.blockSignals(False)
         self.load_distances()
         self.refresh()
+        if hasattr(self, "workflow"):
+            self.workflow.reload()
         if not self.dirty:
             self.message.setText(
                 "Studio saves locally. The main controller and physical speakers stay unchanged."
@@ -819,6 +851,8 @@ class StudioDialog(QDialog):
     def inventory(self):
         selected = {p.id for p in self.studio.targets(self.target.currentData())}
         self.speakers.refresh(selected, self.lab.status(), self.lab.lab)
+        if hasattr(self, "workflow"):
+            self.workflow.refresh()
 
     def selection(self):
         key = self.pairs.key()
@@ -910,6 +944,8 @@ class StudioDialog(QDialog):
             self.dirty = False
             self.message.setText("Saved locally   ·   Demo only")
         self.save.setVisible(self.dirty)
+        if hasattr(self, "workflow"):
+            self.workflow.reload()
 
     def done(self, result):
         if (

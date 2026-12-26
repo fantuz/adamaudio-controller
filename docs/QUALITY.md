@@ -79,4 +79,6 @@ When hardware is deferred, keep these cases **NOT RUN** for the candidate. Previ
 
 The build workflow automates native tests, packaging and upload checks. The release tracker records the additional review, Windows Sandbox exercises, public download verification and any human observations. For v2.0.0, publish a matrix by model, platform and feature with separate columns for simulation, installed software, physical control, acoustic and external integration evidence.
 
+For v4 and later, feature branches run the expensive native matrix through the pull-request event only. Pushes run it on `main`, and manual dispatch remains available. The workflow cancels a superseded PR revision but never cancels a main build. Release publication still requires the existing `Release v…` commit gate after merge. Record the PR revision that passed; a cancelled obsolete revision is not evidence.
+
 **Example sign-off for v1.6.0** · Build `7cbfab7` qualified for the [19 software and packaging checks](VALIDATION-v1.6.0.csv) recorded on 17 December 2026. Eight checks remained unrun, including visible Demo, ARM64 installer execution, physical equipment, restoration, acoustic and external integration cases. See the [release tracker](https://github.com/fantuz/adamaudio-controller/issues/21) for the verification history.
