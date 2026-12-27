@@ -111,6 +111,32 @@ final class BridgeModelsTests: XCTestCase {
         }
     }
 
+    func testAlreadyCancelledRequestNeverLaunchesHelper() async throws {
+        let marker = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        let helper = try helperScript("touch '\(marker.path)'\nread line")
+        let client = BridgeClient(helperURL: helper)
+        defer {
+            client.stop()
+            try? FileManager.default.removeItem(at: marker)
+        }
+        let gate = AsyncStream<Void>.makeStream()
+        let request = Task {
+            for await _ in gate.stream { break }
+            return try await client.request("hello", timeoutSeconds: 1)
+        }
+        request.cancel()
+        gate.continuation.yield()
+        gate.continuation.finish()
+        do {
+            _ = try await request.value
+            XCTFail("Cancelled helper request unexpectedly started")
+        } catch {
+            XCTAssertEqual(error as? BridgeClientError, .cancelled)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+    }
+
     func testMalformedReplyAndHelperExitFailClosed() async throws {
         for (body, expected) in [
             // Keep the helper alive after writing so this fixture tests malformed

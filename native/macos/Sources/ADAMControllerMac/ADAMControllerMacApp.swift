@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 
 private func helperURL() -> URL {
+#if DEBUG
     if let index = CommandLine.arguments.firstIndex(of: "--helper"),
        CommandLine.arguments.indices.contains(index + 1) {
         return URL(fileURLWithPath: CommandLine.arguments[index + 1])
@@ -9,6 +10,7 @@ private func helperURL() -> URL {
     if let path = ProcessInfo.processInfo.environment["ADAMCTL_PATH"], !path.isEmpty {
         return URL(fileURLWithPath: path)
     }
+#endif
     return Bundle.main.bundleURL
         .appendingPathComponent("Contents", isDirectory: true)
         .appendingPathComponent("Helpers", isDirectory: true)
@@ -26,7 +28,7 @@ struct ADAMControllerMacApp: App {
     )
 
     var body: some Scene {
-        WindowGroup("ADAM Controller Native Preview") {
+        Window("ADAM Controller Native Preview", id: "main") {
             ContentView(model: model)
         }
         .defaultSize(width: 820, height: 620)

@@ -60,6 +60,10 @@ public final class BridgeClient: @unchecked Sendable {
     ) async throws -> BridgeResponse {
         try Task.checkCancellation()
         try startIfNeeded()
+        if Task.isCancelled {
+            stop()
+            throw BridgeClientError.cancelled
+        }
         let id = UUID().uuidString.lowercased()
         let request = BridgeRequest(
             id: id,
@@ -112,6 +116,12 @@ public final class BridgeClient: @unchecked Sendable {
     }
 
     private func stop(with error: Error) {
+        startLock.lock()
+        defer { startLock.unlock() }
+        stopCurrent(with: error)
+    }
+
+    private func stopCurrent(with error: Error) {
         lock.lock()
         let process = self.process
         let reader = self.reader
@@ -146,7 +156,7 @@ public final class BridgeClient: @unchecked Sendable {
             return
         }
         lock.unlock()
-        if stale { stop() }
+        if stale { stopCurrent(with: BridgeClientError.helperExited) }
         guard FileManager.default.isExecutableFile(atPath: helperURL.path) else {
             throw BridgeClientError.helperMissing
         }
@@ -173,17 +183,19 @@ public final class BridgeClient: @unchecked Sendable {
             guard let process else { return }
             self?.processFailed(process)
         }
+        do {
+            try process.run()
+        } catch {
+            output.fileHandleForReading.readabilityHandler = nil
+            process.terminationHandler = nil
+            try? input.fileHandleForWriting.close()
+            throw BridgeClientError.helperMissing
+        }
         lock.lock()
         self.process = process
         self.writer = input.fileHandleForWriting
         self.reader = output.fileHandleForReading
         lock.unlock()
-        do {
-            try process.run()
-        } catch {
-            stop()
-            throw BridgeClientError.helperMissing
-        }
     }
 
     private func receive(_ data: Data, from source: Process) {

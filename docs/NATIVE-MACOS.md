@@ -24,6 +24,11 @@ protocol JSON only. The first bridge allowlist contains offline readiness and
 in-memory Demo controls. Discovery, LAN control, files, microphone and playback
 are absent from the bridge.
 
+Release builds resolve only the signed helper inside `Contents/Helpers` and use
+a single native window. Command-line or environment helper overrides exist only
+in debug/test builds, so closing the window cannot strand another visible
+session and an installed app cannot substitute an external executable.
+
 Every request has protocol 1, a unique identifier and, for a mutation, the
 expected state revision. Frames are limited to 64 KiB. Duplicate identifiers,
 stale revisions, unknown methods, malformed messages and unavailable controls

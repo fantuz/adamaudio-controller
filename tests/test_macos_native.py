@@ -8,6 +8,10 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 _SOURCE = Path(__file__).resolve().parents[1] / "packaging" / "macos_native.py"
+_SWIFT_APP = (
+    Path(__file__).resolve().parents[1]
+    / "native/macos/Sources/ADAMControllerMac/ADAMControllerMacApp.swift"
+)
 _SPEC = spec_from_file_location("adam_macos_native", _SOURCE)
 macos_native = module_from_spec(_SPEC)
 _SPEC.loader.exec_module(macos_native)
@@ -72,6 +76,17 @@ class NativeMacPackagingTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "incomplete or linked"):
                 macos_native.verify_layout(app, "4.1.0")
+
+    def test_release_app_uses_one_window_and_bundled_helper(self):
+        source = _SWIFT_APP.read_text(encoding="utf-8")
+        debug_block, release_block = source.split("#endif", 1)
+        self.assertIn("#if DEBUG", debug_block)
+        self.assertIn('CommandLine.arguments.firstIndex(of: "--helper")', debug_block)
+        self.assertIn('environment["ADAMCTL_PATH"]', debug_block)
+        self.assertNotIn('"--helper"', release_block)
+        self.assertNotIn("ADAMCTL_PATH", release_block)
+        self.assertIn('Window("ADAM Controller Native Preview", id: "main")', source)
+        self.assertNotIn("WindowGroup", source)
 
 
 if __name__ == "__main__":
