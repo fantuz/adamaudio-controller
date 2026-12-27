@@ -10,7 +10,7 @@ final class BridgeModelsTests: XCTestCase {
         let script = folder.appendingPathComponent("helper")
         try ("#!/bin/sh\n" + body + "\n").write(to: script, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes(
-            [.posixPermissions: 0o700], atPath: script.path
+            [.posixPermissions: 0o700], ofItemAtPath: script.path
         )
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         return script
