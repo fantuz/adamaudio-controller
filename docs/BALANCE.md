@@ -4,7 +4,7 @@ The question is whether **one level change** improves the balance across your li
 
 ## Try the three-seat example
 
-1. In **Demo**, open **Tools → Studio • rooms and groups → Projects**. Open an existing Studio project or start with the current Studio copy. Choose **Calibration → Calibrate pair…**. The pair button at the top identifies the exact room, pair and model.
+1. In **Demo**, open **Tools → Studio • rooms and groups → Studio projects…**. Open an existing Studio project or start with the current Studio copy. Choose **Calibration → Calibrate pair…**. The pair button at the top identifies the exact room, pair and model.
 2. On **Review**, use **All positions** to inspect one position in detail. Hover over a marker, or focus the plot and press an arrow. All positions still contribute to the recommendation.
 3. Open **Measurements → Example follow-up** and return to Review. This adds a second set of generated readings. A prediction and a subsequent reading are shown separately.
 4. Choose **Rehearse cut**. The app trials the change and checks restoration on an independent project copy. Try **Test interruption** to simulate a stop before the cut. Run a complete rehearsal again to enable the scene and apply actions.

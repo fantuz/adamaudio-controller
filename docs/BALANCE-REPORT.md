@@ -1,6 +1,6 @@
 # Compare stereo balance across positions
 
-Open **Studio → Projects → Calibration → Calibrate pair**. Start with the generated three-seat example. Each marker shows **Left minus Right in dB**. A positive reading means Left is louder. The centre line is zero. The same scale applies to every seat, even when you filter the view.
+Open **Studio → Studio projects… → Calibration → Calibrate pair**. Start with the generated three-seat example. Each marker shows **Left minus Right in dB**. A positive reading means Left is louder. The centre line is zero. The same scale applies to every seat, even when you filter the view.
 
 - Hover over a band or **Tab** to the chart and use the arrow keys. The highlighted cell gives its frequency range and signed levels. Select one seat to expand its three bands.
 - A gold circle marks the starting gap. A green diamond shows the prediction for the shared trim. A purple square represents a separate follow-up. A dash means that value is unavailable.

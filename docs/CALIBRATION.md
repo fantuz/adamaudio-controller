@@ -16,7 +16,7 @@ With Demo off the workbench has three tabs, **Microphone**, **Stereo & room** an
 
 ## Practice with examples
 
-Enable [Demo](../README.md#optional-demo) for the examples below and the fourth tab, **Recall rehearsal**. The separate [Studio → Match…](MATCH.md) tool rehearses a reversible trim plan with simulated monitors. It keeps the predicted gap separate from a follow-up reading.
+Enable [Demo](../README.md#optional-demo) for the examples below and the fourth tab, **Recall rehearsal**. The separate [Studio → Stereo match…](MATCH.md) tool rehearses a reversible trim plan with simulated monitors. It keeps the predicted gap separate from a follow-up reading.
 
 **Quick check** — Open **Microphone**, select **Example mic**, then **Reset trial → Review pair**. In **Stereo & room**, choose **500–2000 Hz**. Left should be 1.50 dB louder. The proposed 1.5 dB cut to Left predicts a zero gap. Choose **Room example** to see a different pair with simulated impulse responses.
 

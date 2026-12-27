@@ -34,11 +34,14 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(report["version"], __version__)
         self.assertEqual(report["status"], "passed")
         self.assertTrue(report["simulated"])
-        self.assertEqual(len(report["results"]), 10)
+        self.assertEqual(len(report["results"]), 11)
         self.assertEqual(
             [r["name"] for r in report["results"][:5]], ["A4V", "A44H", "A7V", "A77H", "A8H"]
         )
-        self.assertIn("+1.50 dB", report["results"][-1]["detail"])
+        stereo = next(row for row in report["results"] if row["name"] == "Stereo match")
+        self.assertIn("+1.50 dB", stereo["detail"])
+        review = next(row for row in report["results"] if row["name"] == "Studio review")
+        self.assertIn("22-check crosswalk", review["detail"])
         self.assertTrue(all(r["elapsed_ms"] >= 0 for r in report["results"]))
         self.assertEqual(len(report["not_run"]), 4)
 
@@ -60,7 +63,10 @@ class ReadinessTests(unittest.TestCase):
         for delta, trim in ((1.61, -1.5), (1.5, 1.5)):
             fixture = dict(left_minus_right_db=delta, suggested_db=dict(left=trim, right=0.0))
             with patch("adamcontroller.readiness.assessment", return_value={"current": fixture}):
-                self.assertEqual(self_test()["results"][-1]["status"], "FAIL")
+                result = next(
+                    row for row in self_test()["results"] if row["name"] == "Stereo match"
+                )
+                self.assertEqual(result["status"], "FAIL")
 
     def test_readable_and_json_output(self):
         rc, text = self.command("self-test")

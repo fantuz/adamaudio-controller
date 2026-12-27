@@ -14,6 +14,7 @@ from .response import Curve
 from .scenes import Comparison, apply, capture, preview
 from .stereoreview import Pair, assessment
 from .studio import MAX_HISTORY, PAIR_MODELS, SUB_MODELS, Studio
+from .studioqualification import STAGES, build_bundle, empty_progress, recovery_round_trip
 from .timeline import Cue, Timeline
 
 DEFERRED = (
@@ -147,6 +148,26 @@ def _reference():
     return f"L minus R {delta:+.2f} dB, cut Left by 1.5 dB"
 
 
+def _studio_review():
+    """Exercise the v4 review path without files, devices, audio or services."""
+    studio = Studio()
+    target_id = studio.rooms[0].id
+    progress = empty_progress(studio, target_id)
+    progress["reviews"] = {stage.key: "reviewed" for stage in STAGES}
+    progress["recovery_verified"] = recovery_round_trip(studio)
+    report = build_bundle(studio, target_id, progress)
+    _require(report["target"]["models"] == ["A7V"])
+    _require(len(report["stages"]) == len(STAGES))
+    _require(len(report["crosswalk"]) == 22)
+    _require(
+        all(
+            report["scope"][item] == "NOT RUN"
+            for item in ("hardware", "acoustics", "microphone", "playback", "phone")
+        )
+    )
+    return "Seven stages, 22-check crosswalk and stopped recovery"
+
+
 def self_test():
     """Return only fixed labels and synthetic observations, even after failures."""
     cases = [
@@ -156,6 +177,7 @@ def self_test():
         ("Scene recall", _scenes),
         ("Cue timing", _cues),
         ("Stereo match", _reference),
+        ("Studio review", _studio_review),
     ]
     rows = []
     for name, check in cases:

@@ -2,13 +2,13 @@
 
 The [v2.0.0 Match workflow](MATCH.md) creates a compatible, stopped project containing Original and Matched scenes for one pair. Open it here to compare the scenes or build a timeline.
 
-In **DEMO**, open **Tools → Studio • rooms and groups…**. Choose a target and click **Projects…**. This stops Studio’s Lab and Automation services and opens a separate working copy. Restart those services manually when needed.
+In **DEMO**, open **Tools → Studio • rooms and groups…**. Choose a target and click **Studio projects…**. This stops Studio’s Lab and Automation services and opens a separate working copy. Restart those services manually when needed.
 
 Projects simulate trim, mute and Dim on A Series pairs. Subwoofers stay read-only. No audio plays and no commands go to physical monitors.
 
 ## Try the ten-second example
 
-1. In [Studio](STUDIO.md), select **Group · Main and desk** before opening **Projects…**. Click **Example**. It builds two scenes from the Studio target and leaves its settings unchanged.
+1. In [Studio](STUDIO.md), select **Group · Main and desk** before opening **Studio projects…**. Click **Example**. It builds two scenes from the Studio target and leaves its settings unchanged.
 2. On **Scenes**, preview **Evening**. With the default group, both the A7V and A4V pairs move from −9.0 / −8.5 to −12.0 / −11.5 dB in the preview. The A7Vs in Secondary studio are outside this group. If a channel starts too near the −20 dB floor, the example varies mute instead.
 3. On **Timeline**, click **Start from zero**. Expect **Reference** immediately, **Evening** at five seconds and **Reference** at ten seconds. Check **Complete** and **3 of 3 cues**.
 4. On **A/B comparison**, choose **Reference** for A and **Evening** for B. With the default levels, **B − A** shows −3.0 / −3.0 dB on each row. Try **Switch to B**, **Switch to A**, then **Restore start**.

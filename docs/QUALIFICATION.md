@@ -34,6 +34,8 @@ For **H09**, **H10** and **H12**, collect separate electronic and visual evidenc
 
 ## What to check
 
+Studio **Review → Field / bench crosswalk…** maps the 22 A7V field rows (A01–A22) to related H01–H26 bench topics. It is a navigation aid, not a result conversion: an A check and an H case retain separate evidence and status. A Demo review cannot mark either hardware set passed. Exported Studio bundles therefore show every field result as **NOT RUN**.
+
 Keep the source muted or disconnected upstream for any live change. Obtain permission for each operation, especially gain changes, connection interruptions and power cycling. Stop on unexpected gain, wrong-target activity, playback or uncertain restoration. Never interrupt a pending write. Leave the source muted until each affected monitor has been checked independently.
 
 | Phase | Checks |

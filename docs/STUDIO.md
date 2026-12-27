@@ -1,10 +1,20 @@
 # Studio for multiple rooms
 
-Choose **Match…** for the [v2.0.0 stereo workflow](MATCH.md). It stops Lab and Automation, lets you pick one pair within the target and previews a cut from separate channel measurements. Rehearse on a copy before applying a reviewed change to that Demo pair.
+Choose **Stereo match…** for the [v2.0.0 stereo workflow](MATCH.md). It stops Lab and Automation, lets you pick one pair within the target and previews a cut from separate channel measurements. Rehearse on a copy before applying a reviewed change to that Demo pair.
 
-Choose **Projects…** for [portable projects, scenes, one-shot schedules and A/B comparison](PROJECTS.md). This stops the Lab and Automation services. Project changes stay separate until you explicitly copy a scene to matching Demo pairs. If you plan to return to an older release, back up the closed Studio’s `studio.json` first. Earlier releases cannot read the new Scene undo entries.
+Choose **Studio projects…** for [portable projects, scenes, one-shot schedules and A/B comparison](PROJECTS.md). This stops the Lab and Automation services. Project changes stay separate until you explicitly copy a scene to matching Demo pairs. If you plan to return to an older release, back up the closed Studio’s `studio.json` first. Earlier releases cannot read the new Scene undo entries.
 
 From **DEMO**, open **Tools → Studio • rooms and groups…**. Studio is a separate simulation with a shared target menu. Entering it stops the main controller's automation and disconnects its MIDI input. Studio never connects to a physical monitor, starts audio or opens a MIDI input. Its Lab and Automation services start off and bind only to this computer.
+
+## Review a Studio workflow
+
+Open **Review** to prepare one selected room, group or pair without leaving Studio. The target summary is anonymous: it contains only the target kind, model list and pair/channel counts. The seven review stages deep-link to the existing Control, Rooms, backups, calibration history, Studio projects, Automation routes and verification plan. Opening a child tool stops Lab and Automation first. On return, Studio compares the target digest; a changed target or topology invalidates the saved marks instead of transferring them.
+
+Review progress is saved beside the Studio as `studio.json.workflow.json`, never inside the workspace or a portable project. It contains a checksum, an opaque Studio/target digest, stage marks, stopped-recovery result and an optional redacted Explorer ledger. Corrupt or stale progress changes nothing and starts no listener, MIDI input, audio device or network client. **Verify stopped recovery** round-trips an independent in-memory copy; it does not qualify a physical restore.
+
+Explorer attachments remain session-only source evidence. **Capture redacted evidence** copies only anonymous slot number, model, source type, UTC capture time, completeness, read counts and a digest of typed firmware/capability/settings facts. Serial numbers, addresses, names, paths, notes and tokens are excluded. The original report is not changed.
+
+Mark every stage **Reviewed** and verify stopped recovery to enable JSON and printable HTML export. Existing files are never overwritten. The bundle includes the A01–A22 field / H01–H26 bench crosswalk, but each result remains independent and **NOT RUN**. A software-review bundle cannot qualify a monitor, room, microphone, playback path or phone.
 
 ## Organize rooms
 
@@ -60,7 +70,7 @@ to the offline rehearsal with its example MIDI notes.
 
 Before replacing a changed workspace, Studio saves and checks the previous version in `studio.json.backups`. After a successful save it keeps the latest 24 verified versions. An interrupted save can leave an extra checkpoint until the next successful save. Studio skips damaged backups and invalid dates without deleting those files. Repeating a command that changes nothing uses no slot. These files contain room names and settings. Keep them private and keep a separate copy off the computer for disk failure.
 
-1. In Demo, open **Studio** and mute one simulated pair. Choose **Backups…**. This stops Studio automation, Browser remote and Lab. Select a UTC timestamp, or **Browse…** to read a saved Studio file. The list compares rooms and groups by their original IDs. Select a row to inspect its settings and membership. For a dimmed pair, **restore** shows the level increase when you turn off Dim.
+1. In Demo, open **Studio** and mute one simulated pair. Choose **Studio backups…**. This stops Studio automation, Browser remote and Lab. Select a UTC timestamp, or **Browse…** to read a saved Studio file. The list compares rooms and groups by their original IDs. Select a row to inspect its settings and membership. For a dimmed pair, **restore** shows the level increase when you turn off Dim.
 2. Choose **Recover copy…** and a new JSON filename in a writable local folder. The app rechecks the selected file, verifies the copy and refuses an existing destination. **Open copy…** opens a separate Studio marked **DEMO COPY**. Its changes save to that file. No schedule, MIDI connection or listener starts.
 3. Close the copy to return to the original. Use **Browse…** on another day to inspect the recovered file and create a fresh working copy. To make the copy your default manually, close Studio first and preserve the original file.
 
