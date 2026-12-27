@@ -53,6 +53,12 @@ jobs:
             libxcb-shape0 libxcb-xkb1 xvfb xauth libasound2t64 libjack-jackd2-0 libpulse0
       - name: Install Python packages
         run: python -m pip install -r packaging/requirements-build.txt
+      - name: Compile and test the native macOS preview contract
+        if: runner.os == 'macOS'
+        run: |
+          bash -n packaging/apple_keychain_native.sh
+          swift test --package-path native/macos
+          swift build --package-path native/macos -c release
       - name: Run offline tests
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}python -m unittest discover -s tests -v
       - name: Simulate the phone recorder and transport
@@ -64,6 +70,13 @@ jobs:
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}python build.py --smoke-test
       - name: Package and test standalone CLI
         run: python packaging/portable_cli.py
+      - name: Test the native preview with the packaged helper
+        if: runner.os == 'macOS'
+        run: |
+          ADAM_EXPECTED_VERSION="$(python -c 'from adamcontroller import __version__; print(__version__)')" \
+            ADAMCTL_PATH="$PWD/build/portable-cli/bin/adamctl" \
+            swift test --package-path native/macos
+          python packaging/macos_native.py
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.os }}
@@ -102,7 +115,7 @@ jobs:
           compression-level: 0
 
   publish:
-    name: Publish GitHub release
+    name: Stage GitHub release draft
     needs: installers
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v')
     runs-on: ubuntu-latest
@@ -119,8 +132,8 @@ jobs:
           merge-multiple: true
           path: release
       - name: Check release assets and generate download table
-        run: python3 packaging/release.py
-      - name: Publish the tested commit once all files are uploaded
+        run: python3 packaging/release.py --standard
+      - name: Stage the tested standard packages in a private draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -135,6 +148,6 @@ jobs:
           fi
           gh release upload "$tag" release/* --clobber
           gh release view "$tag" --json assets > build/uploaded.json
-          python3 packaging/release.py --verify-uploads
-          gh release edit "$tag" --draft=false --latest
+          python3 packaging/release.py --standard --verify-uploads
+          echo 'The draft remains private until both stapled SwiftUI previews and hands-on acceptance pass.' >> "$GITHUB_STEP_SUMMARY"
           gh release view "$tag" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"

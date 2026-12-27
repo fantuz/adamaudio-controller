@@ -1,5 +1,26 @@
 # ADAM Controller roadmap
 
+## v4.1.0 · Native macOS SwiftUI bridge and qualification
+
+[Milestone 30](https://github.com/fantuz/adamaudio-controller/milestone/30) ·
+[Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) ·
+[Native design](NATIVE-MACOS.md) · [Procedure](TESTING.md#v410-native-macos-preview) ·
+[Candidate results](VALIDATION-v4.1.0.csv)
+
+The first workstream is a separate macOS 15 SwiftUI preview over a versioned,
+bounded Python helper. It begins offline, enables Demo only by choice and opens
+no LAN, microphone or playback resource. The current PySide app remains the
+supported fallback. Intel and Apple-silicon hosted builds cover source and
+package behavior; visible and Gatekeeper acceptance is limited to the available
+Intel MacBook Pro on macOS 15.
+
+Developer ID signing, hardened runtime, `notarytool` acceptance, stapling and
+the Intel macOS 15 hands-on pass are release gates, not inferred from an unsigned
+build. Once those gates pass, v4.1.0 may publish the SwiftUI app as a separate
+**Preview** asset alongside the existing Mac download. Replacement of the
+PySide fallback remains a later cutover. Live monitor control, calibration,
+phone, microphone and playback stay outside v4.1 and **NOT RUN**.
+
 ## v4.0.0 · Studio workflow and evidence handoff
 
 [Milestone 29](https://github.com/fantuz/adamaudio-controller/milestone/29) · [Release tracker #208](https://github.com/fantuz/adamaudio-controller/issues/208) · [Procedure](TESTING.md#v400-verification) · [Candidate results](VALIDATION-v4.0.0.csv)

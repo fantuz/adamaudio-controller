@@ -1,0 +1,119 @@
+name: Sign and notarize native macOS preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-macos-notarize-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Verify tagged draft release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Match the tag, release subject and private draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'from adamcontroller import __version__; print(__version__)')"
+          tag="v$version"
+          [[ "$GITHUB_REF" == "refs/tags/$tag" ]]
+          [[ "$(git log -1 --format=%s)" == "Release $tag "* ]]
+          gh release view "$tag" --json isDraft,targetCommitish > build-release.json
+          jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' build-release.json
+
+  notarize:
+    needs: preflight
+    name: ${{ matrix.arch }} Developer ID preview
+    runs-on: ${{ matrix.os }}
+    environment: apple-signing
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-26-intel, arch: x86_64}
+          - {os: macos-26, arch: arm64}
+    env:
+      MACOS_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          architecture: ${{ matrix.arch == 'x86_64' && 'x64' || 'arm64' }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            packaging/requirements-build.txt
+      - name: Install reviewed build dependencies
+        run: python -m pip install -r packaging/requirements-build.txt
+      - name: Build, sign, notarize and reopen the native preview
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_SIGN_ID: ${{ secrets.APPLE_SIGN_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: bash packaging/apple_keychain_native.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed-native-preview-${{ matrix.arch }}
+          path: signed-native/*
+          if-no-files-found: error
+          compression-level: 0
+
+  assemble:
+    name: Assemble complete private release draft
+    needs: notarize
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: signed-native-preview-*
+          merge-multiple: true
+          path: native-evidence
+      - name: Verify receipts and rebuild the complete inventory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'from adamcontroller import __version__; print(__version__)')"
+          tag="v$version"
+          mkdir release
+          gh release view "$tag" --json isDraft,targetCommitish > build-draft.json
+          jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' build-draft.json
+          gh release download "$tag" --dir release \
+            --pattern "ADAM-Controller-${version}-*" \
+            --pattern "adamctl-${version}-*"
+          python3 packaging/finalize_native_release.py \
+            --evidence native-evidence \
+            --release release \
+            --source-sha "$GITHUB_SHA" \
+            --summary build/native-release-evidence.json
+          python3 packaging/release.py
+          gh release upload "$tag" release/* --clobber
+          gh release view "$tag" --json assets,isDraft > build/uploaded.json
+          jq -e '.isDraft' build/uploaded.json
+          python3 packaging/release.py --verify-uploads
+          echo 'The complete stapled candidate remains a private draft for Intel macOS 15 and Windows Sandbox acceptance.' >> "$GITHUB_STEP_SUMMARY"
+          gh release view "$tag" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"

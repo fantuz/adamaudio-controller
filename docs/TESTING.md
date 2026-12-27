@@ -2,6 +2,58 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v4.1.0 native macOS preview
+
+[Candidate results](VALIDATION-v4.1.0.csv) ·
+[Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) ·
+[Bridge #211](https://github.com/fantuz/adamaudio-controller/issues/211) ·
+[Notarization #212](https://github.com/fantuz/adamaudio-controller/issues/212) ·
+[Qualification #213](https://github.com/fantuz/adamaudio-controller/issues/213) ·
+[Design](NATIVE-MACOS.md)
+
+Run the Python contract and existing offline checks first:
+
+```sh
+python -m unittest -v tests.test_nativebridge tests.test_readiness
+python -m unittest -v tests.test_macos_native
+python -m unittest -v tests.test_macos_notarization
+python -m ruff check .
+```
+
+On both hosted Mac architectures, run Swift unit tests and a release build
+before the Python suite. Build the standalone `adamctl`, then repeat the Swift
+tests with `ADAMCTL_PATH` pointing at that exact helper. The integration must
+complete hello, enable A7V Demo and one −0.5 dB step. Preserve the current
+PySide macOS build, startup and CLI package results separately.
+
+Test malformed and oversized frames, duplicate IDs, stale revisions, unknown
+methods, invalid models and steps, read-only Sub PRO profiles, missing helper,
+timeout, cancellation and helper exit. Confirm controls lock on failure and a
+retry starts a fresh offline session without replay. The Python boundary test
+must continue to refuse file, socket, monitor and audio access.
+
+Signing tests use synthetic tools and secrets. A trusted tag-only run must sign
+nested code before the outer app, use hardened runtime and a secure timestamp,
+obtain `notarytool` acceptance, staple the app, create the final ZIP after
+stapling and verify a fresh extraction with strict `codesign`, `spctl`, stapler
+and the helper integration. Record missing credentials or Apple refusal as
+**BLOCKED/NOT RUN**.
+
+Publication uses two phases. The release commit first stages the existing
+cross-platform packages in a private draft. The tag-only signing workflow then
+adds the two receipt-verified stapled preview ZIPs and regenerates all aliases,
+the manifest and checksums, but leaves the draft private. Publish those exact
+unchanged bytes only after the Intel macOS 15 and Windows Sandbox acceptance
+records pass. Preserve a failed or cancelled hosted attempt beside its retest.
+
+On the Intel MacBook Pro with macOS 15, use the downloaded stapled ZIP. Record
+Gatekeeper launch, version/helper identity, each A Series Demo profile, linked
+half-steps, Mute, Dim, reset, Sub PRO locking, cancellation/retry, relaunch,
+keyboard traversal, VoiceOver labels, resizing, both appearances and at least
+60 seconds of idle observation. Confirm no unexpected local-network or
+microphone prompt. Apple-silicon install/visible behavior, physical monitors,
+LAN control, microphone, playback, phone and acoustics remain **NOT RUN**.
+
 ## v4.0.0 verification
 
 [Candidate results](VALIDATION-v4.0.0.csv) · [Release tracker #208](https://github.com/fantuz/adamaudio-controller/issues/208) · [A7V deferrals](VALIDATION-v4.0.0-A7V.csv)
