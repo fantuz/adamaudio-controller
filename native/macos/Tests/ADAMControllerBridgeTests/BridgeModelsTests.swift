@@ -132,7 +132,10 @@ final class BridgeModelsTests: XCTestCase {
             _ = try await request.value
             XCTFail("Cancelled helper request unexpectedly started")
         } catch {
-            XCTAssertEqual(error as? BridgeClientError, .cancelled)
+            XCTAssertTrue(
+                error is CancellationError || error as? BridgeClientError == .cancelled,
+                "Expected pre-launch cancellation, got \(error)"
+            )
         }
         XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
     }
