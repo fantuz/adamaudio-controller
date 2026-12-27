@@ -141,12 +141,15 @@ public struct BridgeResponse: Codable, Equatable, Sendable {
         case protocolVersion = "protocol"
     }
 
-    public func validate(expectedID: String? = nil) throws {
+    public func validate(expectedID: String? = nil, expectedVersion: String? = nil) throws {
         guard format == nativeBridgeFormat, protocolVersion == nativeBridgeProtocol else {
             throw BridgeClientError.incompatibleProtocol
         }
         if let expectedID, id != expectedID {
             throw BridgeClientError.unexpectedResponse
+        }
+        if let expectedVersion, version != expectedVersion {
+            throw BridgeClientError.incompatibleVersion
         }
     }
 }

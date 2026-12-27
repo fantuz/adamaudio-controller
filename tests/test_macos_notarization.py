@@ -1,0 +1,187 @@
+import json
+import os
+import stat
+import unittest
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from zipfile import ZipFile, ZipInfo
+
+_ROOT = Path(__file__).resolve().parents[1]
+_PACKAGING = _ROOT / "packaging"
+_MAC_SPEC = spec_from_file_location("macos_native", _PACKAGING / "macos_native.py")
+macos_native = module_from_spec(_MAC_SPEC)
+_MAC_SPEC.loader.exec_module(macos_native)
+with patch.dict("sys.modules", macos_native=macos_native):
+    _NOTARY_SPEC = spec_from_file_location(
+        "adam_notarize_macos_native", _PACKAGING / "notarize_macos_native.py"
+    )
+    notarize = module_from_spec(_NOTARY_SPEC)
+    _NOTARY_SPEC.loader.exec_module(notarize)
+
+
+class NativeMacNotarizationTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        project = self.root / "project"
+        (project / "docs").mkdir(parents=True)
+        (project / "LICENSE").write_text("fixture license", encoding="utf-8")
+        (project / "docs/NATIVE-MACOS.md").write_text("fixture guide", encoding="utf-8")
+        self.enterContext(patch.object(macos_native, "ROOT", project))
+
+    def executable(self, name):
+        path = self.root / name
+        path.write_bytes(name.encode())
+        path.chmod(path.stat().st_mode | stat.S_IXUSR)
+        return path
+
+    def archive(self):
+        app = macos_native.stage_app(
+            self.executable("swift"),
+            self.executable("adamctl"),
+            self.root / f"{macos_native.APP_NAME}.app",
+            macos_native.VERSION,
+        )
+        output = self.root / "preview.zip"
+        with ZipFile(output, "w") as archive:
+            for path in app.rglob("*"):
+                name = path.relative_to(app.parent).as_posix()
+                if path.is_dir():
+                    archive.writestr(name + "/", b"")
+                else:
+                    info = ZipInfo(name)
+                    info.external_attr = path.stat().st_mode << 16
+                    archive.writestr(info, path.read_bytes())
+        return output
+
+    def test_identity_requires_fingerprint_team_and_real_keychain(self):
+        keychain = self.root / "temporary.keychain-db"
+        keychain.touch()
+        valid = {
+            "APPLE_SIGN_ID": "A" * 40,
+            "APPLE_TEAM_ID": "TEAMID1234",
+            "APPLE_KEYCHAIN": str(keychain),
+        }
+        with patch.dict(os.environ, valid, clear=True):
+            fingerprint, team, found, requirement = notarize.signing_environment()
+        self.assertEqual(fingerprint, "A" * 40)
+        self.assertEqual(team, "TEAMID1234")
+        self.assertEqual(found, keychain)
+        self.assertIn("TEAMID1234", requirement)
+        for changed in (
+            {**valid, "APPLE_SIGN_ID": "short"},
+            {**valid, "APPLE_TEAM_ID": "lowercase"},
+            {**valid, "APPLE_KEYCHAIN": "relative"},
+        ):
+            with patch.dict(os.environ, changed, clear=True):
+                with self.assertRaisesRegex(ValueError, "Invalid Developer ID"):
+                    notarize.signing_environment()
+
+    def test_extract_rejects_links_and_parent_entries(self):
+        archive = self.archive()
+        extracted = self.root / "extracted"
+        app = notarize.extract_app(archive, extracted)
+        self.assertEqual(macos_native.verify_layout(app)["bundle_id"], macos_native.BUNDLE_ID)
+
+        unsafe = self.root / "unsafe.zip"
+        with ZipFile(unsafe, "w") as output:
+            output.writestr(f"{macos_native.APP_NAME}.app/../outside", b"bad")
+        with self.assertRaisesRegex(ValueError, "Unsafe or unexpected"):
+            notarize.extract_app(unsafe, self.root / "unsafe")
+
+        linked = self.root / "linked.zip"
+        with ZipFile(linked, "w") as output:
+            info = ZipInfo(f"{macos_native.APP_NAME}.app/Contents/Helpers/adamctl")
+            info.external_attr = (stat.S_IFLNK | 0o777) << 16
+            output.writestr(info, b"/outside")
+        with self.assertRaisesRegex(ValueError, "Linked native preview"):
+            notarize.extract_app(linked, self.root / "linked")
+
+        extra = self.root / "extra.zip"
+        with ZipFile(extra, "w") as output:
+            output.writestr(f"{macos_native.APP_NAME}.app/Contents/unexpected", b"bad")
+        with self.assertRaisesRegex(ValueError, "Unexpected file"):
+            notarize.extract_app(extra, self.root / "extra")
+
+    def test_extract_enforces_entry_and_size_bounds(self):
+        root = f"{macos_native.APP_NAME}.app/Contents/Resources"
+        too_many = self.root / "too-many.zip"
+        with ZipFile(too_many, "w") as output:
+            for number in range(3):
+                output.writestr(f"{root}/{number}", b"x")
+        with patch.object(notarize, "MAX_ARCHIVE_ENTRIES", 2):
+            with self.assertRaisesRegex(ValueError, "too many entries"):
+                notarize.extract_app(too_many, self.root / "many")
+
+        large = self.root / "large.zip"
+        with ZipFile(large, "w") as output:
+            output.writestr(f"{root}/large", b"xxx")
+        with patch.object(notarize, "MAX_ARCHIVE_FILE", 2):
+            with self.assertRaisesRegex(ValueError, "member is too large"):
+                notarize.extract_app(large, self.root / "large")
+        with patch.object(notarize, "MAX_ARCHIVE_TOTAL", 2):
+            with self.assertRaisesRegex(ValueError, "archive is too large"):
+                notarize.extract_app(large, self.root / "total")
+
+    def test_submit_accepts_only_accepted_uuid(self):
+        app = self.root / "Preview.app"
+        app.mkdir()
+        keychain = self.root / "keychain"
+        keychain.touch()
+        accepted = {"status": "Accepted", "id": "a1234567-1234-4567-8901-0123456789ab"}
+        with (
+            patch.object(notarize, "native"),
+            patch.object(notarize, "output", return_value=json.dumps(accepted)) as command,
+            patch("builtins.print"),
+        ):
+            result = notarize.submit(app, keychain)
+        self.assertEqual(result, accepted["id"])
+        args = command.call_args.args
+        self.assertEqual(args[:3], ("/usr/bin/xcrun", "notarytool", "submit"))
+        self.assertIn(notarize.NOTARY_PROFILE, args)
+        self.assertIn(keychain, args)
+
+        for response in (
+            {"status": "Invalid", "id": accepted["id"]},
+            {"status": "Accepted", "id": "not-a-uuid"},
+        ):
+            with (
+                patch.object(notarize, "native"),
+                patch.object(notarize, "output", return_value=json.dumps(response)),
+            ):
+                with self.assertRaisesRegex(ValueError, "Apple"):
+                    notarize.submit(app, keychain)
+
+    def test_signs_helper_then_main_then_outer_app_without_deep(self):
+        app = self.root / "Preview.app"
+        (app / "Contents/Helpers").mkdir(parents=True)
+        (app / "Contents/MacOS").mkdir()
+        (app / "Contents/Helpers/adamctl").touch()
+        (app / "Contents/MacOS" / macos_native.EXECUTABLE).touch()
+        calls = []
+        with patch.object(notarize, "native", side_effect=lambda *args: calls.append(args)):
+            notarize.sign(app, "A" * 40, self.root / "keychain", "-R=requirement")
+        signing = calls[:3]
+        self.assertEqual(signing[0][-1], app / "Contents/Helpers/adamctl")
+        self.assertEqual(signing[1][-1], app / "Contents/MacOS" / macos_native.EXECUTABLE)
+        self.assertEqual(signing[2][-1], app)
+        self.assertTrue(all("runtime" in call and "--timestamp" in call for call in signing))
+        self.assertTrue(all("--deep" not in call for call in signing))
+        self.assertIn("--deep", calls[3])
+
+    def test_architecture_requires_one_matching_slice(self):
+        app = self.root / "Preview.app"
+        (app / "Contents/Helpers").mkdir(parents=True)
+        (app / "Contents/MacOS").mkdir()
+        (app / "Contents/Helpers/adamctl").touch()
+        (app / "Contents/MacOS" / macos_native.EXECUTABLE).touch()
+        with patch.object(notarize, "output", return_value="x86_64"):
+            notarize.verify_architecture(app, "x86_64")
+        with patch.object(notarize, "output", return_value="arm64 x86_64"):
+            with self.assertRaisesRegex(ValueError, "architecture"):
+                notarize.verify_architecture(app, "x86_64")
+
+
+if __name__ == "__main__":
+    unittest.main()

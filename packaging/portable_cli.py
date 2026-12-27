@@ -3,6 +3,7 @@
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -231,6 +232,12 @@ def build() -> Path:
     WORK.mkdir(exist_ok=True, parents=True)
     DIST.mkdir(exist_ok=True)
     binary_dir = WORK / "bin"
+    signing = []
+    identity = os.environ.get("PYINSTALLER_CODESIGN_IDENTITY", "")
+    if sys.platform == "darwin" and identity:
+        if not re.fullmatch(r"[0-9A-Fa-f]{40}", identity):
+            raise RuntimeError("Use the 40-digit Developer ID certificate fingerprint.")
+        signing = ["--codesign-identity", identity]
     subprocess.run(
         [
             sys.executable,
@@ -253,6 +260,7 @@ def build() -> Path:
             "rtmidi",
             "--exclude-module",
             "pynput",
+            *signing,
             "--specpath",
             str(WORK),
             "--workpath",

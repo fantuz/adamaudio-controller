@@ -6,6 +6,7 @@ public enum BridgeClientError: LocalizedError, Equatable, Sendable {
     case malformedResponse
     case responseTooLarge
     case incompatibleProtocol
+    case incompatibleVersion
     case unexpectedResponse
     case timedOut
     case cancelled
@@ -18,6 +19,7 @@ public enum BridgeClientError: LocalizedError, Equatable, Sendable {
         case .malformedResponse: return "The ADAM helper returned an invalid response."
         case .responseTooLarge: return "The ADAM helper response exceeded 64 KiB."
         case .incompatibleProtocol: return "This app and its ADAM helper are incompatible."
+        case .incompatibleVersion: return "The ADAM helper version does not match this app."
         case .unexpectedResponse: return "The ADAM helper returned an unexpected response."
         case .timedOut: return "The ADAM helper did not answer in time."
         case .cancelled: return "The request was cancelled."
@@ -34,6 +36,7 @@ public final class BridgeClient: @unchecked Sendable {
 
     private let helperURL: URL
     private let lock = NSLock()
+    private let startLock = NSLock()
     private let writeLock = NSLock()
     private var process: Process?
     private var writer: FileHandle?
@@ -55,6 +58,7 @@ public final class BridgeClient: @unchecked Sendable {
         params: [String: JSONValue]? = nil,
         timeoutSeconds: Double = 5
     ) async throws -> BridgeResponse {
+        try Task.checkCancellation()
         try startIfNeeded()
         let id = UUID().uuidString.lowercased()
         let request = BridgeRequest(
@@ -74,7 +78,14 @@ public final class BridgeClient: @unchecked Sendable {
                 let timeout = Task { [weak self] in
                     let nanoseconds = UInt64(max(0.1, timeoutSeconds) * 1_000_000_000)
                     try? await Task.sleep(nanoseconds: nanoseconds)
-                    self?.finish(id: id, result: .failure(BridgeClientError.timedOut))
+                    guard !Task.isCancelled else { return }
+                    self?.stop(with: BridgeClientError.timedOut)
+                }
+                if Task.isCancelled {
+                    timeout.cancel()
+                    self.stop()
+                    continuation.resume(throwing: BridgeClientError.cancelled)
+                    return
                 }
                 lock.lock()
                 pending[id] = Pending(continuation: continuation, timeout: timeout)
@@ -85,18 +96,22 @@ public final class BridgeClient: @unchecked Sendable {
                     defer { writeLock.unlock() }
                     try handle?.write(contentsOf: data)
                     if handle == nil {
-                        finish(id: id, result: .failure(BridgeClientError.helperExited))
+                        stop(with: BridgeClientError.helperExited)
                     }
                 } catch {
-                    finish(id: id, result: .failure(BridgeClientError.writeFailed))
+                    stop(with: BridgeClientError.writeFailed)
                 }
             }
         } onCancel: {
-            self.finish(id: id, result: .failure(BridgeClientError.cancelled))
+            self.stop(with: BridgeClientError.cancelled)
         }
     }
 
     public func stop() {
+        stop(with: BridgeClientError.helperExited)
+    }
+
+    private func stop(with error: Error) {
         lock.lock()
         let process = self.process
         let reader = self.reader
@@ -109,23 +124,29 @@ public final class BridgeClient: @unchecked Sendable {
         pending.removeAll()
         lock.unlock()
         reader?.readabilityHandler = nil
+        process?.terminationHandler = nil
         try? writer?.close()
         if process?.isRunning == true {
             process?.terminate()
         }
         for item in waiting {
             item.timeout.cancel()
-            item.continuation.resume(throwing: BridgeClientError.helperExited)
+            item.continuation.resume(throwing: error)
         }
     }
 
     private func startIfNeeded() throws {
+        startLock.lock()
+        defer { startLock.unlock() }
         lock.lock()
-        if process?.isRunning == true {
+        let active = process?.isRunning == true
+        let stale = process != nil
+        if active {
             lock.unlock()
             return
         }
         lock.unlock()
+        if stale { stop() }
         guard FileManager.default.isExecutableFile(atPath: helperURL.path) else {
             throw BridgeClientError.helperMissing
         }
@@ -139,38 +160,43 @@ public final class BridgeClient: @unchecked Sendable {
         process.standardInput = input
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
-        output.fileHandleForReading.readabilityHandler = { [weak self] handle in
+        output.fileHandleForReading.readabilityHandler = { [weak self, weak process] handle in
+            guard let process else { return }
             let data = handle.availableData
             if data.isEmpty {
-                self?.failAll(BridgeClientError.helperExited)
+                self?.processFailed(process)
             } else {
-                self?.receive(data)
+                self?.receive(data, from: process)
             }
         }
-        process.terminationHandler = { [weak self] _ in
-            self?.failAll(BridgeClientError.helperExited)
-        }
-        do {
-            try process.run()
-        } catch {
-            output.fileHandleForReading.readabilityHandler = nil
-            throw BridgeClientError.helperMissing
+        process.terminationHandler = { [weak self, weak process] _ in
+            guard let process else { return }
+            self?.processFailed(process)
         }
         lock.lock()
         self.process = process
         self.writer = input.fileHandleForWriting
         self.reader = output.fileHandleForReading
         lock.unlock()
+        do {
+            try process.run()
+        } catch {
+            stop()
+            throw BridgeClientError.helperMissing
+        }
     }
 
-    private func receive(_ data: Data) {
+    private func receive(_ data: Data, from source: Process) {
         var lines: [Data] = []
         lock.lock()
+        guard process === source else {
+            lock.unlock()
+            return
+        }
         buffer.append(data)
         if buffer.count > nativeBridgeMaximumFrame && !buffer.contains(0x0A) {
             lock.unlock()
-            failAll(BridgeClientError.responseTooLarge)
-            stop()
+            stop(with: BridgeClientError.responseTooLarge)
             return
         }
         while let newline = buffer.firstIndex(of: 0x0A) {
@@ -178,8 +204,7 @@ public final class BridgeClient: @unchecked Sendable {
             buffer.removeSubrange(...newline)
             if line.count > nativeBridgeMaximumFrame {
                 lock.unlock()
-                failAll(BridgeClientError.responseTooLarge)
-                stop()
+                stop(with: BridgeClientError.responseTooLarge)
                 return
             }
             lines.append(Data(line))
@@ -193,32 +218,34 @@ public final class BridgeClient: @unchecked Sendable {
                 guard let id = response.id else {
                     throw BridgeClientError.unexpectedResponse
                 }
-                finish(id: id, result: .success(response))
+                if !finish(id: id, result: .success(response)) {
+                    throw BridgeClientError.unexpectedResponse
+                }
             } catch let error as BridgeClientError {
-                failAll(error)
+                stop(with: error)
+                return
             } catch {
-                failAll(BridgeClientError.malformedResponse)
+                stop(with: BridgeClientError.malformedResponse)
+                return
             }
         }
     }
 
-    private func finish(id: String, result: Result<BridgeResponse, Error>) {
+    @discardableResult
+    private func finish(id: String, result: Result<BridgeResponse, Error>) -> Bool {
         lock.lock()
         let item = pending.removeValue(forKey: id)
         lock.unlock()
-        guard let item else { return }
+        guard let item else { return false }
         item.timeout.cancel()
         item.continuation.resume(with: result)
+        return true
     }
 
-    private func failAll(_ error: Error) {
+    private func processFailed(_ candidate: Process) {
         lock.lock()
-        let waiting = Array(pending.values)
-        pending.removeAll()
+        let current = process === candidate
         lock.unlock()
-        for item in waiting {
-            item.timeout.cancel()
-            item.continuation.resume(throwing: error)
-        }
+        if current { stop(with: BridgeClientError.helperExited) }
     }
 }

@@ -3,6 +3,19 @@ import XCTest
 @testable import ADAMControllerBridge
 
 final class BridgeModelsTests: XCTestCase {
+    private func helperScript(_ body: String) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let script = folder.appendingPathComponent("helper")
+        try ("#!/bin/sh\n" + body + "\n").write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o700], atPath: script.path
+        )
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        return script
+    }
+
     func testDecodesVersionedFixtureAndIgnoresFutureFields() throws {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "hello", withExtension: "json", subdirectory: "Fixtures"))
         var object = try XCTUnwrap(
@@ -14,6 +27,7 @@ final class BridgeModelsTests: XCTestCase {
             from: JSONSerialization.data(withJSONObject: object)
         )
         try response.validate(expectedID: "fixture")
+        try response.validate(expectedVersion: "4.1.0")
         XCTAssertFalse(response.state.demoEnabled)
         XCTAssertEqual(response.state.profiles.map(\.model), ["A7V", "Sub8 PRO"])
         XCTAssertTrue(response.state.profiles[0].controls)
@@ -32,6 +46,14 @@ final class BridgeModelsTests: XCTestCase {
         )
         XCTAssertThrowsError(try response.validate()) { error in
             XCTAssertEqual(error as? BridgeClientError, .incompatibleProtocol)
+        }
+        object["protocol"] = 1
+        let wrongVersion = try JSONDecoder().decode(
+            BridgeResponse.self,
+            from: JSONSerialization.data(withJSONObject: object)
+        )
+        XCTAssertThrowsError(try wrongVersion.validate(expectedVersion: "9.9.9")) { error in
+            XCTAssertEqual(error as? BridgeClientError, .incompatibleVersion)
         }
 
         let request = BridgeRequest(
@@ -60,6 +82,52 @@ final class BridgeModelsTests: XCTestCase {
         }
     }
 
+    func testTimeoutTerminatesSessionAndRetryDoesNotHang() async throws {
+        let helper = try helperScript("read line\nsleep 5")
+        let client = BridgeClient(helperURL: helper)
+        defer { client.stop() }
+        for _ in 0..<2 {
+            do {
+                _ = try await client.request("hello", timeoutSeconds: 0.1)
+                XCTFail("Silent helper unexpectedly answered")
+            } catch {
+                XCTAssertEqual(error as? BridgeClientError, .timedOut)
+            }
+        }
+    }
+
+    func testCancellationTerminatesSession() async throws {
+        let helper = try helperScript("read line\nsleep 5")
+        let client = BridgeClient(helperURL: helper)
+        defer { client.stop() }
+        let request = Task { try await client.request("hello", timeoutSeconds: 5) }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        request.cancel()
+        do {
+            _ = try await request.value
+            XCTFail("Cancelled helper request unexpectedly answered")
+        } catch {
+            XCTAssertEqual(error as? BridgeClientError, .cancelled)
+        }
+    }
+
+    func testMalformedReplyAndHelperExitFailClosed() async throws {
+        for (body, expected) in [
+            ("read line\nprintf 'not-json\\n'", BridgeClientError.malformedResponse),
+            ("exit 7", BridgeClientError.helperExited),
+        ] {
+            let client = BridgeClient(helperURL: try helperScript(body))
+            defer { client.stop() }
+            do {
+                _ = try await client.request("hello", timeoutSeconds: 1)
+                XCTFail("Broken helper unexpectedly answered")
+            } catch {
+                let actual = error as? BridgeClientError
+                XCTAssertTrue(actual == expected || (expected == .helperExited && actual == .writeFailed))
+            }
+        }
+    }
+
     func testPackagedHelperIntegrationWhenProvided() async throws {
         guard let path = ProcessInfo.processInfo.environment["ADAMCTL_PATH"], !path.isEmpty else {
             throw XCTSkip("ADAMCTL_PATH is set by the macOS package job")
@@ -68,6 +136,13 @@ final class BridgeModelsTests: XCTestCase {
         defer { client.stop() }
         let hello = try await client.request("hello")
         try hello.validate()
+        if let expected = ProcessInfo.processInfo.environment["ADAM_EXPECTED_VERSION"] {
+            try hello.validate(expectedVersion: expected)
+        }
+        async let firstState = client.request("state")
+        async let secondState = client.request("state")
+        let states = try await [firstState, secondState]
+        XCTAssertEqual(states.map(\.state.revision), [0, 0])
         let enabled = try await client.request(
             "enable_demo",
             expectedRevision: hello.state.revision,

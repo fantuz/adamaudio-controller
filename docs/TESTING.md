@@ -15,6 +15,7 @@ Run the Python contract and existing offline checks first:
 ```sh
 python -m unittest -v tests.test_nativebridge tests.test_readiness
 python -m unittest -v tests.test_macos_native
+python -m unittest -v tests.test_macos_notarization
 python -m ruff check .
 ```
 

@@ -136,6 +136,7 @@ def helper_smoke(helper: Path) -> dict:
     if (
         len(rows) != 3
         or not all(row.get("ok") for row in rows)
+        or any(row.get("version") != VERSION for row in rows)
         or rows[-1]["state"]["gain_db"] != -0.5
         or child.stderr
     ):
@@ -193,16 +194,31 @@ def build() -> Path:
         ).strip()
     )
     executable = bin_path / EXECUTABLE
+    source_sha = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, timeout=30
+    ).strip()
+    if len(source_sha) != 40 or any(character not in "0123456789abcdef" for character in source_sha):
+        raise RuntimeError("Could not identify the native preview source revision.")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="adam-native-", dir=OUTPUT) as folder:
         root = Path(folder)
         app = stage_app(executable, helper, root / f"{APP_NAME}.app")
         before = verify_layout(app)
         helper_smoke(app / "Contents" / "Helpers" / "adamctl")
-        ad_hoc_sign(app)
+        signing = os.environ.get("ADAM_NATIVE_SIGNING", "ad-hoc")
+        if signing == "ad-hoc":
+            ad_hoc_sign(app)
+        elif signing != "skip":
+            raise RuntimeError("ADAM_NATIVE_SIGNING must be ad-hoc or skip.")
         output = OUTPUT / f"ADAM-Controller-Swift-Preview-{VERSION}-macos-{arch}.zip"
         archive(app, output)
-        receipt = {**before, "archive_sha256": digest(output), "signing": "ad-hoc"}
+        receipt = {
+            **before,
+            "architecture": arch,
+            "source_sha": source_sha,
+            "archive_sha256": digest(output),
+            "signing": signing,
+        }
         receipt_path = output.with_suffix(".json")
         receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
         return output

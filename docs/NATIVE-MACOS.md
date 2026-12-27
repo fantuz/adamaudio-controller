@@ -74,6 +74,19 @@ certificate and API-key material must never enter the repository, artifact or
 logs. If credentials or Apple acceptance are unavailable, notarization is
 **BLOCKED/NOT RUN**, not passed.
 
+The tag-only entry point is `packaging/apple_keychain_native.sh`. It checks the
+repository, tag, source revision, version, architecture, Developer ID
+fingerprint and team before importing anything. The script uses the pinned Apple
+Developer ID G2 intermediate, an App Store Connect API key and a temporary
+keychain. `packaging/notarize_macos_native.py` verifies the qualified input and
+receipt, signs the helper and app explicitly, rejects unsafe archive members,
+records Apple's submission UUID and reopens the final stapled ZIP for checks.
+The separate **Sign and notarize native macOS preview** workflow can be
+dispatched only with a release tag selected. It rebuilds the one-file helper
+with PyInstaller's Developer ID option after the temporary keychain is ready,
+then creates and notarizes both native architectures. The resulting artifacts
+remain workflow evidence; they are not added to the public release inventory.
+
 Do not add the preview to the public release inventory or replace the existing
 macOS download until #211–#213 pass and the maintainer separately authorizes the
 cutover. Live A7V control, calibration, phone, microphone and playback belong to

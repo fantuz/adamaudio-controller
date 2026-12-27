@@ -56,6 +56,7 @@ jobs:
       - name: Compile and test the native macOS preview contract
         if: runner.os == 'macOS'
         run: |
+          bash -n packaging/apple_keychain_native.sh
           swift test --package-path native/macos
           swift build --package-path native/macos -c release
       - name: Run offline tests
@@ -72,7 +73,9 @@ jobs:
       - name: Test the native preview with the packaged helper
         if: runner.os == 'macOS'
         run: |
-          ADAMCTL_PATH="$PWD/build/portable-cli/bin/adamctl" swift test --package-path native/macos
+          ADAM_EXPECTED_VERSION="$(python -c 'from adamcontroller import __version__; print(__version__)')" \
+            ADAMCTL_PATH="$PWD/build/portable-cli/bin/adamctl" \
+            swift test --package-path native/macos
           python packaging/macos_native.py
       - uses: actions/upload-artifact@v7
         with:

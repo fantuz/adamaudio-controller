@@ -15,9 +15,15 @@ private func helperURL() -> URL {
         .appendingPathComponent("adamctl", isDirectory: false)
 }
 
+private func appVersion() -> String {
+    Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+}
+
 @main
 struct ADAMControllerMacApp: App {
-    @StateObject private var model = ControllerViewModel(helperURL: helperURL())
+    @StateObject private var model = ControllerViewModel(
+        helperURL: helperURL(), expectedVersion: appVersion()
+    )
 
     var body: some Scene {
         WindowGroup("ADAM Controller Native Preview") {

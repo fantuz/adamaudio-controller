@@ -6,7 +6,11 @@ struct ContentView: View {
 
     private var state: DemoState? { model.state }
     private var busy: Bool {
-        model.phase == .connecting || model.phase == .runningChecks
+        model.phase == .connecting || model.phase == .working || model.phase == .runningChecks
+    }
+    private var failed: Bool {
+        if case .failed = model.phase { return true }
+        return false
     }
 
     var body: some View {
@@ -56,6 +60,7 @@ struct ContentView: View {
                         )
                     )
                     .accessibilityHint("Uses simulated data only and never connects to a monitor")
+                    .disabled(failed)
                     Spacer()
                     Picker(
                         "Model",
@@ -70,7 +75,7 @@ struct ContentView: View {
                         }
                     }
                     .frame(width: 220)
-                    .disabled(state?.demoEnabled != true)
+                    .disabled(state?.demoEnabled != true || failed)
                     .accessibilityIdentifier("demo-profile")
                 }
 
@@ -100,7 +105,7 @@ struct ContentView: View {
                     Spacer()
                     Button("Reset", action: model.reset)
                 }
-                .disabled(state?.controlsEnabled != true || busy)
+                .disabled(state?.controlsEnabled != true || busy || failed)
 
                 if state?.demoEnabled == true && state?.controlsEnabled == false {
                     Label(
@@ -123,7 +128,7 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button("Run offline checks", action: model.runChecks)
-                        .disabled(state == nil || busy)
+                        .disabled(state == nil || busy || failed)
                         .accessibilityIdentifier("run-offline-checks")
                 }
                 if let report = model.report {
