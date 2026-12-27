@@ -107,9 +107,12 @@ The separate **Sign and notarize native macOS preview** workflow can be
 dispatched only with a release tag selected. It rebuilds the one-file helper
 with PyInstaller's Developer ID option after the temporary keychain is ready,
 then creates and notarizes both native architectures. The resulting artifacts
-remain workflow evidence; they are not added to the public release inventory.
+first enter a private draft release. Receipt validation, the exact draft
+inventory and the required Intel macOS 15 hands-on pass must complete before
+those unchanged bytes can be published as separate preview downloads.
 
-Do not add the preview to the public release inventory or replace the existing
-macOS download until #211–#213 pass and the maintainer separately authorizes the
-cutover. Live A7V control, calibration, phone, microphone and playback belong to
-later native milestones and retain the existing Python safety engine.
+The maintainer has authorized a qualified SwiftUI **Preview** in the v4.1.0
+release, alongside the existing PySide macOS download. This does not authorize
+replacement of the PySide fallback. Live A7V control, calibration, phone,
+microphone and playback belong to later native milestones and retain the
+existing Python safety engine.

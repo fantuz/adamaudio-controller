@@ -1,6 +1,7 @@
 import json
 import os
 import stat
+import subprocess
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -104,6 +105,14 @@ class NativeMacNotarizationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unexpected file"):
             notarize.extract_app(extra, self.root / "extra")
 
+        missing = self.root / "missing-helper.zip"
+        with ZipFile(archive) as source, ZipFile(missing, "w") as output:
+            for entry in source.infolist():
+                if not entry.filename.endswith("Contents/Helpers/adamctl"):
+                    output.writestr(entry, source.read(entry))
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            notarize.extract_app(missing, self.root / "missing")
+
     def test_extract_enforces_entry_and_size_bounds(self):
         root = f"{macos_native.APP_NAME}.app/Contents/Resources"
         too_many = self.root / "too-many.zip"
@@ -182,14 +191,80 @@ class NativeMacNotarizationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "architecture"):
                 notarize.verify_architecture(app, "x86_64")
 
+    def test_notarize_rejects_wrong_receipt_and_nonempty_output(self):
+        archive = self.archive()
+        source_sha = "a" * 40
+        receipt = {
+            "format": "adamaudio-controller/native-preview-receipt",
+            "version": macos_native.VERSION,
+            "source_sha": source_sha,
+            "architecture": "x86_64",
+            "archive_sha256": "0" * 64,
+        }
+        receipt_path = archive.with_suffix(".json")
+        receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+        with (
+            patch.object(notarize.sys, "platform", "darwin"),
+            patch.object(notarize, "output", return_value=source_sha),
+        ):
+            with self.assertRaisesRegex(ValueError, "receipt or checksum"):
+                notarize.notarize(archive, self.root / "output", macos_native.VERSION, source_sha)
+
+        receipt["archive_sha256"] = macos_native.digest(archive)
+        receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+        occupied = self.root / "occupied"
+        occupied.mkdir()
+        (occupied / "old").write_text("old", encoding="utf-8")
+        with (
+            patch.object(notarize.sys, "platform", "darwin"),
+            patch.object(notarize, "output", return_value=source_sha),
+        ):
+            with self.assertRaisesRegex(ValueError, "new or empty"):
+                notarize.notarize(archive, occupied, macos_native.VERSION, source_sha)
+
+    def test_verification_fails_without_ticket_or_gatekeeper_acceptance(self):
+        app = macos_native.stage_app(
+            self.executable("swift-verify"),
+            self.executable("helper-verify"),
+            self.root / "Verify.app",
+            macos_native.VERSION,
+        )
+
+        def missing_ticket(*args, **_kwargs):
+            if "stapler" in args:
+                raise subprocess.CalledProcessError(1, args)
+
+        with patch.object(notarize, "native", side_effect=missing_ticket):
+            with self.assertRaises(subprocess.CalledProcessError):
+                notarize.verify_notarized(app, "-R=requirement")
+
+        def gatekeeper_refusal(*args, **_kwargs):
+            if args and args[0] == "/usr/sbin/spctl":
+                raise subprocess.CalledProcessError(1, args)
+
+        with (
+            patch.object(notarize, "native", side_effect=gatekeeper_refusal),
+            patch.object(
+                macos_native,
+                "helper_smoke",
+                return_value={"state": {"gain_db": -0.5}},
+            ),
+        ):
+            with self.assertRaises(subprocess.CalledProcessError):
+                notarize.verify_notarized(app, "-R=requirement")
+
     def test_workflow_uses_protected_tag_only_signing_environment(self):
         workflow = (_ROOT / ".github/workflows/native-macos-notarize.yml").read_text(
             encoding="utf-8"
         )
-        job_header = workflow.split("steps:", 1)[0]
+        notarize_header = workflow.split("  notarize:", 1)[1].split("    steps:", 1)[0]
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertIn("if: startsWith(github.ref, 'refs/tags/v')", workflow)
+        self.assertIn('[[ "$GITHUB_REF" == "refs/tags/$tag" ]]', workflow)
+        self.assertIn('[[ "$(git log -1 --format=%s)" == "Release $tag "* ]]', workflow)
         self.assertIn("environment: apple-signing", workflow)
+        self.assertIn("cancel-in-progress: false", workflow)
+        self.assertIn("Assemble complete private release draft", workflow)
+        self.assertNotIn("--draft=false", workflow)
         for secret in (
             "APPLE_CERTIFICATE_P12",
             "APPLE_CERTIFICATE_PASSWORD",
@@ -199,8 +274,15 @@ class NativeMacNotarizationTests(unittest.TestCase):
             "APPLE_API_KEY_ID",
             "APPLE_API_KEY_P8",
         ):
-            self.assertNotIn(f"secrets.{secret}", job_header)
+            self.assertNotIn(f"secrets.{secret}", notarize_header)
             self.assertIn(f"{secret}: ${{{{ secrets.{secret} }}}}", workflow)
+
+        build_workflow = (_ROOT / ".github/workflows/build.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("packaging/release.py --standard", build_workflow)
+        self.assertIn("Stage GitHub release draft", build_workflow)
+        self.assertNotIn("--draft=false", build_workflow)
 
     def test_signing_script_accepts_raw_pem_api_key_without_search_list_changes(self):
         script = (_PACKAGING / "apple_keychain_native.sh").read_text(encoding="utf-8")

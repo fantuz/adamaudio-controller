@@ -39,6 +39,13 @@ stapling and verify a fresh extraction with strict `codesign`, `spctl`, stapler
 and the helper integration. Record missing credentials or Apple refusal as
 **BLOCKED/NOT RUN**.
 
+Publication uses two phases. The release commit first stages the existing
+cross-platform packages in a private draft. The tag-only signing workflow then
+adds the two receipt-verified stapled preview ZIPs and regenerates all aliases,
+the manifest and checksums, but leaves the draft private. Publish those exact
+unchanged bytes only after the Intel macOS 15 and Windows Sandbox acceptance
+records pass. Preserve a failed or cancelled hosted attempt beside its retest.
+
 On the Intel MacBook Pro with macOS 15, use the downloaded stapled ZIP. Record
 Gatekeeper launch, version/helper identity, each A Series Demo profile, linked
 half-steps, Mute, Dim, reset, Sub PRO locking, cancellation/retry, relaunch,

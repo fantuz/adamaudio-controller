@@ -115,7 +115,7 @@ jobs:
           compression-level: 0
 
   publish:
-    name: Publish GitHub release
+    name: Stage GitHub release draft
     needs: installers
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v')
     runs-on: ubuntu-latest
@@ -132,8 +132,8 @@ jobs:
           merge-multiple: true
           path: release
       - name: Check release assets and generate download table
-        run: python3 packaging/release.py
-      - name: Publish the tested commit once all files are uploaded
+        run: python3 packaging/release.py --standard
+      - name: Stage the tested standard packages in a private draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -148,6 +148,6 @@ jobs:
           fi
           gh release upload "$tag" release/* --clobber
           gh release view "$tag" --json assets > build/uploaded.json
-          python3 packaging/release.py --verify-uploads
-          gh release edit "$tag" --draft=false --latest
+          python3 packaging/release.py --standard --verify-uploads
+          echo 'The draft remains private until both stapled SwiftUI previews and hands-on acceptance pass.' >> "$GITHUB_STEP_SUMMARY"
           gh release view "$tag" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"

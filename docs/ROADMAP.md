@@ -14,12 +14,12 @@ supported fallback. Intel and Apple-silicon hosted builds cover source and
 package behavior; visible and Gatekeeper acceptance is limited to the available
 Intel MacBook Pro on macOS 15.
 
-Developer ID signing, hardened runtime, `notarytool` acceptance and stapling are
-release gates, not inferred from an unsigned build. The preview does not replace
-the existing Mac download until bridge, package and hands-on gates in
-[#211–#213](https://github.com/fantuz/adamaudio-controller/issues/211) pass and a
-separate cutover is authorized. Live monitor control, calibration, phone,
-microphone and playback stay outside v4.1 and **NOT RUN**.
+Developer ID signing, hardened runtime, `notarytool` acceptance, stapling and
+the Intel macOS 15 hands-on pass are release gates, not inferred from an unsigned
+build. Once those gates pass, v4.1.0 may publish the SwiftUI app as a separate
+**Preview** asset alongside the existing Mac download. Replacement of the
+PySide fallback remains a later cutover. Live monitor control, calibration,
+phone, microphone and playback stay outside v4.1 and **NOT RUN**.
 
 ## v4.0.0 · Studio workflow and evidence handoff
 
