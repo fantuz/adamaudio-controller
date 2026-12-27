@@ -182,6 +182,33 @@ class NativeMacNotarizationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "architecture"):
                 notarize.verify_architecture(app, "x86_64")
 
+    def test_workflow_uses_protected_tag_only_signing_environment(self):
+        workflow = (_ROOT / ".github/workflows/native-macos-notarize.yml").read_text(
+            encoding="utf-8"
+        )
+        job_header = workflow.split("steps:", 1)[0]
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("if: startsWith(github.ref, 'refs/tags/v')", workflow)
+        self.assertIn("environment: apple-signing", workflow)
+        for secret in (
+            "APPLE_CERTIFICATE_P12",
+            "APPLE_CERTIFICATE_PASSWORD",
+            "APPLE_SIGN_ID",
+            "APPLE_TEAM_ID",
+            "APPLE_API_ISSUER",
+            "APPLE_API_KEY_ID",
+            "APPLE_API_KEY_P8",
+        ):
+            self.assertNotIn(f"secrets.{secret}", job_header)
+            self.assertIn(f"{secret}: ${{{{ secrets.{secret} }}}}", workflow)
+
+    def test_signing_script_accepts_raw_pem_api_key_without_search_list_changes(self):
+        script = (_PACKAGING / "apple_keychain_native.sh").read_text(encoding="utf-8")
+        self.assertIn('printf \'%s\\n\' "$APPLE_API_KEY_P8"', script)
+        self.assertIn('openssl pkey -in "$private/notary.p8" -noout -check', script)
+        self.assertNotIn('"$APPLE_API_KEY_P8" | base64', script)
+        self.assertNotIn("security list-keychains", script)
+
 
 if __name__ == "__main__":
     unittest.main()

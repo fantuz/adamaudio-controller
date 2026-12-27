@@ -85,9 +85,11 @@ Keep all seven values in the protected `apple-signing` GitHub environment, not
 as repository secrets: `APPLE_CERTIFICATE_P12`,
 `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGN_ID`, `APPLE_TEAM_ID`,
 `APPLE_API_ISSUER`, `APPLE_API_KEY_ID` and `APPLE_API_KEY_P8`. The P12 must be
-password protected. The workflow may create only a temporary keychain and must
-delete it on success or failure. A ZIP is not stapled directly: staple and
-verify the enclosed app before producing the final ZIP.
+password protected and stored as Base64. Store the P8 as its original PEM text,
+including the BEGIN/END lines; do not Base64-wrap it a second time. The workflow
+exposes these secrets only to the signing step, may create only a temporary
+keychain and must delete it on success or failure. A ZIP is not stapled directly:
+staple and verify the enclosed app before producing the final ZIP.
 
 The tag-only entry point is `packaging/apple_keychain_native.sh`. It checks the
 repository, tag, source revision, version, architecture, Developer ID

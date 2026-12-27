@@ -32,7 +32,8 @@ trap cleanup EXIT
 
 printf '%s' "$APPLE_CERTIFICATE_P12" | base64 -D > "$private/identity.p12"
 p12_password=$APPLE_CERTIFICATE_PASSWORD
-printf '%s' "$APPLE_API_KEY_P8" | base64 -D > "$private/notary.p8"
+printf '%s\n' "$APPLE_API_KEY_P8" > "$private/notary.p8"
+openssl pkey -in "$private/notary.p8" -noout -check >/dev/null
 unset APPLE_CERTIFICATE_P12 APPLE_CERTIFICATE_PASSWORD APPLE_API_KEY_P8
 
 curl --fail --silent --show-error --max-time 45 --retry 2 \
@@ -48,7 +49,6 @@ unset p12_password
 rm -f "$private/identity.p12"
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$APPLE_KEYCHAIN" >/dev/null
 unset password
-security list-keychains -d user -s "$APPLE_KEYCHAIN"
 security find-identity -v -p codesigning "$APPLE_KEYCHAIN" |
     awk -v id="$APPLE_SIGN_ID" 'toupper($2) == toupper(id) && /"Developer ID Application: / { found=1 }
         END { exit !found }' || {

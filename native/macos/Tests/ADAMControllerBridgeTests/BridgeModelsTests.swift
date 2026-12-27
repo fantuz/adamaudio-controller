@@ -113,7 +113,9 @@ final class BridgeModelsTests: XCTestCase {
 
     func testMalformedReplyAndHelperExitFailClosed() async throws {
         for (body, expected) in [
-            ("read line\nprintf 'not-json\\n'", BridgeClientError.malformedResponse),
+            // Keep the helper alive after writing so this fixture tests malformed
+            // output rather than racing the stdout reader against process exit.
+            ("read line\nprintf 'not-json\\n'\nread line", BridgeClientError.malformedResponse),
             ("exit 7", BridgeClientError.helperExited),
         ] {
             let client = BridgeClient(helperURL: try helperScript(body))
@@ -123,7 +125,10 @@ final class BridgeModelsTests: XCTestCase {
                 XCTFail("Broken helper unexpectedly answered")
             } catch {
                 let actual = error as? BridgeClientError
-                XCTAssertTrue(actual == expected || (expected == .helperExited && actual == .writeFailed))
+                XCTAssertTrue(
+                    actual == expected || (expected == .helperExited && actual == .writeFailed),
+                    "Expected \(expected), got \(String(describing: actual))"
+                )
             }
         }
     }

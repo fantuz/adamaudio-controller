@@ -11,6 +11,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     name: ${{ matrix.arch }} Developer ID preview
     runs-on: ${{ matrix.os }}
+    environment: apple-signing
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -20,13 +21,6 @@ jobs:
           - {os: macos-26, arch: arm64}
     env:
       MACOS_ARCH: ${{ matrix.arch }}
-      APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
-      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      APPLE_SIGN_ID: ${{ secrets.APPLE_SIGN_ID }}
-      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -42,6 +36,14 @@ jobs:
       - name: Install reviewed build dependencies
         run: python -m pip install -r packaging/requirements-build.txt
       - name: Build, sign, notarize and reopen the native preview
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_SIGN_ID: ${{ secrets.APPLE_SIGN_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: bash packaging/apple_keychain_native.sh
       - uses: actions/upload-artifact@v7
         with:
