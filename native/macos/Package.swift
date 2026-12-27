@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ADAMControllerNative",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS("15.0")],
     products: [
         .library(name: "ADAMControllerBridge", targets: ["ADAMControllerBridge"]),
         .executable(name: "ADAMControllerMac", targets: ["ADAMControllerMac"]),

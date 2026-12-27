@@ -71,7 +71,9 @@ jobs:
         run: python packaging/portable_cli.py
       - name: Test the native preview with the packaged helper
         if: runner.os == 'macOS'
-        run: ADAMCTL_PATH="$PWD/build/portable-cli/bin/adamctl" swift test --package-path native/macos
+        run: |
+          ADAMCTL_PATH="$PWD/build/portable-cli/bin/adamctl" swift test --package-path native/macos
+          python packaging/macos_native.py
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.os }}

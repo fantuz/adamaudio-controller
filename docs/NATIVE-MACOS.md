@@ -44,6 +44,7 @@ swift test --package-path native/macos
 swift build --package-path native/macos -c release
 ADAMCTL_PATH="$PWD/build/portable-cli/bin/adamctl" \
   swift test --package-path native/macos
+python packaging/macos_native.py
 ```
 
 The ordinary Python suite pins the same protocol fixture and proves the helper's
