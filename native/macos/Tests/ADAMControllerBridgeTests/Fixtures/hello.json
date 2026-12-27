@@ -1,0 +1,21 @@
+{
+  "format": "adamaudio-controller/native-bridge",
+  "protocol": 1,
+  "id": "fixture",
+  "ok": true,
+  "version": "4.1.0",
+  "capabilities": ["offline-readiness", "demo-controls"],
+  "state": {
+    "revision": 0,
+    "demo_enabled": false,
+    "profile": null,
+    "gain_db": 0.0,
+    "muted": false,
+    "dimmed": false,
+    "profiles": [
+      {"model": "A7V", "family": "A Series", "controls": true},
+      {"model": "Sub8 PRO", "family": "Sub PRO", "controls": false}
+    ],
+    "controls_enabled": false
+  }
+}

@@ -355,6 +355,12 @@ def _verify(args):
     return 0 if result["status"] == "ok" else 1
 
 
+def _native_bridge(_args):
+    from .nativebridge import serve
+
+    return serve()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="adamctl" if getattr(sys, "frozen", False) else "python -m adamcontroller.cli",
@@ -362,6 +368,12 @@ def main(argv=None):
     )
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(required=True)
+    bridge = commands.add_parser(
+        "native-bridge",
+        help=argparse.SUPPRESS,
+        description="Private offline helper for the native macOS preview.",
+    )
+    bridge.set_defaults(run=_native_bridge)
     models = commands.add_parser("models", help="List model support offline.")
     checks = commands.add_parser("self-test", help="Run offline checks on simulated data.")
     verify = commands.add_parser(

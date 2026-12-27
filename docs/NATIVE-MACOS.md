@@ -1,0 +1,79 @@
+# Native macOS preview
+
+[Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) ·
+[Bridge and SwiftUI #211](https://github.com/fantuz/adamaudio-controller/issues/211) ·
+[Signing and notarization #212](https://github.com/fantuz/adamaudio-controller/issues/212) ·
+[Qualification #213](https://github.com/fantuz/adamaudio-controller/issues/213)
+
+The first native macOS 15 interface is a separate **preview**. It does not
+replace the PySide desktop application, connect to a monitor or claim feature
+parity. It starts offline with Demo data disabled.
+
+## Architecture
+
+```text
+SwiftUI preview
+    ↕ bounded JSON Lines over private stdin/stdout
+bundled adamctl helper
+    └── Python control, recovery and analysis engine
+```
+
+The app launches its architecture-matched helper with `Process`. It does not
+use a shell, a localhost port, TLS or embedded Python. Standard output carries
+protocol JSON only. The first bridge allowlist contains offline readiness and
+in-memory Demo controls. Discovery, LAN control, files, microphone and playback
+are absent from the bridge.
+
+Every request has protocol 1, a unique identifier and, for a mutation, the
+expected state revision. Frames are limited to 64 KiB. Duplicate identifiers,
+stale revisions, unknown methods, malformed messages and unavailable controls
+fail closed. A lost or timed-out helper response is never replayed. Restarting
+creates a fresh offline session.
+
+The preview can opt into A4V, A44H, A7V, A77H or A8H simulation and rehearse a
+linked ±0.5 dB step, Mute, Dim and reset. Sub8 PRO and Sub10 PRO appear as
+read-only profiles. These changes exist only in the helper's memory and do not
+establish hardware behavior.
+
+## Build and test
+
+On macOS 15 or later:
+
+```sh
+swift test --package-path native/macos
+swift build --package-path native/macos -c release
+ADAMCTL_PATH="$PWD/build/portable-cli/bin/adamctl" \
+  swift test --package-path native/macos
+```
+
+The ordinary Python suite pins the same protocol fixture and proves the helper's
+self-test opens no network, audio or file resource. GitHub builds both Intel and
+Apple-silicon targets. Hosted success is source/package evidence, not a visible
+or physical result.
+
+The only available hands-on Mac is an Intel MacBook Pro running macOS 15. Its
+eventual acceptance covers Gatekeeper launch from the downloaded artifact,
+keyboard and VoiceOver labels, resizing, light/dark appearance, Demo behavior,
+idle stability and helper failure recovery. Apple-silicon installation and
+visible behavior remain **NOT RUN**.
+
+## Trust and release boundary
+
+The preview will use a separate bundle identifier until a cutover is approved.
+Pull requests receive no Apple credentials. A reviewed release tag will import
+a Developer ID Application identity into a temporary keychain, sign nested code
+before the outer app with hardened runtime and timestamping, submit through
+`notarytool`, staple the accepted ticket and create the final ZIP afterwards.
+Freshly extracted bytes must pass strict `codesign`, Gatekeeper, stapler and
+helper-integration checks.
+
+The signing design follows the tested pattern in `fantuz/entropy-service`, but
+its scripts and failure cases are independently adapted and tested here. Private
+certificate and API-key material must never enter the repository, artifact or
+logs. If credentials or Apple acceptance are unavailable, notarization is
+**BLOCKED/NOT RUN**, not passed.
+
+Do not add the preview to the public release inventory or replace the existing
+macOS download until #211–#213 pass and the maintainer separately authorizes the
+cutover. Live A7V control, calibration, phone, microphone and playback belong to
+later native milestones and retain the existing Python safety engine.
