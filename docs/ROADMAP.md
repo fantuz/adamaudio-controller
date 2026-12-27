@@ -4,7 +4,8 @@
 
 [Milestone 30](https://github.com/fantuz/adamaudio-controller/milestone/30) ·
 [Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) ·
-[Native design](NATIVE-MACOS.md) · [Procedure](TESTING.md#v410-native-macos-preview)
+[Native design](NATIVE-MACOS.md) · [Procedure](TESTING.md#v410-native-macos-preview) ·
+[Candidate results](VALIDATION-v4.1.0.csv)
 
 The first workstream is a separate macOS 15 SwiftUI preview over a versioned,
 bounded Python helper. It begins offline, enables Demo only by choice and opens

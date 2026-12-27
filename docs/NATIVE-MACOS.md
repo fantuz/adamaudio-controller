@@ -74,6 +74,21 @@ certificate and API-key material must never enter the repository, artifact or
 logs. If credentials or Apple acceptance are unavailable, notarization is
 **BLOCKED/NOT RUN**, not passed.
 
+A Developer ID Application certificate is a **team-wide signing identity**, not
+an app-specific certificate. The same valid identity can sign more than one
+bundle identifier. A separate certificate and private key for this preview is
+an isolation and rotation choice, not an Apple requirement; it must not be
+described as an application registration. Code signing uses that certificate
+and private key, while `notarytool` uses a separate App Store Connect API key.
+
+Keep all seven values in the protected `apple-signing` GitHub environment, not
+as repository secrets: `APPLE_CERTIFICATE_P12`,
+`APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGN_ID`, `APPLE_TEAM_ID`,
+`APPLE_API_ISSUER`, `APPLE_API_KEY_ID` and `APPLE_API_KEY_P8`. The P12 must be
+password protected. The workflow may create only a temporary keychain and must
+delete it on success or failure. A ZIP is not stapled directly: staple and
+verify the enclosed app before producing the final ZIP.
+
 The tag-only entry point is `packaging/apple_keychain_native.sh`. It checks the
 repository, tag, source revision, version, architecture, Developer ID
 fingerprint and team before importing anything. The script uses the pinned Apple

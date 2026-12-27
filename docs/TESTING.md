@@ -4,6 +4,7 @@ Use the [quality standard](QUALITY.md) to choose the required cases and the [bla
 
 ## v4.1.0 native macOS preview
 
+[Candidate results](VALIDATION-v4.1.0.csv) ·
 [Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) ·
 [Bridge #211](https://github.com/fantuz/adamaudio-controller/issues/211) ·
 [Notarization #212](https://github.com/fantuz/adamaudio-controller/issues/212) ·
