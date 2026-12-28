@@ -1,5 +1,25 @@
 # Coverage by model, platform and feature
 
+## v4.2.0 · External DSP semantic interchange
+
+[Guide](EXTERNAL-DSP.md) · [Procedure](TESTING.md#v420-external-dsp-interchange) ·
+[Tracker #215](https://github.com/fantuz/adamaudio-controller/issues/215)
+
+The desktop and CLI produce the same anonymous offline document. Synthetic
+tests cover fixed routing, linked pairs, identity inputs, legacy Sub8 manual
+stages, strict numeric/file limits, checksums and protected exports. The format
+can describe a conflict; it cannot authorize an apply operation.
+
+A7V remains the only physically evidenced control profile in this topology.
+Legacy Sub8 is an offline/manual equipment capability and is not added to the
+ADAM/AES70 registry. Sub8 PRO remains a distinct read-only LAN profile. DSP204
+USB/Ethernet management is owned by a separate adapter and shares no protocol
+or session with ADAM Controller.
+
+Device application, real crossover response, advanced A7V filter clearance,
+microphone, playback and listening are **NOT RUN**. A physical read-only DSP204
+snapshot in the adapter project does not establish any of those results.
+
 ## v4.0.0 · Studio workflow and evidence handoff
 
 [Candidate checks](VALIDATION-v4.0.0.csv) · [Procedure](TESTING.md#v400-verification) · [Tracker #208](https://github.com/fantuz/adamaudio-controller/issues/208)
