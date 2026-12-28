@@ -2,13 +2,14 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
-## v4.1.0 native macOS preview
+## v4.1.1 native macOS preview
 
-[Candidate results](VALIDATION-v4.1.0.csv) ·
+[Candidate results](VALIDATION-v4.1.1.csv) ·
 [Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) ·
 [Bridge #211](https://github.com/fantuz/adamaudio-controller/issues/211) ·
 [Notarization #212](https://github.com/fantuz/adamaudio-controller/issues/212) ·
 [Qualification #213](https://github.com/fantuz/adamaudio-controller/issues/213) ·
+[Private-draft preflight #217](https://github.com/fantuz/adamaudio-controller/issues/217) ·
 [Design](NATIVE-MACOS.md)
 
 Run the Python contract and existing offline checks first:
@@ -19,6 +20,12 @@ python -m unittest -v tests.test_macos_native
 python -m unittest -v tests.test_macos_notarization
 python -m ruff check .
 ```
+
+The workflow regression must prove that the repository defaults to read-only,
+only preflight and final assembly receive `contents: write`, and the protected
+signing matrix does not. Preflight must read the private draft and reject a tag
+whose version, release subject, target commit or draft state differs. Keep the
+failed v4.1.0 preflight as retained evidence beside the v4.1.1 retest.
 
 On both hosted Mac architectures, run Swift unit tests and a release build
 before the Python suite. Build the standalone `adamctl`, then repeat the Swift

@@ -257,10 +257,20 @@ class NativeMacNotarizationTests(unittest.TestCase):
         workflow = (_ROOT / ".github/workflows/native-macos-notarize.yml").read_text(
             encoding="utf-8"
         )
-        notarize_header = workflow.split("  notarize:", 1)[1].split("    steps:", 1)[0]
+        global_header, jobs = workflow.split("jobs:", 1)
+        preflight, after_preflight = jobs.split("  notarize:", 1)
+        notarize, assemble = after_preflight.split("  assemble:", 1)
+        notarize_header = notarize.split("    steps:", 1)[0]
         self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("permissions:\n  contents: read", global_header)
+        self.assertIn("permissions:\n      contents: write", preflight)
+        self.assertNotIn("contents: write", notarize)
+        self.assertIn("permissions:\n      contents: write", assemble)
+        self.assertEqual(workflow.count("      contents: write"), 2)
         self.assertIn('[[ "$GITHUB_REF" == "refs/tags/$tag" ]]', workflow)
         self.assertIn('[[ "$(git log -1 --format=%s)" == "Release $tag "* ]]', workflow)
+        self.assertIn('gh release view "$tag" --json isDraft,targetCommitish', preflight)
+        self.assertIn("'.isDraft and .targetCommitish == $sha'", preflight)
         self.assertIn("environment: apple-signing", workflow)
         self.assertIn("cancel-in-progress: false", workflow)
         self.assertIn("Assemble complete private release draft", workflow)

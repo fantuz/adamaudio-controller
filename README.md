@@ -1,10 +1,10 @@
 # ADAM Controller
 
-**v4.1.0 candidate** adds a separate macOS 15 [SwiftUI preview](docs/NATIVE-MACOS.md) for offline readiness and opt-in Demo controls. The existing PySide application remains the supported fallback on every platform. [Release notes](docs/releases/v4.1.0.md) · [Test plan](docs/TESTING.md#v410-native-macos-preview) · [Milestone](https://github.com/fantuz/adamaudio-controller/milestone/30) · [Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210)
+**v4.1.1 candidate** adds a separate macOS 15 [SwiftUI preview](docs/NATIVE-MACOS.md) for offline readiness and opt-in Demo controls. The existing PySide application remains the supported fallback on every platform. This patch also restores the least-privilege private-draft preflight needed before protected Apple signing. [Release notes](docs/releases/v4.1.1.md) · [Test plan](docs/TESTING.md#v411-native-macos-preview) · [Milestone](https://github.com/fantuz/adamaudio-controller/milestone/30) · [Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) · [Preflight #217](https://github.com/fantuz/adamaudio-controller/issues/217)
 
 **[Validated in Windows x64 A7V Demo](docs/TESTING.md#v391-windows-demo-validation)** on 25 December 2026. The user confirmed normal operation with no visible flicker or Python crashes. [Physical A7V checks](docs/VALIDATION-v3.9.1-A7V.csv) remain **NOT RUN**.
 
-### Try v4.1.0 without equipment
+### Try v4.1.1 without equipment
 
 Enable **Demo mode** in Settings, save and check for the **DEMO** badge. Open Tools and use **F6** to move between search, categories and results. Type a search and press **Enter** to focus the first available match. Press **Enter** again to choose the highlighted action.
 
