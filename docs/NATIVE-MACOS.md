@@ -111,7 +111,7 @@ first enter a private draft release. Receipt validation, the exact draft
 inventory and the required Intel macOS 15 hands-on pass must complete before
 those unchanged bytes can be published as separate preview downloads.
 
-The maintainer has authorized a qualified SwiftUI **Preview** in the v4.1.0
+The maintainer has authorized a qualified SwiftUI **Preview** in the v4.1.1
 release, alongside the existing PySide macOS download. This does not authorize
 replacement of the PySide fallback. Live A7V control, calibration, phone,
 microphone and playback belong to later native milestones and retain the

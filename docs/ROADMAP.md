@@ -22,12 +22,13 @@ repositories share a byte-stable transparent fixture; the adapter preview
 reproduces its digests and is statically isolated from transport APIs without
 enabling apply.
 
-## v4.1.0 · Native macOS SwiftUI bridge and qualification
+## v4.1.1 · Native macOS SwiftUI bridge and qualification
 
 [Milestone 30](https://github.com/fantuz/adamaudio-controller/milestone/30) ·
 [Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) ·
-[Native design](NATIVE-MACOS.md) · [Procedure](TESTING.md#v410-native-macos-preview) ·
-[Candidate results](VALIDATION-v4.1.0.csv)
+[Native design](NATIVE-MACOS.md) · [Procedure](TESTING.md#v411-native-macos-preview) ·
+[Candidate results](VALIDATION-v4.1.1.csv) ·
+[Private-draft preflight #217](https://github.com/fantuz/adamaudio-controller/issues/217)
 
 The first workstream is a separate macOS 15 SwiftUI preview over a versioned,
 bounded Python helper. It begins offline, enables Demo only by choice and opens
@@ -38,10 +39,17 @@ Intel MacBook Pro on macOS 15.
 
 Developer ID signing, hardened runtime, `notarytool` acceptance, stapling and
 the Intel macOS 15 hands-on pass are release gates, not inferred from an unsigned
-build. Once those gates pass, v4.1.0 may publish the SwiftUI app as a separate
+build. Once those gates pass, v4.1.1 may publish the SwiftUI app as a separate
 **Preview** asset alongside the existing Mac download. Replacement of the
 PySide fallback remains a later cutover. Live monitor control, calibration,
 phone, microphone and playback stay outside v4.1 and **NOT RUN**.
+
+The retained v4.1.0 protected run stopped in preflight because its read-only
+token could not inspect the private draft. It reached neither the protected
+environment nor Apple signing. v4.1.1 grants `contents: write` only to the
+preflight and final draft-assembly jobs; the signing matrix retains the global
+read-only permission. A static regression keeps that boundary and every
+tag, commit, draft, receipt, notarization and private-public release gate.
 
 ## v4.0.0 · Studio workflow and evidence handoff
 

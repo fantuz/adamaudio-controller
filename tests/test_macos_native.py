@@ -32,9 +32,9 @@ class NativeMacPackagingTests(unittest.TestCase):
             self.executable("swift"),
             self.executable("adamctl"),
             self.root / "Preview.app",
-            "4.1.0",
+            macos_native.VERSION,
         )
-        receipt = macos_native.verify_layout(app, "4.1.0")
+        receipt = macos_native.verify_layout(app, macos_native.VERSION)
         self.assertEqual(receipt["bundle_id"], macos_native.BUNDLE_ID)
         self.assertEqual(receipt["minimum_macos"], "15.0")
         with (app / "Contents/Info.plist").open("rb") as stream:
@@ -50,21 +50,24 @@ class NativeMacPackagingTests(unittest.TestCase):
         destination.mkdir()
         with self.assertRaisesRegex(ValueError, "new native preview"):
             macos_native.stage_app(
-                self.executable("swift"), self.executable("helper"), destination, "4.1.0"
+                self.executable("swift"),
+                self.executable("helper"),
+                destination,
+                macos_native.VERSION,
             )
         with self.assertRaisesRegex(ValueError, "missing or not executable"):
             macos_native.stage_app(
                 self.root / "missing",
                 self.executable("other-helper"),
                 self.root / "Other.app",
-                "4.1.0",
+                macos_native.VERSION,
             )
 
         app = macos_native.stage_app(
             self.executable("app"),
             self.executable("last-helper"),
             self.root / "Linked.app",
-            "4.1.0",
+            macos_native.VERSION,
         )
         helper = app / "Contents/Helpers/adamctl"
         original = Path.is_symlink
@@ -75,7 +78,7 @@ class NativeMacPackagingTests(unittest.TestCase):
             side_effect=lambda path: path == helper or original(path),
         ):
             with self.assertRaisesRegex(ValueError, "incomplete or linked"):
-                macos_native.verify_layout(app, "4.1.0")
+                macos_native.verify_layout(app, macos_native.VERSION)
 
     def test_release_app_uses_one_window_and_bundled_helper(self):
         source = _SWIFT_APP.read_text(encoding="utf-8")
