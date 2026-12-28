@@ -11,6 +11,9 @@ from adamcontroller import externaldsp, externaldspio
 from adamcontroller.correction import Filter
 from adamcontroller.models import PROFILES
 
+FIXTURE = Path(__file__).parent / "fixtures" / "adamaudio-external-dsp-v1-transparent.json"
+FIXTURE_SHA256 = "f741a9d7e46afbf658779b19bcc75212200eca4db63e5d36f886412b68b92020"
+
 
 def reseal(doc):
     body = {key: doc[key] for key in doc if key != "sha256"}
@@ -23,6 +26,22 @@ class ExternalDspPlanTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="PRIVATE-")))
         self.file = self.folder / "handoff.json"
+
+    def test_shared_transparent_fixture_is_stable_and_strict(self):
+        raw = FIXTURE.read_bytes()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), FIXTURE_SHA256)
+        fixture = json.loads(raw)
+        self.assertEqual(externaldspio.load(FIXTURE), fixture)
+        self.assertEqual(externaldsp.validate(fixture), fixture)
+        self.assertEqual(
+            fixture["sha256"],
+            "b992e672423fbe96f065c7d5b1df889ded7432c9c327b43c58a21e846f9650ed",
+        )
+        self.assertNotIn("apply_allowed", fixture)
+
+        generated = externaldsp.build_plan()
+        generated["producer"] = deepcopy(fixture["producer"])
+        self.assertEqual(reseal(generated), fixture)
 
     def test_transparent_template_is_identity_and_manual_downstream(self):
         plan = externaldsp.build_plan()

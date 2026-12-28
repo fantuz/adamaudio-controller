@@ -38,9 +38,14 @@ apply unavailable. No live monitor state can enable application.
 
 In Windows Sandbox, disable external networking, audio input, playback, camera,
 clipboard, printer and input redirection. Repeat source and packaged CLI/UI
-checks. A shared Python/TypeScript golden fixture and zero-write adapter test
-are release gates for future adapter consumption, not evidence of physical
-application.
+checks. Verify
+`tests/fixtures/adamaudio-external-dsp-v1-transparent.json` has raw SHA-256
+`f741a9d7e46afbf658779b19bcc75212200eca4db63e5d36f886412b68b92020`.
+The t.racks protocol test must consume its byte-identical copy, reproduce both
+embedded digests and return `apply: false`. It must expose no raw file parser,
+reject text and byte input, and statically forbid device/session/transport,
+command, dynamic-import, network, WebHID and WebSerial dependencies. This is
+fixture-level compatibility, not evidence of physical application.
 
 Physical DSP application, ADAM readback, microphone, playback and acoustic
 validation are **NOT RUN**. A USB identity/snapshot made by the separate

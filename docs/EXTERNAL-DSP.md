@@ -91,7 +91,17 @@ capability guard rejects settings and preset writes. Physical qualification is
 tracked separately and cannot qualify this ADAM interchange. ADAM Controller
 must never add DSP204 to the ADAM/AES70 model registry.
 
-Before any later adapter can consume this format, use one shared golden fixture
-in Python and TypeScript, reproduce the same checksum, map the four fixed routes
-and prove the adapter emits zero device-write commands in preview mode. Keep
+Schema 1 now has one shared, LF-normalized golden fixture at
+`tests/fixtures/adamaudio-external-dsp-v1-transparent.json`. The t.racks fork
+keeps a byte-identical copy in its protocol tests. Both sides verify the file
+checksum and the embedded Python-canonical plan digest. The TypeScript boundary
+is deliberately limited to the already-parsed versioned fixture: it rejects raw
+text and bytes and exposes no general JSON/file importer, because JavaScript
+objects cannot retain duplicate JSON keys or the lexical difference between
+`1` and `1.0`. Static tests forbid session, transport, command, dynamic-import,
+network, WebHID and WebSerial dependencies. The preview maps only the two
+transparent routes and returns `apply: false`.
+
+This proves only fixture-level offline compatibility. It does not authorize the adapter to
+apply a plan, relax DSP204 read-only mode or infer live device state. Keep
 upstream changes and fork changes separate during review.

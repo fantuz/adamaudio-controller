@@ -17,7 +17,10 @@ protocol. Schema 1 cannot apply settings. The active template deliberately
 reports the non-bypassable legacy Sub8 low-pass as a conflict. Vendor profile
 files, live DSP control, ADAM LAN, microphone and playback remain outside this
 work and **NOT RUN**. A separately reviewed, read-only adapter is tracked in
-[t.racks Studio PR #6](https://github.com/fantuz/t.racks-studio/pull/6).
+[t.racks Studio PR #6](https://github.com/fantuz/t.racks-studio/pull/6). The
+repositories share a byte-stable transparent fixture; the adapter preview
+reproduces its digests and is statically isolated from transport APIs without
+enabling apply.
 
 ## v4.1.0 · Native macOS SwiftUI bridge and qualification
 

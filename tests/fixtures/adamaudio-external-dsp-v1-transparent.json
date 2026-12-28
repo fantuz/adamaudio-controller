@@ -1,0 +1,209 @@
+{
+  "format": "adamaudio-controller/external-dsp-plan",
+  "schema": 1,
+  "mode": "offline-preview",
+  "producer": {
+    "application": "ADAM Controller",
+    "version": "4.1.0"
+  },
+  "processor_profile": "the-t-racks-dsp204-manual-v1",
+  "topology": "transparent-front-end",
+  "equipment": {
+    "mains": "adam-a7v",
+    "sub": "adam-sub8-legacy-analog"
+  },
+  "routes": [
+    {
+      "input": "left",
+      "output": 1,
+      "role": "shared-left"
+    },
+    {
+      "input": "right",
+      "output": 2,
+      "role": "shared-right"
+    }
+  ],
+  "ownership": {
+    "main_high_pass": "sub8-manual",
+    "sub_low_pass_primary": "sub8-manual",
+    "main_room_eq": "a7v",
+    "sub_room_eq": "none",
+    "relative_delay": "unknown",
+    "polarity": "sub8-manual",
+    "trim": "unknown",
+    "protection": "none"
+  },
+  "input_stages": {
+    "gain_db": 0.0,
+    "gate": "bypass",
+    "mute": false,
+    "high_pass": "bypass",
+    "low_pass": "bypass",
+    "graphic_eq": "bypass",
+    "parametric_eq": [],
+    "polarity": "normal",
+    "delay_ms": 0.0
+  },
+  "outputs": [
+    {
+      "port": 1,
+      "source": "left",
+      "role": "shared-left",
+      "enabled": true,
+      "high_pass": "bypass",
+      "low_pass": "bypass",
+      "peq": [],
+      "gain_db": 0.0,
+      "mute": false,
+      "compressor": "bypass",
+      "limiter": "bypass",
+      "polarity": "normal",
+      "delay_ms": 0.0
+    },
+    {
+      "port": 2,
+      "source": "right",
+      "role": "shared-right",
+      "enabled": true,
+      "high_pass": "bypass",
+      "low_pass": "bypass",
+      "peq": [],
+      "gain_db": 0.0,
+      "mute": false,
+      "compressor": "bypass",
+      "limiter": "bypass",
+      "polarity": "normal",
+      "delay_ms": 0.0
+    },
+    {
+      "port": 3,
+      "source": "none",
+      "role": "disabled",
+      "enabled": false,
+      "high_pass": "bypass",
+      "low_pass": "bypass",
+      "peq": [],
+      "gain_db": 0.0,
+      "mute": true,
+      "compressor": "bypass",
+      "limiter": "bypass",
+      "polarity": "normal",
+      "delay_ms": 0.0
+    },
+    {
+      "port": 4,
+      "source": "none",
+      "role": "disabled",
+      "enabled": false,
+      "high_pass": "bypass",
+      "low_pass": "bypass",
+      "peq": [],
+      "gain_db": 0.0,
+      "mute": true,
+      "compressor": "bypass",
+      "limiter": "bypass",
+      "polarity": "normal",
+      "delay_ms": 0.0
+    }
+  ],
+  "downstream_stages": [
+    {
+      "equipment": "adam-sub8-legacy-analog",
+      "path": "sub",
+      "stage": "low-pass",
+      "state": "manual",
+      "value": 100.0,
+      "unit": "Hz",
+      "bypass_available": false
+    },
+    {
+      "equipment": "adam-sub8-legacy-analog",
+      "path": "satellite",
+      "stage": "high-pass",
+      "state": "85-hz",
+      "value": 85.0,
+      "unit": "Hz",
+      "bypass_available": true
+    },
+    {
+      "equipment": "adam-sub8-legacy-analog",
+      "path": "sub",
+      "stage": "gain",
+      "state": "unknown",
+      "value": null,
+      "unit": "dB",
+      "bypass_available": false
+    },
+    {
+      "equipment": "adam-sub8-legacy-analog",
+      "path": "sub",
+      "stage": "phase",
+      "state": "unknown",
+      "value": null,
+      "unit": "degrees",
+      "bypass_available": false
+    },
+    {
+      "equipment": "adam-a7v-pair",
+      "path": "mains",
+      "stage": "advanced-eq",
+      "state": "unknown",
+      "value": null,
+      "unit": "none",
+      "bypass_available": false
+    },
+    {
+      "equipment": "adam-a7v-pair",
+      "path": "mains",
+      "stage": "delay",
+      "state": "unknown",
+      "value": null,
+      "unit": "ms",
+      "bypass_available": false
+    }
+  ],
+  "evidence": {
+    "kind": "simulation",
+    "a7v_advanced_filters": "unknown",
+    "dsp204_snapshot": "not-used",
+    "hardware": "not-run"
+  },
+  "mapping": [
+    {
+      "field": "input-processing",
+      "status": "exact",
+      "reason": "identity-required"
+    },
+    {
+      "field": "output-routing",
+      "status": "exact",
+      "reason": "fixed-template"
+    },
+    {
+      "field": "crossover",
+      "status": "omitted",
+      "reason": "manual-sub8"
+    },
+    {
+      "field": "room-eq",
+      "status": "omitted",
+      "reason": "manual-a7v"
+    },
+    {
+      "field": "delay-trim",
+      "status": "conflict",
+      "reason": "downstream-state-unknown"
+    }
+  ],
+  "warning_codes": [
+    "offline-only",
+    "unrelated-management-protocols",
+    "a7v-advanced-filters-unknown",
+    "dsp204-capabilities-unverified",
+    "legacy-sub8-manual-stage",
+    "no-measurement"
+  ],
+  "source_digest": "91d5a5221c6b3fe9dbb6b38f5771cfcb2a6979c400f9115ed86654e9fe85e33c",
+  "sha256": "b992e672423fbe96f065c7d5b1df889ded7432c9c327b43c58a21e846f9650ed"
+}

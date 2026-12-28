@@ -10,6 +10,12 @@ tests cover fixed routing, linked pairs, identity inputs, legacy Sub8 manual
 stages, strict numeric/file limits, checksums and protected exports. The format
 can describe a conflict; it cannot authorize an apply operation.
 
+The Python and TypeScript boundaries share one byte-stable transparent fixture.
+The separate adapter preview reproduces both digests, returns `apply: false`
+and has static guards against device, session, command, network and browser
+hardware APIs. It rejects raw text and bytes and is not a general file importer.
+This is fixture-level software interoperability evidence only.
+
 A7V remains the only physically evidenced control profile in this topology.
 Legacy Sub8 is an offline/manual equipment capability and is not added to the
 ADAM/AES70 registry. Sub8 PRO remains a distinct read-only LAN profile. DSP204
