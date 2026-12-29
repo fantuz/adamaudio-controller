@@ -53,9 +53,31 @@ Physical DSP application, ADAM readback, microphone, playback and acoustic
 validation are **NOT RUN**. A USB identity/snapshot made by the separate
 read-only fork does not qualify this interchange or its signal-chain values.
 
-## v4.1.4 native macOS preview
+## v4.2.0 feedback-window completion regression
 
-[Candidate results](VALIDATION-v4.1.4.csv) ·
+[Flake tracker #225](https://github.com/fantuz/adamaudio-controller/issues/225) ·
+[Release tracker #228](https://github.com/fantuz/adamaudio-controller/issues/228)
+
+Run `tests/test_feedback.py` before the complete suite. Each GUI test must use
+its own temporary durable History database. The harness waits in a bounded Qt
+event loop for the worker's `finished` signal, cleared `busy` and `pending`
+state, and an advanced dashboard completion count. A timeout must report the
+requested action, safe pending action, signal/completion counts, worker state,
+event-loop activity and elapsed time.
+
+The deterministic success case holds the fake live level write behind an
+Event while the Qt loop continues to deliver. The watchdog case withholds the
+Event, requires the bounded diagnostic failure, then releases and drains the
+same worker in `finally`. One hundred local iterations covered 900 window
+tests without a failure; repeat the focused class under load on Windows x64
+and ARM64 in CI. Do not change product timeouts, AES70 deadlines, SQLite
+durability, transport behavior or production `busy` handling to make the test
+pass.
+
+## v4.2.0 native macOS preview
+
+[Candidate results](VALIDATION-v4.2.0.csv) ·
+[Release tracker #228](https://github.com/fantuz/adamaudio-controller/issues/228) ·
 [Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) ·
 [Bridge #211](https://github.com/fantuz/adamaudio-controller/issues/211) ·
 [Notarization #212](https://github.com/fantuz/adamaudio-controller/issues/212) ·

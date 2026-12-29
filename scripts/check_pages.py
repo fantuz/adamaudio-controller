@@ -1,9 +1,9 @@
 """Validate the static ADAM Controller landing page without network access."""
+import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
-import unittest
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 CANONICAL = "https://fantuz.github.io/adamaudio-controller/"
