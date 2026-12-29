@@ -14,6 +14,10 @@ from runpy import run_path
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = run_path(str(ROOT / "adamcontroller" / "__init__.py"))["__version__"]
 BUNDLE_ID = "io.github.fantuz.adamcontroller.swift-preview"
+DEVELOPER_ID = json.loads(
+    (ROOT / "packaging" / "apple_developer_id.json").read_text(encoding="utf-8")
+)
+DEVELOPER_ID_LEAF_SHA256 = DEVELOPER_ID["leaf_sha256"]
 EXPECTED = {
     "arm64": f"ADAM-Controller-Swift-Preview-{VERSION}-macos-arm64.zip",
     "x86_64": f"ADAM-Controller-Swift-Preview-{VERSION}-macos-x86_64.zip",
@@ -48,6 +52,8 @@ def validate_receipt(receipt: dict, archive: Path, architecture: str, source_sha
         or receipt.get("minimum_macos") != "15.0"
         or receipt.get("signing") != "developer-id"
         or not re.fullmatch(r"[A-Z0-9]{10}", str(receipt.get("team", "")))
+        or receipt.get("team") != DEVELOPER_ID.get("team_id")
+        or receipt.get("developer_id_leaf_sha256") != DEVELOPER_ID_LEAF_SHA256
     ):
         raise ValueError("Native preview receipt identity does not match the release.")
     if any(not re.fullmatch(r"[0-9a-f]{64}", str(receipt.get(key, ""))) for key in HASH_FIELDS):

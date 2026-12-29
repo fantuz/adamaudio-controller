@@ -16,6 +16,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 import macos_native
+import select_apple_identity as apple_identity
 
 NOTARY_PROFILE = "adam-controller-notary"
 MAX_ARCHIVE_ENTRIES = 20_000
@@ -33,22 +34,35 @@ def output(*args, timeout=60):
     ).strip()
 
 
+def quiet_native(*args, timeout=180):
+    try:
+        subprocess.run(
+            [str(value) for value in args],
+            check=True,
+            timeout=timeout,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("Developer ID signing or verification failed.") from None
+
+
 def signing_environment():
-    fingerprint = os.environ.get("APPLE_SIGN_ID", "")
+    fingerprint = os.environ.get("ADAM_DEVELOPER_ID_FINGERPRINT", "")
     team = os.environ.get("APPLE_TEAM_ID", "")
     keychain = Path(os.environ.get("APPLE_KEYCHAIN", ""))
+    pinned_team, leaf_sha256 = apple_identity.load_metadata(
+        Path(__file__).with_name("apple_developer_id.json")
+    )
     if (
-        not re.fullmatch(r"[0-9A-Fa-f]{40}", fingerprint)
-        or not re.fullmatch(r"[A-Z0-9]{10}", team)
+        not re.fullmatch(r"[0-9A-F]{40}", fingerprint)
+        or team != pinned_team
         or not keychain.is_absolute()
         or not keychain.is_file()
     ):
         raise ValueError("Invalid Developer ID identity, team or temporary keychain.")
-    requirement = (
-        f'-R=anchor apple generic and certificate leaf = H"{fingerprint}" '
-        f'and certificate leaf[subject.OU] = "{team}"'
-    )
-    return fingerprint, team, keychain, requirement
+    requirement = apple_identity.requirement(fingerprint, team)
+    return fingerprint, team, leaf_sha256, keychain, requirement
 
 
 def extract_app(archive: Path, destination: Path) -> Path:
@@ -168,17 +182,29 @@ def sign(app: Path, fingerprint: str, keychain: Path, requirement: str) -> None:
     )
     helper = app / "Contents" / "Helpers" / "adamctl"
     executable = app / "Contents" / "MacOS" / macos_native.EXECUTABLE
-    native(*base, "--identifier", macos_native.BUNDLE_ID + ".helper", helper)
-    native(*base, "--identifier", macos_native.BUNDLE_ID, executable)
-    native(*base, app)
-    native("/usr/bin/codesign", "--verify", "--deep", "--strict", requirement, app)
+    quiet_native(*base, "--identifier", macos_native.BUNDLE_ID + ".helper", helper)
+    verify_signed(helper, requirement)
+    quiet_native(*base, "--identifier", macos_native.BUNDLE_ID, executable)
+    verify_signed(executable, requirement)
+    quiet_native(*base, app)
+    verify_signed(app, requirement)
+    quiet_native("/usr/bin/codesign", "--verify", "--deep", "--strict", app)
+
+
+def verify_signed(path: Path, requirement: str) -> None:
+    quiet_native(
+        "/usr/bin/codesign", "--verify", "--strict", f"-R={requirement}", path
+    )
 
 
 def verify_notarized(app: Path, requirement: str) -> dict:
     receipt = macos_native.verify_layout(app)
-    native("/usr/bin/codesign", "--verify", "--deep", "--strict", requirement, app)
-    native("/usr/bin/xcrun", "stapler", "validate", app)
-    native("/usr/sbin/spctl", "--assess", "--type", "execute", "--verbose=4", app)
+    verify_signed(app / "Contents" / "Helpers" / "adamctl", requirement)
+    verify_signed(app / "Contents" / "MacOS" / macos_native.EXECUTABLE, requirement)
+    verify_signed(app, requirement)
+    quiet_native("/usr/bin/codesign", "--verify", "--deep", "--strict", app)
+    quiet_native("/usr/bin/xcrun", "stapler", "validate", app)
+    quiet_native("/usr/sbin/spctl", "--assess", "--type", "execute", "--verbose=4", app)
     result = macos_native.helper_smoke(app / "Contents" / "Helpers" / "adamctl")
     if result["state"]["gain_db"] != -0.5:
         raise ValueError("Signed native helper integration did not match the contract.")
@@ -220,7 +246,7 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
         ):
             raise ValueError("Choose a new or empty notarization output folder.")
     output_folder.mkdir(parents=True, exist_ok=True)
-    fingerprint, team, keychain, requirement = signing_environment()
+    fingerprint, team, leaf_sha256, keychain, requirement = signing_environment()
     with tempfile.TemporaryDirectory(prefix="adam-notary-", dir=output_folder) as folder:
         work = Path(folder)
         app = extract_app(archive, work / "input")
@@ -244,6 +270,7 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
             "archive_sha256": macos_native.digest(final),
             "signing": "developer-id",
             "team": team,
+            "developer_id_leaf_sha256": leaf_sha256,
             "notarization": {
                 "id": submission_id,
                 "status": "Accepted",
