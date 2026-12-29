@@ -2,14 +2,14 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
-## v4.1.2 native macOS preview
+## v4.1.3 native macOS preview
 
-[Candidate results](VALIDATION-v4.1.2.csv) ·
+[Candidate results](VALIDATION-v4.1.3.csv) ·
 [Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) ·
 [Bridge #211](https://github.com/fantuz/adamaudio-controller/issues/211) ·
 [Notarization #212](https://github.com/fantuz/adamaudio-controller/issues/212) ·
 [Qualification #213](https://github.com/fantuz/adamaudio-controller/issues/213) ·
-[Signing-format fix #219](https://github.com/fantuz/adamaudio-controller/issues/219) ·
+[Unicode copy-format fix #222](https://github.com/fantuz/adamaudio-controller/issues/222) ·
 [Design](NATIVE-MACOS.md)
 
 Run the Python contract and existing offline checks first:
@@ -28,15 +28,17 @@ whose version, release subject, target commit or draft state differs. Keep the
 failed v4.1.0 preflight as retained evidence beside the v4.1.1 retest.
 
 Run the executable synthetic signing-format cases on Bash. A 40-hex SHA-1
-fingerprint may contain conventional whitespace, colons and hyphens; the Team
-ID may contain copied whitespace. The normalized values must be 40 hexadecimal
-characters and ten uppercase alphanumeric characters respectively. Reject
-non-hex, short and lowercase-Team cases with distinct diagnostics that never
-include either input. After P12 import, still require the exact normalized
-fingerprint, a Developer ID Application subject and the matching team suffix.
-Keep the symmetric v4.1.1 ARM64 and Intel format-guard failures as retained
-evidence: neither reached P12/P8 parsing, a keychain, build, signing, Apple,
-notarization or stapling.
+fingerprint may contain conventional whitespace, colons, hyphens, Unicode
+whitespace and invisible Unicode format marks; the Team ID may contain copied
+whitespace and invisible format marks. Normalize ASCII a-f only. The resulting
+values must be exactly 40 ASCII hexadecimal characters and ten uppercase ASCII
+alphanumeric characters respectively. Reject printable prefixes or suffixes,
+non-hex, short, other controls and lowercase-Team cases with distinct
+diagnostics that never include either input. After P12 import, still require the
+exact normalized fingerprint, a Developer ID Application subject and the
+matching team suffix. Keep the symmetric v4.1.1 and v4.1.2 protected failures
+as retained evidence. Neither reached P12/P8 parsing, a keychain, build,
+signing, Apple, notarization or stapling.
 
 On both hosted Mac architectures, run Swift unit tests and a release build
 before the Python suite. Build the standalone `adamctl`, then repeat the Swift

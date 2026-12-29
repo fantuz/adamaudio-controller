@@ -1,12 +1,12 @@
 # ADAM Controller roadmap
 
-## v4.1.2 · Native macOS SwiftUI bridge and qualification
+## v4.1.3 · Native macOS SwiftUI bridge and qualification
 
 [Milestone 30](https://github.com/fantuz/adamaudio-controller/milestone/30) ·
 [Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) ·
-[Native design](NATIVE-MACOS.md) · [Procedure](TESTING.md#v412-native-macos-preview) ·
-[Candidate results](VALIDATION-v4.1.2.csv) ·
-[Signing-format fix #219](https://github.com/fantuz/adamaudio-controller/issues/219)
+[Native design](NATIVE-MACOS.md) · [Procedure](TESTING.md#v413-native-macos-preview) ·
+[Candidate results](VALIDATION-v4.1.3.csv) ·
+[Unicode copy-format fix #222](https://github.com/fantuz/adamaudio-controller/issues/222)
 
 The first workstream is a separate macOS 15 SwiftUI preview over a versioned,
 bounded Python helper. It begins offline, enables Demo only by choice and opens
@@ -17,7 +17,7 @@ Intel MacBook Pro on macOS 15.
 
 Developer ID signing, hardened runtime, `notarytool` acceptance, stapling and
 the Intel macOS 15 hands-on pass are release gates, not inferred from an unsigned
-build. Once those gates pass, v4.1.2 may publish the SwiftUI app as a separate
+build. Once those gates pass, v4.1.3 may publish the SwiftUI app as a separate
 **Preview** asset alongside the existing Mac download. Replacement of the
 PySide fallback remains a later cutover. Live monitor control, calibration,
 phone, microphone and playback stay outside v4.1 and **NOT RUN**.
@@ -27,11 +27,15 @@ token could not inspect the private draft. v4.1.1 repaired that boundary and
 passed the complete hosted build, installers and private-draft staging. Its
 protected run then stopped symmetrically on both Mac architectures at the
 silent exact-text fingerprint/Team-ID format guard, before importing or parsing
-credentials and before any build, signing or Apple request. v4.1.2 normalizes
-only conventional copied fingerprint separators/whitespace and Team-ID
-whitespace, validates the fields separately without printing them, then keeps
-the exact imported fingerprint, Developer ID subject and team match. The
-v4.1.0 and v4.1.1 failures remain immutable qualification evidence.
+credentials and before any build, signing or Apple request. v4.1.2 accepted
+conventional ASCII separators and whitespace, passed its full hosted build,
+installers, private draft and tag preflight, then both protected architectures
+rejected an additional fingerprint copy artifact before key import. v4.1.3
+removes only Unicode whitespace and invisible Unicode format marks in addition
+to colons and hyphens. Printable labels, non-hex text and other controls still
+fail. The exact imported fingerprint, Developer ID subject and team must still
+match. All three earlier protected failures remain immutable qualification
+evidence.
 
 ## v4.0.0 · Studio workflow and evidence handoff
 
