@@ -56,7 +56,8 @@ rejected an additional fingerprint copy artifact before key import. v4.1.3
 passed the complete hosted matrix, installers, private draft and protected
 preflight; its Intel signing job retained the same configuration failure after
 Unicode copy-format normalization, before keychain creation or Apple access.
-Its Apple-silicon job remains queued and is not treated as a pass.
+Its Apple-silicon job was later cancelled without running any steps and remains
+**NOT RUN**, not a pass.
 
 v4.1.4 removes the external fingerprint contract. After protected P12 import,
 the tag job requires exactly one valid private-key-backed code-signing identity

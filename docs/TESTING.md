@@ -107,8 +107,9 @@ keychain explicitly.
 Keep the symmetric v4.1.1 and v4.1.2 protected failures as retained evidence;
 neither reached P12/P8 parsing, a keychain, build, signing, Apple, notarization
 or stapling. The v4.1.3 Intel job reproduced the protected input failure before
-keychain creation, while its Apple-silicon job remains queued and is not a
-success. Preserve both states without rewriting their tag, draft or run.
+keychain creation. Its Apple-silicon job was later cancelled without running
+any steps and remains **NOT RUN**, not a success. Preserve both states without
+rewriting their tag, draft or run.
 
 On both hosted Mac architectures, run Swift unit tests and a release build
 before the Python suite. Build the standalone `adamctl`, then repeat the Swift
