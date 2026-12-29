@@ -364,6 +364,8 @@ class NativeMacNotarizationTests(unittest.TestCase):
                 "APPLE_SIGN_ID must be a 40-hex",
             ),
             ("AA" * 20, "teamid1234", "APPLE_TEAM_ID must be 10 uppercase"),
+            ("AA" * 20, "TEAM-ID1234", "APPLE_TEAM_ID must be 10 uppercase"),
+            ("AA" * 20, "TEAM:ID1234", "APPLE_TEAM_ID must be 10 uppercase"),
         )
         for fingerprint, team, expected in cases:
             with self.subTest(expected=expected):

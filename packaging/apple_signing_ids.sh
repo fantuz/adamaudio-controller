@@ -12,18 +12,18 @@ import sys
 import unicodedata
 
 
-def copied_identity_text(value):
+def copied_identity_text(value, *, separators=""):
     kept = (
         character
         for character in value
-        if character not in ":-"
+        if character not in separators
         and not character.isspace()
         and unicodedata.category(character) != "Cf"
     )
     return "".join(kept)
 
 
-fingerprint = copied_identity_text(os.environ["APPLE_SIGN_ID"])
+fingerprint = copied_identity_text(os.environ["APPLE_SIGN_ID"], separators=":-")
 fingerprint = fingerprint.translate(str.maketrans("abcdef", "ABCDEF"))
 team = copied_identity_text(os.environ["APPLE_TEAM_ID"])
 sys.stdout.write(f"{fingerprint}\t{team}")
