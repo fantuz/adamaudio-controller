@@ -1,5 +1,27 @@
 # ADAM Controller roadmap
 
+## v4.2.0 · External DSP semantic interchange
+
+[Tracker #215](https://github.com/fantuz/adamaudio-controller/issues/215) ·
+[Design and usage](EXTERNAL-DSP.md) ·
+[Procedure](TESTING.md#v420-external-dsp-interchange)
+
+The first v4.2 workstream adds an offline, checksummed interchange contract for
+an A7V pair, a legacy analogue Sub8 and a 2×4 external DSP. It defines fixed
+transparent-front-end and active-2×4 rehearsals, explicit processing ownership,
+identity DSP input stages, linked output pairs and the Sub8's unavoidable
+manual analogue stages. The desktop and CLI preview the same document.
+
+This does not add DSP204 to the ADAM/AES70 registry or claim a common device
+protocol. Schema 1 cannot apply settings. The active template deliberately
+reports the non-bypassable legacy Sub8 low-pass as a conflict. Vendor profile
+files, live DSP control, ADAM LAN, microphone and playback remain outside this
+work and **NOT RUN**. A separately reviewed, read-only adapter was merged in
+[t.racks Studio PR #6](https://github.com/fantuz/t.racks-studio/pull/6). The
+repositories share a byte-stable transparent fixture; the adapter preview
+reproduces its digests and is statically isolated from transport APIs without
+enabling apply.
+
 ## v4.1.3 · Native macOS SwiftUI bridge and qualification
 
 [Milestone 30](https://github.com/fantuz/adamaudio-controller/milestone/30) ·

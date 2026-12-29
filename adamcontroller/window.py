@@ -262,6 +262,9 @@ class Controller(QWidget):
         self.workbench_action = tools.addAction("Calibration workbench…", self.open_workbench)
         self.survey_action = tools.addAction("Room survey…", self.open_survey)
         self.bass_action = tools.addAction("Bass management…", self.open_bass)
+        self.external_dsp_action = tools.addAction(
+            "External DSP handoff…", self.open_external_dsp
+        )
         self.dashboard_action = tools.addAction("Session dashboard…", self.open_dashboard)
         self.presets_action = tools.addAction("Stereo presets…", self.open_presets)
         self.stereo_health_action = tools.addAction("Stereo health…", self.open_stereo_health)
@@ -324,6 +327,7 @@ class Controller(QWidget):
                 (
                     self.survey_action,
                     self.bass_action,
+                    self.external_dsp_action,
                     self.workbench_action,
                     analysis,
                     self.layout_action,
@@ -928,6 +932,17 @@ class Controller(QWidget):
                 dialog.exec()
             finally:
                 dialog.deleteLater()
+        finally:
+            self.layout_open = False
+
+    def open_external_dsp(self):
+        from .externaldspui import show_external_dsp
+
+        if self._wait_for_poll(self.open_external_dsp, navigation=True) or self.layout_open:
+            return
+        self.layout_open = True
+        try:
+            show_external_dsp(self)
         finally:
             self.layout_open = False
 

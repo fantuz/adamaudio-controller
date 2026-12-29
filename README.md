@@ -1,5 +1,12 @@
 # ADAM Controller
 
+**v4.2.0 work in progress** adds a strictly offline [external-DSP semantic
+interchange](docs/EXTERNAL-DSP.md) for an A7V pair, legacy analogue Sub8 and a
+2×4 processor. It previews fixed signal-chain ownership in the desktop and CLI,
+but cannot apply settings or open either ADAM LAN or a vendor DSP transport.
+[Tracker #215](https://github.com/fantuz/adamaudio-controller/issues/215) ·
+[Test plan](docs/TESTING.md#v420-external-dsp-interchange)
+
 **v4.1.3 candidate** adds a separate macOS 15 [SwiftUI preview](docs/NATIVE-MACOS.md) for offline readiness and opt-in Demo controls. The existing PySide application remains the supported fallback on every platform. This patch removes only Unicode whitespace and invisible format marks copied with the protected Developer ID fingerprint and Team ID, while retaining exact post-import identity verification. [Release notes](docs/releases/v4.1.3.md) · [Test plan](docs/TESTING.md#v413-native-macos-preview) · [Milestone](https://github.com/fantuz/adamaudio-controller/milestone/30) · [Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) · [Unicode copy-format fix #222](https://github.com/fantuz/adamaudio-controller/issues/222)
 
 **[Validated in Windows x64 A7V Demo](docs/TESTING.md#v391-windows-demo-validation)** on 25 December 2026. The user confirmed normal operation with no visible flicker or Python crashes. [Physical A7V checks](docs/VALIDATION-v3.9.1-A7V.csv) remain **NOT RUN**.

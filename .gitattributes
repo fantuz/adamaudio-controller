@@ -1,1 +1,2 @@
 *.sh text eol=lf
+tests/fixtures/adamaudio-external-dsp-v1-transparent.json text eol=lf

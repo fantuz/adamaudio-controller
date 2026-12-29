@@ -2,6 +2,57 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v4.2.0 external DSP interchange
+
+[Tracker #215](https://github.com/fantuz/adamaudio-controller/issues/215) ·
+[Guide](EXTERNAL-DSP.md) ·
+[Merged read-only adapter PR](https://github.com/fantuz/t.racks-studio/pull/6)
+
+Start offline. Patch sockets, ADAM sessions, microphone and playback entry
+points. Run the strict format, CLI and widget checks before the full suite:
+
+```sh
+python -m unittest -v tests.test_externaldsp tests.test_externaldsp_cli tests.test_externaldspui
+python -m ruff check .
+python -m unittest discover -s tests -v
+```
+
+Check both topology templates. Transparent-front-end must use only outputs 1/2,
+keep every DSP input/output stage at identity and leave crossover stages manual
+on the legacy Sub8. Active-2×4 must route L→main L/sub L and R→main R/sub R,
+link processing within each pair, keep dynamics bypassed, mark the secondary
+Sub8 low-pass conflict and record its manual maximum at 150 Hz. Reject crossfeed,
+duplicated roles, unlinked pairs, input processing, nonidentity output PEQ/gain/
+polarity/delay and a DSP-after-Sub8 route.
+
+Exercise every numeric boundary and one value beyond it. Reject booleans,
+NaN/Inf, boosts, more than six filters, unknown/duplicate fields, wrong schema,
+wrong checksum, excessive nesting, files above 128 KiB and existing output
+names. Mutate each topology's embedded canonical source digest and crossover,
+reseal the outer checksum and confirm that both forgeries are rejected. Confirm
+failures contain no private path. Keep Sub8 absent from the live
+model registry; Sub8 PRO remains a different read-only AES70 profile.
+
+In the desktop, switch both templates, export JSON and text, reopen JSON and
+compare the exact document with the CLI. Check keyboard focus, narrow layout,
+light/dark palettes and repeated open/close. Every screen must say offline and
+apply unavailable. No live monitor state can enable application.
+
+In Windows Sandbox, disable external networking, audio input, playback, camera,
+clipboard, printer and input redirection. Repeat source and packaged CLI/UI
+checks. Verify
+`tests/fixtures/adamaudio-external-dsp-v1-transparent.json` has raw SHA-256
+`f741a9d7e46afbf658779b19bcc75212200eca4db63e5d36f886412b68b92020`.
+The t.racks protocol test must consume its byte-identical copy, reproduce both
+embedded digests and return `apply: false`. It must expose no raw file parser,
+reject text and byte input, and statically forbid device/session/transport,
+command, dynamic-import, network, WebHID and WebSerial dependencies. This is
+fixture-level compatibility, not evidence of physical application.
+
+Physical DSP application, ADAM readback, microphone, playback and acoustic
+validation are **NOT RUN**. A USB identity/snapshot made by the separate
+read-only fork does not qualify this interchange or its signal-chain values.
+
 ## v4.1.3 native macOS preview
 
 [Candidate results](VALIDATION-v4.1.3.csv) ·
