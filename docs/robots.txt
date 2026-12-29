@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://fantuz.github.io/adamaudio-controller/sitemap.xml
