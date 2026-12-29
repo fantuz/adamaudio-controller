@@ -28,7 +28,9 @@ polarity/delay and a DSP-after-Sub8 route.
 Exercise every numeric boundary and one value beyond it. Reject booleans,
 NaN/Inf, boosts, more than six filters, unknown/duplicate fields, wrong schema,
 wrong checksum, excessive nesting, files above 128 KiB and existing output
-names. Confirm failures contain no private path. Keep Sub8 absent from the live
+names. Mutate each topology's embedded canonical source digest and crossover,
+reseal the outer checksum and confirm that both forgeries are rejected. Confirm
+failures contain no private path. Keep Sub8 absent from the live
 model registry; Sub8 PRO remains a different read-only AES70 profile.
 
 In the desktop, switch both templates, export JSON and text, reopen JSON and

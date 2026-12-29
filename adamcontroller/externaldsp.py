@@ -88,6 +88,17 @@ def _digest(value):
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def _source(topology, crossover_hz, main_filters, sub_filters):
+    """Return the schema-1 source whose digest is shared with the adapter."""
+    return {
+        "equipment": ["adam-a7v", "adam-a7v", "adam-sub8-legacy-analog"],
+        "topology": topology,
+        "crossover_hz": float(crossover_hz),
+        "main_filters": list(main_filters),
+        "sub_filters": list(sub_filters),
+    }
+
+
 def _peq(filters):
     rows = []
     for band in filters:
@@ -400,13 +411,7 @@ def build_plan(
         ]
         mapping = _expected_mapping(topology)
         warning_codes = _expected_warnings(topology)
-    source = {
-        "equipment": ["adam-a7v", "adam-a7v", "adam-sub8-legacy-analog"],
-        "topology": topology,
-        "crossover_hz": float(crossover_hz),
-        "main_filters": main_peq,
-        "sub_filters": sub_peq,
-    }
+    source = _source(topology, crossover_hz, main_peq, sub_peq)
     body = {
         "format": FORMAT,
         "schema": SCHEMA,
@@ -697,6 +702,13 @@ def validate(value):
     for name in ("source_digest", "sha256"):
         token = value[name]
         _require(type(token) is str and len(token) == 64 and all(c in "0123456789abcdef" for c in token))
+    source_crossover = (
+        low["value"]
+        if topology == "transparent-front-end"
+        else outputs[0]["high_pass"]["frequency_hz"]
+    )
+    source = _source(topology, source_crossover, (), ())
+    _require(value["source_digest"] == _digest(source))
     body = {key: value[key] for key in value if key != "sha256"}
     _require(value["sha256"] == _digest(body))
     return deepcopy(value)

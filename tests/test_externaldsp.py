@@ -218,6 +218,30 @@ class ExternalDspPlanTests(unittest.TestCase):
         reordered["ownership"] = dict(reversed(tuple(reordered["ownership"].items())))
         self.assertEqual(externaldsp.validate(reseal(reordered)), reordered)
 
+    def test_rejects_resealed_source_digest_and_source_forgeries(self):
+        for topology in externaldsp.TOPOLOGIES:
+            plan = externaldsp.build_plan(topology)
+
+            bad_digest = deepcopy(plan)
+            bad_digest["source_digest"] = "0" * 64
+            with self.subTest(topology=topology, mutation="digest"), self.assertRaises(
+                ValueError
+            ):
+                externaldsp.validate(reseal(bad_digest))
+
+            changed_source = deepcopy(plan)
+            if topology == "transparent-front-end":
+                changed_source["downstream_stages"][0]["value"] = 101.0
+            else:
+                for index in (0, 1):
+                    changed_source["outputs"][index]["high_pass"]["frequency_hz"] = 101.0
+                for index in (2, 3):
+                    changed_source["outputs"][index]["low_pass"]["frequency_hz"] = 101.0
+            with self.subTest(topology=topology, mutation="source"), self.assertRaises(
+                ValueError
+            ):
+                externaldsp.validate(reseal(changed_source))
+
     def test_satellite_states_and_unknown_downstream_blockers_are_exact(self):
         plan = externaldsp.build_plan()
         for state, value, bypass in (
