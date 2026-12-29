@@ -1,10 +1,14 @@
 # ADAM Controller roadmap
 
-## v4.2.0 · External DSP semantic interchange
+## v4.2.0 · External DSP interchange and native macOS preview
 
-[Tracker #215](https://github.com/fantuz/adamaudio-controller/issues/215) ·
+[Release tracker #228](https://github.com/fantuz/adamaudio-controller/issues/228) ·
+[External-DSP tracker #215](https://github.com/fantuz/adamaudio-controller/issues/215) ·
 [Design and usage](EXTERNAL-DSP.md) ·
-[Procedure](TESTING.md#v420-external-dsp-interchange)
+[Native design](NATIVE-MACOS.md) ·
+[Candidate results](VALIDATION-v4.2.0.csv)
+
+### External DSP semantic interchange
 
 The first v4.2 workstream adds an offline, checksummed interchange contract for
 an A7V pair, a legacy analogue Sub8 and a 2×4 external DSP. It defines fixed
@@ -22,12 +26,12 @@ repositories share a byte-stable transparent fixture; the adapter preview
 reproduces its digests and is statically isolated from transport APIs without
 enabling apply.
 
-## v4.1.4 · Native macOS SwiftUI bridge and qualification
+### Native macOS SwiftUI bridge and qualification
 
 [Milestone 30](https://github.com/fantuz/adamaudio-controller/milestone/30) ·
 [Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) ·
-[Native design](NATIVE-MACOS.md) · [Procedure](TESTING.md#v414-native-macos-preview) ·
-[Candidate results](VALIDATION-v4.1.4.csv) ·
+[Native design](NATIVE-MACOS.md) · [Procedure](TESTING.md#v420-native-macos-preview) ·
+[Candidate results](VALIDATION-v4.2.0.csv) ·
 [Identity derivation #224](https://github.com/fantuz/adamaudio-controller/issues/224)
 
 The first workstream is a separate macOS 15 SwiftUI preview over a versioned,
@@ -39,10 +43,10 @@ Intel MacBook Pro on macOS 15.
 
 Developer ID signing, hardened runtime, `notarytool` acceptance, stapling and
 the Intel macOS 15 hands-on pass are release gates, not inferred from an unsigned
-build. Once those gates pass, v4.1.4 may publish the SwiftUI app as a separate
+build. Once those gates pass, v4.2.0 may publish the SwiftUI app as a separate
 **Preview** asset alongside the existing Mac download. Replacement of the
 PySide fallback remains a later cutover. Live monitor control, calibration,
-phone, microphone and playback stay outside v4.1 and **NOT RUN**.
+phone, microphone and playback stay outside this preview and **NOT RUN**.
 
 The retained v4.1.0 protected run stopped in preflight because its read-only
 token could not inspect the private draft. v4.1.1 repaired that boundary and
@@ -56,9 +60,14 @@ rejected an additional fingerprint copy artifact before key import. v4.1.3
 passed the complete hosted matrix, installers, private draft and protected
 preflight; its Intel signing job retained the same configuration failure after
 Unicode copy-format normalization, before keychain creation or Apple access.
-Its Apple-silicon job remains queued and is not treated as a pass.
+Its Apple-silicon job was later cancelled without running any steps and remains
+**NOT RUN**, not a pass.
 
-v4.1.4 removes the external fingerprint contract. After protected P12 import,
+The untagged v4.1.4 candidate was superseded before protected signing because
+its source already contained the completed v4.2 external-DSP milestone. It is
+retained as private pre-release evidence and is not published under a lower
+version. The integrated v4.2.0 candidate removes the external fingerprint
+contract. After protected P12 import,
 the tag job requires exactly one valid private-key-backed code-signing identity
 in an otherwise isolated keychain, derives its fingerprint and proves it with a
 disposable Mach-O signature. The strict policy requires Apple's generic anchor,

@@ -1,17 +1,28 @@
 # ADAM Controller
 
-**v4.2.0 work in progress** adds a strictly offline [external-DSP semantic
-interchange](docs/EXTERNAL-DSP.md) for an A7V pair, legacy analogue Sub8 and a
-2×4 processor. It previews fixed signal-chain ownership in the desktop and CLI,
-but cannot apply settings or open either ADAM LAN or a vendor DSP transport.
-[Tracker #215](https://github.com/fantuz/adamaudio-controller/issues/215) ·
-[Test plan](docs/TESTING.md#v420-external-dsp-interchange)
+**v4.2.0 candidate** combines two offline-first workstreams. The
+[external-DSP semantic interchange](docs/EXTERNAL-DSP.md) previews fixed
+signal-chain ownership for an A7V pair, legacy analogue Sub8 and a 2×4
+processor without applying settings or opening ADAM LAN or vendor transport.
+The separate macOS 15 [SwiftUI preview](docs/NATIVE-MACOS.md) adds offline
+readiness and opt-in Demo controls while the existing PySide application
+remains the supported fallback. Protected builds derive and prove the intended
+Developer ID identity, isolate the signing keychain, notarize, staple and
+reopen both Mac architectures before release.
 
-**v4.1.4 candidate** adds a separate macOS 15 [SwiftUI preview](docs/NATIVE-MACOS.md) for offline readiness and opt-in Demo controls. The existing PySide application remains the supported fallback on every platform. This patch derives the only usable signing identity after protected P12 import, verifies its Apple policy and pinned public leaf, and restores the macOS keychain search list after the isolated PyInstaller build. [Release notes](docs/releases/v4.1.4.md) · [Test plan](docs/TESTING.md#v414-native-macos-preview) · [Candidate results](docs/VALIDATION-v4.1.4.csv) · [Milestone](https://github.com/fantuz/adamaudio-controller/milestone/30) · [Tracker #224](https://github.com/fantuz/adamaudio-controller/issues/224)
+[Release notes](docs/releases/v4.2.0.md) ·
+[External-DSP test plan](docs/TESTING.md#v420-external-dsp-interchange) ·
+[Native test plan](docs/TESTING.md#v420-native-macos-preview) ·
+[Candidate results](docs/VALIDATION-v4.2.0.csv) ·
+[Release tracker #228](https://github.com/fantuz/adamaudio-controller/issues/228)
+
+The untagged v4.1.4 pre-release candidate was superseded when the completed
+v4.2 work entered `main`; it was never published. Its runs and private draft
+remain qualification evidence rather than being relabelled.
 
 **[Validated in Windows x64 A7V Demo](docs/TESTING.md#v391-windows-demo-validation)** on 25 December 2026. The user confirmed normal operation with no visible flicker or Python crashes. [Physical A7V checks](docs/VALIDATION-v3.9.1-A7V.csv) remain **NOT RUN**.
 
-### Try v4.1.4 without equipment
+### Try v4.2.0 without equipment
 
 Enable **Demo mode** in Settings, save and check for the **DEMO** badge. Open Tools and use **F6** to move between search, categories and results. Type a search and press **Enter** to focus the first available match. Press **Enter** again to choose the highlighted action.
 

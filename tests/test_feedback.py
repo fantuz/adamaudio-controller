@@ -4,14 +4,18 @@ import os
 import tempfile
 import time
 import unittest
+from pathlib import Path
 from struct import pack
+from threading import Event
 from unittest.mock import Mock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer
+from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from adamcontroller.dialogs import Setup
+from adamcontroller.history import History
 from adamcontroller.protocol import ProtocolError, Speaker
 from adamcontroller.sample import _class, _text
 from adamcontroller.session import ControlOptions, Session, VirtualSpeaker
@@ -150,6 +154,8 @@ class FeedbackTests(unittest.TestCase):
 
 
 class FeedbackWindowTests(unittest.TestCase):
+    WAIT_TIMEOUT_MS = 8_000
+
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
@@ -157,27 +163,98 @@ class FeedbackWindowTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.w = Controller(
-            smoke=True, settings=QSettings(tmp.name + "/ui.ini", QSettings.IniFormat)
+        session = Session(
+            History(Path(tmp.name) / "history.sqlite3"),
+            recovery_dir=Path(tmp.name) / "recovery",
         )
+        self.finished = QSignalSpy(session.finished)
+        with patch("adamcontroller.window.Session", return_value=session):
+            self.w = Controller(
+                smoke=True, settings=QSettings(tmp.name + "/ui.ini", QSettings.IniFormat)
+            )
         self.addCleanup(self.w.close)
         self.w.show()
-        self.wait()
+        self.wait_for("demo", baseline=(0, 0))
 
-    def wait(self):
-        deadline = time.monotonic() + 3
-        while self.w.busy and time.monotonic() < deadline:
-            self.app.processEvents()
-            time.sleep(0.002)
-        self.assertFalse(self.w.busy)
+    def _state(self, baseline, request, ticks, started):
+        finished_before, completed_before = baseline
+        actions = [
+            getattr(self.finished.at(i)[0], "action", "other")
+            for i in range(finished_before, self.finished.count())
+        ]
+        pending = self.w.pending[0] if isinstance(self.w.pending, tuple) else self.w.pending
+        return (
+            f"busy={self.w.busy!r}, pending={pending!r}, request={request!r}, "
+            f"finished={self.finished.count() - finished_before} {actions!r}, "
+            f"completed={self.w.monitor_log.completed} baseline={completed_before}, "
+            f"worker_running={self.w.worker_thread.isRunning()}, "
+            f"event_loop_ticks={ticks}, elapsed_ms={round(1000 * (time.monotonic() - started), 1)}"
+        )
+
+    def wait_for(
+        self,
+        request,
+        trigger=None,
+        *,
+        baseline=None,
+        timeout_ms=None,
+        reset_completion=False,
+    ):
+        """Wait for the actual worker/UI completion contract without sleeping Qt."""
+        baseline = baseline or (self.finished.count(), self.w.monitor_log.completed)
+        finished_before, completed_before = baseline
+        if trigger is not None:
+            trigger()
+
+        loop = QEventLoop()
+        watchdog = QTimer(loop)
+        watchdog.setSingleShot(True)
+        watchdog.setTimerType(Qt.PreciseTimer)
+        watchdog.timeout.connect(loop.quit)
+        pulse = QTimer(loop)
+        pulse.setTimerType(Qt.PreciseTimer)
+        pulse.setInterval(1)
+        ticks = 0
+        started = time.monotonic()
+
+        def ready():
+            actions = [
+                getattr(self.finished.at(i)[0], "action", None)
+                for i in range(finished_before, self.finished.count())
+            ]
+            return (
+                request in actions
+                and self.w.monitor_log.completed > (0 if reset_completion else completed_before)
+                and not self.w.busy
+                and self.w.pending is None
+            )
+
+        def inspect():
+            nonlocal ticks
+            ticks += 1
+            if ready():
+                loop.quit()
+
+        pulse.timeout.connect(inspect)
+        pulse.start()
+        watchdog.start(self.WAIT_TIMEOUT_MS if timeout_ms is None else timeout_ms)
+        inspect()
+        if not ready():
+            loop.exec()
+        pulse.stop()
+        watchdog.stop()
+        if not ready():
+            self.fail(
+                "Asynchronous controller result did not settle: "
+                + self._state(baseline, request, ticks, started)
+            )
         self.app.processEvents()
 
     def test_midi_uses_verified_half_steps_and_locks(self):
         self.assertTrue(self.w.enabled)
         self.assertIsNone(self.w.midi.port)
         with patch.object(self.w.monitors[1], "flash") as flashed:
-            self.w.midi.shortcut.emit("down")
-            self.wait()
+            self.wait_for("step", lambda: self.w.midi.shortcut.emit("down"))
             flashed.assert_called_once()
             self.assertEqual(self.w.pair[1].level, -18)
             self.w.ceiling = -18
@@ -199,8 +276,7 @@ class FeedbackWindowTests(unittest.TestCase):
         with patch("adamcontroller.midi._open_input", return_value=port):
             self.w.midi.attach("Demo knob")
         self.assertIn("Connected", self.w.mapping.text())
-        self.w.connect_pair(None)
-        self.wait()
+        self.wait_for("demo", lambda: self.w.connect_pair(None), reset_completion=True)
         port.close_port.assert_called_once()
         self.assertIsNone(self.w.midi.port)
         self.assertNotIn("Connected", self.w.mapping.text())
@@ -224,21 +300,39 @@ class FeedbackWindowTests(unittest.TestCase):
         setup.single.setChecked(True)
         setup.fields[0].setEditText("192.0.2.17")
         with patch("adamcontroller.session.Speaker", return_value=monitor) as factory:
-            setup.connect_pair()
-            self.wait()
+            self.wait_for("connect_single", setup.connect_pair, reset_completion=True)
             factory.assert_called_once_with("192.0.2.17", 49494)
         self.assertTrue(self.w.live)
         self.assertFalse(self.w.enabled)
         self.assertTrue(self.w.monitors[1].frame.isHidden())
         self.assertFalse(self.w.monitors[0].blink.isEnabled())
         with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
-            self.w.toggle_enabled()
-            self.wait()
-        self.w.monitors[0].blink.click()
-        self.wait()
+            self.wait_for("enable", self.w.toggle_enabled)
+        self.wait_for("identify", self.w.monitors[0].blink.click)
         monitor.set_level.assert_not_called()
+        entered, release = Event(), Event()
+        set_level = monitor.set_level
+
+        def gated_set_level(value):
+            entered.set()
+            if not release.wait((self.WAIT_TIMEOUT_MS + 2_000) / 1_000):
+                raise AssertionError("Test level gate was not released")
+            return set_level(value)
+
+        monitor.set_level = Mock(side_effect=gated_set_level)
+        baseline = (self.finished.count(), self.w.monitor_log.completed)
         self.w.down.click()
-        self.wait()
+        try:
+            self.assertTrue(
+                entered.wait(self.WAIT_TIMEOUT_MS / 1_000),
+                "Worker did not reach the deterministic level gate",
+            )
+            QTimer.singleShot(25, release.set)
+            self.wait_for("step", baseline=baseline)
+        finally:
+            release.set()
+            if self.w.busy:
+                self.wait_for("step", baseline=baseline)
         monitor.set_level.assert_called_once_with(-7)
         self.assertEqual(monitor.identify.call_count, 2)
 
@@ -246,38 +340,69 @@ class FeedbackWindowTests(unittest.TestCase):
         self.w.save_reference()
         self.assertEqual(self.w.reference, -17)
         with patch.object(self.w.monitors[1], "flash") as flashed:
-            for _ in range(4):
-                self.w.shortcut("down")
-            self.wait()
+            def lower_four_steps():
+                for _ in range(4):
+                    self.w.shortcut("down")
+
+            self.wait_for("step", lower_four_steps)
             self.assertEqual(flashed.call_count, 4)
             self.assertEqual(self.w.pair[1].level, -21)
-        self.w.restore_reference()
-        self.wait()
+        self.wait_for("set_level", self.w.restore_reference)
         self.assertEqual(self.w.pair[1].level, -17)
-        self.w.connect_pair(None)
-        self.wait()
+        self.wait_for("demo", lambda: self.w.connect_pair(None), reset_completion=True)
         self.assertIsNone(self.w.reference)
 
     def test_discard_gesture_on_external_voicing_change(self):
         self.w.pending = ("step", 4)
-        self.w.dispatch("set_voicing", "UNR")
-        self.wait()
+        self.wait_for("set_voicing", lambda: self.w.dispatch("set_voicing", "UNR"))
         self.assertIsNone(self.w.pending)
-        self.w.dispatch("set_voicing", "Ext")
-        self.wait()
+        self.wait_for("set_voicing", lambda: self.w.dispatch("set_voicing", "Ext"))
         self.assertEqual(self.w.pair[1].level, -17)
 
     def test_mute_takes_priority_during_balance_change(self):
-        self.w.control("trim_channel", (1, -1))
-        self.w.shortcut("mute")
-        self.wait()
+        def trim_then_mute():
+            self.w.control("trim_channel", (1, -1))
+            self.w.shortcut("mute")
+
+        self.wait_for("set_mute", trim_then_mute)
         self.assertTrue(all(c.mute for c in self.w.pair))
         self.assertIsNone(self.w.pending)
 
     def test_queued_mute_skips_brightness_prompt(self):
         with patch.object(self.w, "choose_brightness") as prompt:
-            self.w.dispatch("read_brightness")
-            self.w.shortcut("mute")
-            self.wait()
+            def read_then_mute():
+                self.w.dispatch("read_brightness")
+                self.w.shortcut("mute")
+
+            self.wait_for("set_mute", read_then_mute)
             prompt.assert_not_called()
         self.assertTrue(all(c.mute for c in self.w.pair))
+
+    def test_wait_watchdog_reports_state_and_drains_worker(self):
+        entered, release = Event(), Event()
+        execute = self.w.session.execute
+
+        def gated_execute(*args, **kwargs):
+            entered.set()
+            if not release.wait((self.WAIT_TIMEOUT_MS + 2_000) / 1_000):
+                raise AssertionError("Test worker gate was not released")
+            return execute(*args, **kwargs)
+
+        baseline = (self.finished.count(), self.w.monitor_log.completed)
+        with patch.object(self.w.session, "execute", side_effect=gated_execute):
+            self.w.down.click()
+            try:
+                self.assertTrue(
+                    entered.wait(self.WAIT_TIMEOUT_MS / 1_000),
+                    "Worker did not reach the deterministic gate",
+                )
+                with self.assertRaisesRegex(
+                    AssertionError,
+                    r"busy='step'.*pending=None.*request='step'.*finished=0.*completed=\d+ baseline=\d+.*"
+                    r"worker_running=True.*event_loop_ticks=\d+.*elapsed_ms=",
+                ):
+                    self.wait_for("step", baseline=baseline, timeout_ms=25)
+            finally:
+                release.set()
+                if self.w.busy:
+                    self.wait_for("step", baseline=baseline)
