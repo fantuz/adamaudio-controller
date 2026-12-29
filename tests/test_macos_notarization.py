@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import stat
 import subprocess
 import unittest
@@ -36,6 +37,18 @@ class NativeMacNotarizationTests(unittest.TestCase):
         path.write_bytes(name.encode())
         path.chmod(path.stat().st_mode | stat.S_IXUSR)
         return path
+
+    def bash(self):
+        candidates = [shutil.which("bash")]
+        if os.name == "nt":
+            candidates.extend(
+                Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / relative
+                for relative in ("Git/bin/bash.exe", "Git/usr/bin/bash.exe")
+            )
+        for candidate in candidates:
+            if candidate and Path(candidate).is_file():
+                return str(candidate)
+        self.skipTest("Bash is unavailable for the executable signing-format test.")
 
     def archive(self):
         app = macos_native.stage_app(
@@ -300,6 +313,66 @@ class NativeMacNotarizationTests(unittest.TestCase):
         self.assertIn('openssl pkey -in "$private/notary.p8" -noout -check', script)
         self.assertNotIn('"$APPLE_API_KEY_P8" | base64', script)
         self.assertNotIn("security list-keychains", script)
+        self.assertIn('source "$script_dir/apple_signing_ids.sh"', script)
+        self.assertIn("normalize_apple_signing_ids", script)
+        self.assertIn('-v team="$APPLE_TEAM_ID"', script)
+        self.assertIn('/"Developer ID Application: /', script)
+        self.assertIn("index($0, suffix)", script)
+
+    def test_signing_identity_format_normalizes_only_copy_separators(self):
+        expected = "A1" * 20
+        env = {
+            **os.environ,
+            "APPLE_SIGN_ID": " \t" + ":".join(["a1"] * 20) + "-\r\n",
+            "APPLE_TEAM_ID": " \tTEAMID1234\r\n",
+        }
+        result = subprocess.run(
+            [
+                self.bash(),
+                "-c",
+                'source packaging/apple_signing_ids.sh; '
+                'normalize_apple_signing_ids; '
+                f'[[ "$APPLE_SIGN_ID" == "{expected}" && '
+                '"$APPLE_TEAM_ID" == "TEAMID1234" ]]',
+            ],
+            cwd=_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr, "")
+
+    def test_signing_identity_format_rejects_malformed_values_separately(self):
+        cases = (
+            ("GG" * 20, "TEAMID1234", "APPLE_SIGN_ID must be a 40-hex"),
+            ("AA" * 19, "TEAMID1234", "APPLE_SIGN_ID must be a 40-hex"),
+            ("AA" * 20, "teamid1234", "APPLE_TEAM_ID must be 10 uppercase"),
+        )
+        for fingerprint, team, expected in cases:
+            with self.subTest(expected=expected):
+                result = subprocess.run(
+                    [
+                        self.bash(),
+                        "-c",
+                        "source packaging/apple_signing_ids.sh; "
+                        "normalize_apple_signing_ids",
+                    ],
+                    cwd=_ROOT,
+                    env={
+                        **os.environ,
+                        "APPLE_SIGN_ID": fingerprint,
+                        "APPLE_TEAM_ID": team,
+                    },
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(expected, result.stderr)
 
 
 if __name__ == "__main__":
