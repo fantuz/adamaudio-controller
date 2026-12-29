@@ -17,9 +17,10 @@ version=$(python3 -c 'from adamcontroller import __version__; print(__version__)
     exit 1
 }
 : "${APPLE_CERTIFICATE_P12:?}" "${APPLE_CERTIFICATE_PASSWORD:?}"
-: "${APPLE_TEAM_ID:?}" "${APPLE_SIGN_ID:?}"
 : "${APPLE_API_ISSUER:?}" "${APPLE_API_KEY_ID:?}" "${APPLE_API_KEY_P8:?}"
-[[ $APPLE_SIGN_ID =~ ^[0-9A-Fa-f]{40}$ && $APPLE_TEAM_ID =~ ^[A-Z0-9]{10}$ ]] || exit 1
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$script_dir/apple_signing_ids.sh"
+normalize_apple_signing_ids
 
 private=$(mktemp -d "$RUNNER_TEMP/adam-signing.XXXXXXXX")
 export APPLE_KEYCHAIN="$private/adam.keychain-db"
@@ -50,7 +51,9 @@ rm -f "$private/identity.p12"
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$APPLE_KEYCHAIN" >/dev/null
 unset password
 security find-identity -v -p codesigning "$APPLE_KEYCHAIN" |
-    awk -v id="$APPLE_SIGN_ID" 'toupper($2) == toupper(id) && /"Developer ID Application: / { found=1 }
+    awk -v id="$APPLE_SIGN_ID" -v team="$APPLE_TEAM_ID" '
+        BEGIN { suffix="(" team ")\"" }
+        toupper($2) == toupper(id) && /"Developer ID Application: / && index($0, suffix) { found=1 }
         END { exit !found }' || {
     echo 'No matching Developer ID Application identity in the temporary keychain.' >&2
     exit 1
