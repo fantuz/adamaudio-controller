@@ -86,31 +86,55 @@ an isolation and rotation choice, not an Apple requirement; it must not be
 described as an application registration. Code signing uses that certificate
 and private key, while `notarytool` uses a separate App Store Connect API key.
 
-Keep all seven values in the protected `apple-signing` GitHub environment, not
+Keep all six values in the protected `apple-signing` GitHub environment, not
 as repository secrets: `APPLE_CERTIFICATE_P12`,
-`APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGN_ID`, `APPLE_TEAM_ID`,
+`APPLE_CERTIFICATE_PASSWORD`, `APPLE_TEAM_ID`,
 `APPLE_API_ISSUER`, `APPLE_API_KEY_ID` and `APPLE_API_KEY_P8`. The P12 must be
 password protected and stored as Base64. Store the P8 as its original PEM text,
 including the BEGIN/END lines; do not Base64-wrap it a second time. The workflow
-exposes these secrets only to the signing step, may create only a temporary
-keychain and must delete it on success or failure. A ZIP is not stapled directly:
+exposes these secrets only to the signing step and may create only a temporary
+keychain. Normal success and failure paths restore the search list and delete
+that keychain. If restoration or deletion itself fails, the job fails closed,
+attempts to lock and retains the keychain plus snapshot only for
+ephemeral-runner teardown; it never deletes the only recovery evidence. A ZIP
+is not stapled directly:
 staple and verify the enclosed app before producing the final ZIP.
 
-`APPLE_SIGN_ID` remains the certificate's 40-hex SHA-1 fingerprint. The tag
-entry point ignores conventional whitespace, Unicode whitespace, invisible
-Unicode format marks, colons and hyphens copied with that fingerprint. It
-ignores only whitespace and invisible Unicode format marks copied with
-`APPLE_TEAM_ID`. Printable labels, non-hex text and other controls fail before
-import with a field-specific diagnostic that does not print the value. The
-normalized fingerprint, Developer ID Application subject and ten-character
-team must still match the imported identity exactly.
+No fingerprint is supplied as a secret or configuration value. The tag entry
+point ignores only Unicode whitespace and invisible Unicode format marks copied
+with `APPLE_TEAM_ID`, then imports the P12 into an otherwise isolated temporary
+keychain. It requires exactly one valid private-key-backed code-signing identity
+and derives the 40-hex SHA-1 fingerprint from that identity without printing its
+inventory.
+
+Derivation is not sufficient by itself. A disposable Mach-O probe is signed
+with the derived identity and explicit keychain. Its strict requirement checks
+Apple's generic anchor, the exact Team OU, the Developer ID G2 issuer OID and
+Developer ID Application leaf OID. The extracted public leaf must match the
+source-controlled Team ID and DER SHA-256 in
+`packaging/apple_developer_id.json`. Five separately retained public `.cer`
+copies matched that pin during the read-only setup check; private-key and
+password files were not opened. Certificate replacement is a reviewed source
+change, never an automatic fallback.
+
+PyInstaller does not accept an explicit keychain argument. The tag script
+therefore snapshots the user keychain search list with a lossless parser,
+temporarily selects only the ephemeral signing keychain for the one-file helper
+build and restores the exact original argument list on normal success, failure
+or interruption before deleting the temporary keychain. A restore/delete
+failure instead attempts to lock and retains the keychain and snapshot until
+runner teardown and fails the job. Direct `codesign` calls
+continue to name that keychain explicitly. Raw identity, import and signing
+tool output remains captured behind bounded diagnostics.
 
 The tag-only entry point is `packaging/apple_keychain_native.sh`. It checks the
-repository, tag, source revision, version, architecture, Developer ID
-fingerprint and team before importing anything. The script uses the pinned Apple
+repository, tag, source revision, version, architecture and team before
+importing anything. It derives and rechecks the sole usable identity, signs a
+probe against the pinned public leaf and uses the pinned Apple
 Developer ID G2 intermediate, an App Store Connect API key and a temporary
 keychain. `packaging/notarize_macos_native.py` verifies the qualified input and
-receipt, signs the helper and app explicitly, rejects unsafe archive members,
+receipt, signs and separately verifies the helper, main executable and app,
+rejects unsafe archive members,
 records Apple's submission UUID and reopens the final stapled ZIP for checks.
 The separate **Sign and notarize native macOS preview** workflow can be
 dispatched only with a release tag selected. It rebuilds the one-file helper
@@ -120,7 +144,7 @@ first enter a private draft release. Receipt validation, the exact draft
 inventory and the required Intel macOS 15 hands-on pass must complete before
 those unchanged bytes can be published as separate preview downloads.
 
-The maintainer has authorized a qualified SwiftUI **Preview** in the v4.1.3
+The maintainer has authorized a qualified SwiftUI **Preview** in the v4.1.4
 release, alongside the existing PySide macOS download. This does not authorize
 replacement of the PySide fallback. Live A7V control, calibration, phone,
 microphone and playback belong to later native milestones and retain the

@@ -53,14 +53,14 @@ Physical DSP application, ADAM readback, microphone, playback and acoustic
 validation are **NOT RUN**. A USB identity/snapshot made by the separate
 read-only fork does not qualify this interchange or its signal-chain values.
 
-## v4.1.3 native macOS preview
+## v4.1.4 native macOS preview
 
-[Candidate results](VALIDATION-v4.1.3.csv) ·
+[Candidate results](VALIDATION-v4.1.4.csv) ·
 [Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) ·
 [Bridge #211](https://github.com/fantuz/adamaudio-controller/issues/211) ·
 [Notarization #212](https://github.com/fantuz/adamaudio-controller/issues/212) ·
 [Qualification #213](https://github.com/fantuz/adamaudio-controller/issues/213) ·
-[Unicode copy-format fix #222](https://github.com/fantuz/adamaudio-controller/issues/222) ·
+[Identity derivation #224](https://github.com/fantuz/adamaudio-controller/issues/224) ·
 [Design](NATIVE-MACOS.md)
 
 Run the Python contract and existing offline checks first:
@@ -68,7 +68,7 @@ Run the Python contract and existing offline checks first:
 ```sh
 python -m unittest -v tests.test_nativebridge tests.test_readiness
 python -m unittest -v tests.test_macos_native
-python -m unittest -v tests.test_macos_notarization
+python -m unittest -v tests.test_apple_signing_helpers tests.test_macos_notarization
 python -m ruff check .
 ```
 
@@ -78,18 +78,37 @@ signing matrix does not. Preflight must read the private draft and reject a tag
 whose version, release subject, target commit or draft state differs. Keep the
 failed v4.1.0 preflight as retained evidence beside the v4.1.1 retest.
 
-Run the executable synthetic signing-format cases on Bash. A 40-hex SHA-1
-fingerprint may contain conventional whitespace, colons, hyphens, Unicode
-whitespace and invisible Unicode format marks; the Team ID may contain copied
-whitespace and invisible format marks. Normalize ASCII a-f only. The resulting
-values must be exactly 40 ASCII hexadecimal characters and ten uppercase ASCII
-alphanumeric characters respectively. Reject printable prefixes or suffixes,
-non-hex, short, other controls and lowercase-Team cases with distinct
-diagnostics that never include either input. After P12 import, still require the
-exact normalized fingerprint, a Developer ID Application subject and the
-matching team suffix. Keep the symmetric v4.1.1 and v4.1.2 protected failures
-as retained evidence. Neither reached P12/P8 parsing, a keychain, build,
-signing, Apple, notarization or stapling.
+Run the executable synthetic identity and keychain cases on Bash. The protected
+step receives six values; `APPLE_SIGN_ID` is no longer an input. Normalize only
+Unicode whitespace and invisible format marks copied with the ten-character
+uppercase Team ID. After P12 import, query only the fresh temporary keychain
+with the code-signing policy and require exactly one valid numbered identity,
+which proves a certificate/private-key pair. Reject zero, multiple, malformed,
+short, non-hex and certificate-only inventories without echoing the inventory.
+
+Sign a disposable Mach-O probe with the derived fingerprint and explicit
+keychain. Its strict requirement must include Apple's generic anchor, the exact
+Team OU, the Developer ID G2 issuer OID and Developer ID Application leaf OID.
+Extract the public leaf and require its DER SHA-256 to match
+`packaging/apple_developer_id.json`. The pinned Team and leaf were checked
+read-only against five identical public `.cer` copies; no P12, password or API
+key was read. Reject a wrong Team, wrong same-Team leaf, self-signed, expired or
+untrusted identity with a generic diagnostic. There is no fallback or automatic
+certificate rotation.
+
+Before PyInstaller, snapshot the exact user keychain search list with the
+lossless codec, select only the temporary keychain and restore the original
+argument array before deletion. Exercise spaces, empty lists, malformed and
+injected listings, activation failure, build failure, restore failure and the
+EXIT cleanup. Do not use shell evaluation. Re-enumerate the identity after the
+build and fail on drift. Direct `codesign` calls continue to name the temporary
+keychain explicitly.
+
+Keep the symmetric v4.1.1 and v4.1.2 protected failures as retained evidence;
+neither reached P12/P8 parsing, a keychain, build, signing, Apple, notarization
+or stapling. The v4.1.3 Intel job reproduced the protected input failure before
+keychain creation, while its Apple-silicon job remains queued and is not a
+success. Preserve both states without rewriting their tag, draft or run.
 
 On both hosted Mac architectures, run Swift unit tests and a release build
 before the Python suite. Build the standalone `adamctl`, then repeat the Swift
@@ -103,12 +122,16 @@ timeout, cancellation and helper exit. Confirm controls lock on failure and a
 retry starts a fresh offline session without replay. The Python boundary test
 must continue to refuse file, socket, monitor and audio access.
 
-Signing tests use synthetic tools and secrets. A trusted tag-only run must sign
-nested code before the outer app, use hardened runtime and a secure timestamp,
+Signing tests use synthetic tools and placeholders. A trusted tag-only run must
+sign and separately verify the helper, main executable and outer app, use
+hardened runtime and a secure timestamp,
 obtain `notarytool` acceptance, staple the app, create the final ZIP after
 stapling and verify a fresh extraction with strict `codesign`, `spctl`, stapler
-and the helper integration. Record missing credentials or Apple refusal as
-**BLOCKED/NOT RUN**.
+and the helper integration. Every object and the reopened archive must retain
+the Apple anchor, exact derived fingerprint, Team OU and both certificate OIDs.
+The private receipt records the pinned public leaf SHA-256; final assembly
+rejects another leaf. Record missing credentials, identity ambiguity, restore
+failure or Apple refusal as **BLOCKED/NOT RUN**.
 
 Publication uses two phases. The release commit first stages the existing
 cross-platform packages in a private draft. The tag-only signing workflow then

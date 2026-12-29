@@ -22,13 +22,13 @@ repositories share a byte-stable transparent fixture; the adapter preview
 reproduces its digests and is statically isolated from transport APIs without
 enabling apply.
 
-## v4.1.3 · Native macOS SwiftUI bridge and qualification
+## v4.1.4 · Native macOS SwiftUI bridge and qualification
 
 [Milestone 30](https://github.com/fantuz/adamaudio-controller/milestone/30) ·
 [Tracker #210](https://github.com/fantuz/adamaudio-controller/issues/210) ·
-[Native design](NATIVE-MACOS.md) · [Procedure](TESTING.md#v413-native-macos-preview) ·
-[Candidate results](VALIDATION-v4.1.3.csv) ·
-[Unicode copy-format fix #222](https://github.com/fantuz/adamaudio-controller/issues/222)
+[Native design](NATIVE-MACOS.md) · [Procedure](TESTING.md#v414-native-macos-preview) ·
+[Candidate results](VALIDATION-v4.1.4.csv) ·
+[Identity derivation #224](https://github.com/fantuz/adamaudio-controller/issues/224)
 
 The first workstream is a separate macOS 15 SwiftUI preview over a versioned,
 bounded Python helper. It begins offline, enables Demo only by choice and opens
@@ -39,7 +39,7 @@ Intel MacBook Pro on macOS 15.
 
 Developer ID signing, hardened runtime, `notarytool` acceptance, stapling and
 the Intel macOS 15 hands-on pass are release gates, not inferred from an unsigned
-build. Once those gates pass, v4.1.3 may publish the SwiftUI app as a separate
+build. Once those gates pass, v4.1.4 may publish the SwiftUI app as a separate
 **Preview** asset alongside the existing Mac download. Replacement of the
 PySide fallback remains a later cutover. Live monitor control, calibration,
 phone, microphone and playback stay outside v4.1 and **NOT RUN**.
@@ -53,11 +53,22 @@ credentials and before any build, signing or Apple request. v4.1.2 accepted
 conventional ASCII separators and whitespace, passed its full hosted build,
 installers, private draft and tag preflight, then both protected architectures
 rejected an additional fingerprint copy artifact before key import. v4.1.3
-removes only Unicode whitespace and invisible Unicode format marks in addition
-to colons and hyphens. Printable labels, non-hex text and other controls still
-fail. The exact imported fingerprint, Developer ID subject and team must still
-match. All three earlier protected failures remain immutable qualification
-evidence.
+passed the complete hosted matrix, installers, private draft and protected
+preflight; its Intel signing job retained the same configuration failure after
+Unicode copy-format normalization, before keychain creation or Apple access.
+Its Apple-silicon job remains queued and is not treated as a pass.
+
+v4.1.4 removes the external fingerprint contract. After protected P12 import,
+the tag job requires exactly one valid private-key-backed code-signing identity
+in an otherwise isolated keychain, derives its fingerprint and proves it with a
+disposable Mach-O signature. The strict policy requires Apple's generic anchor,
+the exact Team OU, Developer ID intermediate and application leaf OIDs, plus a
+source-pinned SHA-256 of the public leaf. The user keychain search list is
+snapshotted without shell evaluation, narrowed only around PyInstaller signing
+and restored before normal keychain deletion. A cleanup failure attempts to
+lock and retains the keychain plus snapshot for ephemeral-runner teardown. Every nested and
+reopened Mach-O is checked against the exact derived policy. Earlier tags,
+drafts and failed or pending runs remain immutable qualification evidence.
 
 ## v4.0.0 · Studio workflow and evidence handoff
 

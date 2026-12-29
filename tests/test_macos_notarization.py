@@ -16,7 +16,14 @@ _PACKAGING = _ROOT / "packaging"
 _MAC_SPEC = spec_from_file_location("macos_native", _PACKAGING / "macos_native.py")
 macos_native = module_from_spec(_MAC_SPEC)
 _MAC_SPEC.loader.exec_module(macos_native)
-with patch.dict("sys.modules", macos_native=macos_native):
+_IDENTITY_SPEC = spec_from_file_location(
+    "select_apple_identity", _PACKAGING / "select_apple_identity.py"
+)
+apple_identity = module_from_spec(_IDENTITY_SPEC)
+_IDENTITY_SPEC.loader.exec_module(apple_identity)
+with patch.dict(
+    "sys.modules", macos_native=macos_native, select_apple_identity=apple_identity
+):
     _NOTARY_SPEC = spec_from_file_location(
         "adam_notarize_macos_native", _PACKAGING / "notarize_macos_native.py"
     )
@@ -70,22 +77,28 @@ class NativeMacNotarizationTests(unittest.TestCase):
                     archive.writestr(info, path.read_bytes())
         return output
 
-    def test_identity_requires_fingerprint_team_and_real_keychain(self):
+    def test_identity_requires_derived_fingerprint_pinned_team_and_real_keychain(self):
         keychain = self.root / "temporary.keychain-db"
         keychain.touch()
         valid = {
-            "APPLE_SIGN_ID": "A" * 40,
-            "APPLE_TEAM_ID": "TEAMID1234",
+            "ADAM_DEVELOPER_ID_FINGERPRINT": "A" * 40,
+            "APPLE_TEAM_ID": "Z5RR42UDV5",
             "APPLE_KEYCHAIN": str(keychain),
         }
         with patch.dict(os.environ, valid, clear=True):
-            fingerprint, team, found, requirement = notarize.signing_environment()
+            fingerprint, team, leaf, found, requirement = notarize.signing_environment()
         self.assertEqual(fingerprint, "A" * 40)
-        self.assertEqual(team, "TEAMID1234")
+        self.assertEqual(team, "Z5RR42UDV5")
+        self.assertEqual(
+            leaf,
+            "86EAC0EE821EE3508FA38CC2CB1B5AD21C18186673B848718BCEEE9DB5C266F6",
+        )
         self.assertEqual(found, keychain)
-        self.assertIn("TEAMID1234", requirement)
+        self.assertIn("Z5RR42UDV5", requirement)
+        self.assertIn("1.2.840.113635.100.6.2.6", requirement)
+        self.assertIn("1.2.840.113635.100.6.1.13", requirement)
         for changed in (
-            {**valid, "APPLE_SIGN_ID": "short"},
+            {**valid, "ADAM_DEVELOPER_ID_FINGERPRINT": "short"},
             {**valid, "APPLE_TEAM_ID": "lowercase"},
             {**valid, "APPLE_KEYCHAIN": "relative"},
         ):
@@ -176,22 +189,27 @@ class NativeMacNotarizationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Apple"):
                     notarize.submit(app, keychain)
 
-    def test_signs_helper_then_main_then_outer_app_without_deep(self):
+    def test_signs_and_verifies_each_object_then_deep_verifies(self):
         app = self.root / "Preview.app"
         (app / "Contents/Helpers").mkdir(parents=True)
         (app / "Contents/MacOS").mkdir()
         (app / "Contents/Helpers/adamctl").touch()
         (app / "Contents/MacOS" / macos_native.EXECUTABLE).touch()
         calls = []
-        with patch.object(notarize, "native", side_effect=lambda *args: calls.append(args)):
-            notarize.sign(app, "A" * 40, self.root / "keychain", "-R=requirement")
-        signing = calls[:3]
+        with patch.object(
+            notarize, "quiet_native", side_effect=lambda *args: calls.append(args)
+        ):
+            notarize.sign(app, "A" * 40, self.root / "keychain", "requirement")
+        signing = calls[0], calls[2], calls[4]
         self.assertEqual(signing[0][-1], app / "Contents/Helpers/adamctl")
         self.assertEqual(signing[1][-1], app / "Contents/MacOS" / macos_native.EXECUTABLE)
         self.assertEqual(signing[2][-1], app)
         self.assertTrue(all("runtime" in call and "--timestamp" in call for call in signing))
         self.assertTrue(all("--deep" not in call for call in signing))
-        self.assertIn("--deep", calls[3])
+        for verification in (calls[1], calls[3], calls[5]):
+            self.assertIn("-R=requirement", verification)
+            self.assertNotIn("--deep", verification)
+        self.assertIn("--deep", calls[6])
 
     def test_architecture_requires_one_matching_slice(self):
         app = self.root / "Preview.app"
@@ -248,16 +266,16 @@ class NativeMacNotarizationTests(unittest.TestCase):
             if "stapler" in args:
                 raise subprocess.CalledProcessError(1, args)
 
-        with patch.object(notarize, "native", side_effect=missing_ticket):
+        with patch.object(notarize, "quiet_native", side_effect=missing_ticket):
             with self.assertRaises(subprocess.CalledProcessError):
-                notarize.verify_notarized(app, "-R=requirement")
+                notarize.verify_notarized(app, "requirement")
 
         def gatekeeper_refusal(*args, **_kwargs):
             if args and args[0] == "/usr/sbin/spctl":
                 raise subprocess.CalledProcessError(1, args)
 
         with (
-            patch.object(notarize, "native", side_effect=gatekeeper_refusal),
+            patch.object(notarize, "quiet_native", side_effect=gatekeeper_refusal),
             patch.object(
                 macos_native,
                 "helper_smoke",
@@ -265,7 +283,17 @@ class NativeMacNotarizationTests(unittest.TestCase):
             ),
         ):
             with self.assertRaises(subprocess.CalledProcessError):
-                notarize.verify_notarized(app, "-R=requirement")
+                notarize.verify_notarized(app, "requirement")
+
+    def test_gatekeeper_identity_output_is_captured_behind_generic_error(self):
+        canary = "Developer ID Application: PRIVATE SUBJECT (TEAMID1234)"
+        failure = subprocess.CalledProcessError(
+            1, ["/usr/sbin/spctl"], output=canary, stderr=canary
+        )
+        with patch.object(notarize.subprocess, "run", side_effect=failure):
+            with self.assertRaisesRegex(ValueError, "signing or verification") as caught:
+                notarize.quiet_native("/usr/sbin/spctl", "--verbose=4", "/private/app")
+        self.assertNotIn(canary, str(caught.exception))
 
     def test_workflow_uses_protected_tag_only_signing_environment(self):
         workflow = (_ROOT / ".github/workflows/native-macos-notarize.yml").read_text(
@@ -292,7 +320,6 @@ class NativeMacNotarizationTests(unittest.TestCase):
         for secret in (
             "APPLE_CERTIFICATE_P12",
             "APPLE_CERTIFICATE_PASSWORD",
-            "APPLE_SIGN_ID",
             "APPLE_TEAM_ID",
             "APPLE_API_ISSUER",
             "APPLE_API_KEY_ID",
@@ -300,6 +327,8 @@ class NativeMacNotarizationTests(unittest.TestCase):
         ):
             self.assertNotIn(f"secrets.{secret}", notarize_header)
             self.assertIn(f"{secret}: ${{{{ secrets.{secret} }}}}", workflow)
+        self.assertNotIn("APPLE_SIGN_ID", workflow)
+        self.assertEqual(workflow.count("${{ secrets."), 6)
 
         build_workflow = (_ROOT / ".github/workflows/build.yml").read_text(
             encoding="utf-8"
@@ -308,25 +337,50 @@ class NativeMacNotarizationTests(unittest.TestCase):
         self.assertIn("Stage GitHub release draft", build_workflow)
         self.assertNotIn("--draft=false", build_workflow)
 
-    def test_signing_script_accepts_raw_pem_api_key_without_search_list_changes(self):
+    def test_signing_script_derives_identity_and_restores_search_list(self):
         script = (_PACKAGING / "apple_keychain_native.sh").read_text(encoding="utf-8")
         self.assertIn('printf \'%s\\n\' "$APPLE_API_KEY_P8"', script)
         self.assertIn('openssl pkey -in "$private/notary.p8" -noout -check', script)
         self.assertNotIn('"$APPLE_API_KEY_P8" | base64', script)
-        self.assertNotIn("security list-keychains", script)
-        self.assertIn('source "$script_dir/apple_signing_ids.sh"', script)
-        self.assertIn("normalize_apple_signing_ids", script)
-        self.assertIn('-v team="$APPLE_TEAM_ID"', script)
-        self.assertIn('/"Developer ID Application: /', script)
-        self.assertIn("index($0, suffix)", script)
+        self.assertIn('source "$script_dir/apple_team_id.sh"', script)
+        self.assertIn('source "$script_dir/apple_keychain_search.sh"', script)
+        self.assertIn("normalize_apple_team_id", script)
+        self.assertIn("select_apple_identity.py\" select", script)
+        self.assertIn("verify-probe", script)
+        self.assertIn("snapshot_apple_user_keychains", script)
+        self.assertIn("activate_apple_user_keychain", script)
+        self.assertLess(
+            script.index("search_list_changed=true"),
+            script.rindex("activate_apple_user_keychain"),
+        )
+        self.assertIn("restore_before_apple_keychain_delete", script)
+        self.assertIn("restore_apple_user_keychains", script)
+        self.assertIn("trap cleanup EXIT", script)
+        self.assertIn("keychain_created=false", script)
+        self.assertIn("keychain_created=true", script)
+        self.assertLess(
+            script.index("security create-keychain"),
+            script.index("keychain_created=true"),
+        )
+        self.assertLess(
+            script.index("keychain_created=true"),
+            script.index("security set-keychain-settings"),
+        )
+        self.assertIn("LC_ALL=C", script)
+        self.assertIn('select_apple_identity.py" confirm', script)
+        self.assertNotIn("APPLE_SIGN_ID", script)
+        for active in (
+            "apple_team_id.sh",
+            "select_apple_identity.py",
+            "notarize_macos_native.py",
+        ):
+            self.assertNotIn(
+                "APPLE_SIGN_ID", (_PACKAGING / active).read_text(encoding="utf-8")
+            )
 
-    def test_signing_identity_format_normalizes_only_copy_artifacts(self):
-        expected = "A1" * 20
+    def test_signing_team_format_normalizes_only_copy_artifacts(self):
         env = {
             **os.environ,
-            "APPLE_SIGN_ID": (
-                "\u200e \t" + ":".join(["a1"] * 20) + "-\u200f\ufeff\r\n"
-            ),
             "APPLE_TEAM_ID": "\u00a0\u2066TEAMID1234\u2069\r\n",
             "APPLE_SIGNING_PYTHON": Path(sys.executable).as_posix(),
         }
@@ -334,10 +388,9 @@ class NativeMacNotarizationTests(unittest.TestCase):
             [
                 self.bash(),
                 "-c",
-                'source packaging/apple_signing_ids.sh; '
-                'normalize_apple_signing_ids; '
-                f'[[ "$APPLE_SIGN_ID" == "{expected}" && '
-                '"$APPLE_TEAM_ID" == "TEAMID1234" ]]',
+                'source packaging/apple_team_id.sh; '
+                'normalize_apple_team_id "$APPLE_SIGNING_PYTHON"; '
+                '[[ "$APPLE_TEAM_ID" == "TEAMID1234" ]]',
             ],
             cwd=_ROOT,
             env=env,
@@ -349,37 +402,19 @@ class NativeMacNotarizationTests(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertEqual(result.stderr, "")
 
-    def test_signing_identity_format_rejects_malformed_values_separately(self):
-        cases = (
-            ("GG" * 20, "TEAMID1234", "APPLE_SIGN_ID must be a 40-hex"),
-            ("AA" * 19, "TEAMID1234", "APPLE_SIGN_ID must be a 40-hex"),
-            (
-                "SHA1=" + "AA" * 20,
-                "TEAMID1234",
-                "APPLE_SIGN_ID must be a 40-hex",
-            ),
-            (
-                "AA" * 10 + "\x01" + "AA" * 10,
-                "TEAMID1234",
-                "APPLE_SIGN_ID must be a 40-hex",
-            ),
-            ("AA" * 20, "teamid1234", "APPLE_TEAM_ID must be 10 uppercase"),
-            ("AA" * 20, "TEAM-ID1234", "APPLE_TEAM_ID must be 10 uppercase"),
-            ("AA" * 20, "TEAM:ID1234", "APPLE_TEAM_ID must be 10 uppercase"),
-        )
-        for fingerprint, team, expected in cases:
-            with self.subTest(expected=expected):
+    def test_signing_team_format_rejects_malformed_values_without_echo(self):
+        for team in ("teamid1234", "TEAM-ID1234", "TEAM:ID1234", "TEAMID12\x01"):
+            with self.subTest(team=repr(team)):
                 result = subprocess.run(
                     [
                         self.bash(),
                         "-c",
-                        "source packaging/apple_signing_ids.sh; "
-                        "normalize_apple_signing_ids",
+                        "source packaging/apple_team_id.sh; "
+                        'normalize_apple_team_id "$APPLE_SIGNING_PYTHON"',
                     ],
                     cwd=_ROOT,
                     env={
                         **os.environ,
-                        "APPLE_SIGN_ID": fingerprint,
                         "APPLE_TEAM_ID": team,
                         "APPLE_SIGNING_PYTHON": Path(sys.executable).as_posix(),
                     },
@@ -389,8 +424,7 @@ class NativeMacNotarizationTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 1)
                 self.assertEqual(result.stdout, "")
-                self.assertIn(expected, result.stderr)
-                self.assertNotIn(fingerprint, result.stderr)
+                self.assertIn("APPLE_TEAM_ID must be 10 uppercase", result.stderr)
                 self.assertNotIn(team, result.stderr)
 
 
