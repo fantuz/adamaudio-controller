@@ -3,6 +3,7 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -319,12 +320,15 @@ class NativeMacNotarizationTests(unittest.TestCase):
         self.assertIn('/"Developer ID Application: /', script)
         self.assertIn("index($0, suffix)", script)
 
-    def test_signing_identity_format_normalizes_only_copy_separators(self):
+    def test_signing_identity_format_normalizes_only_copy_artifacts(self):
         expected = "A1" * 20
         env = {
             **os.environ,
-            "APPLE_SIGN_ID": " \t" + ":".join(["a1"] * 20) + "-\r\n",
-            "APPLE_TEAM_ID": " \tTEAMID1234\r\n",
+            "APPLE_SIGN_ID": (
+                "\u200e \t" + ":".join(["a1"] * 20) + "-\u200f\ufeff\r\n"
+            ),
+            "APPLE_TEAM_ID": "\u00a0\u2066TEAMID1234\u2069\r\n",
+            "APPLE_SIGNING_PYTHON": Path(sys.executable).as_posix(),
         }
         result = subprocess.run(
             [
@@ -349,6 +353,16 @@ class NativeMacNotarizationTests(unittest.TestCase):
         cases = (
             ("GG" * 20, "TEAMID1234", "APPLE_SIGN_ID must be a 40-hex"),
             ("AA" * 19, "TEAMID1234", "APPLE_SIGN_ID must be a 40-hex"),
+            (
+                "SHA1=" + "AA" * 20,
+                "TEAMID1234",
+                "APPLE_SIGN_ID must be a 40-hex",
+            ),
+            (
+                "AA" * 10 + "\x01" + "AA" * 10,
+                "TEAMID1234",
+                "APPLE_SIGN_ID must be a 40-hex",
+            ),
             ("AA" * 20, "teamid1234", "APPLE_TEAM_ID must be 10 uppercase"),
         )
         for fingerprint, team, expected in cases:
@@ -365,6 +379,7 @@ class NativeMacNotarizationTests(unittest.TestCase):
                         **os.environ,
                         "APPLE_SIGN_ID": fingerprint,
                         "APPLE_TEAM_ID": team,
+                        "APPLE_SIGNING_PYTHON": Path(sys.executable).as_posix(),
                     },
                     capture_output=True,
                     text=True,
@@ -373,6 +388,8 @@ class NativeMacNotarizationTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertEqual(result.stdout, "")
                 self.assertIn(expected, result.stderr)
+                self.assertNotIn(fingerprint, result.stderr)
+                self.assertNotIn(team, result.stderr)
 
 
 if __name__ == "__main__":
