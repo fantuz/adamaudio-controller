@@ -97,11 +97,13 @@ keychain and must delete it on success or failure. A ZIP is not stapled directly
 staple and verify the enclosed app before producing the final ZIP.
 
 `APPLE_SIGN_ID` remains the certificate's 40-hex SHA-1 fingerprint. The tag
-entry point ignores only conventional whitespace, colons and hyphens copied
-with that fingerprint and ignores whitespace copied with `APPLE_TEAM_ID`.
-Everything else fails before import with a field-specific diagnostic that does
-not print the value. The normalized fingerprint, Developer ID Application
-subject and ten-character team must still match the imported identity exactly.
+entry point ignores conventional whitespace, Unicode whitespace, invisible
+Unicode format marks, colons and hyphens copied with that fingerprint. It
+ignores only whitespace and invisible Unicode format marks copied with
+`APPLE_TEAM_ID`. Printable labels, non-hex text and other controls fail before
+import with a field-specific diagnostic that does not print the value. The
+normalized fingerprint, Developer ID Application subject and ten-character
+team must still match the imported identity exactly.
 
 The tag-only entry point is `packaging/apple_keychain_native.sh`. It checks the
 repository, tag, source revision, version, architecture, Developer ID
@@ -118,7 +120,7 @@ first enter a private draft release. Receipt validation, the exact draft
 inventory and the required Intel macOS 15 hands-on pass must complete before
 those unchanged bytes can be published as separate preview downloads.
 
-The maintainer has authorized a qualified SwiftUI **Preview** in the v4.1.2
+The maintainer has authorized a qualified SwiftUI **Preview** in the v4.1.3
 release, alongside the existing PySide macOS download. This does not authorize
 replacement of the PySide fallback. Live A7V control, calibration, phone,
 microphone and playback belong to later native milestones and retain the

@@ -1,0 +1,31 @@
+name: Validate landing page
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - docs/index.html
+      - docs/sitemap.xml
+      - docs/robots.txt
+      - docs/.nojekyll
+      - scripts/check_pages.py
+      - .github/workflows/docs-landing-page.yml
+  push:
+    branches: [main]
+    paths:
+      - docs/index.html
+      - docs/sitemap.xml
+      - docs/robots.txt
+      - docs/.nojekyll
+      - scripts/check_pages.py
+      - .github/workflows/docs-landing-page.yml
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check_pages.py
