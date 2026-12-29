@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADAM Controller | Independent A Series monitor tools</title>
+<meta name="description" content="Independent open-source desktop controller for ADAM Audio A Series monitors: local Ethernet control, diagnostics, room survey, EQ planning and offline Demo mode.">
+<meta name="author" content="Massimiliano Fantuzzi and contributors">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://fantuz.github.io/adamaudio-controller/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ADAM Controller | Independent A Series monitor tools">
+<meta property="og:description" content="Independent open-source desktop controller for ADAM Audio A Series monitors: local Ethernet control, diagnostics, room survey, EQ planning and offline Demo mode.">
+<meta property="og:url" content="https://fantuz.github.io/adamaudio-controller/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="ADAM Controller | Independent A Series monitor tools">
+<meta name="twitter:description" content="Independent open-source desktop controller for ADAM Audio A Series monitors: local Ethernet control, diagnostics, room survey, EQ planning and offline Demo mode.">
+<style>
+:root{color-scheme:light;--bg:#f7f6f0;--ink:#1c1c1b;--sub:#555650;--line:#cbc9c2;--accent:#ad300b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Helvetica Neue",Arial,sans-serif}
+header,main,footer{width:min(90%,1120px);margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--ink);padding:20px 0}
+header a{font-size:15px;font-weight:650}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible{outline:3px solid #2754bf;outline-offset:4px}
+nav{display:flex;flex-wrap:wrap;gap:16px}
+.brand{font-size:21px;color:var(--ink);text-decoration:none;letter-spacing:-.03em}
+h1{font-size:clamp(2.8rem,8vw,5.8rem);letter-spacing:-.065em;line-height:1.02;margin:10px 0 17px;text-wrap:balance}
+h1 span{color:var(--accent)}
+.hero{padding:clamp(36px,6vw,78px) 0 42px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,0.65fr);align-items:center;gap:36px}
+.kicker{font:600 14px/1.45 Consolas,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}
+.lead{font-size:clamp(18px,2.25vw,25px);color:var(--sub);max-width:33em;letter-spacing:-.02em;margin:0 0 22px}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+.button{display:inline-flex;padding:12px 20px;border-radius:28px;border:1px solid var(--ink);text-decoration:none;font-weight:650;color:var(--ink);align-items:center;min-height:44px}
+.button.primary{background:var(--ink);color:white}
+.button:hover{outline:2px solid var(--ink);outline-offset:2px}
+figure{margin:0;background:#e9e7dc;border:1px solid var(--line);border-radius:12px;padding:26px}
+figure svg{display:block;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--sub);margin-top:18px;text-align:center}
+section{border-top:1px solid var(--line);padding:30px 0}
+h2{font-size:clamp(26px,4vw,38px);letter-spacing:-.04em;line-height:1.15;margin:0 0 15px}
+h3{font-size:21px;letter-spacing:-.025em;line-height:1.2;margin:0 0 8px}
+p{margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:25px}
+.grid article{border-top:3px solid #b6401e;padding:15px 0 0}
+.grid p,.muted,footer{color:var(--sub)}
+.table-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:15px}
+th,td{padding:12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+thead th{color:var(--sub)}
+th:first-child,td:first-child{padding-left:0}
+table a{display:inline-block}
+.note{background:#eeece2;border-left:4px solid var(--accent);padding:16px 20px;margin:20px 0 0}
+.note p:last-child{margin:0}
+footer{border-top:1px solid var(--ink);padding:22px 0 40px;font-size:14px}
+@media(max-width:760px){.hero{grid-template-columns:1fr;gap:24px}.grid{grid-template-columns:1fr}.lead{max-width:100%}figure{max-width:480px}table{min-width:29rem}}
+</style>
+</head>
+<body>
+<header>
+<a class="brand" href="https://fantuz.github.io/adamaudio-controller/">ADAM Controller</a>
+<nav aria-label="Project links"><a href="#downloads">Downloads</a><a href="https://github.com/fantuz/adamaudio-controller">GitHub</a><a href="https://fantuz.github.io/">Portfolio</a></nav>
+</header>
+<main>
+<div class="hero">
+<div>
+<p class="kicker">Independent open-source project · MIT</p>
+<h1>Control your <span>studio monitors.</span></h1>
+<p class="lead">ADAM Controller is a desktop remote for one ADAM Audio A Series monitor or a stereo pair, with Ethernet control, diagnostics and room-analysis workflows. Audio still comes from your audio interface over XLR or RCA.</p>
+<p>Windows, macOS and Linux · x64 and ARM64 builds where listed below.</p>
+<div class="actions"><a class="button primary" href="#downloads">Download the application</a><a class="button" href="https://github.com/fantuz/adamaudio-controller/releases/latest">Latest release notes</a></div>
+</div>
+<figure>
+<svg viewBox="0 0 340 260" role="img" aria-labelledby="diagram-title diagram-description" xmlns="http://www.w3.org/2000/svg">
+<title id="diagram-title">Illustrative monitor control diagram</title>
+<desc id="diagram-description">A desktop computer linked to left and right monitor silhouettes over Ethernet. This is a schematic illustration, not an application screenshot or physical device photo.</desc>
+<rect x="122" y="8" width="96" height="65" rx="7" fill="#252523"/>
+<rect x="131" y="17" width="78" height="42" rx="3" fill="#f7f6f0"/>
+<path d="M143 35h53m-53 10h35m-20 22v14h24v-14" stroke="#ad300b" stroke-width="3" fill="none"/>
+<path d="M170 81v25H68v22m102-22h102v22" stroke="#ad300b" stroke-width="3" fill="none" stroke-dasharray="5 4"/>
+<g fill="#242423"><rect x="16" y="128" width="104" height="124" rx="9"/><rect x="220" y="128" width="104" height="124" rx="9"/></g>
+<g fill="#cbbd9f"><circle cx="68" cy="204" r="32"/><circle cx="272" cy="204" r="32"/></g>
+<g fill="#484844"><circle cx="68" cy="204" r="18"/><circle cx="272" cy="204" r="18"/><rect x="48" y="140" width="40" height="16" rx="3"/><rect x="252" y="140" width="40" height="16" rx="3"/></g>
+<g fill="#ff8c65"><circle cx="68" cy="243" r="3"/><circle cx="272" cy="243" r="3"/></g>
+</svg>
+<figcaption>Illustration: local control and diagnostics, separate from the audio signal.</figcaption>
+</figure>
+</div>
+<section aria-labelledby="features">
+<h2 id="features">Tools for the studio</h2>
+<div class="grid">
+<article><h3>Monitor control</h3><p>Inspect monitor status and supported settings, linked level, mute and Dim controls. Connect deliberately; Demo and live operation are distinct.</p><a href="https://github.com/fantuz/adamaudio-controller/blob/v3.9.1/README.md">Read the user guide</a></article>
+<article><h3>Room survey and EQ</h3><p>Review saved measurements, compare listening positions and plan candidate EQ adjustments. Predictions do not prove physical acoustic improvements.</p><a href="https://github.com/fantuz/adamaudio-controller/blob/v3.9.1/docs/EQ.md">EQ guide</a></article>
+<article><h3>Offline Demo and diagnostics</h3><p>Try simulated monitor settings and exercise recovery and networking workflows without connected equipment. A fresh profile starts offline; Demo is opt-in.</p><a href="https://github.com/fantuz/adamaudio-controller/blob/v3.9.1/docs/TESTING.md">Testing and qualification</a></article>
+</div>
+</section>
+<section aria-labelledby="downloads">
+<h2 id="downloads">Downloads</h2>
+<p class="muted">Links follow the latest published stable release on GitHub. Check the current release notes for platform-specific signing, prerequisites and installation instructions. The desktop application and read-only CLI do not require a separate Python installation.</p>
+<div class="table-scroll" role="region" aria-label="Platform download table" tabindex="0">
+<table><thead><tr><th scope="col">Platform</th><th scope="col">Desktop</th><th scope="col">Read-only CLI</th></tr></thead><tbody>
+<tr><th scope="row">Windows x64</th><td><a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-windows-x86_64-setup.exe" aria-label="Windows x64 Installer">Installer</a> · <a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-windows-x86_64.zip" aria-label="Windows x64 portable ZIP">Portable ZIP</a></td><td><a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/adamctl-windows-x86_64.zip" aria-label="Windows x64 read-only command line ZIP">adamctl ZIP</a></td></tr>
+<tr><th scope="row">Windows ARM64</th><td><a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-windows-arm64-setup.exe" aria-label="Windows ARM64 Installer">Installer</a> · <a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-windows-arm64.zip" aria-label="Windows ARM64 portable ZIP">Portable ZIP</a></td><td><a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/adamctl-windows-arm64.zip" aria-label="Windows ARM64 read-only command line ZIP">adamctl ZIP</a></td></tr>
+<tr><th scope="row">macOS Apple silicon</th><td><a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-macos-arm64.zip" aria-label="macOS Apple silicon App ZIP">App ZIP</a></td><td><a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/adamctl-macos-arm64.zip" aria-label="macOS Apple silicon read-only command line ZIP">adamctl ZIP</a></td></tr>
+<tr><th scope="row">macOS Intel</th><td><a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-macos-x86_64.zip" aria-label="macOS Intel App ZIP">App ZIP</a></td><td><a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/adamctl-macos-x86_64.zip" aria-label="macOS Intel read-only command line ZIP">adamctl ZIP</a></td></tr>
+<tr><th scope="row">Linux x64</th><td><a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-linux-x86_64.tar.gz" aria-label="Linux x64 Archive">Archive</a></td><td><a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/adamctl-linux-x86_64.zip" aria-label="Linux x64 read-only command line ZIP">adamctl ZIP</a></td></tr>
+<tr><th scope="row">Linux ARM64</th><td><a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/ADAM-Controller-linux-arm64.tar.gz" aria-label="Linux ARM64 Archive">Archive</a></td><td><a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/adamctl-linux-arm64.zip" aria-label="Linux ARM64 read-only command line ZIP">adamctl ZIP</a></td></tr>
+</tbody></table>
+</div>
+<p><a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/SHA256SUMS">SHA-256 checksums</a> · <a href="https://github.com/fantuz/adamaudio-controller/releases/latest/download/release-manifest.json">Release manifest</a> · <a href="https://github.com/fantuz/adamaudio-controller/releases">All releases</a></p>
+<div class="note"><p><strong>Before connecting:</strong> Try Demo first. The v3.9.1 published community build is unsigned and its macOS app is unnotarized; follow the <a href="https://github.com/fantuz/adamaudio-controller/releases/tag/v3.9.1">release documentation</a> rather than bypassing system protections. Later releases may differ.</p></div>
+</section>
+<section aria-labelledby="quality">
+<h2 id="quality">Evidence and scope</h2>
+<p>The v3.9.1 Windows x64 A7V Demo was validated on 25 December 2026. The separate physical-monitor, microphone, playback and phone checks were not run for that release. Simulation is not hardware qualification or measured room correction.</p>
+<p><a href="https://github.com/fantuz/adamaudio-controller/issues/205">v3.9.1 release verification</a> · <a href="https://github.com/fantuz/adamaudio-controller/blob/v3.9.1/docs/TESTING.md">Testing guide</a> · <a href="https://github.com/fantuz/adamaudio-controller/issues">Report an issue</a></p>
+</section>
+</main>
+<footer>
+<p>ADAM Controller is an independent community project, not affiliated with, endorsed by or sponsored by ADAM Audio. Product and model names identify intended compatibility only. This project does not replace vendor firmware or qualification.</p>
+<p>Massimiliano Fantuzzi and contributors · <a href="https://github.com/fantuz/adamaudio-controller/blob/main/LICENSE">MIT license</a> · <a href="https://github.com/fantuz/adamaudio-controller">Source and documentation</a></p>
+</footer>
+</body>
+</html>
