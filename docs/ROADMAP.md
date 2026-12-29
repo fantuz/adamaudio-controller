@@ -1,5 +1,41 @@
 # ADAM Controller roadmap
 
+## v4.2.1 · Protected-signing diagnostics and release repair
+
+[Milestone 31](https://github.com/fantuz/adamaudio-controller/milestone/31) ·
+[Release/repair tracker #231](https://github.com/fantuz/adamaudio-controller/issues/231) ·
+[Retained v4.2.0 tracker #228](https://github.com/fantuz/adamaudio-controller/issues/228) ·
+[Procedure](TESTING.md#v421-protected-signing-diagnostics) ·
+[Candidate results](VALIDATION-v4.2.1.csv)
+
+The immutable v4.2.0 tag passed private-draft preflight, then Intel and
+Apple-silicon failed inside the same combined protected step before either
+could upload a signed preview. Final assembly was skipped. The single step
+status did not establish whether the failure occurred during credentials,
+keychain work, identity policy, a build, Apple submission, stapling, reopening
+or cleanup. The private draft remains unpublished; no protected log or secret
+was opened and the tag is not retried or rewritten.
+
+v4.2.1 adds a local runner-temp phase receipt with an exact closed schema,
+atomic owner-only writes and no artifact upload. The protected process remains
+one process with exactly six secrets. It records the current attempted phase
+and a closed ordinal—not a success count—while primary and cleanup outcomes
+remain independent. A no-secret `always()` step emits only fixed phase,
+predicate, count and cleanup tokens; malformed state emits the same four-field
+grammar with invalid sentinels.
+
+Raw P8, notary-profile, PyInstaller, Apple tool and private-path output is
+captured behind generic failures. Submission UUIDs remain only in private
+signed evidence. Credential removal, keychain restoration/deletion/lock and
+private-workspace cleanup fail closed. The strict Developer ID, Team/leaf/OID,
+hardened-runtime, notarization, stapling, reopen and final-inventory gates do
+not change.
+
+The complete six-platform matrix, installers, new private draft, protected
+dual-architecture run, Windows Sandbox acceptance and Intel macOS 15 hands-on
+acceptance remain required before publication. Physical monitor, LAN, phone,
+microphone, playback and acoustic checks remain **NOT RUN**.
+
 ## v4.2.0 · External DSP interchange and native macOS preview
 
 [Release tracker #228](https://github.com/fantuz/adamaudio-controller/issues/228) ·
@@ -43,9 +79,10 @@ Intel MacBook Pro on macOS 15.
 
 Developer ID signing, hardened runtime, `notarytool` acceptance, stapling and
 the Intel macOS 15 hands-on pass are release gates, not inferred from an unsigned
-build. Once those gates pass, v4.2.0 may publish the SwiftUI app as a separate
-**Preview** asset alongside the existing Mac download. Replacement of the
-PySide fallback remains a later cutover. Live monitor control, calibration,
+build. The immutable v4.2.0 tag did not pass the protected signing gate and
+remains private. v4.2.1 carries the diagnostic repair toward a separate
+SwiftUI **Preview** asset alongside the existing Mac download. Replacement of
+the PySide fallback remains a later cutover. Live monitor control, calibration,
 phone, microphone and playback stay outside this preview and **NOT RUN**.
 
 The retained v4.1.0 protected run stopped in preflight because its read-only

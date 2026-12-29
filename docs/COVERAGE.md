@@ -1,5 +1,20 @@
 # Coverage by model, platform and feature
 
+## v4.2.1 · Protected-signing diagnostics
+
+[Procedure](TESTING.md#v421-protected-signing-diagnostics) ·
+[Results](VALIDATION-v4.2.1.csv) ·
+[Tracker #231](https://github.com/fantuz/adamaudio-controller/issues/231)
+
+This patch changes only the protected macOS release evidence boundary. It adds
+no model, control, calibration or transport capability. Synthetic tests cover a
+closed current-phase receipt, bounded output and independent cleanup state.
+Those results do not establish Developer ID validity, Apple acceptance,
+stapling, a visible Mac launch or any hardware behavior. The exact candidate's
+protected dual-architecture run, Windows Sandbox and Intel macOS 15 acceptance
+remain separate required evidence. Physical speakers, LAN, phone, microphone,
+playback and acoustics remain **NOT RUN**.
+
 ## v4.2.0 · External DSP semantic interchange
 
 [Guide](EXTERNAL-DSP.md) · [Procedure](TESTING.md#v420-external-dsp-interchange) ·

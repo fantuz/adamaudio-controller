@@ -65,6 +65,29 @@ visible behavior remain **NOT RUN**.
 
 ## Trust and release boundary
 
+The immutable v4.2.0 tag passed protected preflight, then both hosted Mac jobs
+failed inside the one combined protected step. Because that step covered every
+operation from credential validation through cleanup, the status did not prove
+a phase or root cause. Assembly was skipped, the private draft stayed
+unpublished and no protected log or secret value was opened.
+
+v4.2.1 keeps that single secret-bearing process and adds a separate bounded
+phase receipt. A no-secret step initializes an owner-only regular file in
+`RUNNER_TEMP`; the process updates an exact closed schema atomically; and a
+no-secret `if: always()` step reports only fixed phase, predicate, ordinal and
+cleanup tokens. The ordinal names the current attempted phase, not successful
+work. Primary and cleanup states are independent. Duplicate, malformed,
+non-monotonic or inconsistent state fails closed, and the receipt is never
+uploaded.
+
+Protected key, identity, PyInstaller, Apple tool, submission and temporary-path
+output stays captured behind fixed diagnostics. Apple's submission UUID remains
+in the signed evidence receipt, private until publication and used by final
+assembly, not in logs or the phase summary. Credential-file removal,
+keychain restoration/deletion or retained
+lock and private-workspace deletion are checked; a cleanup-only failure keeps
+the primary result intact and fails the job.
+
 The preview will use a separate bundle identifier until a cutover is approved.
 Pull requests receive no Apple credentials. A reviewed release tag will import
 a Developer ID Application identity into a temporary keychain, sign nested code
@@ -144,8 +167,9 @@ first enter a private draft release. Receipt validation, the exact draft
 inventory and the required Intel macOS 15 hands-on pass must complete before
 those unchanged bytes can be published as separate preview downloads.
 
-The maintainer has authorized a qualified SwiftUI **Preview** in the v4.2.0
-release, alongside the existing PySide macOS download. This does not authorize
-replacement of the PySide fallback. Live A7V control, calibration, phone,
-microphone and playback belong to later native milestones and retain the
-existing Python safety engine.
+The v4.2.1 candidate continues the qualified SwiftUI **Preview** plan alongside
+the existing PySide macOS download. Publication still requires the complete
+private draft, Windows Sandbox acceptance and the Intel macOS 15 hands-on pass.
+This does not replace the PySide fallback. Live A7V control, calibration,
+phone, microphone and playback belong to later native milestones and retain
+the existing Python safety engine.
