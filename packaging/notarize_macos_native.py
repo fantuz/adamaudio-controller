@@ -15,6 +15,7 @@ import uuid
 import zipfile
 from pathlib import Path, PurePosixPath
 
+import apple_signing_diagnostic as signing_diagnostic
 import macos_native
 import select_apple_identity as apple_identity
 
@@ -25,13 +26,28 @@ MAX_ARCHIVE_TOTAL = 1024 * 1024 * 1024
 
 
 def native(*args, timeout=180):
-    return subprocess.run([str(value) for value in args], check=True, timeout=timeout)
+    try:
+        return subprocess.run(
+            [str(value) for value in args],
+            check=True,
+            timeout=timeout,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("Native preview operation failed.") from None
 
 
 def output(*args, timeout=60):
-    return subprocess.check_output(
-        [str(value) for value in args], text=True, timeout=timeout
-    ).strip()
+    try:
+        return subprocess.check_output(
+            [str(value) for value in args],
+            text=True,
+            timeout=timeout,
+            stderr=subprocess.PIPE,
+        ).strip()
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("Native preview operation failed.") from None
 
 
 def quiet_native(*args, timeout=180):
@@ -164,7 +180,6 @@ def submit(app: Path, keychain: Path) -> str:
         raise ValueError("Apple returned an invalid notarization submission ID.") from None
     if not submission_id.int or response.get("status") != "Accepted":
         raise ValueError(f"Apple did not accept notarization submission {submission_id}.")
-    print("Apple accepted native preview submission", submission_id)
     return str(submission_id)
 
 
@@ -228,6 +243,7 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
         raise ValueError("Wrong native preview version or source revision.")
     if output("/usr/bin/git", "rev-parse", "HEAD") != source_sha:
         raise ValueError("The checkout does not match the reviewed source revision.")
+    signing_diagnostic.advance_from_environment("input_receipt")
     receipt_path = archive.with_suffix(".json")
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
     if (
@@ -251,10 +267,14 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
         work = Path(folder)
         app = extract_app(archive, work / "input")
         verify_architecture(app, receipt["architecture"])
+        signing_diagnostic.advance_from_environment("object_sign")
         sign(app, fingerprint, keychain, requirement)
+        signing_diagnostic.advance_from_environment("notary_submit")
         submission_id = submit(app, keychain)
+        signing_diagnostic.advance_from_environment("staple")
         native("/usr/bin/xcrun", "stapler", "staple", app)
         native("/usr/bin/xcrun", "stapler", "validate", app)
+        signing_diagnostic.advance_from_environment("reopen_verify")
         final = work / archive.name
         macos_native.archive(app, final)
         reopened = work / "reopened"
@@ -282,17 +302,27 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
         destination.with_suffix(".json").write_text(
             json.dumps(evidence, indent=2) + "\n", encoding="utf-8"
         )
+        signing_diagnostic.advance_from_environment("complete")
         return destination
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--output", dest="output_folder", type=Path, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--source-sha", required=True)
-    print(notarize(**vars(parser.parse_args())))
+    try:
+        notarize(**vars(parser.parse_args()))
+    except Exception:
+        print(
+            "Native preview signing, notarization or verification failed.",
+            file=sys.stderr,
+        )
+        return 1
+    print("Native preview signing, notarization and verification completed.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import shutil
@@ -5,6 +6,7 @@ import stat
 import subprocess
 import sys
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -21,8 +23,16 @@ _IDENTITY_SPEC = spec_from_file_location(
 )
 apple_identity = module_from_spec(_IDENTITY_SPEC)
 _IDENTITY_SPEC.loader.exec_module(apple_identity)
+_DIAGNOSTIC_SPEC = spec_from_file_location(
+    "apple_signing_diagnostic", _PACKAGING / "apple_signing_diagnostic.py"
+)
+signing_diagnostic = module_from_spec(_DIAGNOSTIC_SPEC)
+_DIAGNOSTIC_SPEC.loader.exec_module(signing_diagnostic)
 with patch.dict(
-    "sys.modules", macos_native=macos_native, select_apple_identity=apple_identity
+    "sys.modules",
+    macos_native=macos_native,
+    select_apple_identity=apple_identity,
+    apple_signing_diagnostic=signing_diagnostic,
 ):
     _NOTARY_SPEC = spec_from_file_location(
         "adam_notarize_macos_native", _PACKAGING / "notarize_macos_native.py"
@@ -295,6 +305,55 @@ class NativeMacNotarizationTests(unittest.TestCase):
                 notarize.quiet_native("/usr/sbin/spctl", "--verbose=4", "/private/app")
         self.assertNotIn(canary, str(caught.exception))
 
+    def test_native_and_output_failures_capture_raw_tool_canaries(self):
+        canary = "PRIVATE-NOTARY-TOOL-CANARY /private/runner/path"
+        failure = subprocess.CalledProcessError(
+            1, ["notarytool", canary], output=canary, stderr=canary
+        )
+        with patch.object(notarize.subprocess, "run", side_effect=failure):
+            with self.assertRaisesRegex(ValueError, "operation failed") as caught:
+                notarize.native("notarytool", canary)
+        self.assertNotIn(canary, str(caught.exception))
+        with patch.object(notarize.subprocess, "check_output", side_effect=failure):
+            with self.assertRaisesRegex(ValueError, "operation failed") as caught:
+                notarize.output("notarytool", canary)
+        self.assertNotIn(canary, str(caught.exception))
+
+    def test_cli_failure_is_generic_and_never_echoes_uuid_or_path(self):
+        canary_uuid = "a1234567-1234-4567-8901-0123456789ab"
+        canary_path = self.root / "PRIVATE-CANARY.app"
+        argv = [
+            "notarize_macos_native.py",
+            "--archive",
+            str(canary_path),
+            "--output",
+            str(self.root / "PRIVATE-OUTPUT"),
+            "--version",
+            macos_native.VERSION,
+            "--source-sha",
+            "a" * 40,
+        ]
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            patch.object(sys, "argv", argv),
+            patch.object(
+                notarize,
+                "notarize",
+                side_effect=ValueError(f"{canary_uuid} {canary_path}"),
+            ),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            status = notarize.main()
+        self.assertEqual(status, 1)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertEqual(
+            stderr.getvalue().strip(),
+            "Native preview signing, notarization or verification failed.",
+        )
+        self.assertNotIn(canary_uuid, stderr.getvalue())
+        self.assertNotIn(str(canary_path), stderr.getvalue())
+
     def test_workflow_uses_protected_tag_only_signing_environment(self):
         workflow = (_ROOT / ".github/workflows/native-macos-notarize.yml").read_text(
             encoding="utf-8"
@@ -314,6 +373,31 @@ class NativeMacNotarizationTests(unittest.TestCase):
         self.assertIn('gh release view "$tag" --json isDraft,targetCommitish', preflight)
         self.assertIn("'.isDraft and .targetCommitish == $sha'", preflight)
         self.assertIn("environment: apple-signing", workflow)
+        self.assertIn(
+            "ADAM_SIGNING_RECEIPT: ${{ runner.temp }}/adam-signing-phase.json",
+            workflow,
+        )
+        _, after_initialize = workflow.split(
+            "      - name: Initialize protected phase receipt", 1
+        )
+        initialize_step, after_initialize = after_initialize.split(
+            "      - name: Build, sign, notarize and reopen the native preview", 1
+        )
+        protected_step, after_protected = after_initialize.split(
+            "      - name: Report protected phase predicate", 1
+        )
+        summary_step, upload_step = after_protected.split(
+            "      - uses: actions/upload-artifact@v7", 1
+        )
+        self.assertNotIn("${{ secrets.", initialize_step)
+        self.assertEqual(protected_step.count("${{ secrets."), 6)
+        self.assertNotIn("${{ secrets.", summary_step)
+        self.assertIn("if: always()", summary_step)
+        self.assertIn("apple_signing_diagnostic.py initialize", initialize_step)
+        self.assertIn("apple_signing_diagnostic.py summarize", summary_step)
+        self.assertNotIn(
+            "ADAM_SIGNING_RECEIPT", upload_step.split("  assemble:", 1)[0]
+        )
         self.assertIn("cancel-in-progress: false", workflow)
         self.assertIn("Assemble complete private release draft", workflow)
         self.assertNotIn("--draft=false", workflow)
@@ -329,6 +413,8 @@ class NativeMacNotarizationTests(unittest.TestCase):
             self.assertIn(f"{secret}: ${{{{ secrets.{secret} }}}}", workflow)
         self.assertNotIn("APPLE_SIGN_ID", workflow)
         self.assertEqual(workflow.count("${{ secrets."), 6)
+        self.assertNotIn("set -x", workflow)
+        self.assertNotIn("printenv", workflow)
 
         build_workflow = (_ROOT / ".github/workflows/build.yml").read_text(
             encoding="utf-8"
@@ -341,6 +427,22 @@ class NativeMacNotarizationTests(unittest.TestCase):
         script = (_PACKAGING / "apple_keychain_native.sh").read_text(encoding="utf-8")
         self.assertIn('printf \'%s\\n\' "$APPLE_API_KEY_P8"', script)
         self.assertIn('openssl pkey -in "$private/notary.p8" -noout -check', script)
+        self.assertIn(
+            'openssl pkey -in "$private/notary.p8" -noout -check >/dev/null 2>&1',
+            script,
+        )
+        self.assertIn(
+            '--key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" >/dev/null 2>&1',
+            script,
+        )
+        self.assertIn("packaging/portable_cli.py >/dev/null 2>&1", script)
+        self.assertIn(
+            'mktemp -d "$RUNNER_TEMP/adam-signing.XXXXXXXX" 2>/dev/null', script
+        )
+        self.assertIn(
+            'rm -f "$private/identity.p12" >/dev/null 2>&1', script
+        )
+        self.assertIn('rm -f "$private/notary.p8" >/dev/null 2>&1', script)
         self.assertNotIn('"$APPLE_API_KEY_P8" | base64', script)
         self.assertIn('source "$script_dir/apple_team_id.sh"', script)
         self.assertIn('source "$script_dir/apple_keychain_search.sh"', script)
@@ -356,6 +458,9 @@ class NativeMacNotarizationTests(unittest.TestCase):
         self.assertIn("restore_before_apple_keychain_delete", script)
         self.assertIn("restore_apple_user_keychains", script)
         self.assertIn("trap cleanup EXIT", script)
+        self.assertLess(
+            script.index("trap cleanup EXIT"), script.index("mark_phase release_context")
+        )
         self.assertIn("keychain_created=false", script)
         self.assertIn("keychain_created=true", script)
         self.assertLess(
@@ -369,6 +474,25 @@ class NativeMacNotarizationTests(unittest.TestCase):
         self.assertIn("LC_ALL=C", script)
         self.assertIn('select_apple_identity.py" confirm', script)
         self.assertNotIn("APPLE_SIGN_ID", script)
+        self.assertIn(
+            "cleanup_result=${APPLE_KEYCHAIN_CLEANUP_RESULT:-failed}", script
+        )
+        self.assertIn('if ! rm -f "$private/identity.p12" "$private/notary.p8"', script)
+        credential_cleanup = script.split(
+            'if ! rm -f "$private/identity.p12" "$private/notary.p8"', 1
+        )[1].split("; then", 1)[0]
+        self.assertIn(">/dev/null 2>&1", credential_cleanup)
+        self.assertNotIn('rmdir "$private" || true', script)
+        self.assertIn('rmdir "$private" >/dev/null 2>&1', script)
+        for secret in (
+            "APPLE_CERTIFICATE_P12",
+            "APPLE_CERTIFICATE_PASSWORD",
+            "APPLE_TEAM_ID",
+            "APPLE_API_ISSUER",
+            "APPLE_API_KEY_ID",
+            "APPLE_API_KEY_P8",
+        ):
+            self.assertIn(f"-z ${{{secret}:-}}", script)
         for active in (
             "apple_team_id.sh",
             "select_apple_identity.py",

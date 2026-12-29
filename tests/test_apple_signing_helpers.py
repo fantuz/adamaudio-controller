@@ -465,6 +465,31 @@ exit 64
             self.assertIn("lock attempt also failed", result.stderr)
             self.assertNotIn("retained and locked", result.stderr)
 
+    def test_cleanup_result_distinguishes_locked_retention_from_lock_failure(self):
+        for lock_status, expected in (("0", "retained_locked"), ("32", "failed")):
+            with self.subTest(lock_status=lock_status):
+                with TemporaryDirectory() as temporary:
+                    folder = Path(temporary)
+                    tool = self.fake_security(folder)
+                    keychain = folder / "ephemeral.keychain-db"
+                    keychain.touch()
+                    command = (
+                        "source packaging/apple_keychain_search.sh; set +e; "
+                        f"delete_or_lock_apple_keychain '{tool.as_posix()}' "
+                        f"'{keychain.as_posix()}'; status=$?; "
+                        'printf "%s" "$APPLE_KEYCHAIN_CLEANUP_RESULT"; exit "$status"'
+                    )
+                    result = self.run_shell(
+                        folder,
+                        command,
+                        FAKE_SECURITY_LISTING='"/unused"',
+                        FAKE_SECURITY_LOG=(folder / "security.log").as_posix(),
+                        FAKE_SECURITY_DELETE_STATUS="31",
+                        FAKE_SECURITY_LOCK_STATUS=lock_status,
+                    )
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, expected)
+
     def test_exit_cleanup_restores_after_a_build_failure(self):
         with TemporaryDirectory() as temporary:
             folder = Path(temporary)

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Manage the user keychain search list with argument arrays and lossless parsing.
 
+APPLE_KEYCHAIN_CLEANUP_RESULT=not_started
+
 snapshot_apple_user_keychains() {
     local security_tool=$1 python_tool=$2 codec=$3 snapshot=$4 listing
     listing="${snapshot}.listing"
@@ -58,6 +60,7 @@ restore_before_apple_keychain_delete() {
 delete_or_lock_apple_keychain() {
     local security_tool=$1 keychain=$2
     if "$security_tool" delete-keychain "$keychain" >/dev/null 2>&1; then
+        APPLE_KEYCHAIN_CLEANUP_RESULT=completed
         return 0
     fi
     lock_retained_apple_keychain "$security_tool" "$keychain"
@@ -67,8 +70,10 @@ delete_or_lock_apple_keychain() {
 lock_retained_apple_keychain() {
     local security_tool=$1 keychain=$2
     if "$security_tool" lock-keychain "$keychain" >/dev/null 2>&1; then
+        APPLE_KEYCHAIN_CLEANUP_RESULT=retained_locked
         echo 'Temporary signing keychain retained and locked for runner teardown.' >&2
     else
+        APPLE_KEYCHAIN_CLEANUP_RESULT=failed
         echo 'Temporary signing keychain retained; the lock attempt also failed.' >&2
     fi
     return 1
