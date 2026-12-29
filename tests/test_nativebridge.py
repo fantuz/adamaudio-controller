@@ -1,9 +1,12 @@
 import io
 import json
+import sys
+import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+import adamcontroller
 from adamcontroller.nativebridge import FORMAT, MAX_FRAME, NativeBridge, serve
 
 
@@ -96,14 +99,23 @@ class NativeBridgeTests(unittest.TestCase):
         )
 
     def test_self_test_keeps_network_audio_and_files_closed(self):
-        for target in (
-            "socket.socket",
-            "pathlib.Path.open",
-            "adamcontroller.session.Speaker",
-            "adamcontroller.audioio.audio_api",
-        ):
+        session = types.ModuleType("adamcontroller.session")
+        session.Speaker = Mock(side_effect=AssertionError("adamcontroller.session.Speaker"))
+        audio = types.ModuleType("adamcontroller.audioio")
+        audio.audio_api = Mock(side_effect=AssertionError("adamcontroller.audioio.audio_api"))
+        self.enterContext(
+            patch.dict(
+                sys.modules,
+                {"adamcontroller.session": session, "adamcontroller.audioio": audio},
+            )
+        )
+        self.enterContext(patch.object(adamcontroller, "session", session, create=True))
+        self.enterContext(patch.object(adamcontroller, "audioio", audio, create=True))
+        for target in ("socket.socket", "pathlib.Path.open"):
             guard = self.enterContext(patch(target, side_effect=AssertionError(target)))
             self.addCleanup(guard.assert_not_called)
+        self.addCleanup(session.Speaker.assert_not_called)
+        self.addCleanup(audio.audio_api.assert_not_called)
         result = self.request("self_test")
         self.assertTrue(result["ok"])
         self.assertEqual(result["report"]["status"], "passed")
