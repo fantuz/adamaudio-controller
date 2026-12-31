@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import os
@@ -118,7 +119,10 @@ class AppleSigningIdentityTests(unittest.TestCase):
             calls = []
             phases = []
 
+            materialized = []
+
             def copy_probe(_source, destination):
+                materialized.append(Path(destination))
                 Path(destination).write_bytes(b"probe")
 
             def command(*args, cwd=None):
@@ -128,7 +132,8 @@ class AppleSigningIdentityTests(unittest.TestCase):
 
             with (
                 patch.dict(os.environ, self.probe_environment(folder), clear=True),
-                patch.object(identity.shutil, "copy2", side_effect=copy_probe),
+                patch.object(identity, "prevalidate_public_leaf"),
+                patch.object(identity, "materialize_probe", side_effect=copy_probe),
                 patch.object(identity, "quiet_run", side_effect=command),
             ):
                 result = identity.verify_probe(folder, metadata, phases.append)
@@ -136,13 +141,21 @@ class AppleSigningIdentityTests(unittest.TestCase):
             self.assertEqual(
                 phases,
                 [
+                    "identity_public_leaf",
+                    "probe_materialize",
+                    "probe_adhoc",
+                    "identity_probe_sign",
                     "identity_probe_policy",
                     "identity_probe_extract",
                     "identity_probe_pin",
                 ],
             )
-            self.assertIn("--keychain", calls[0][0])
-            verification = " ".join(str(value) for value in calls[1][0])
+            self.assertEqual(len(materialized), 1)
+            self.assertEqual(calls[0][0][2:4], ("--sign", "-"))
+            self.assertEqual(calls[1][0][1:3], ("--verify", "--strict"))
+            self.assertIn("--keychain", calls[2][0])
+            self.assertIn("--timestamp=none", calls[2][0])
+            verification = " ".join(str(value) for value in calls[3][0])
             self.assertIn("anchor apple generic", verification)
             self.assertIn("1.2.840.113635.100.6.2.6", verification)
             self.assertIn("1.2.840.113635.100.6.1.13", verification)
@@ -170,7 +183,8 @@ class AppleSigningIdentityTests(unittest.TestCase):
 
             with (
                 patch.dict(os.environ, self.probe_environment(folder), clear=True),
-                patch.object(identity.shutil, "copy2", side_effect=copy_probe),
+                patch.object(identity, "prevalidate_public_leaf"),
+                patch.object(identity, "materialize_probe", side_effect=copy_probe),
                 patch.object(identity, "quiet_run", side_effect=wrong_leaf),
             ):
                 with self.assertRaisesRegex(ValueError, "pinned Apple"):
@@ -183,7 +197,10 @@ class AppleSigningIdentityTests(unittest.TestCase):
                         patch.dict(
                             os.environ, self.probe_environment(folder), clear=True
                         ),
-                        patch.object(identity.shutil, "copy2", side_effect=copy_probe),
+                        patch.object(identity, "prevalidate_public_leaf"),
+                        patch.object(
+                            identity, "materialize_probe", side_effect=copy_probe
+                        ),
                         patch.object(
                             identity,
                             "quiet_run",
@@ -196,6 +213,54 @@ class AppleSigningIdentityTests(unittest.TestCase):
                             identity.verify_probe(folder, metadata)
                     self.assertNotIn(canary, str(caught.exception))
 
+    def test_public_leaf_is_pinned_before_private_key_use(self):
+        leaf = b"public-leaf-fixture"
+        other = b"issuer-fixture"
+
+        def pem(value):
+            encoded = base64.b64encode(value)
+            return b"-----BEGIN CERTIFICATE-----\n" + encoded + (
+                b"\n-----END CERTIFICATE-----\n"
+            )
+
+        fingerprint = hashlib.sha1(leaf, usedforsecurity=False).hexdigest().upper()
+        digest = hashlib.sha256(leaf).hexdigest().upper()
+        keychain = Path("/private/keychain")
+        with patch.object(
+            identity, "quiet_output", return_value=pem(other) + pem(leaf)
+        ) as output:
+            identity.prevalidate_public_leaf(Path("/private/keychain"), fingerprint, digest)
+        output.assert_called_once_with(
+            "/usr/bin/security", "find-certificate", "-a", "-p", keychain
+        )
+        for inventory, expected_digest in (
+            (pem(other), digest),
+            (pem(leaf) + pem(leaf), digest),
+            (pem(leaf), "0" * 64),
+            (b"PRIVATE-CERTIFICATE-CANARY", digest),
+        ):
+            with self.subTest(inventory=inventory[:24]):
+                with patch.object(identity, "quiet_output", return_value=inventory):
+                    with self.assertRaisesRegex(ValueError, "pinned Apple"):
+                        identity.prevalidate_public_leaf(
+                            Path("/private/keychain"), fingerprint, expected_digest
+                        )
+
+    def test_probe_materialization_is_data_only_fresh_and_owner_executable(self):
+        with TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            source = folder / "source"
+            destination = folder / "probe"
+            source.write_bytes(b"mach-o-fixture")
+            source.chmod(0o644)
+            identity.materialize_probe(source, destination)
+            self.assertEqual(destination.read_bytes(), b"mach-o-fixture")
+            if os.name != "nt":
+                self.assertEqual(destination.stat().st_mode & 0o777, 0o700)
+            with self.assertRaisesRegex(ValueError, "pinned Apple"):
+                identity.materialize_probe(source, destination)
+            self.assertEqual(destination.read_bytes(), b"mach-o-fixture")
+
     def test_quiet_command_does_not_reemit_subprocess_output(self):
         canary = "PRIVATE-SIGNING-OUTPUT-CANARY"
         failure = subprocess.CalledProcessError(
@@ -204,6 +269,10 @@ class AppleSigningIdentityTests(unittest.TestCase):
         with patch.object(identity.subprocess, "run", side_effect=failure):
             with self.assertRaisesRegex(ValueError, "pinned Apple") as caught:
                 identity.quiet_run("codesign", canary)
+        self.assertNotIn(canary, str(caught.exception))
+        with patch.object(identity.subprocess, "run", side_effect=failure):
+            with self.assertRaisesRegex(ValueError, "pinned Apple") as caught:
+                identity.quiet_output("security", canary)
         self.assertNotIn(canary, str(caught.exception))
 
 
@@ -245,8 +314,17 @@ class AppleKeychainSearchTests(unittest.TestCase):
         tool.write_text(
             """#!/usr/bin/env bash
 set -u
+state=${FAKE_SECURITY_STATE:-${FAKE_SECURITY_LOG}.state}
 if [[ $1 == list-keychains && $2 == -d && $3 == user && $# -eq 3 ]]; then
-    printf '%s\\n' "$FAKE_SECURITY_LISTING"
+    if [[ -e $state ]]; then
+        if [[ ${FAKE_SECURITY_READBACK_MISMATCH:-0} == 1 ]]; then
+            printf '  "%s"\\n' /private/unexpected.keychain-db
+        else
+            cat "$state"
+        fi
+    else
+        printf '%s\\n' "$FAKE_SECURITY_LISTING"
+    fi
     exit "${FAKE_SECURITY_READ_STATUS:-0}"
 fi
 if [[ $1 == list-keychains && $2 == -d && $3 == user && $4 == -s ]]; then
@@ -254,7 +332,11 @@ if [[ $1 == list-keychains && $2 == -d && $3 == user && $4 == -s ]]; then
     shift 4
     for item in "$@"; do printf '\\t%s' "$item" >> "$FAKE_SECURITY_LOG"; done
     printf '\\n' >> "$FAKE_SECURITY_LOG"
-    exit "${FAKE_SECURITY_SET_STATUS:-0}"
+    status=${FAKE_SECURITY_SET_STATUS:-0}
+    [[ $status == 0 ]] || exit "$status"
+    : > "$state"
+    for item in "$@"; do printf '  "%s"\\n' "$item" >> "$state"; done
+    exit 0
 fi
 if [[ $1 == lock-keychain ]]; then
     printf 'LOCK\t%s\n' "$2" >> "$FAKE_SECURITY_LOG"
@@ -345,6 +427,31 @@ exit 64
             helper = (PACKAGING / "apple_keychain_search.sh").read_text(encoding="utf-8")
             self.assertNotIn("eval", helper)
 
+    def test_restore_readback_mismatch_is_rejected_without_disclosure(self):
+        with TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            tool = self.fake_security(folder)
+            snapshot = folder / "snapshot.json"
+            canary = "/Users/runner/PRIVATE-RESTORE-CANARY.keychain-db"
+            snapshot.write_text(json.dumps([canary]) + "\n", encoding="utf-8")
+            result = self.run_shell(
+                folder,
+                "source packaging/apple_keychain_search.sh; "
+                f"restore_apple_user_keychains '{tool.as_posix()}' "
+                f"'{Path(sys.executable).as_posix()}' "
+                f"'{(PACKAGING / 'apple_keychain_search.py').as_posix()}' "
+                f"'{snapshot.as_posix()}'",
+                FAKE_SECURITY_LISTING='"/unused"',
+                FAKE_SECURITY_LOG=(folder / "security.log").as_posix(),
+                FAKE_SECURITY_READBACK_MISMATCH="1",
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(
+                result.stderr.strip(),
+                "Unable to verify the restored user keychain search list.",
+            )
+            self.assertNotIn(canary, result.stdout + result.stderr)
+
     def test_empty_original_search_list_restores_as_zero_arguments(self):
         with TemporaryDirectory() as temporary:
             folder = Path(temporary)
@@ -388,6 +495,31 @@ exit 64
             self.assertEqual(
                 result.stderr.strip(), "Unable to activate the temporary signing keychain."
             )
+
+    def test_activation_readback_mismatch_is_rejected_without_disclosure(self):
+        with TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            tool = self.fake_security(folder)
+            snapshot = folder / "snapshot.json"
+            canary = "/Users/runner/PRIVATE-CANARY.keychain-db"
+            snapshot.write_text(json.dumps([canary]) + "\n", encoding="utf-8")
+            result = self.run_shell(
+                folder,
+                "source packaging/apple_keychain_search.sh; "
+                f"activate_apple_user_keychain '{tool.as_posix()}' "
+                f"'{Path(sys.executable).as_posix()}' "
+                f"'{(PACKAGING / 'apple_keychain_search.py').as_posix()}' "
+                f"'{snapshot.as_posix()}' '/private/ephemeral'",
+                FAKE_SECURITY_LISTING=f'"{canary}"',
+                FAKE_SECURITY_LOG=(folder / "security.log").as_posix(),
+                FAKE_SECURITY_READBACK_MISMATCH="1",
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(
+                result.stderr.strip(),
+                "Unable to verify the temporary signing keychain activation.",
+            )
+            self.assertNotIn(canary, result.stdout + result.stderr)
 
     def test_persistent_restore_failure_retains_snapshot_and_never_deletes(self):
         with TemporaryDirectory() as temporary:

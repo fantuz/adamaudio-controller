@@ -1,5 +1,25 @@
 # Coverage by model, platform and feature
 
+## v4.2.4 · Fresh-inode signing probe
+
+[Procedure](TESTING.md#v424-fresh-inode-signing-probe) ·
+[Results](VALIDATION-v4.2.4.csv) ·
+[Tracker #239](https://github.com/fantuz/adamaudio-controller/issues/239)
+
+This patch changes only the macOS release-signing probe and its ordinary-CI
+native smoke coverage. Synthetic tests can establish phase isolation,
+fresh-inode materialization, exact search-list readback, ad-hoc verification,
+bounded private-key access arguments and cleanup. Secret-free hosted smoke can
+establish that those native keychain and signing operations work with an
+ephemeral self-signed identity on each runner architecture. Neither result
+proves the protected Developer ID identity, Apple notarization, stapling or a
+visible installed launch.
+
+No model, control, calibration, external-DSP or transport capability changes.
+Physical speakers, LAN, phone, microphone, playback and acoustics remain
+**NOT RUN**. Publication still requires both protected architectures, complete
+private inventory, Windows Sandbox and Intel macOS 15 acceptance.
+
 ## v4.2.3 · Temporary keychain activation
 
 [Procedure](TESTING.md#v423-temporary-keychain-activation) ·

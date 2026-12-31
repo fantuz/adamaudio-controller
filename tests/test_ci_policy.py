@@ -35,7 +35,7 @@ class CiPolicy(unittest.TestCase):
         )
         self.assertEqual(
             by_name["macos-intel"],
-            ("macos-15-intel", "macos-26-intel", "x64", "50"),
+            ("macos-15-intel", "macos-26-intel", "x64", "65"),
         )
         desktop = self.text.split("  desktop:", 1)[1].split("  installers:", 1)[0]
         self.assertIn("name: ${{ matrix.name }}", desktop)

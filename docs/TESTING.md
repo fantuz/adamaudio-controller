@@ -2,6 +2,72 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v4.2.4 fresh-inode signing probe
+
+[Release/repair tracker #239](https://github.com/fantuz/adamaudio-controller/issues/239) ·
+[Retained v4.2.3 tracker #237](https://github.com/fantuz/adamaudio-controller/issues/237) ·
+[Candidate results](VALIDATION-v4.2.4.csv) · [Design](NATIVE-MACOS.md)
+
+Preserve the immutable v4.2.3 commit, tag, 30-asset private draft and protected
+run 52975585302. Record exact-tag preflight as **PASS**, Intel as **FAIL** at
+`identity_probe_sign`, ordinal 18, with cleanup completed, Apple silicon as
+**NOT RUN** because it acquired no runner and executed zero steps, and final
+assembly as **NOT RUN** because it was skipped. Do not interpret the broad
+Intel phase as proof that `codesign` ran: it began before search-list snapshot,
+activation, probe materialization and signing.
+
+Run the focused source and lifecycle regression first:
+
+```sh
+python -m unittest -v tests.test_apple_keychain_native tests.test_apple_signing_helpers
+python -m unittest -v tests.test_apple_signing_diagnostic tests.test_macos_keychain_smoke_policy
+python -m unittest -v tests.test_macos_notarization tests.test_ci_policy tests.test_release
+python -m ruff check .
+```
+
+The protected process must expose separate fixed, no-secret phases for search
+snapshot, activation, public-leaf validation, probe materialization, ad-hoc
+signing/strict verification and Developer ID access signing before the existing
+policy, leaf-extraction and pin checks. The fake `security` harness must read
+back the exact activated list and the exact restored list before deletion, and
+reject a different, missing, duplicated or reordered list. Every injected
+failure must retain its exact phase and independent cleanup result without
+printing identities, paths, arguments, search-list entries or tool output.
+
+Create the disposable signing target from fresh project-owned bytes. It must
+not copy metadata, flags, ownership, ACLs or extended attributes from a system
+file. Set a deterministic executable mode, ad-hoc sign the fresh inode, and
+strictly verify that signature before testing the imported private key. Only
+the disposable access probe may disable timestamping; helper, executable and
+app product signatures must keep hardened runtime and timestamping.
+
+On both ordinary hosted macOS lanes, run the secret-free native smoke before
+the full suite. It must create an isolated temporary keychain, generate an
+ephemeral self-signed code-signing identity, import its PKCS#12 material, set
+the bounded partition list, activate and read back the temporary-first search
+list, fresh-inode ad-hoc sign/verify, identity sign/verify/extract, restore the
+exact original list, and delete the temporary keychain. Use no project secret,
+Apple account or network service. After success, prove the default keychain is
+unchanged and temporary material is gone. The smoke must call the production
+fresh-inode helper and independently reject copied flags, extended attributes,
+mode drift, byte drift or inode reuse.
+
+Then require a new exact-head pull-request run on all six hosted platforms,
+both Windows installers and standard private-draft staging. Independently
+download and verify the 30-asset private draft before creating a new immutable
+lightweight tag. Protected preflight must bind that tag, exact main revision
+and private target. Both protected Mac jobs must report exactly
+`phase=complete predicate=passed count=33 cleanup=completed` before final
+assembly may add the four signed-preview assets.
+
+Verify the complete 34-asset private draft, aliases, manifests, checksums,
+public pins and receipts. Only then run clean-install and upgrade checks in
+Windows Sandbox and visible Gatekeeper, Demo, accessibility, appearance, idle
+and recovery checks on the Intel MacBook Pro with macOS 15. Publish the
+unchanged draft only after every gate passes, then re-download and verify every
+public asset. Physical monitors, LAN, phone, microphone, playback and acoustics
+remain **NOT RUN**.
+
 ## v4.2.3 temporary keychain activation
 
 [Release/repair tracker #237](https://github.com/fantuz/adamaudio-controller/issues/237) ·
@@ -533,10 +599,15 @@ the two-hour run, final builds, installer and public package results.
 
 Two initial Intel Mac jobs [reached the 30-minute job limit](https://github.com/fantuz/adamaudio-controller/issues/205#issuecomment-8074196442).
 One passed the suite in 1,503.529 seconds and completed the desktop smoke
-test before the interruption during CLI packaging. The Intel Mac job now
-has 50 minutes for setup, tests, both packages and upload. Other desktop
-jobs retain 30 minutes. Individual test deadlines are unchanged.
-Require complete packages on every platform before release.
+test before the interruption during CLI packaging. The job was therefore
+raised to 50 minutes. The [v4.2.4 corrected-head retry](https://github.com/fantuz/adamaudio-controller/actions/runs/52986682778/attempts/2)
+then passed TLS preflight, the native keychain smoke and the Swift contract,
+but reached that 50-minute limit while the full suite was still advancing.
+The last completed module was `test_virtualphoneui`; only the workbench and
+workflow modules and package steps remained. Intel now has 65 minutes for
+those fixed gates, the suite, both packages and upload. Other desktop jobs
+retain 30 minutes. Individual test deadlines are unchanged. Require complete
+packages on every platform before release.
 
 ### Workbench review
 
