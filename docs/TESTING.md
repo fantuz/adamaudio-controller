@@ -2,6 +2,68 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v4.2.2 explicit PKCS#12 identity import
+
+[Release/repair tracker #235](https://github.com/fantuz/adamaudio-controller/issues/235) ·
+[Retained v4.2.1 tracker #231](https://github.com/fantuz/adamaudio-controller/issues/231) ·
+[Candidate results](VALIDATION-v4.2.2.csv) · [Design](NATIVE-MACOS.md)
+
+Preserve the immutable v4.2.1 tag, 30-asset private standard draft and protected
+run 52927100934. Record preflight as **PASS**. Record the Intel result as
+**FAIL** at `identity_import`, with bounded ordinal 14 and cleanup completed;
+the signed-artifact upload was skipped. Record the cancelled zero-step
+Apple-silicon job and skipped final assembly as **NOT RUN**. Do not infer a wrong
+password, malformed identity, missing private key or PKCS#12 compatibility
+cause from the bounded phase alone, and do not open protected logs or secret
+values.
+
+Run the focused import regression first:
+
+```sh
+python -m unittest -v tests.test_apple_keychain_native
+python -m unittest -v tests.test_apple_secret_material tests.test_apple_signing_diagnostic
+python -m ruff check .
+```
+
+The fake `security` harness must receive the identity import as exactly one
+owner-only decoded P12, an explicit `-f pkcs12`, the unchanged password, the
+same temporary keychain and `/usr/bin/codesign` trust target. It must reject a
+missing, misspelled, duplicated or reordered format argument and a truncated or
+substituted password. The issuer certificate remains a separate certificate
+import and must not be treated as PKCS#12. Inject the retained
+`identity_import` failure and every other protected phase, and require the
+original phase, fixed four-token summary, nonzero result and completed or
+explicitly retained cleanup without printing a secret or path canary.
+
+Review the complete diff to confirm that no credential representation, secret
+name, environment scope, keychain search-list behavior, identity policy,
+notary input or public release inventory changed. The protected process must
+still receive exactly six secrets, install no dependencies and rebuild
+nothing. The explicit format is a parser selection, not evidence that the P12
+password, private key or Apple service is valid.
+
+Run the complete offline suite, smoke startup, CLI/version checks and all six
+hosted platforms for the exact v4.2.2 head. Both Windows installers must build
+and pass their packaged checks. Stage a new 30-asset private standard draft,
+create a new immutable v4.2.2 tag and require the tag/draft/source preflight to
+pass before secrets.
+
+Run Intel and Apple-silicon protected jobs independently. Each must report
+exactly `phase=complete predicate=passed count=25 cleanup=completed`, upload its
+receipt-verified signed preview and pass Developer ID policy, public leaf pin,
+Apple acceptance, stapling and fresh reopen. A repeated `identity_import` or
+any later failure is a failed candidate: preserve the phase evidence, do not
+retry unchanged and do not claim a cause from fixed output. Assembly starts
+only after both architectures pass and must produce the exact 34-asset private
+inventory with matching aliases, manifest, SHA-256 values and notarization
+receipts.
+
+Only that unchanged complete draft proceeds to isolated Windows Sandbox x64
+clean-install/upgrade acceptance and the Intel MacBook Pro macOS 15 Gatekeeper,
+version/helper, Demo-profile, controls, recovery, accessibility, appearance and
+idle checklist. Apple-silicon visible installation, physical monitors, LAN,
+phone, microphone, playback and acoustics remain **NOT RUN**.
+
 ## v4.2.1 protected-signing diagnostics
 
 [Release/repair tracker #231](https://github.com/fantuz/adamaudio-controller/issues/231) ·

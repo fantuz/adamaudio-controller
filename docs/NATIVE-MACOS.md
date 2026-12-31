@@ -80,6 +80,15 @@ work. Primary and cleanup states are independent. Duplicate, malformed,
 non-monotonic or inconsistent state fails closed, and the receipt is never
 uploaded.
 
+The immutable v4.2.1 tag then passed protected preflight. Its Intel job reached
+the bounded `identity_import` phase, failed with cleanup completed and uploaded
+no signed preview. Apple-silicon was cancelled with zero steps and final
+assembly was skipped. v4.2.2 supplies macOS `security import` with the explicit
+`pkcs12` format for the decoded identity. This leaves the secret boundary and
+all later identity, signing, Apple and cleanup policy unchanged. The change is
+not considered effective until both protected architectures and final assembly
+pass.
+
 Protected credential, identity, Apple tool, submission and temporary-path
 output stays captured behind fixed diagnostics. Apple's submission UUID remains
 process-local. Only its SHA-256 digest enters transient Actions evidence used by
@@ -130,8 +139,9 @@ enclosed app before producing the final ZIP.
 
 No fingerprint is supplied as a secret or configuration value. The tag entry
 point ignores only Unicode whitespace and invisible Unicode format marks copied
-with `APPLE_TEAM_ID`, then imports the P12 into an otherwise isolated temporary
-keychain. It requires exactly one valid private-key-backed code-signing identity
+with `APPLE_TEAM_ID`, then imports the P12 explicitly as PKCS#12 into an
+otherwise isolated temporary keychain. It requires exactly one valid
+private-key-backed code-signing identity
 and derives the 40-hex SHA-1 fingerprint from that identity without printing its
 inventory.
 
@@ -187,7 +197,7 @@ what was tested but do not claim bit-reproducible dependency resolution. A
 dependency lock, SBOM or build attestation remains separate supply-chain
 hardening.
 
-The v4.2.1 candidate continues the qualified SwiftUI **Preview** plan alongside
+The v4.2.2 candidate continues the qualified SwiftUI **Preview** plan alongside
 the existing PySide macOS download. Publication still requires the complete
 private draft, Windows Sandbox acceptance and the Intel macOS 15 hands-on pass.
 This does not replace the PySide fallback. Live A7V control, calibration,

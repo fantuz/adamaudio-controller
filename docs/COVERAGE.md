@@ -1,5 +1,23 @@
 # Coverage by model, platform and feature
 
+## v4.2.2 · Explicit PKCS#12 identity import
+
+[Procedure](TESTING.md#v422-explicit-pkcs12-identity-import) ·
+[Results](VALIDATION-v4.2.2.csv) ·
+[Tracker #235](https://github.com/fantuz/adamaudio-controller/issues/235)
+
+This patch changes only the protected macOS identity-import format selection.
+The synthetic harness can establish the exact `security import` arguments,
+failure isolation, bounded output and cleanup behavior. It cannot establish
+that the real protected P12 imports, contains a matching private key, reaches
+Apple, notarizes, staples or launches visibly. Those claims require the exact
+candidate's dual-architecture protected run, complete private inventory,
+Windows Sandbox and Intel macOS 15 acceptance.
+
+No model, control, calibration, external-DSP or transport capability changes.
+Physical speakers, LAN, phone, microphone, playback and acoustics remain
+**NOT RUN**.
+
 ## v4.2.1 · Protected-signing diagnostics
 
 [Procedure](TESTING.md#v421-protected-signing-diagnostics) ·
