@@ -599,10 +599,15 @@ the two-hour run, final builds, installer and public package results.
 
 Two initial Intel Mac jobs [reached the 30-minute job limit](https://github.com/fantuz/adamaudio-controller/issues/205#issuecomment-8074196442).
 One passed the suite in 1,503.529 seconds and completed the desktop smoke
-test before the interruption during CLI packaging. The Intel Mac job now
-has 50 minutes for setup, tests, both packages and upload. Other desktop
-jobs retain 30 minutes. Individual test deadlines are unchanged.
-Require complete packages on every platform before release.
+test before the interruption during CLI packaging. The job was therefore
+raised to 50 minutes. The [v4.2.4 corrected-head retry](https://github.com/fantuz/adamaudio-controller/actions/runs/52986682778/attempts/2)
+then passed TLS preflight, the native keychain smoke and the Swift contract,
+but reached that 50-minute limit while the full suite was still advancing.
+The last completed module was `test_virtualphoneui`; only the workbench and
+workflow modules and package steps remained. Intel now has 65 minutes for
+those fixed gates, the suite, both packages and upload. Other desktop jobs
+retain 30 minutes. Individual test deadlines are unchanged. Require complete
+packages on every platform before release.
 
 ### Workbench review
 

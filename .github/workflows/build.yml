@@ -20,7 +20,8 @@ jobs:
       ${{ (endsWith(github.run_attempt, '0') || endsWith(github.run_attempt, '2') ||
             endsWith(github.run_attempt, '4') || endsWith(github.run_attempt, '6') ||
             endsWith(github.run_attempt, '8')) && matrix.retry_os || matrix.os }}
-    # The Intel Mac suite alone can take 25 minutes before either package is built.
+    # The Intel fallback has reached 44 minutes in the full suite after the
+    # native keychain and Swift gates. Keep enough bounded time for packaging.
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
@@ -29,7 +30,7 @@ jobs:
           - {name: windows-latest, os: windows-latest, retry_os: windows-latest, arch: x64, timeout: 30}
           - {name: windows-11-arm, os: windows-11-arm, retry_os: windows-11-arm, arch: arm64, timeout: 30}
           - {name: macos-arm64, os: macos-15, retry_os: macos-26, arch: arm64, timeout: 30}
-          - {name: macos-intel, os: macos-15-intel, retry_os: macos-26-intel, arch: x64, timeout: 50}
+          - {name: macos-intel, os: macos-15-intel, retry_os: macos-26-intel, arch: x64, timeout: 65}
           - {name: ubuntu-24.04, os: ubuntu-24.04, retry_os: ubuntu-24.04, arch: x64, timeout: 30}
           - {name: ubuntu-24.04-arm, os: ubuntu-24.04-arm, retry_os: ubuntu-24.04-arm, arch: arm64, timeout: 30}
     env:
