@@ -2,7 +2,6 @@ import copy
 import hashlib
 import json
 import unittest
-import uuid
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,6 +14,8 @@ _SPEC.loader.exec_module(native_release)
 
 class FinalizeNativeReleaseTests(unittest.TestCase):
     source_sha = "a" * 40
+    submission_id = "a1234567-1234-4567-8901-0123456789ab"
+    submission_hash = hashlib.sha256(submission_id.encode("ascii")).hexdigest()
 
     def fixture(self, root):
         evidence = root / "evidence"
@@ -44,7 +45,7 @@ class FinalizeNativeReleaseTests(unittest.TestCase):
                 "original_executable_sha256": f"{index + 3}" * 64,
                 "original_helper_sha256": f"{index + 4}" * 64,
                 "notarization": {
-                    "id": str(uuid.uuid4()),
+                    "id_sha256": self.submission_hash,
                     "status": "Accepted",
                     "stapled": True,
                 },
@@ -66,8 +67,11 @@ class FinalizeNativeReleaseTests(unittest.TestCase):
             )
             saved = json.loads(summary.read_text(encoding="utf-8"))["assets"]
             self.assertEqual(saved, result)
-            self.assertNotIn("team", summary.read_text(encoding="utf-8"))
-            self.assertNotIn("id", summary.read_text(encoding="utf-8"))
+            public_evidence = summary.read_text(encoding="utf-8")
+            self.assertNotIn("team", public_evidence)
+            self.assertNotIn("id_sha256", public_evidence)
+            self.assertNotIn(self.submission_hash, public_evidence)
+            self.assertNotIn(self.submission_id, public_evidence)
 
     def test_rejects_every_unqualified_receipt_field(self):
         mutations = {
@@ -83,7 +87,24 @@ class FinalizeNativeReleaseTests(unittest.TestCase):
             "leaf": lambda row: row.update(developer_id_leaf_sha256="0" * 64),
             "final hash": lambda row: row.update(archive_sha256="0" * 64),
             "original hash": lambda row: row.update(original_helper_sha256="bad"),
-            "submission": lambda row: row["notarization"].update(id=str(uuid.UUID(int=0))),
+            "missing submission digest": lambda row: row["notarization"].pop(
+                "id_sha256"
+            ),
+            "legacy submission ID": lambda row: row["notarization"].update(
+                id=row["notarization"].pop("id_sha256")
+            ),
+            "short submission digest": lambda row: row["notarization"].update(
+                id_sha256="a" * 63
+            ),
+            "uppercase submission digest": lambda row: row["notarization"].update(
+                id_sha256="A" * 64
+            ),
+            "zero submission digest": lambda row: row["notarization"].update(
+                id_sha256="0" * 64
+            ),
+            "extra notarization field": lambda row: row["notarization"].update(
+                private="unexpected"
+            ),
             "status": lambda row: row["notarization"].update(status="Invalid"),
             "staple": lambda row: row["notarization"].update(stapled=False),
         }

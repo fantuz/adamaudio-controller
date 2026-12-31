@@ -2,6 +2,94 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v4.2.1 protected-signing diagnostics
+
+[Release/repair tracker #231](https://github.com/fantuz/adamaudio-controller/issues/231) ·
+[Retained v4.2.0 tracker #228](https://github.com/fantuz/adamaudio-controller/issues/228) ·
+[Candidate results](VALIDATION-v4.2.1.csv) · [Design](NATIVE-MACOS.md)
+
+Preserve the v4.2.0 tag, private draft and protected run 52474998787. Record
+preflight as passed, both architecture jobs as failed inside the opaque combined
+step and assembly as **NOT RUN** because it was skipped. Do not infer identity,
+Apple, stapling, reopen or cleanup status and do not open protected logs or
+secret values to diagnose that candidate.
+
+Run the focused repair first:
+
+```sh
+python -m unittest -v tests.test_apple_secret_material tests.test_apple_signing_diagnostic tests.test_apple_keychain_native
+python -m unittest -v tests.test_macos_notarization tests.test_apple_signing_helpers tests.test_ci_policy
+python -m ruff check .
+```
+
+The receipt must be an absolute regular non-symlink file in `RUNNER_TEMP`, at
+most 4 KiB and mode 0600 on the hosted Mac. It has exact fields and types.
+Duplicate or unknown keys, Boolean integers, an unknown phase, a mismatched
+phase ordinal, a skipped/repeated/reversed transition or an inconsistent
+primary/cleanup state fail closed. Updates use a same-directory atomic replace.
+The current-phase ordinal identifies the attempted boundary; it is not a count
+of successful phases.
+
+Inject a failure at every allowed phase. The no-secret summary must always use
+exactly `phase`, `predicate`, `count` and `cleanup` tokens. Invalid receipt state
+uses fixed invalid sentinels in the same grammar. Neither output may contain a
+secret canary, identity, fingerprint, Team/key/issuer identifier, submission
+UUID, tool text or path. Never upload the receipt.
+
+Review the workflow as three boundaries: no-secret initialization, one
+secret-bearing process and a no-secret `if: always()` summary. Exactly six
+secret expressions remain in the protected process. The initializer, summary
+and artifact uploader receive none. Keep tracing and environment dumps absent.
+The `runner.temp` path exists only in step scope. Capture P8 validation,
+notary-profile storage and Apple tool output. Keep Apple's raw UUID in memory
+only. The transient Actions receipt may carry its SHA-256 digest for assembly;
+logs, phase summaries and public release assets carry neither value.
+
+Exercise P12 Base64 and both accepted P8 forms: original PKCS#8 PEM and one
+Base64 layer containing that PEM. Reject double encoding, malformed or partial
+DER, extra PEM text, excessive input, wrong key/issuer formats, linked or
+existing output paths and non-owner-only output. No failure may echo its input.
+
+The protected job must not install Python dependencies, invoke PyInstaller,
+build Swift code or modify the user keychain search list. Select the exact
+successful `build.yml` push run for the current `main` SHA and independently
+select the latest unexpired, attempt-qualified native input for each
+architecture. Cover a failed-job rerun where one architecture remains from an
+earlier attempt. Reject duplicate, malformed, expired or future-attempt names.
+Before exposing secrets, recheck the remote main head and tag target. Preflight
+and assembly use their established `contents: write` boundary to inspect the
+private draft; the signing matrix must retain `contents: read`.
+
+Verify the downloaded directory contains exactly the expected ZIP and receipt.
+After extraction and before `signing_environment()` or `codesign`, compare the
+exact receipt schema, archive digest, bundle identity, minimum macOS, helper
+digest and executable digest. Reseal a receipt with a false inner digest while
+keeping the archive digest valid and require failure before signing.
+
+Exercise cleanup success, primary failure, primary success plus cleanup
+failure, deleted keychain, retained locked keychain, failed lock and
+credential/private-directory removal failure. The original primary phase and
+result must survive every cleanup outcome. A sensitive-remnant failure stays
+nonzero and cannot report cleanup completed.
+
+Pin every official action in both producer and protected workflows to a
+reviewed commit. Record separately that version-ranged cross-platform Python
+requirements are not a hashed reproducibility guarantee; a lock, SBOM or
+attestation remains follow-up hardening rather than evidence for this repair.
+
+Then run the complete offline suite, smoke startup, CLI/version checks and the
+six hosted platforms. Build both Windows installers and stage a new private
+v4.2.1 draft before creating its immutable tag. The protected run must pass
+preflight, both Mac architectures, Developer ID policy, Apple acceptance,
+stapling, fresh reopen and final private inventory. Preserve any failure and
+use its bounded phase evidence before preparing another candidate; do not
+rewrite a tag or retry blindly.
+
+Only after the complete private draft exists, run the existing offline Windows
+Sandbox clean-install/upgrade acceptance and the Intel macOS 15 Gatekeeper and
+visible preview checklist. Hardware, LAN, phone, microphone, playback and
+acoustics remain **NOT RUN**.
+
 ## v4.2.0 external DSP interchange
 
 [Tracker #215](https://github.com/fantuz/adamaudio-controller/issues/215) ·

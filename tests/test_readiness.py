@@ -1,11 +1,14 @@
 import io
 import json
+import sys
+import types
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+import adamcontroller
 from adamcontroller import __version__
 from adamcontroller.cli import main
 from adamcontroller.readiness import self_test
@@ -21,14 +24,23 @@ class ReadinessTests(unittest.TestCase):
     def test_no_session_files_network_or_audio(self):
         workspace = Studio()
         original = workspace.document()
-        for target in (
-            "socket.socket",
-            "pathlib.Path.open",
-            "adamcontroller.session.Speaker",
-            "adamcontroller.audioio.audio_api",
-        ):
+        session = types.ModuleType("adamcontroller.session")
+        session.Speaker = Mock(side_effect=AssertionError("adamcontroller.session.Speaker"))
+        audio = types.ModuleType("adamcontroller.audioio")
+        audio.audio_api = Mock(side_effect=AssertionError("adamcontroller.audioio.audio_api"))
+        self.enterContext(
+            patch.dict(
+                sys.modules,
+                {"adamcontroller.session": session, "adamcontroller.audioio": audio},
+            )
+        )
+        self.enterContext(patch.object(adamcontroller, "session", session, create=True))
+        self.enterContext(patch.object(adamcontroller, "audioio", audio, create=True))
+        for target in ("socket.socket", "pathlib.Path.open"):
             guard = self.enterContext(patch(target, side_effect=AssertionError(target)))
             self.addCleanup(guard.assert_not_called)
+        self.addCleanup(session.Speaker.assert_not_called)
+        self.addCleanup(audio.audio_api.assert_not_called)
         report = self_test()
         self.assertEqual(workspace.document(), original)
         self.assertEqual(report["version"], __version__)

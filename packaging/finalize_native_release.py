@@ -7,7 +7,6 @@ import hashlib
 import json
 import re
 import shutil
-import uuid
 from pathlib import Path
 from runpy import run_path
 
@@ -61,12 +60,15 @@ def validate_receipt(receipt: dict, archive: Path, architecture: str, source_sha
     if receipt["archive_sha256"] != digest(archive):
         raise ValueError("Native preview ZIP does not match its receipt.")
     notarization = receipt.get("notarization")
-    try:
-        submission = uuid.UUID(str(notarization.get("id")))
-    except (AttributeError, TypeError, ValueError):
-        raise ValueError("Native preview receipt has no valid Apple submission ID.") from None
+    submission_hash = (
+        notarization.get("id_sha256") if isinstance(notarization, dict) else None
+    )
     if (
-        not submission.int
+        not isinstance(notarization, dict)
+        or set(notarization) != {"id_sha256", "status", "stapled"}
+        or not isinstance(submission_hash, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", submission_hash)
+        or submission_hash == "0" * 64
         or notarization.get("status") != "Accepted"
         or notarization.get("stapled") is not True
     ):

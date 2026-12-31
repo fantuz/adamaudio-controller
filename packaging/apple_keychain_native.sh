@@ -4,100 +4,204 @@ set +x
 set -euo pipefail
 umask 077
 
-version=$(python3 -c 'from adamcontroller import __version__; print(__version__)')
-[[ $(uname -s) == Darwin && ${GITHUB_ACTIONS:-} == true &&
-   ${GITHUB_REPOSITORY:-} == fantuz/adamaudio-controller && ${GITHUB_EVENT_NAME:-} == workflow_dispatch &&
-   $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && ${GITHUB_REF:-} == "refs/tags/v$version" &&
-   $(git rev-parse HEAD) == "$GITHUB_SHA" && $(git rev-parse "$GITHUB_REF^{commit}") == "$GITHUB_SHA" ]] || {
-    echo 'A verified ADAM Controller release tag is required.' >&2
-    exit 1
-}
-[[ ${MACOS_ARCH:-} == x86_64 || ${MACOS_ARCH:-} == arm64 ]] || {
-    echo 'MACOS_ARCH must be x86_64 or arm64.' >&2
-    exit 1
-}
-: "${APPLE_CERTIFICATE_P12:?}" "${APPLE_CERTIFICATE_PASSWORD:?}"
-: "${APPLE_API_ISSUER:?}" "${APPLE_API_KEY_ID:?}" "${APPLE_API_KEY_P8:?}"
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-source "$script_dir/apple_team_id.sh"
-source "$script_dir/apple_keychain_search.sh"
-normalize_apple_team_id python3
-unset ADAM_DEVELOPER_ID_FINGERPRINT PYINSTALLER_CODESIGN_IDENTITY
-
-private=$(mktemp -d "$RUNNER_TEMP/adam-signing.XXXXXXXX")
-export APPLE_KEYCHAIN="$private/adam.keychain-db"
-search_snapshot="$private/user-keychains.json"
-search_list_changed=false
+phase_tool="$script_dir/apple_signing_diagnostic.py"
+phase_receipt=${ADAM_SIGNING_RECEIPT:-}
+private=
+export APPLE_KEYCHAIN=
 keychain_created=false
+security_tool=/usr/bin/security
+mark_phase() {
+    python3 "$phase_tool" phase "$phase_receipt" "$1"
+}
 cleanup() {
     local status=$?
-    local disposable=true
+    local receipt_status=0 cleanup_result=completed disposable=true
     trap - EXIT
     set +e
-    if [[ $keychain_created != true ]]; then
-        :
-    elif [[ $search_list_changed == true ]]; then
-        if ! restore_before_apple_keychain_delete /usr/bin/security python3 \
-            "$script_dir/apple_keychain_search.py" "$search_snapshot" \
-            "$APPLE_KEYCHAIN"; then
+    if [[ -z $phase_receipt ]]; then
+        receipt_status=1
+    elif [[ $status -eq 0 ]]; then
+        if ! python3 "$phase_tool" result "$phase_receipt" passed; then
             status=1
-            disposable=false
+            python3 "$phase_tool" result "$phase_receipt" failed || receipt_status=1
         fi
     else
-        if ! delete_or_lock_apple_keychain /usr/bin/security "$APPLE_KEYCHAIN"; then
+        python3 "$phase_tool" result "$phase_receipt" failed || receipt_status=1
+    fi
+    if [[ $keychain_created == true ]]; then
+        if ! delete_or_lock_apple_keychain "$security_tool" "$APPLE_KEYCHAIN"; then
             status=1
             disposable=false
+            cleanup_result=${APPLE_KEYCHAIN_CLEANUP_RESULT:-failed}
         fi
     fi
-    rm -f "$private/identity.p12" "$private/notary.p8"
-    if [[ $disposable == true ]]; then
-        rm -f "$private/issuer.cer" "$private/developer-id-probe" \
-            "$private/codesign0" "$private/codesign1" "$search_snapshot" \
-            "$search_snapshot.listing" "$search_snapshot.restore"
-        rmdir "$private" || true
+    if [[ -n $private ]]; then
+        if ! rm -f "$private/identity.p12" "$private/notary.p8" \
+            >/dev/null 2>&1; then
+            status=1
+            disposable=false
+            cleanup_result=failed
+        fi
+        if [[ $disposable == true ]]; then
+            if ! rm -f "$private/issuer.cer" "$private/developer-id-probe" \
+                "$private/codesign0" "$private/codesign1" \
+                >/dev/null 2>&1 ||
+               ! rmdir "$private" >/dev/null 2>&1; then
+                status=1
+                disposable=false
+                cleanup_result=failed
+            fi
+        fi
+    fi
+    if [[ -n $phase_receipt ]]; then
+        python3 "$phase_tool" cleanup "$phase_receipt" "$cleanup_result" || receipt_status=1
+    fi
+    if [[ $receipt_status -ne 0 ]]; then
+        status=1
     fi
     exit "$status"
 }
 trap cleanup EXIT
-snapshot_apple_user_keychains /usr/bin/security python3 \
-    "$script_dir/apple_keychain_search.py" "$search_snapshot"
 
-printf '%s' "$APPLE_CERTIFICATE_P12" | base64 -D > "$private/identity.p12"
+[[ -n $phase_receipt ]] || {
+    echo 'Protected signing phase receipt is unavailable.' >&2
+    exit 1
+}
+mark_phase release_context
+if ! version=$(python3 -c 'from adamcontroller import __version__; print(__version__)' 2>/dev/null) ||
+   ! platform=$(uname -s 2>/dev/null) ||
+   ! release_head=$(git rev-parse HEAD 2>/dev/null) ||
+   ! release_tag=$(git rev-parse "${GITHUB_REF:-}^{commit}" 2>/dev/null); then
+    echo 'Unable to verify the ADAM Controller release context.' >&2
+    exit 1
+fi
+[[ $platform == Darwin && ${GITHUB_ACTIONS:-} == true &&
+   ${GITHUB_REPOSITORY:-} == fantuz/adamaudio-controller && ${GITHUB_EVENT_NAME:-} == workflow_dispatch &&
+   $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && ${GITHUB_REF:-} == "refs/tags/v$version" &&
+   $release_head == ${GITHUB_SHA:-} && $release_tag == ${GITHUB_SHA:-} ]] || {
+    echo 'A verified ADAM Controller release tag is required.' >&2
+    exit 1
+}
+mark_phase architecture
+[[ ${MACOS_ARCH:-} == x86_64 || ${MACOS_ARCH:-} == arm64 ]] || {
+    echo 'MACOS_ARCH must be x86_64 or arm64.' >&2
+    exit 1
+}
+mark_phase secret_presence
+if [[ -z ${APPLE_CERTIFICATE_P12:-} || -z ${APPLE_CERTIFICATE_PASSWORD:-} ||
+      -z ${APPLE_TEAM_ID:-} || -z ${APPLE_API_ISSUER:-} ||
+      -z ${APPLE_API_KEY_ID:-} ||
+      -z ${APPLE_API_KEY_P8:-} ]]; then
+    echo 'Required protected Apple signing inputs are unavailable.' >&2
+    exit 1
+fi
+source "$script_dir/apple_team_id.sh"
+source "$script_dir/apple_keychain_search.sh"
+mark_phase team_normalization
+normalize_apple_team_id python3
+mark_phase identifier_validation
+if ! python3 "$script_dir/apple_secret_material.py" identifiers >/dev/null 2>&1; then
+    echo 'Protected notarization identifiers are invalid.' >&2
+    exit 1
+fi
+unset ADAM_DEVELOPER_ID_FINGERPRINT
+
+mark_phase workspace_create
+if [[ -z ${RUNNER_TEMP:-} ]] ||
+   ! private=$(mktemp -d "$RUNNER_TEMP/adam-signing.XXXXXXXX" 2>/dev/null); then
+    echo 'Unable to create the protected signing workspace.' >&2
+    exit 1
+fi
+export APPLE_KEYCHAIN="$private/adam.keychain-db"
+mark_phase p12_decode
+if ! python3 "$script_dir/apple_secret_material.py" p12 \
+    "$private/identity.p12" >/dev/null 2>&1; then
+    echo 'Unable to decode the protected signing identity.' >&2
+    exit 1
+fi
 p12_password=$APPLE_CERTIFICATE_PASSWORD
-printf '%s\n' "$APPLE_API_KEY_P8" > "$private/notary.p8"
-openssl pkey -in "$private/notary.p8" -noout -check >/dev/null
-unset APPLE_CERTIFICATE_P12 APPLE_CERTIFICATE_PASSWORD APPLE_API_KEY_P8
+unset APPLE_CERTIFICATE_P12 APPLE_CERTIFICATE_PASSWORD
+mark_phase p8_decode
+if ! python3 "$script_dir/apple_secret_material.py" p8 \
+    "$private/notary.p8" >/dev/null 2>&1; then
+    echo 'Unable to materialize the protected notarization key.' >&2
+    exit 1
+fi
+mark_phase p8_validate
+if ! openssl pkey -in "$private/notary.p8" -noout -check >/dev/null 2>&1; then
+    echo 'Unable to validate the protected notarization key.' >&2
+    exit 1
+fi
+unset APPLE_API_KEY_P8
 
-curl --fail --silent --show-error --max-time 45 --retry 2 \
-    https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$private/issuer.cer"
-(cd "$private" && echo 'f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a  issuer.cer' | shasum -a 256 -c -)
-password=$(openssl rand -hex 32)
-if ! /usr/bin/security create-keychain -p "$password" "$APPLE_KEYCHAIN" >/dev/null 2>&1; then
+mark_phase issuer_fetch
+if ! curl --fail --silent --max-time 45 --retry 2 \
+    https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer \
+    -o "$private/issuer.cer" >/dev/null 2>&1; then
+    echo 'Unable to fetch the pinned Apple intermediate.' >&2
+    exit 1
+fi
+mark_phase issuer_digest
+if ! (cd "$private" && \
+    echo 'f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a  issuer.cer' | \
+    shasum -a 256 -c - >/dev/null 2>&1); then
+    echo 'Pinned Apple intermediate verification failed.' >&2
+    exit 1
+fi
+mark_phase keychain_create
+if ! password=$(openssl rand -hex 32 2>/dev/null) ||
+   [[ ! $password =~ ^[0-9a-f]{64}$ ]]; then
+    echo 'Unable to create the temporary keychain password.' >&2
+    exit 1
+fi
+if ! "$security_tool" create-keychain -p "$password" \
+    "$APPLE_KEYCHAIN" >/dev/null 2>&1; then
+    if [[ -e $APPLE_KEYCHAIN ]]; then
+        keychain_created=true
+    fi
     echo 'Unable to create the temporary signing keychain.' >&2
     exit 1
 fi
 keychain_created=true
-if ! /usr/bin/security set-keychain-settings -lut 5400 "$APPLE_KEYCHAIN" >/dev/null 2>&1 ||
-   ! /usr/bin/security unlock-keychain -p "$password" "$APPLE_KEYCHAIN" >/dev/null 2>&1 ||
-   ! /usr/bin/security import "$private/issuer.cer" -k "$APPLE_KEYCHAIN" >/dev/null 2>&1 ||
-   ! /usr/bin/security import "$private/identity.p12" -P "$p12_password" \
-       -k "$APPLE_KEYCHAIN" -T /usr/bin/codesign >/dev/null 2>&1; then
+if ! "$security_tool" set-keychain-settings -lut 5400 \
+    "$APPLE_KEYCHAIN" >/dev/null 2>&1 ||
+   ! "$security_tool" unlock-keychain -p "$password" \
+    "$APPLE_KEYCHAIN" >/dev/null 2>&1; then
     echo 'Unable to configure the temporary signing keychain.' >&2
     exit 1
 fi
+mark_phase issuer_import
+if ! "$security_tool" import "$private/issuer.cer" \
+    -k "$APPLE_KEYCHAIN" >/dev/null 2>&1; then
+    echo 'Unable to import the pinned Apple intermediate.' >&2
+    exit 1
+fi
+mark_phase identity_import
+if ! "$security_tool" import "$private/identity.p12" -P "$p12_password" \
+       -k "$APPLE_KEYCHAIN" -T /usr/bin/codesign >/dev/null 2>&1; then
+    echo 'Unable to import the protected signing identity.' >&2
+    exit 1
+fi
 unset p12_password
-rm -f "$private/identity.p12"
-if ! /usr/bin/security set-key-partition-list -S apple-tool:,apple:,codesign: \
+if ! rm -f "$private/identity.p12" >/dev/null 2>&1; then
+    echo 'Unable to remove the imported signing identity file.' >&2
+    exit 1
+fi
+mark_phase key_partition
+if ! "$security_tool" set-key-partition-list -S apple-tool:,apple:,codesign: \
     -s -k "$password" "$APPLE_KEYCHAIN" >/dev/null 2>&1; then
     echo 'Unable to authorize the temporary signing key.' >&2
     exit 1
 fi
 unset password
-if ! identity_inventory=$(LC_ALL=C /usr/bin/security find-identity -v -p codesigning \
+mark_phase identity_inventory
+if ! identity_inventory=$(LC_ALL=C "$security_tool" find-identity -v -p codesigning \
     "$APPLE_KEYCHAIN" 2>/dev/null); then
     echo 'Unable to inspect the temporary signing keychain.' >&2
     exit 1
 fi
+mark_phase identity_select
 if ! ADAM_DEVELOPER_ID_FINGERPRINT=$(printf '%s\n' "$identity_inventory" |
     python3 "$script_dir/select_apple_identity.py" select); then
     unset identity_inventory
@@ -105,35 +209,22 @@ if ! ADAM_DEVELOPER_ID_FINGERPRINT=$(printf '%s\n' "$identity_inventory" |
 fi
 unset identity_inventory
 export ADAM_DEVELOPER_ID_FINGERPRINT
+mark_phase identity_probe
 python3 "$script_dir/select_apple_identity.py" verify-probe \
     --work "$private" --metadata "$script_dir/apple_developer_id.json"
 
-xcrun notarytool store-credentials adam-controller-notary --keychain "$APPLE_KEYCHAIN" \
-    --key "$private/notary.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER"
-rm -f "$private/notary.p8"
+mark_phase notary_profile
+if ! xcrun notarytool store-credentials adam-controller-notary \
+    --keychain "$APPLE_KEYCHAIN" --key "$private/notary.p8" \
+    --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" >/dev/null 2>&1; then
+    echo 'Unable to configure the protected notarization profile.' >&2
+    exit 1
+fi
+if ! rm -f "$private/notary.p8" >/dev/null 2>&1; then
+    echo 'Unable to remove the configured notarization key file.' >&2
+    exit 1
+fi
 unset APPLE_API_ISSUER APPLE_API_KEY_ID
-
-python3 -c 'from build import collect_licenses; collect_licenses()'
-search_list_changed=true
-activate_apple_user_keychain /usr/bin/security "$APPLE_KEYCHAIN"
-export PYINSTALLER_CODESIGN_IDENTITY="$ADAM_DEVELOPER_ID_FINGERPRINT"
-python3 packaging/portable_cli.py
-unset PYINSTALLER_CODESIGN_IDENTITY
-restore_apple_user_keychains /usr/bin/security python3 \
-    "$script_dir/apple_keychain_search.py" "$search_snapshot"
-search_list_changed=false
-if ! identity_inventory=$(LC_ALL=C /usr/bin/security find-identity -v -p codesigning \
-    "$APPLE_KEYCHAIN" 2>/dev/null); then
-    echo 'Unable to recheck the temporary signing keychain.' >&2
-    exit 1
-fi
-if ! printf '%s\n' "$identity_inventory" |
-    python3 "$script_dir/select_apple_identity.py" confirm; then
-    unset identity_inventory
-    exit 1
-fi
-unset identity_inventory
-ADAM_NATIVE_SIGNING=skip python3 packaging/macos_native.py
 python3 packaging/notarize_macos_native.py \
     --archive "build/native-preview/ADAM-Controller-Swift-Preview-${version}-macos-${MACOS_ARCH}.zip" \
     --output signed-native --version "$version" --source-sha "$GITHUB_SHA"

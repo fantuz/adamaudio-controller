@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -15,23 +16,52 @@ import uuid
 import zipfile
 from pathlib import Path, PurePosixPath
 
+import apple_signing_diagnostic as signing_diagnostic
 import macos_native
 import select_apple_identity as apple_identity
 
 NOTARY_PROFILE = "adam-controller-notary"
+INPUT_RECEIPT_FIELDS = {
+    "format",
+    "schema",
+    "version",
+    "bundle_id",
+    "minimum_macos",
+    "executable_sha256",
+    "helper_sha256",
+    "architecture",
+    "source_sha",
+    "archive_sha256",
+    "signing",
+}
 MAX_ARCHIVE_ENTRIES = 20_000
 MAX_ARCHIVE_FILE = 512 * 1024 * 1024
 MAX_ARCHIVE_TOTAL = 1024 * 1024 * 1024
 
 
 def native(*args, timeout=180):
-    return subprocess.run([str(value) for value in args], check=True, timeout=timeout)
+    try:
+        return subprocess.run(
+            [str(value) for value in args],
+            check=True,
+            timeout=timeout,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("Native preview operation failed.") from None
 
 
 def output(*args, timeout=60):
-    return subprocess.check_output(
-        [str(value) for value in args], text=True, timeout=timeout
-    ).strip()
+    try:
+        return subprocess.check_output(
+            [str(value) for value in args],
+            text=True,
+            timeout=timeout,
+            stderr=subprocess.PIPE,
+        ).strip()
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("Native preview operation failed.") from None
 
 
 def quiet_native(*args, timeout=180):
@@ -164,7 +194,6 @@ def submit(app: Path, keychain: Path) -> str:
         raise ValueError("Apple returned an invalid notarization submission ID.") from None
     if not submission_id.int or response.get("status") != "Accepted":
         raise ValueError(f"Apple did not accept notarization submission {submission_id}.")
-    print("Apple accepted native preview submission", submission_id)
     return str(submission_id)
 
 
@@ -228,14 +257,26 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
         raise ValueError("Wrong native preview version or source revision.")
     if output("/usr/bin/git", "rev-parse", "HEAD") != source_sha:
         raise ValueError("The checkout does not match the reviewed source revision.")
+    signing_diagnostic.advance_from_environment("input_receipt")
     receipt_path = archive.with_suffix(".json")
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
     if (
-        receipt.get("format") != "adamaudio-controller/native-preview-receipt"
+        not isinstance(receipt, dict)
+        or set(receipt) != INPUT_RECEIPT_FIELDS
+        or receipt.get("format") != "adamaudio-controller/native-preview-receipt"
+        or type(receipt.get("schema")) is not int
+        or receipt.get("schema") != 1
         or receipt.get("version") != version
+        or receipt.get("bundle_id") != macos_native.BUNDLE_ID
+        or receipt.get("minimum_macos") != "15.0"
+        or not isinstance(receipt.get("executable_sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", receipt.get("executable_sha256", ""))
+        or not isinstance(receipt.get("helper_sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", receipt.get("helper_sha256", ""))
         or receipt.get("source_sha") != source_sha
         or receipt.get("architecture") not in ("x86_64", "arm64")
         or receipt.get("archive_sha256") != macos_native.digest(archive)
+        or receipt.get("signing") != "ad-hoc"
     ):
         raise ValueError("Native preview input receipt or checksum does not match.")
     if output_folder.exists():
@@ -246,21 +287,31 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
         ):
             raise ValueError("Choose a new or empty notarization output folder.")
     output_folder.mkdir(parents=True, exist_ok=True)
-    fingerprint, team, leaf_sha256, keychain, requirement = signing_environment()
     with tempfile.TemporaryDirectory(prefix="adam-notary-", dir=output_folder) as folder:
         work = Path(folder)
         app = extract_app(archive, work / "input")
+        layout = macos_native.verify_layout(app)
+        if layout != {field: receipt[field] for field in layout}:
+            raise ValueError("Native preview extracted layout does not match its receipt.")
         verify_architecture(app, receipt["architecture"])
+        fingerprint, team, leaf_sha256, keychain, requirement = signing_environment()
+        signing_diagnostic.advance_from_environment("object_sign")
         sign(app, fingerprint, keychain, requirement)
+        signing_diagnostic.advance_from_environment("notary_submit")
         submission_id = submit(app, keychain)
+        signing_diagnostic.advance_from_environment("staple")
         native("/usr/bin/xcrun", "stapler", "staple", app)
         native("/usr/bin/xcrun", "stapler", "validate", app)
+        signing_diagnostic.advance_from_environment("reopen_verify")
         final = work / archive.name
         macos_native.archive(app, final)
         reopened = work / "reopened"
         native("/usr/bin/ditto", "-x", "-k", final, reopened)
         checked = verify_notarized(reopened / app.name, requirement)
         verify_architecture(reopened / app.name, receipt["architecture"])
+        submission_id_sha256 = hashlib.sha256(
+            submission_id.encode("ascii")
+        ).hexdigest()
         evidence = {
             **receipt,
             **checked,
@@ -272,7 +323,7 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
             "team": team,
             "developer_id_leaf_sha256": leaf_sha256,
             "notarization": {
-                "id": submission_id,
+                "id_sha256": submission_id_sha256,
                 "status": "Accepted",
                 "stapled": True,
             },
@@ -282,17 +333,27 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
         destination.with_suffix(".json").write_text(
             json.dumps(evidence, indent=2) + "\n", encoding="utf-8"
         )
+        signing_diagnostic.advance_from_environment("complete")
         return destination
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--output", dest="output_folder", type=Path, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--source-sha", required=True)
-    print(notarize(**vars(parser.parse_args())))
+    try:
+        notarize(**vars(parser.parse_args()))
+    except Exception:
+        print(
+            "Native preview signing, notarization or verification failed.",
+            file=sys.stderr,
+        )
+        return 1
+    print("Native preview signing, notarization and verification completed.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
