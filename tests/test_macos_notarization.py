@@ -1074,15 +1074,24 @@ class NativeMacNotarizationTests(unittest.TestCase):
             "activate_apple_user_keychain",
             "restore_before_apple_keychain_delete",
             "search_list_changed=true",
-            "identity_probe_sign",
+            "mark_phase search_snapshot",
+            "mark_phase search_activate",
         ):
             self.assertIn(required, script)
+        self.assertLess(
+            script.index("mark_phase search_snapshot"),
+            script.index("snapshot_apple_user_keychains"),
+        )
         self.assertLess(
             script.index("snapshot_apple_user_keychains"),
             script.index("search_list_changed=true"),
         )
         self.assertLess(
             script.index("search_list_changed=true"),
+            script.index("activate_apple_user_keychain"),
+        )
+        self.assertLess(
+            script.index("mark_phase search_activate"),
             script.index("activate_apple_user_keychain"),
         )
         self.assertLess(

@@ -102,12 +102,32 @@ credentials were not changed.
 
 v4.2.3 snapshots the exact user keychain search list, prepends the isolated
 temporary keychain for the protected lifecycle, and restores the exact snapshot
-before deletion. A restore failure fails closed, locks and retains the
-temporary keychain for ephemeral-runner teardown. The former aggregate probe
-is split into bounded signing, policy, leaf-extraction and pin-comparison phases
-so the next safe receipt distinguishes those boundaries without exposing raw
-tool output. The public leaf pin, Team ID, certificate OIDs, G2 intermediate and
-six-secret boundary remain unchanged.
+before deletion. Its exact-main six-platform build, both Windows installers,
+private 30-asset draft and independent draft verification passed. Protected
+preflight also passed. Intel then reported
+`phase=identity_probe_sign predicate=failed count=18 cleanup=completed`;
+Apple silicon acquired no runner and executed zero steps. No signed preview was
+uploaded and final assembly was skipped.
+
+That v4.2.3 phase was still wider than its name: it began before search-list
+snapshot, activation, probe creation and `codesign`. The result therefore does
+not prove that signing was attempted. v4.2.4 separates each of those boundaries
+into a fixed receipt phase, checks the activated and restored search lists by
+exact readback, and builds the disposable probe as a fresh data-only inode rather than copying
+metadata from a SIP-owned system executable. It ad-hoc signs and strictly
+verifies that fresh target before the imported-identity access probe. Only the
+disposable access probe disables timestamping; product signing remains
+hardened and timestamped.
+
+Ordinary macOS CI now runs a secret-free native smoke with a short-lived
+self-signed identity and isolated temporary keychain before the full suite. It
+uses no repository signing secret or Apple service, but exercises native
+PKCS#12 import, partition-list access, temporary-first activation/readback,
+fresh-inode ad-hoc and identity signing, certificate extraction, exact search
+restoration and deletion on both hosted architectures. This closes the earlier
+mock-only gap without claiming protected credential validity. The public leaf
+pin, Team ID, certificate OIDs, G2 intermediate and six-secret boundary remain
+unchanged.
 
 Protected credential, identity, Apple tool, submission and temporary-path
 output stays captured behind fixed diagnostics. Apple's submission UUID remains
@@ -151,13 +171,14 @@ text, malformed DER, a noncanonical key identifier or malformed issuer UUID and 
 existing or linked output path are rejected with fixed diagnostics.
 
 The workflow exposes these secrets only to the signing step and creates only a
-temporary keychain. v4.2.3 records the exact pre-existing user keychain search
-list and prepends only that temporary keychain while the protected signing
-lifecycle is active. It restores the exact snapshot before deleting the
+temporary keychain. It records the exact pre-existing user keychain search
+list, prepends only that temporary keychain and, from v4.2.4, reads the list
+back before private-key use. It restores the exact snapshot, reads that state
+back, and only then deletes the
 temporary keychain. If restoration or deletion fails, the job fails closed,
-attempts to lock the retained keychain and leaves it only for
-ephemeral-runner teardown. A ZIP is not stapled directly: staple and verify the
-enclosed app before producing the final ZIP.
+attempts to lock the retained keychain and leaves it only for ephemeral-runner
+teardown. A ZIP is not stapled directly: staple and verify the enclosed app
+before producing the final ZIP.
 
 No fingerprint is supplied as a secret or configuration value. The tag entry
 point ignores only Unicode whitespace and invisible Unicode format marks copied
@@ -167,13 +188,15 @@ private-key-backed code-signing identity
 and derives the 40-hex SHA-1 fingerprint from that identity without printing its
 inventory.
 
-Derivation is not sufficient by itself. A disposable Mach-O probe is signed
-with the derived identity and active temporary keychain. Its strict requirement
-checks Apple's generic anchor, the exact Team OU, the Developer ID G2 issuer
-OID and Developer ID Application leaf OID. v4.2.3 records signing, strict-policy
-verification, leaf extraction and public-pin comparison as four separate
-bounded phases; a successful protected process therefore ends at the exact
-closed ordinal `count=28`. The extracted public leaf must match the
+Derivation is not sufficient by itself. v4.2.4 validates the selected public
+certificate and pin before private-key use, materializes a fresh data-only
+Mach-O probe, ad-hoc signs and verifies it, then signs it with the derived
+identity and active temporary keychain. Its strict requirement checks Apple's
+generic anchor, the exact Team OU, the Developer ID G2 issuer OID and Developer
+ID Application leaf OID. Snapshot, activation, materialization, ad-hoc signing,
+identity signing, strict policy, leaf extraction and public-pin comparison are
+separate bounded phases; a successful protected process ends at the exact
+closed ordinal `count=33`. The extracted public leaf must match the
 source-controlled Team ID and DER SHA-256 in
 `packaging/apple_developer_id.json`. The hash is public metadata, not a private
 key or password. It prevents a valid but wrong, stale or newly substituted
@@ -222,10 +245,10 @@ what was tested but do not claim bit-reproducible dependency resolution. A
 dependency lock, SBOM or build attestation remains separate supply-chain
 hardening.
 
-The v4.2.3 candidate continues the qualified SwiftUI **Preview** plan alongside
+The v4.2.4 candidate continues the qualified SwiftUI **Preview** plan alongside
 the existing PySide macOS download. Publication still requires both protected
 architectures to report
-`phase=complete predicate=passed count=28 cleanup=completed`, complete private
+`phase=complete predicate=passed count=33 cleanup=completed`, complete private
 draft assembly, Windows Sandbox acceptance and the Intel macOS 15 hands-on pass.
 This does not replace the PySide fallback. Live A7V control, calibration,
 phone, microphone and playback belong to later native milestones and retain

@@ -1,5 +1,48 @@
 # ADAM Controller roadmap
 
+## v4.2.4 · Fresh-inode signing probe and native keychain smoke
+
+[Milestone 34](https://github.com/fantuz/adamaudio-controller/milestone/34) ·
+[Release/repair tracker #239](https://github.com/fantuz/adamaudio-controller/issues/239) ·
+[Retained v4.2.3 tracker #237](https://github.com/fantuz/adamaudio-controller/issues/237) ·
+[Procedure](TESTING.md#v424-fresh-inode-signing-probe) ·
+[Candidate results](VALIDATION-v4.2.4.csv)
+
+The immutable v4.2.3 release commit
+`63cfa40ecd482556d6d29632c738d00aba696878`, lightweight tag and unpublished
+private draft remain unchanged. Exact-main run 52966847623 attempt 2 passed all
+six hosted platforms, both Windows installers and private standard-draft
+staging. Independent download verification matched all 30 assets, 14 manifest
+records and 29 checksum lines, including aliases, source revision and the
+reviewed public signing-leaf pin.
+
+Protected run 52975585302 passed exact-tag and private-draft preflight. The
+Intel job safely reported
+`phase=identity_probe_sign predicate=failed count=18 cleanup=completed`; the
+Apple-silicon job acquired no runner and executed zero steps, so it is **NOT
+RUN**. No signed preview was uploaded and final assembly was skipped. The
+bounded phase began before search-list snapshot, activation, probe creation and
+`codesign`, so that result does not prove that `codesign` ran.
+
+v4.2.4 separates those boundaries, verifies the activated and restored search
+lists by exact readback, validates the public leaf in its own phase and
+materializes the disposable signing target as a new data-only
+file instead of copying metadata from a SIP-owned system executable. It first
+proves that target can be ad-hoc signed and strictly verified, then performs
+the private-key access probe without a timestamp request. Product signatures
+retain hardened runtime and timestamping. Ordinary Intel and Apple-silicon CI
+also exercise the native temporary-keychain lifecycle with an ephemeral
+self-signed identity and no project secrets or Apple service request.
+
+The source-controlled public leaf pin, Team ID, Apple anchor and certificate
+OIDs remain unchanged. Credentials are not rotated, the default keychain is not
+changed and key access is not broadened. Protected success is exactly
+`phase=complete predicate=passed count=33 cleanup=completed`. Exact-head
+six-platform CI, both installers, a new verified private draft, immutable tag, protected dual-arch
+completion, complete draft assembly, Windows Sandbox and physical Intel macOS
+15 visible acceptance remain publication gates. Monitor, LAN, phone,
+microphone, playback and acoustic checks remain **NOT RUN**.
+
 ## v4.2.3 · Temporary keychain activation and exact restoration
 
 [Milestone 33](https://github.com/fantuz/adamaudio-controller/milestone/33) ·
@@ -32,15 +75,17 @@ leaf-pin subphases so another protected failure identifies its safe boundary.
 The public leaf pin, Team ID, Apple anchor and certificate OIDs are not
 weakened. Credentials remain unchanged.
 
-The executable lifecycle harness must prove snapshot, temp-first activation,
+The executable lifecycle harness proved snapshot, temp-first activation,
 operation ordering, exact restoration, empty-list handling, activation and
-restore failures, delete/lock fallback and canary non-disclosure. Exact-head
-six-platform CI, both installers, a new 30-asset private draft and immutable
-tag are required. Both protected architectures must finish with
-`phase=complete predicate=passed count=28 cleanup=completed`; final assembly
-must verify all 34 private assets before Windows Sandbox and Intel macOS 15
-hands-on acceptance. Physical monitor, LAN, phone, microphone, playback and
-acoustic checks remain **NOT RUN**.
+restore failures, delete/lock fallback and canary non-disclosure. The exact
+release revision passed all six hosted platforms, both installers, private
+30-asset draft staging and independent verification. Protected preflight then
+passed, but Intel reported
+`phase=identity_probe_sign predicate=failed count=18 cleanup=completed` and
+Apple silicon executed zero steps. No signed preview was uploaded and final
+assembly was skipped. v4.2.4 carries the narrower phase and fresh-inode repair.
+Physical monitor, LAN, phone, microphone, playback and acoustic checks remain
+**NOT RUN**.
 
 ## v4.2.2 · Explicit PKCS#12 identity import
 

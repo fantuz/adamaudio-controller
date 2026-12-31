@@ -60,6 +60,12 @@ cleanup() {
                 "$private/codesign0" "$private/codesign1" \
                 "$search_snapshot" "$search_snapshot.listing" \
                 "$search_snapshot.activate" "$search_snapshot.restore" \
+                "$search_snapshot.active" "$search_snapshot.active.emit" \
+                "$search_snapshot.active.expected" \
+                "$search_snapshot.active.listing" \
+                "$search_snapshot.restore.active" \
+                "$search_snapshot.restore.emit" \
+                "$search_snapshot.restore.listing" \
                 >/dev/null 2>&1 ||
                ! rmdir "$private" >/dev/null 2>&1; then
                 status=1
@@ -225,12 +231,13 @@ if ! ADAM_DEVELOPER_ID_FINGERPRINT=$(printf '%s\n' "$identity_inventory" |
 fi
 unset identity_inventory
 export ADAM_DEVELOPER_ID_FINGERPRINT
-mark_phase identity_probe_sign
+mark_phase search_snapshot
 if ! snapshot_apple_user_keychains "$security_tool" python3 \
     "$script_dir/apple_keychain_search.py" "$search_snapshot"; then
     exit 1
 fi
 search_list_changed=true
+mark_phase search_activate
 if ! activate_apple_user_keychain "$security_tool" python3 \
     "$script_dir/apple_keychain_search.py" "$search_snapshot" \
     "$APPLE_KEYCHAIN"; then

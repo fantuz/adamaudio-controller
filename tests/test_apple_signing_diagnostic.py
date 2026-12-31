@@ -37,6 +37,11 @@ class AppleSigningDiagnosticTests(unittest.TestCase):
             "p8_validate",
             "issuer_import",
             "identity_import",
+            "search_snapshot",
+            "search_activate",
+            "identity_public_leaf",
+            "probe_materialize",
+            "probe_adhoc",
             "identity_probe_sign",
             "identity_probe_policy",
             "identity_probe_extract",
@@ -46,6 +51,22 @@ class AppleSigningDiagnosticTests(unittest.TestCase):
         self.assertLess(phases.index("p12_decode"), phases.index("p8_decode"))
         self.assertLess(phases.index("p8_decode"), phases.index("p8_validate"))
         self.assertLess(phases.index("issuer_import"), phases.index("identity_import"))
+        expected_probe_order = (
+            "identity_select",
+            "search_snapshot",
+            "search_activate",
+            "identity_public_leaf",
+            "probe_materialize",
+            "probe_adhoc",
+            "identity_probe_sign",
+            "identity_probe_policy",
+            "identity_probe_extract",
+            "identity_probe_pin",
+        )
+        self.assertEqual(
+            tuple(sorted(expected_probe_order, key=phases.index)), expected_probe_order
+        )
+        self.assertEqual((phases[-1], len(phases) - 1), ("complete", 33))
         self.assertLess(
             phases.index("identity_probe_sign"), phases.index("identity_probe_policy")
         )

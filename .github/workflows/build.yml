@@ -67,6 +67,9 @@ jobs:
 
           assert x509 is not None and rust_x509 is not None
           PY
+      - name: Smoke-test the macOS temporary signing keychain
+        if: runner.os == 'macOS'
+        run: bash packaging/macos_keychain_smoke.sh
       - name: Compile and test the native macOS preview contract
         if: runner.os == 'macOS'
         run: |
