@@ -108,7 +108,12 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
         )
         _write_tool(
             self.fake_bin / "xcrun",
-            "[[ ${FAKE_FAILURE:-} != notary_profile ]]\n",
+            textwrap.dedent(
+                """\
+                printf '%s\n' NOTARY_PROFILE >> "$FAKE_EVENT_LOG"
+                [[ ${FAKE_FAILURE:-} != notary_profile ]]
+                """
+            ),
         )
         _write_tool(
             self.fake_bin / "mktemp",
@@ -126,6 +131,29 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
                 command=${1:-}
                 shift || true
                 case $command in
+                    list-keychains)
+                        if [[ $# -eq 2 && ${1:-} == -d && ${2:-} == user ]]; then
+                            printf '%s\n' SNAPSHOT >> "$FAKE_EVENT_LOG"
+                            [[ ${FAKE_FAILURE:-} != search_snapshot ]] || exit 1
+                            printf '%s\n' "$FAKE_SECURITY_LISTING"
+                        elif [[ $# -ge 3 && ${1:-} == -d && ${2:-} == user &&
+                                ${3:-} == -s ]]; then
+                            shift 3
+                            printf 'SET' >> "$FAKE_EVENT_LOG"
+                            for item in "$@"; do
+                                printf '\t%s' "$item" >> "$FAKE_EVENT_LOG"
+                            done
+                            printf '\n' >> "$FAKE_EVENT_LOG"
+                            if [[ ${1:-} == "${APPLE_KEYCHAIN:-}" ]]; then
+                                [[ ${FAKE_FAILURE:-} != search_activate ]]
+                            else
+                                [[ ${FAKE_FAILURE:-} != cleanup_restore &&
+                                   ${FAKE_FAILURE:-} != cleanup_restore_and_lock ]]
+                            fi
+                        else
+                            exit 1
+                        fi
+                        ;;
                     create-keychain)
                         [[ ${FAKE_FAILURE:-} != keychain_create ]] || exit 1
                         keychain=${!#}
@@ -164,6 +192,7 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
                             'Developer ID Application: CANARY fixture (CANARY0000)'
                         ;;
                     delete-keychain)
+                        printf 'DELETE\t%s\n' "${1:-}" >> "$FAKE_EVENT_LOG"
                         if [[ ${FAKE_FAILURE:-} == cleanup_delete ||
                               ${FAKE_FAILURE:-} == cleanup_delete_and_lock ]]; then
                             exit 1
@@ -171,7 +200,9 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
                         rm -f -- "${1:?}"
                         ;;
                     lock-keychain)
-                        [[ ${FAKE_FAILURE:-} != cleanup_delete_and_lock ]]
+                        printf 'LOCK\t%s\n' "${1:-}" >> "$FAKE_EVENT_LOG"
+                        [[ ${FAKE_FAILURE:-} != cleanup_delete_and_lock &&
+                           ${FAKE_FAILURE:-} != cleanup_restore_and_lock ]]
                         ;;
                     *)
                         exit 1
@@ -212,7 +243,18 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
                             [[ ${{FAKE_FAILURE:-}} != identity_select ]] || exit 1
                             printf '%s' AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
                         elif [[ $operation == verify-probe ]]; then
-                            [[ ${{FAKE_FAILURE:-}} != identity_probe ]]
+                            printf '%s\n' PROBE_SIGN >> "$FAKE_EVENT_LOG"
+                            [[ ${{FAKE_FAILURE:-}} != identity_probe_sign ]] || exit 1
+                            for phase in identity_probe_policy \
+                                identity_probe_extract identity_probe_pin; do
+                                "$real_python" \
+                                    "$packaging/apple_signing_diagnostic.py" \
+                                    phase "$ADAM_SIGNING_RECEIPT" "$phase" \
+                                    >/dev/null || exit 1
+                                printf 'PROBE_PHASE\t%s\n' "$phase" \
+                                    >> "$FAKE_EVENT_LOG"
+                                [[ ${{FAKE_FAILURE:-}} != "$phase" ]] || exit 1
+                            done
                         else
                             exit 1
                         fi
@@ -223,6 +265,8 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
                             "$real_python" "$packaging/apple_signing_diagnostic.py" \
                                 phase "$ADAM_SIGNING_RECEIPT" "$phase" \
                                 >/dev/null || exit 1
+                            printf 'NOTARIZE_PHASE\t%s\n' "$phase" \
+                                >> "$FAKE_EVENT_LOG"
                             [[ ${{FAKE_FAILURE:-}} != "notarize_$phase" ]] || exit 1
                         done
                         ;;
@@ -270,6 +314,11 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
             "RUNNER_TEMP": _posix(runner),
             "ADAM_SIGNING_RECEIPT": str(receipt),
             "FAKE_SECURITY_TOOL": _posix(self.fake_bin / "security"),
+            "FAKE_EVENT_LOG": _posix(folder / "events.log"),
+            "FAKE_SECURITY_LISTING": (
+                '"/Users/runner/login.keychain-db"\n'
+                '"/Users/runner/Keychains/with space.keychain-db"'
+            ),
             "FAKE_FAILURE": failure,
             "GITHUB_ACTIONS": "true",
             "GITHUB_REPOSITORY": "fantuz/adamaudio-controller",
@@ -304,6 +353,9 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
         )
         return result, diagnostic.load(receipt), runner
 
+    def events(self, runner: Path) -> list[str]:
+        return (runner.parent / "events.log").read_text(encoding="utf-8").splitlines()
+
     def assert_no_canaries(self, result: subprocess.CompletedProcess[str]) -> None:
         output = result.stdout + result.stderr
         for canary in (
@@ -324,7 +376,33 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
         )
         self.assertEqual(state["primary_result"], "passed")
         self.assertEqual(list(runner.iterdir()), [])
+        events = self.events(runner)
+        activation = next(
+            event for event in events if event.startswith("SET\t")
+        )
+        self.assertIn("\t/Users/runner/login.keychain-db", activation)
+        self.assertIn("\t/Users/runner/Keychains/with space.keychain-db", activation)
+        self.assertLess(events.index("SNAPSHOT"), events.index(activation))
+        self.assertLess(events.index(activation), events.index("PROBE_SIGN"))
+        self.assertLess(
+            events.index("PROBE_PHASE\tidentity_probe_pin"),
+            events.index("NOTARIZE_PHASE\tinput_receipt"),
+        )
+        restore = (
+            "SET\t/Users/runner/login.keychain-db"
+            "\t/Users/runner/Keychains/with space.keychain-db"
+        )
+        self.assertLess(
+            events.index("NOTARIZE_PHASE\tcomplete"), events.index(restore)
+        )
+        self.assertLess(events.index(restore), events.index(next(
+            event for event in events if event.startswith("DELETE\t")
+        )))
         self.assert_no_canaries(result)
+
+    def test_fake_helpers_remain_compatible_with_macos_bash_3(self):
+        source = (self.fake_bin / "python3").read_text(encoding="utf-8")
+        self.assertNotRegex(source, r"\$\{[^}]+(?:\^\^|,,)\}")
 
     def test_fixed_receipts_cover_early_and_phase_failures(self):
         cases = (
@@ -346,7 +424,12 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
             ("key_partition", False, "key_partition"),
             ("identity_inventory", False, "identity_inventory"),
             ("identity_select", False, "identity_select"),
-            ("identity_probe", False, "identity_probe"),
+            ("search_snapshot", False, "identity_probe_sign"),
+            ("search_activate", False, "identity_probe_sign"),
+            ("identity_probe_sign", False, "identity_probe_sign"),
+            ("identity_probe_policy", False, "identity_probe_policy"),
+            ("identity_probe_extract", False, "identity_probe_extract"),
+            ("identity_probe_pin", False, "identity_probe_pin"),
             ("notary_profile", False, "notary_profile"),
             ("notarize_input_receipt", False, "input_receipt"),
             ("notarize_object_sign", False, "object_sign"),
@@ -366,6 +449,26 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
                 self.assertEqual(state["cleanup"], "completed")
                 self.assertEqual(list(runner.iterdir()), [])
                 self.assert_no_canaries(result)
+
+    def test_activation_failure_restores_exact_list_before_delete(self):
+        result, state, runner = self._case("search_activate")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(state["phase"], "identity_probe_sign")
+        self.assertEqual(state["cleanup"], "completed")
+        events = self.events(runner)
+        activation = next(event for event in events if event.startswith("SET\t"))
+        restore = (
+            "SET\t/Users/runner/login.keychain-db"
+            "\t/Users/runner/Keychains/with space.keychain-db"
+        )
+        self.assertIn("adam.keychain-db", activation)
+        self.assertIn(restore, events)
+        self.assertLess(events.index(activation), events.index(restore))
+        self.assertLess(
+            events.index(restore),
+            events.index(next(event for event in events if event.startswith("DELETE\t"))),
+        )
+        self.assert_no_canaries(result)
 
     def test_cleanup_failure_retains_only_locked_nonsecret_evidence(self):
         result, state, runner = self._case("cleanup_delete")
@@ -392,17 +495,58 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
         self.assertFalse((retained[0] / "notary.p8").exists())
         self.assert_no_canaries(result)
 
-    def test_shell_never_builds_or_mutates_the_user_keychain_search_list(self):
+    def test_restore_failure_locks_and_retains_snapshot_without_delete(self):
+        result, state, runner = self._case("cleanup_restore")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(state["phase"], "complete")
+        self.assertEqual(state["primary_result"], "passed")
+        self.assertEqual(state["cleanup"], "retained_locked")
+        retained = list(runner.glob("adam-signing.*"))
+        self.assertEqual(len(retained), 1)
+        self.assertTrue((retained[0] / "adam.keychain-db").is_file())
+        self.assertTrue((retained[0] / "user-keychains.json").is_file())
+        events = self.events(runner)
+        self.assertTrue(any(event.startswith("LOCK\t") for event in events))
+        self.assertFalse(any(event.startswith("DELETE\t") for event in events))
+        self.assert_no_canaries(result)
+
+    def test_restore_and_lock_failure_reports_failed_cleanup(self):
+        result, state, runner = self._case("cleanup_restore_and_lock")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(state["phase"], "complete")
+        self.assertEqual(state["primary_result"], "passed")
+        self.assertEqual(state["cleanup"], "failed")
+        retained = list(runner.glob("adam-signing.*"))
+        self.assertEqual(len(retained), 1)
+        self.assertTrue((retained[0] / "user-keychains.json").is_file())
+        self.assert_no_canaries(result)
+
+    def test_shell_uses_bounded_search_lifecycle_without_building(self):
         source = SCRIPT.read_text(encoding="utf-8")
         for forbidden in (
             "portable_cli.py",
             "python3 packaging/macos_native.py",
-            "snapshot_apple_user_keychains",
-            "activate_apple_user_keychain",
-            "restore_apple_user_keychains",
-            "restore_before_apple_keychain_delete",
         ):
             self.assertNotIn(forbidden, source)
+        for required in (
+            "snapshot_apple_user_keychains",
+            "activate_apple_user_keychain",
+            "restore_before_apple_keychain_delete",
+            "search_list_changed=true",
+        ):
+            self.assertIn(required, source)
+        self.assertLess(
+            source.index("search_list_changed=true"),
+            source.index("activate_apple_user_keychain"),
+        )
+        self.assertLess(
+            source.index("activate_apple_user_keychain"),
+            source.index("select_apple_identity.py\" verify-probe"),
+        )
+        self.assertLess(
+            source.index("select_apple_identity.py\" verify-probe"),
+            source.index("notarize_macos_native.py"),
+        )
         self.assertIn('security_tool=/usr/bin/security', source)
         self.assertIn('--keychain "$APPLE_KEYCHAIN"', source)
 

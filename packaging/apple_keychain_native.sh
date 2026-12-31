@@ -10,6 +10,8 @@ phase_receipt=${ADAM_SIGNING_RECEIPT:-}
 private=
 export APPLE_KEYCHAIN=
 keychain_created=false
+search_snapshot=
+search_list_changed=false
 security_tool=/usr/bin/security
 mark_phase() {
     python3 "$phase_tool" phase "$phase_receipt" "$1"
@@ -29,7 +31,17 @@ cleanup() {
     else
         python3 "$phase_tool" result "$phase_receipt" failed || receipt_status=1
     fi
-    if [[ $keychain_created == true ]]; then
+    if [[ $keychain_created != true ]]; then
+        :
+    elif [[ $search_list_changed == true ]]; then
+        if ! restore_before_apple_keychain_delete "$security_tool" python3 \
+            "$script_dir/apple_keychain_search.py" "$search_snapshot" \
+            "$APPLE_KEYCHAIN"; then
+            status=1
+            disposable=false
+            cleanup_result=${APPLE_KEYCHAIN_CLEANUP_RESULT:-failed}
+        fi
+    else
         if ! delete_or_lock_apple_keychain "$security_tool" "$APPLE_KEYCHAIN"; then
             status=1
             disposable=false
@@ -46,6 +58,8 @@ cleanup() {
         if [[ $disposable == true ]]; then
             if ! rm -f "$private/issuer.cer" "$private/developer-id-probe" \
                 "$private/codesign0" "$private/codesign1" \
+                "$search_snapshot" "$search_snapshot.listing" \
+                "$search_snapshot.activate" "$search_snapshot.restore" \
                 >/dev/null 2>&1 ||
                ! rmdir "$private" >/dev/null 2>&1; then
                 status=1
@@ -114,6 +128,7 @@ if [[ -z ${RUNNER_TEMP:-} ]] ||
     exit 1
 fi
 export APPLE_KEYCHAIN="$private/adam.keychain-db"
+search_snapshot="$private/user-keychains.json"
 mark_phase p12_decode
 if ! python3 "$script_dir/apple_secret_material.py" p12 \
     "$private/identity.p12" >/dev/null 2>&1; then
@@ -210,7 +225,17 @@ if ! ADAM_DEVELOPER_ID_FINGERPRINT=$(printf '%s\n' "$identity_inventory" |
 fi
 unset identity_inventory
 export ADAM_DEVELOPER_ID_FINGERPRINT
-mark_phase identity_probe
+mark_phase identity_probe_sign
+if ! snapshot_apple_user_keychains "$security_tool" python3 \
+    "$script_dir/apple_keychain_search.py" "$search_snapshot"; then
+    exit 1
+fi
+search_list_changed=true
+if ! activate_apple_user_keychain "$security_tool" python3 \
+    "$script_dir/apple_keychain_search.py" "$search_snapshot" \
+    "$APPLE_KEYCHAIN"; then
+    exit 1
+fi
 python3 "$script_dir/select_apple_identity.py" verify-probe \
     --work "$private" --metadata "$script_dir/apple_developer_id.json"
 

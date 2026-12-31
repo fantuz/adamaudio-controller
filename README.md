@@ -1,11 +1,12 @@
 # ADAM Controller
 
-**v4.2.2 candidate** preserves the two offline-first v4.2 workstreams and the
-bounded protected-signing phase receipt, then declares the Developer ID
-identity as PKCS#12 explicitly at the macOS import boundary. The retained
-v4.2.1 Intel run reached `identity_import`, failed with cleanup completed and
-uploaded no signed preview; its Apple-silicon job was cancelled with zero
-steps and final assembly was skipped. The
+**v4.2.3 candidate** preserves the two offline-first v4.2 workstreams and the
+bounded protected-signing phase receipt, activates the isolated signing
+keychain for Apple chain resolution, and restores the exact prior keychain
+search list before cleanup. The immutable v4.2.2 protected run proved that
+explicit PKCS#12 import succeeds on Intel and Apple silicon, then both jobs
+stopped at `identity_probe` with cleanup completed. No signed preview was
+uploaded and final assembly was skipped. The
 [external-DSP semantic interchange](docs/EXTERNAL-DSP.md) previews fixed
 signal-chain ownership for an A7V pair, legacy analogue Sub8 and a 2×4
 processor without applying settings or opening ADAM LAN or vendor transport.
@@ -17,11 +18,12 @@ reopen both Mac architectures before release. The phase receipt reports only a
 closed current-phase ordinal and primary/cleanup predicates; it contains no
 credential, identity, submission or path data and is never uploaded.
 
-[Release notes](docs/releases/v4.2.2.md) ·
+[Release notes](docs/releases/v4.2.3.md) ·
 [External-DSP test plan](docs/TESTING.md#v420-external-dsp-interchange) ·
 [Native test plan](docs/TESTING.md#v420-native-macos-preview) ·
-[Candidate results](docs/VALIDATION-v4.2.2.csv) ·
-[v4.2.2 release/repair tracker #235](https://github.com/fantuz/adamaudio-controller/issues/235) ·
+[Candidate results](docs/VALIDATION-v4.2.3.csv) ·
+[v4.2.3 release/repair tracker #237](https://github.com/fantuz/adamaudio-controller/issues/237) ·
+[retained v4.2.2 tracker #235](https://github.com/fantuz/adamaudio-controller/issues/235) ·
 [retained v4.2.1 tracker #231](https://github.com/fantuz/adamaudio-controller/issues/231) ·
 [retained v4.2.0 tracker #228](https://github.com/fantuz/adamaudio-controller/issues/228)
 
@@ -31,7 +33,7 @@ remain qualification evidence rather than being relabelled.
 
 **[Validated in Windows x64 A7V Demo](docs/TESTING.md#v391-windows-demo-validation)** on 25 December 2026. The user confirmed normal operation with no visible flicker or Python crashes. [Physical A7V checks](docs/VALIDATION-v3.9.1-A7V.csv) remain **NOT RUN**.
 
-### Try v4.2.2 without equipment
+### Try v4.2.3 without equipment
 
 Enable **Demo mode** in Settings, save and check for the **DEMO** badge. Open Tools and use **F6** to move between search, categories and results. Type a search and press **Enter** to focus the first available match. Press **Enter** again to choose the highlighted action.
 

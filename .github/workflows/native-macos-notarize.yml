@@ -421,8 +421,45 @@ jobs:
           jq -e --arg sha "$GITHUB_SHA" \
             '.isDraft and .targetCommitish == $sha' build-draft-before-upload.json
           gh release upload "$tag" release/* --clobber
-          gh release view "$tag" --json assets,isDraft > build/uploaded.json
-          jq -e '.isDraft' build/uploaded.json
+          gh release view "$tag" --json assets,isDraft,targetCommitish > build/uploaded.json
+          jq -e --arg sha "$GITHUB_SHA" \
+            '.isDraft and .targetCommitish == $sha' build/uploaded.json
           python3 packaging/release.py --verify-uploads
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$DEFAULT_BRANCH" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > build-tag-before-notes.json
+          jq -e --arg sha "$GITHUB_SHA" \
+            '.object.type == "commit" and .object.sha == $sha' build-tag-before-notes.json
+          gh release view "$tag" --json isDraft,targetCommitish > build-draft-before-notes.json
+          jq -e --arg sha "$GITHUB_SHA" \
+            '.isDraft and .targetCommitish == $sha' build-draft-before-notes.json
+          gh release edit "$tag" --notes-file build/release-notes.md
+          gh release view "$tag" --json body,isDraft,targetCommitish > build/draft-after-notes.json
+          python3 - build/release-notes.md build/draft-after-notes.json "$GITHUB_SHA" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          notes_path, release_path = map(Path, sys.argv[1:3])
+          source_sha = sys.argv[3]
+          try:
+              notes = notes_path.read_text(encoding="utf-8")
+              release = json.loads(release_path.read_text(encoding="utf-8"))
+          except (OSError, UnicodeError, json.JSONDecodeError):
+              raise SystemExit("Complete private-draft notes are unreadable.") from None
+          if (
+              not isinstance(release, dict)
+              or set(release) != {"body", "isDraft", "targetCommitish"}
+              or release.get("isDraft") is not True
+              or release.get("targetCommitish") != source_sha
+              or not isinstance(release.get("body"), str)
+          ):
+              raise SystemExit("Complete private-draft metadata changed.")
+
+          def logical_body(value):
+              return value.replace("\r\n", "\n").removesuffix("\n")
+
+          if logical_body(release["body"]) != logical_body(notes):
+              raise SystemExit("Complete private-draft notes differ from the release inventory.")
+          PY
           echo 'The complete stapled candidate remains a private draft for Intel macOS 15 and Windows Sandbox acceptance.' >> "$GITHUB_STEP_SUMMARY"
           gh release view "$tag" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"

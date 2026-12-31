@@ -2,11 +2,108 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v4.2.3 temporary keychain activation
+
+[Release/repair tracker #237](https://github.com/fantuz/adamaudio-controller/issues/237) ·
+[Retained v4.2.2 tracker #235](https://github.com/fantuz/adamaudio-controller/issues/235) ·
+[Candidate results](VALIDATION-v4.2.3.csv) · [Design](NATIVE-MACOS.md)
+
+Preserve the immutable v4.2.2 tag, 30-asset private draft and protected run
+52947921860. Record its preflight as **PASS**. Record both protected
+architectures as **FAIL** at `identity_probe`, ordinal 18, with cleanup
+completed and no signed-artifact upload. Record final assembly as **NOT RUN**
+because it was skipped. Do not open protected logs or infer whether the
+combined probe failed while signing, checking policy, extracting the leaf or
+comparing the pin.
+
+Retain PR run 52952240026 as **NOT RUN** after its deliberate supersession for
+the private-draft notes repair. Retain run 52954224425 as **FAIL**: four
+Windows/Linux platforms passed, Apple-silicon executed zero steps before an
+allocation cancellation, and Intel exposed both the recurring hosted OpenSSL
+library defect and a candidate harness defect. The fake protected-process
+helper used Bash-4 uppercase expansion, which macOS Bash 3.2 rejects. Use
+portable event labels, statically reject `${name^^}` and `${name,,}` syntax,
+then require a fresh exact-head run; do not reuse the four earlier passes for a
+changed candidate.
+
+Immediately after dependency installation on each hosted Mac, import the public
+`cryptography.x509` API and the `x509` symbol from the compiled
+`cryptography.hazmat.bindings._rust` extension. This preflight must run before
+Swift and the full Python suite, so a broken runner library fails in seconds
+and an affected-job retry selects the configured macOS 26 image. Do not install
+or symlink another OpenSSL and do not skip or weaken TLS tests.
+
+Run the lifecycle and bounded-phase regression first:
+
+```sh
+python -m unittest -v tests.test_apple_keychain_native tests.test_apple_signing_helpers
+python -m unittest -v tests.test_apple_signing_diagnostic tests.test_macos_notarization tests.test_ci_policy
+python -m ruff check .
+```
+
+The fake `security` harness must snapshot the exact user keychain search list
+without evaluating its output. After issuer and explicit PKCS#12 identity
+import and partition-list authorization, it must prepend the isolated
+temporary keychain while preserving every original entry and order. The
+temporary keychain stays active through the identity probe, native object
+signing, Apple submission, stapling and fresh reopen verification. Cleanup
+must restore the exact original list before deleting the temporary keychain.
+An empty original list restores with zero arguments.
+
+Inject snapshot, activation, probe, notarization, exact-restore, delete and
+lock failures. Activation failure must stop before the probe. A primary failure
+must still attempt restoration. Restore failure must fail closed, lock and
+retain the temporary keychain rather than deleting it, and report cleanup as
+retained only when locking succeeds. Delete failure after successful restore
+must also lock and retain. No argument, output, canary, identity, keychain path
+or prior search-list entry may reach the bounded report.
+
+Replace the combined identity probe with four closed receipt phases:
+`identity_probe_sign`, `identity_probe_policy`, `identity_probe_extract` and
+`identity_probe_pin`. Each injected failure must retain its exact attempted
+phase and fixed four-token grammar. Successful protected jobs must end with
+exactly `phase=complete predicate=passed count=28 cleanup=completed`. The
+source-controlled leaf SHA-256, Team ID, Apple generic anchor, Developer ID G2
+issuer OID and Developer ID Application leaf OID remain exact; do not add a
+fallback certificate or weaken the requirement.
+
+Review the complete diff to confirm that exactly six secrets still enter one
+protected process, no dependency is installed or code rebuilt, credential
+representation is unchanged, and only the temporary keychain lifecycle and
+safe phase granularity changed. The public release inventory remains 30 assets
+before signing and 34 after both protected previews pass.
+
+Run the complete offline suite, smoke startup, CLI/version checks and all six
+hosted platforms for the exact v4.2.3 head. Both Windows installers must pass.
+Stage a new private 30-asset draft, create a new immutable v4.2.3 tag and pass
+tag/source/draft preflight. Both protected architectures must independently
+sign, verify the pinned identity, reach Apple acceptance, staple and reopen.
+Final assembly must verify the exact 34-asset private inventory, aliases,
+manifest, checksums and minimal notarization evidence. After upload verification,
+recheck the exact remote main, lightweight tag and private-draft target before
+replacing the earlier 30-asset draft text with the generated complete notes.
+Re-read the release and reject a public release, target change or body that is
+not logically identical to `build/release-notes.md`.
+
+Only that unchanged complete draft proceeds to isolated Windows Sandbox x64
+clean-install/upgrade acceptance and the Intel MacBook Pro macOS 15 Gatekeeper,
+version/helper, Demo-profile, controls, recovery, accessibility, appearance
+and idle checklist. Apple-silicon visible installation, physical monitors,
+LAN, phone, microphone, playback and acoustics remain **NOT RUN**.
+
 ## v4.2.2 explicit PKCS#12 identity import
 
 [Release/repair tracker #235](https://github.com/fantuz/adamaudio-controller/issues/235) ·
 [Retained v4.2.1 tracker #231](https://github.com/fantuz/adamaudio-controller/issues/231) ·
 [Candidate results](VALIDATION-v4.2.2.csv) · [Design](NATIVE-MACOS.md)
+
+The immutable v4.2.2 candidate passed its exact-main build, installers,
+private standard-draft staging and independent 30-asset verification. Protected
+preflight passed. Both architectures then reported `identity_probe` failure at
+ordinal 18 with cleanup completed; neither uploaded a signed preview and final
+assembly was skipped. The draft remains private. The procedure below is
+retained as the candidate's original qualification plan; actual results are in
+the linked sheet and v4.2.3 tracks the next repair.
 
 Preserve the immutable v4.2.1 tag, 30-asset private standard draft and protected
 run 52927100934. Record preflight as **PASS**. Record the Intel result as

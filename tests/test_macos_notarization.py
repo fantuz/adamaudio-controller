@@ -599,6 +599,30 @@ class NativeMacNotarizationTests(unittest.TestCase):
             "'.isDraft and .targetCommitish == $sha' build-draft-before-upload.json",
             assemble,
         )
+        after_upload_verification = assemble.split(
+            "python3 packaging/release.py --verify-uploads", 1
+        )[1]
+        final_notes_markers = (
+            "git/ref/heads/$DEFAULT_BRANCH",
+            "build-tag-before-notes.json",
+            "build-draft-before-notes.json",
+            'gh release edit "$tag" --notes-file build/release-notes.md',
+            "build/draft-after-notes.json",
+            "Complete private-draft notes differ from the release inventory.",
+        )
+        final_notes_offsets = [
+            after_upload_verification.index(marker) for marker in final_notes_markers
+        ]
+        self.assertEqual(final_notes_offsets, sorted(final_notes_offsets))
+        self.assertIn(
+            'gh release view "$tag" --json body,isDraft,targetCommitish', assemble
+        )
+        self.assertIn("not isinstance(release, dict)", assemble)
+        self.assertIn(
+            'set(release) != {"body", "isDraft", "targetCommitish"}', assemble
+        )
+        self.assertGreaterEqual(assemble.count("git/ref/heads/$DEFAULT_BRANCH"), 2)
+        self.assertGreaterEqual(assemble.count("git/ref/tags/$tag"), 2)
         self.assertNotIn("--draft=false", workflow)
         self.assertIn("timeout-minutes: 75", notarize_header)
         self.assertIn("primary_os: macos-15, retry_os: macos-26", notarize_header)
@@ -704,6 +728,59 @@ class NativeMacNotarizationTests(unittest.TestCase):
         for action, revision in pinned_actions.items():
             self.assertIn(f"uses: {action}@{revision}", build_workflow)
             self.assertNotRegex(build_workflow, rf"uses: {re.escape(action)}@v\d")
+
+    def test_complete_draft_notes_verifier_requires_private_exact_body_and_target(self):
+        workflow = (_ROOT / ".github/workflows/native-macos-notarize.yml").read_text(
+            encoding="utf-8"
+        )
+        marker = (
+            "          python3 - build/release-notes.md "
+            'build/draft-after-notes.json "$GITHUB_SHA" <<\'PY\'\n'
+        )
+        verifier = workflow.split(marker, 1)[1].split("\n          PY", 1)[0]
+        verifier = textwrap.dedent(verifier) + "\n"
+        source_sha = "a" * 40
+        with TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            notes = folder / "notes.md"
+            release = folder / "release.json"
+            notes.write_text("Complete notes\n\nSecond paragraph.\n", encoding="utf-8")
+
+            def run(payload):
+                release.write_text(json.dumps(payload), encoding="utf-8")
+                return subprocess.run(
+                    [
+                        sys.executable,
+                        "-c",
+                        verifier,
+                        str(notes),
+                        str(release),
+                        source_sha,
+                    ],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+
+            exact = {
+                "body": "Complete notes\n\nSecond paragraph.\n",
+                "isDraft": True,
+                "targetCommitish": source_sha,
+            }
+            self.assertEqual(run(exact).returncode, 0)
+            line_normalized = dict(exact, body="Complete notes\r\n\r\nSecond paragraph.")
+            self.assertEqual(run(line_normalized).returncode, 0)
+            for label, changed, canary in (
+                ("body", dict(exact, body="Incomplete notes\n"), "Incomplete notes"),
+                ("public", dict(exact, isDraft=False), "Complete notes"),
+                ("target", dict(exact, targetCommitish="b" * 40), "Complete notes"),
+                ("field", {**exact, "unexpected": True}, "Complete notes"),
+                ("type", ["PUBLIC-BODY-CANARY"], "PUBLIC-BODY-CANARY"),
+            ):
+                with self.subTest(label=label):
+                    result = run(changed)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertNotIn(canary, result.stderr)
 
     def test_preflight_selects_latest_native_input_attempt_per_architecture(self):
         workflow = (_ROOT / ".github/workflows/native-macos-notarize.yml").read_text(
@@ -959,7 +1036,7 @@ class NativeMacNotarizationTests(unittest.TestCase):
                 )
                 self.assertNotEqual(result.returncode, 0)
 
-    def test_signing_script_decodes_material_without_build_or_search_mutation(self):
+    def test_signing_script_decodes_material_without_build_and_restores_search(self):
         script = (_PACKAGING / "apple_keychain_native.sh").read_text(encoding="utf-8")
         self.assertIn('apple_secret_material.py" identifiers', script)
         self.assertIn('apple_secret_material.py" p12', script)
@@ -988,14 +1065,34 @@ class NativeMacNotarizationTests(unittest.TestCase):
         for removed in (
             "packaging/portable_cli.py",
             "packaging/macos_native.py",
-            "snapshot_apple_user_keychains",
-            "activate_apple_user_keychain",
-            "restore_before_apple_keychain_delete",
             "restore_apple_user_keychains",
-            "search_list_changed",
             "PYINSTALLER_CODESIGN_IDENTITY",
         ):
             self.assertNotIn(removed, script)
+        for required in (
+            "snapshot_apple_user_keychains",
+            "activate_apple_user_keychain",
+            "restore_before_apple_keychain_delete",
+            "search_list_changed=true",
+            "identity_probe_sign",
+        ):
+            self.assertIn(required, script)
+        self.assertLess(
+            script.index("snapshot_apple_user_keychains"),
+            script.index("search_list_changed=true"),
+        )
+        self.assertLess(
+            script.index("search_list_changed=true"),
+            script.index("activate_apple_user_keychain"),
+        )
+        self.assertLess(
+            script.index("activate_apple_user_keychain"),
+            script.index('select_apple_identity.py" verify-probe'),
+        )
+        self.assertLess(
+            script.index('select_apple_identity.py" verify-probe'),
+            script.index("notarize_macos_native.py"),
+        )
         self.assertIn("trap cleanup EXIT", script)
         self.assertLess(
             script.index("trap cleanup EXIT"), script.index("mark_phase release_context")

@@ -51,6 +51,25 @@ class CiPolicy(unittest.TestCase):
         self.assertRegex(self.text, r"publish:\s*\n(?:.*\n){0,4}\s*needs: installers")
         self.assertIn("startsWith(github.event.head_commit.message, 'Release v')", self.text)
 
+    def test_macos_tls_preflight_precedes_native_and_full_tests(self):
+        desktop = self.text.split("  desktop:", 1)[1].split("  installers:", 1)[0]
+        install = desktop.index("- name: Install Python packages")
+        preflight = desktop.index("- name: Preflight macOS TLS dependency")
+        native = desktop.index("- name: Compile and test the native macOS preview contract")
+        full = desktop.index("- name: Run offline tests")
+        self.assertLess(install, preflight)
+        self.assertLess(preflight, native)
+        self.assertLess(native, full)
+        step = desktop[preflight:native]
+        self.assertIn("if: runner.os == 'macOS'", step)
+        self.assertIn("from cryptography import x509", step)
+        self.assertIn(
+            "from cryptography.hazmat.bindings._rust import x509 as rust_x509",
+            step,
+        )
+        self.assertNotIn("brew install", step)
+        self.assertNotIn("ln -s", step)
+
 
 if __name__ == "__main__":
     unittest.main()

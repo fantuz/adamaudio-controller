@@ -1,5 +1,47 @@
 # ADAM Controller roadmap
 
+## v4.2.3 · Temporary keychain activation and exact restoration
+
+[Milestone 33](https://github.com/fantuz/adamaudio-controller/milestone/33) ·
+[Release/repair tracker #237](https://github.com/fantuz/adamaudio-controller/issues/237) ·
+[Retained v4.2.2 tracker #235](https://github.com/fantuz/adamaudio-controller/issues/235) ·
+[Procedure](TESTING.md#v423-temporary-keychain-activation) ·
+[Candidate results](VALIDATION-v4.2.3.csv)
+
+The immutable v4.2.2 release commit, tag and unpublished 30-asset draft remain
+unchanged. Exact-main run 52938952242 attempt 2 passed all six platforms,
+Windows installers and private standard-draft staging after attempt 1 retained
+an Intel runner-library failure and an Apple-silicon zero-step allocation
+cancellation. Independent download verification matched all 30 files, 14
+manifest records, 29 checksum lines, aliases, commit and public leaf pin.
+
+Protected run 52947921860 passed preflight. Intel and Apple-silicon both
+imported and selected exactly one code-signing identity, then safely reported
+`phase=identity_probe predicate=failed count=18 cleanup=completed`. Neither
+uploaded a signed preview and final assembly was skipped. No protected log,
+credential or artifact was opened. The matching results establish a
+deterministic flow failure, not an architecture-specific outcome.
+
+v4.2.3 activates the isolated temporary keychain in an argument-safe snapshot
+of the user search list before the identity probe. It keeps that list active
+through signing, notarization, stapling and reopen verification, then restores
+the exact original list before deletion. A restore failure fails closed and
+locks and retains the temporary keychain for local cleanup evidence. The
+single probe boundary becomes bounded sign, policy, certificate-extraction and
+leaf-pin subphases so another protected failure identifies its safe boundary.
+The public leaf pin, Team ID, Apple anchor and certificate OIDs are not
+weakened. Credentials remain unchanged.
+
+The executable lifecycle harness must prove snapshot, temp-first activation,
+operation ordering, exact restoration, empty-list handling, activation and
+restore failures, delete/lock fallback and canary non-disclosure. Exact-head
+six-platform CI, both installers, a new 30-asset private draft and immutable
+tag are required. Both protected architectures must finish with
+`phase=complete predicate=passed count=28 cleanup=completed`; final assembly
+must verify all 34 private assets before Windows Sandbox and Intel macOS 15
+hands-on acceptance. Physical monitor, LAN, phone, microphone, playback and
+acoustic checks remain **NOT RUN**.
+
 ## v4.2.2 · Explicit PKCS#12 identity import
 
 [Milestone 32](https://github.com/fantuz/adamaudio-controller/milestone/32) ·
@@ -9,13 +51,12 @@
 [Candidate results](VALIDATION-v4.2.2.csv)
 
 The immutable v4.2.1 release commit and tag passed the complete ordinary build,
-packaging and private standard-draft gates. Protected run 52927100934 passed
-preflight. Its Intel job verified the reviewed input and remote provenance,
-then reported the bounded result `phase=identity_import predicate=failed
-count=14 cleanup=completed`; no signed preview was uploaded. The
-Apple-silicon job was cancelled with zero executed steps and final assembly was
-skipped. Both are **NOT RUN**. The v4.2.1 tag, private draft and run remain
-unchanged.
+packaging and private standard-draft gates. Its protected run stopped at
+`identity_import` on Intel while Apple-silicon made no attempt. v4.2.2 then
+passed exact-main six-platform CI, both Windows installers, private standard
+draft staging and independent 30-asset verification. Its first main attempt
+retains an Intel runner-library failure and Apple-silicon zero-step allocation
+cancellation beside the successful same-head retry.
 
 v4.2.2 changes only the identity-import command: the owner-only decoded
 identity is passed to macOS `security import` with the explicit `pkcs12` format.
@@ -26,14 +67,14 @@ signing, notarization, stapling and reopen checks are unchanged. The retained
 v4.2.1 phase narrows the failure boundary but does not by itself prove that the
 format hint is the root cause or that the protected path is repaired.
 
-The focused argument/cleanup harness, complete six-platform matrix, both
-Windows installers, a new private draft and a fresh immutable tag are required.
-Both protected architectures must finish with `phase=complete
-predicate=passed count=25 cleanup=completed`; final assembly must verify all 34
-private assets before Windows Sandbox and Intel macOS 15 hands-on acceptance.
-Preserve and diagnose any new bounded failure instead of rewriting a tag or
-retrying unchanged. Physical monitor, LAN, phone, microphone, playback and
-acoustic checks remain **NOT RUN**.
+Protected v4.2.2 preflight passed. Both architectures advanced beyond import,
+ACL setup, inventory and identity selection, then failed at `identity_probe`
+with ordinal 18 and cleanup completed. No signed preview was uploaded and
+assembly was skipped. The tag and 30-asset draft remain immutable, private and
+unpublished. The format selection repaired the prior import boundary but did
+not qualify the release. v4.2.3 tracks the search-list lifecycle repair.
+Physical monitor, LAN, phone, microphone, playback and acoustic checks remain
+**NOT RUN**.
 
 ## v4.2.1 · Protected-signing diagnostics and release repair
 
