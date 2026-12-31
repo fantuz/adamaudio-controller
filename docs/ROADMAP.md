@@ -1,5 +1,40 @@
 # ADAM Controller roadmap
 
+## v4.2.2 · Explicit PKCS#12 identity import
+
+[Milestone 32](https://github.com/fantuz/adamaudio-controller/milestone/32) ·
+[Release/repair tracker #235](https://github.com/fantuz/adamaudio-controller/issues/235) ·
+[Retained v4.2.1 tracker #231](https://github.com/fantuz/adamaudio-controller/issues/231) ·
+[Procedure](TESTING.md#v422-explicit-pkcs12-identity-import) ·
+[Candidate results](VALIDATION-v4.2.2.csv)
+
+The immutable v4.2.1 release commit and tag passed the complete ordinary build,
+packaging and private standard-draft gates. Protected run 52927100934 passed
+preflight. Its Intel job verified the reviewed input and remote provenance,
+then reported the bounded result `phase=identity_import predicate=failed
+count=14 cleanup=completed`; no signed preview was uploaded. The
+Apple-silicon job was cancelled with zero executed steps and final assembly was
+skipped. Both are **NOT RUN**. The v4.2.1 tag, private draft and run remain
+unchanged.
+
+v4.2.2 changes only the identity-import command: the owner-only decoded
+identity is passed to macOS `security import` with the explicit `pkcs12` format.
+The exact password, temporary keychain and codesign trust target remain the
+same. Issuer import, secret count and scope, keychain cleanup, identity
+inventory and selection, public leaf pin, Team/OID policy, hardened-runtime
+signing, notarization, stapling and reopen checks are unchanged. The retained
+v4.2.1 phase narrows the failure boundary but does not by itself prove that the
+format hint is the root cause or that the protected path is repaired.
+
+The focused argument/cleanup harness, complete six-platform matrix, both
+Windows installers, a new private draft and a fresh immutable tag are required.
+Both protected architectures must finish with `phase=complete
+predicate=passed count=25 cleanup=completed`; final assembly must verify all 34
+private assets before Windows Sandbox and Intel macOS 15 hands-on acceptance.
+Preserve and diagnose any new bounded failure instead of rewriting a tag or
+retrying unchanged. Physical monitor, LAN, phone, microphone, playback and
+acoustic checks remain **NOT RUN**.
+
 ## v4.2.1 · Protected-signing diagnostics and release repair
 
 [Milestone 31](https://github.com/fantuz/adamaudio-controller/milestone/31) ·

@@ -178,7 +178,8 @@ if ! "$security_tool" import "$private/issuer.cer" \
     exit 1
 fi
 mark_phase identity_import
-if ! "$security_tool" import "$private/identity.p12" -P "$p12_password" \
+if ! "$security_tool" import "$private/identity.p12" -f pkcs12 \
+       -P "$p12_password" \
        -k "$APPLE_KEYCHAIN" -T /usr/bin/codesign >/dev/null 2>&1; then
     echo 'Unable to import the protected signing identity.' >&2
     exit 1

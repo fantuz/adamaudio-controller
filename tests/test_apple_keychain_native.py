@@ -142,7 +142,16 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
                         if [[ $material == *issuer.cer ]]; then
                             [[ ${FAKE_FAILURE:-} != issuer_import ]]
                         else
-                            [[ ${FAKE_FAILURE:-} != identity_import ]]
+                            [[ ${FAKE_FAILURE:-} != identity_import ]] || exit 1
+                            [[ $# -eq 9 &&
+                               ${2:-} == -f &&
+                               ${3:-} == pkcs12 &&
+                               ${4:-} == -P &&
+                               ${5:-} == "${EXPECTED_P12_PASSWORD:-}" &&
+                               ${6:-} == -k &&
+                               ${7:-} == "${APPLE_KEYCHAIN:-}" &&
+                               ${8:-} == -T &&
+                               ${9:-} == /usr/bin/codesign ]]
                         fi
                         ;;
                     set-key-partition-list)
@@ -184,7 +193,7 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
                 if [[ $first == -c &&
                       ${{2:-}} == *'from adamcontroller import __version__'* ]]; then
                     [[ ${{FAKE_FAILURE:-}} != release_context ]] || exit 1
-                    printf '%s\\n' 4.2.1
+                    printf '%s\\n' 4.2.2
                     exit 0
                 fi
                 case $name in
@@ -265,11 +274,12 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
             "GITHUB_ACTIONS": "true",
             "GITHUB_REPOSITORY": "fantuz/adamaudio-controller",
             "GITHUB_EVENT_NAME": "workflow_dispatch",
-            "GITHUB_REF": "refs/tags/v4.2.1",
+            "GITHUB_REF": "refs/tags/v4.2.2",
             "GITHUB_SHA": "c" * 40,
             "MACOS_ARCH": "invalid" if failure == "architecture" else "arm64",
             "APPLE_CERTIFICATE_P12": der_canary,
             "APPLE_CERTIFICATE_PASSWORD": "PRIVATE-PASSWORD-CANARY",
+            "EXPECTED_P12_PASSWORD": "PRIVATE-PASSWORD-CANARY",
             "APPLE_TEAM_ID": "CANARY0000",
             "APPLE_API_ISSUER": "12345678-1234-4234-8234-123456789abc",
             "APPLE_API_KEY_ID": "CANARY1111",
