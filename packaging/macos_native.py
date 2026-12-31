@@ -203,17 +203,18 @@ def build() -> Path:
     with tempfile.TemporaryDirectory(prefix="adam-native-", dir=OUTPUT) as folder:
         root = Path(folder)
         app = stage_app(executable, helper, root / f"{APP_NAME}.app")
-        before = verify_layout(app)
+        verify_layout(app)
         helper_smoke(app / "Contents" / "Helpers" / "adamctl")
         signing = os.environ.get("ADAM_NATIVE_SIGNING", "ad-hoc")
         if signing == "ad-hoc":
             ad_hoc_sign(app)
         elif signing != "skip":
             raise RuntimeError("ADAM_NATIVE_SIGNING must be ad-hoc or skip.")
+        packaged_layout = verify_layout(app)
         output = OUTPUT / f"ADAM-Controller-Swift-Preview-{VERSION}-macos-{arch}.zip"
         archive(app, output)
         receipt = {
-            **before,
+            **packaged_layout,
             "architecture": arch,
             "source_sha": source_sha,
             "archive_sha256": digest(output),

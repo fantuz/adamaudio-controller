@@ -222,6 +222,10 @@ jobs:
           ):
               raise SystemExit("Reviewed native preview input did not match its receipt.")
           PY
+          python3 packaging/notarize_macos_native.py --verify-only \
+            --archive "build/native-preview/$archive" \
+            --version "$version" --source-sha "$GITHUB_SHA" \
+            --expected-architecture "$MACOS_ARCH"
       - name: Recheck remote release provenance before secrets
         env:
           GH_TOKEN: ${{ github.token }}

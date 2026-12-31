@@ -119,6 +119,38 @@ verifies that fresh target before the imported-identity access probe. Only the
 disposable access probe disables timestamping; product signing remains
 hardened and timestamped.
 
+The exact v4.2.4 release commit then passed all six hosted builds, both Windows
+installers, private 30-asset draft staging and independent standard-draft
+verification. Protected preflight passed. Both Mac architectures progressed
+through the identity probe and notary-profile setup before reporting the same
+bounded result:
+
+```text
+phase=input_receipt predicate=failed count=28 cleanup=completed
+```
+
+No protected artifact was uploaded and final assembly was skipped. No protected
+log, artifact, credential or private-key material was opened or downloaded.
+The immutable tag, failed run and private unpublished draft remain unchanged.
+
+The `input_receipt` phase also covered archive extraction and layout checking.
+Replaying both ordinary reviewed inputs found two deterministic defects. The
+production `ditto --keepParent` archive contains an explicit app-root directory,
+while the synthetic extractor fixture began at its children and the allowlist
+rejected the real root. The producer also calculated executable and helper
+digests before ad-hoc signing changed those files, then placed the stale hashes
+beside an archive of the post-sign bytes. This is not evidence of a certificate
+or App Store Connect key problem; those credentials remain unchanged.
+
+v4.2.5 accepts the exact app-root member only as a directory, without weakening
+the link, traversal, duplicate, type, size or layout checks. It validates the
+unsigned staged layout, performs ad-hoc signing, recalculates the inner hashes
+from those signed bytes and records them before archiving. The ordinary Mac
+build reopens the actual `ditto` archive and adjacent receipt with the same
+no-secret exact-input validator used before the protected secret-bearing step.
+The protected process validates that input again and never repairs provenance
+after credentials become available.
+
 Ordinary macOS CI now runs a secret-free native smoke with a short-lived
 self-signed identity and isolated temporary keychain before the full suite. It
 uses no repository signing secret or Apple service, but exercises native
@@ -245,7 +277,7 @@ what was tested but do not claim bit-reproducible dependency resolution. A
 dependency lock, SBOM or build attestation remains separate supply-chain
 hardening.
 
-The v4.2.4 candidate continues the qualified SwiftUI **Preview** plan alongside
+The v4.2.5 candidate continues the qualified SwiftUI **Preview** plan alongside
 the existing PySide macOS download. Publication still requires both protected
 architectures to report
 `phase=complete predicate=passed count=33 cleanup=completed`, complete private

@@ -117,7 +117,8 @@ def extract_app(archive: Path, destination: Path) -> Path:
             seen.add(path)
             relative = path.parts[1:]
             allowed = (
-                relative in (("Contents",), ("Contents", "Info.plist"))
+                (not relative and entry.is_dir())
+                or relative in (("Contents",), ("Contents", "Info.plist"))
                 or (
                     relative[:2] == ("Contents", "MacOS")
                     and relative
@@ -250,14 +251,17 @@ def verify_architecture(app: Path, expected: str) -> None:
             raise ValueError("Native preview architecture does not match its receipt.")
 
 
-def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) -> Path:
-    if sys.platform != "darwin":
-        raise ValueError("Native preview notarization requires macOS.")
+def verify_input_archive(
+    archive: Path,
+    version: str,
+    source_sha: str,
+    expected_architecture: str | None = None,
+) -> dict:
+    """Verify the exact reviewed input without using signing credentials."""
     if version != macos_native.VERSION or not re.fullmatch(r"[0-9a-f]{40}", source_sha):
         raise ValueError("Wrong native preview version or source revision.")
     if output("/usr/bin/git", "rev-parse", "HEAD") != source_sha:
         raise ValueError("The checkout does not match the reviewed source revision.")
-    signing_diagnostic.advance_from_environment("input_receipt")
     receipt_path = archive.with_suffix(".json")
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
     if (
@@ -275,10 +279,36 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
         or not re.fullmatch(r"[0-9a-f]{64}", receipt.get("helper_sha256", ""))
         or receipt.get("source_sha") != source_sha
         or receipt.get("architecture") not in ("x86_64", "arm64")
+        or (
+            expected_architecture is not None
+            and receipt.get("architecture") != expected_architecture
+        )
         or receipt.get("archive_sha256") != macos_native.digest(archive)
         or receipt.get("signing") != "ad-hoc"
     ):
         raise ValueError("Native preview input receipt or checksum does not match.")
+    with tempfile.TemporaryDirectory(prefix="adam-input-") as folder:
+        app = extract_app(archive, Path(folder))
+        layout = macos_native.verify_layout(app)
+        if layout != {field: receipt[field] for field in layout}:
+            raise ValueError("Native preview extracted layout does not match its receipt.")
+        verify_architecture(app, receipt["architecture"])
+    return receipt
+
+
+def notarize(
+    archive: Path,
+    output_folder: Path,
+    version: str,
+    source_sha: str,
+    expected_architecture: str | None = None,
+) -> Path:
+    if sys.platform != "darwin":
+        raise ValueError("Native preview notarization requires macOS.")
+    signing_diagnostic.advance_from_environment("input_receipt")
+    receipt = verify_input_archive(
+        archive, version, source_sha, expected_architecture=expected_architecture
+    )
     if output_folder.exists():
         if (
             not output_folder.is_dir()
@@ -340,11 +370,35 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
-    parser.add_argument("--output", dest="output_folder", type=Path, required=True)
+    parser.add_argument("--output", dest="output_folder", type=Path)
     parser.add_argument("--version", required=True)
     parser.add_argument("--source-sha", required=True)
+    parser.add_argument(
+        "--expected-architecture", choices=("x86_64", "arm64"), required=True
+    )
+    parser.add_argument("--verify-only", action="store_true")
+    arguments = parser.parse_args()
     try:
-        notarize(**vars(parser.parse_args()))
+        if arguments.verify_only:
+            if arguments.output_folder is not None:
+                raise ValueError("Verification-only mode does not accept an output folder.")
+            verify_input_archive(
+                arguments.archive,
+                arguments.version,
+                arguments.source_sha,
+                expected_architecture=arguments.expected_architecture,
+            )
+            print("Native preview input verification completed.")
+            return 0
+        if arguments.output_folder is None:
+            raise ValueError("Native preview notarization output is required.")
+        notarize(
+            arguments.archive,
+            arguments.output_folder,
+            arguments.version,
+            arguments.source_sha,
+            expected_architecture=arguments.expected_architecture,
+        )
     except Exception:
         print(
             "Native preview signing, notarization or verification failed.",

@@ -2,6 +2,79 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v4.2.5 reviewed native input
+
+[Milestone 35](https://github.com/fantuz/adamaudio-controller/milestone/35) ·
+[Repair #241](https://github.com/fantuz/adamaudio-controller/issues/241) ·
+[Release tracker #242](https://github.com/fantuz/adamaudio-controller/issues/242) ·
+[Retained v4.2.4 tracker #239](https://github.com/fantuz/adamaudio-controller/issues/239) ·
+[Candidate results](VALIDATION-v4.2.5.csv) · [Design](NATIVE-MACOS.md)
+
+Preserve immutable tag `v4.2.4`, exact release commit
+`6119e7c7a7443200db331eb007167f549f452ef8`, the private unpublished 30-asset
+draft and protected run 53021064766. Record exact-tag preflight as **PASS**,
+both protected architectures as **FAIL** at
+`phase=input_receipt predicate=failed count=28 cleanup=completed`, signed
+artifact upload and final assembly as **NOT RUN**, and the draft as
+unpublished. Do not retry, rewrite, retag or publish v4.2.4. Do not open a
+protected log or artifact.
+
+The two ordinary, non-secret reviewed inputs from exact-main run 53012918714
+reproduce both failure cases. Each real `ditto --keepParent` ZIP contains an
+explicit `ADAM Controller Swift Preview.app/` directory that the old extractor
+rejects before layout validation. Each receipt also contains executable and
+helper hashes captured before ad-hoc signing, while its ZIP contains the
+changed post-sign bytes. Keep the ordinary artifact names, sizes and sanitized
+hash comparison as evidence, then remove temporary downloads. This is package
+provenance evidence, not a protected credential result.
+
+Run the focused regression first:
+
+```sh
+python -m unittest -v tests.test_macos_native tests.test_macos_notarization
+python -m unittest -v tests.test_apple_keychain_native tests.test_apple_signing_diagnostic
+python -m unittest -v tests.test_ci_policy tests.test_release
+python -m ruff check .
+```
+
+The ZIP allowlist must accept the app-root member only when it has the exact
+expected name and is a directory. A root regular file, symbolic link,
+duplicate, traversal, alternate root or unexpected child must still fail.
+Retain entry-count, per-file, total-size, bundle-layout and executable-mode
+bounds. Exercise the same shape emitted by the production `ditto` command;
+the synthetic fixture must not silently omit the root again.
+
+Before signing, verify the staged unsigned layout and helper smoke as before.
+After ad-hoc signing, recompute the executable and helper digests and write
+those post-sign values into the reviewed receipt. A signing stub that changes
+both binaries must produce matching receipt and archive hashes. A resealed or
+stale inner digest must fail before any Developer ID product signature.
+
+The ordinary Mac build must run the same secret-free exact-input validator
+against the real archive and adjacent receipt before uploading either file.
+Check format, schema, version, source revision, bundle, minimum macOS, signing
+mode, expected architecture, outer digest, extracted inner digests, layout and
+Mach-O architecture. The protected pre-secret step must call that shared path,
+and the single secret-bearing process must validate the input again. Do not
+weaken the protected verifier or regenerate provenance inside the protected
+job. Existing certificate, public leaf pin, Team ID and App Store Connect key
+remain unchanged.
+
+Then require a new exact-head pull-request run and exact-main run across all six
+hosted platforms and both Windows installers. Independently download and
+verify the private 30-asset standard draft before creating a fresh immutable
+lightweight tag. Both protected jobs must report exactly
+`phase=complete predicate=passed count=33 cleanup=completed`; only then may
+final assembly add the four receipt-verified native assets.
+
+Verify the complete 34-asset private draft, aliases, manifest, checksums,
+public pins and receipts. Run isolated Windows Sandbox clean-install and
+upgrade checks, then physical Intel macOS 15 Gatekeeper, Demo, accessibility,
+appearance, idle and recovery acceptance. Publish unchanged bytes only after
+every required row passes, and independently re-download and hash all public
+assets. Physical monitors, LAN, phone, microphone, playback and acoustics
+remain **NOT RUN**.
+
 ## v4.2.4 fresh-inode signing probe
 
 [Release/repair tracker #239](https://github.com/fantuz/adamaudio-controller/issues/239) ·

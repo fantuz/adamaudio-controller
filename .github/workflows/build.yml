@@ -95,6 +95,12 @@ jobs:
             ADAMCTL_PATH="$PWD/build/portable-cli/bin/adamctl" \
             swift test --package-path native/macos
           python packaging/macos_native.py
+          version="$(python -c 'from adamcontroller import __version__; print(__version__)')"
+          native_arch="$(uname -m)"
+          python packaging/notarize_macos_native.py --verify-only \
+            --archive "build/native-preview/ADAM-Controller-Swift-Preview-${version}-macos-${native_arch}.zip" \
+            --version "$version" --source-sha "$GITHUB_SHA" \
+            --expected-architecture "$native_arch"
       # actions/upload-artifact v7.0.2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
