@@ -117,7 +117,7 @@ class MacosKeychainSmokePolicy(unittest.TestCase):
     def test_search_readback_requires_temp_first_and_exact_original_order(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            keychain = root / "smoke.keychain-db"
+            keychain = (root / "smoke.keychain-db").resolve()
             before = root / "before.json"
             active = root / "active.json"
             original = [
@@ -126,10 +126,10 @@ class MacosKeychainSmokePolicy(unittest.TestCase):
             ]
             before.write_text(json.dumps(original), encoding="utf-8")
             active.write_text(json.dumps([str(keychain), *original]), encoding="utf-8")
-            smoke.verify_search(before.resolve(), active.resolve(), keychain.resolve())
+            smoke.verify_search(before.resolve(), active.resolve(), keychain)
             active.write_text(json.dumps([*original, str(keychain)]), encoding="utf-8")
             with self.assertRaises(ValueError):
-                smoke.verify_search(before.resolve(), active.resolve(), keychain.resolve())
+                smoke.verify_search(before.resolve(), active.resolve(), keychain)
 
     def test_fresh_inode_verifier_rejects_mode_or_metadata_drift(self):
         with tempfile.TemporaryDirectory() as folder:
