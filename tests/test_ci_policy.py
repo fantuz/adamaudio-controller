@@ -22,9 +22,31 @@ class CiPolicy(unittest.TestCase):
         self.assertIn("github.event_name == 'pull_request'", header)
 
     def test_complete_matrix_and_release_chain_stay_intact(self):
-        platforms = re.findall(r"- \{os: ([^,]+), arch: ([^}]+)\}", self.text)
+        platforms = re.findall(
+            r"- \{name: ([^,]+), os: ([^,]+), retry_os: ([^,]+), "
+            r"arch: ([^,]+), timeout: ([^}]+)\}",
+            self.text,
+        )
         self.assertEqual(len(platforms), 6)
         self.assertEqual(len(set(platforms)), 6)
+        by_name = {item[0]: item[1:] for item in platforms}
+        self.assertEqual(
+            by_name["macos-arm64"], ("macos-15", "macos-26", "arm64", "30")
+        )
+        self.assertEqual(
+            by_name["macos-intel"],
+            ("macos-15-intel", "macos-26-intel", "x64", "50"),
+        )
+        desktop = self.text.split("  desktop:", 1)[1].split("  installers:", 1)[0]
+        self.assertIn("name: ${{ matrix.name }}", desktop)
+        self.assertIn("github.run_attempt", desktop)
+        self.assertIn("matrix.retry_os || matrix.os", desktop)
+        self.assertIn("timeout-minutes: ${{ matrix.timeout }}", desktop)
+        self.assertIn("name: desktop-${{ matrix.name }}", desktop)
+        self.assertNotIn("name: desktop-${{ matrix.os }}", desktop)
+        self.assertIn("-attempt-${{ github.run_attempt }}", desktop)
+        installers = self.text.split("  installers:", 1)[1].split("  publish:", 1)[0]
+        self.assertIn("pattern: desktop-windows-*", installers)
         self.assertRegex(self.text, r"installers:\s*\n(?:.*\n){0,4}\s*needs: desktop")
         self.assertRegex(self.text, r"publish:\s*\n(?:.*\n){0,4}\s*needs: installers")
         self.assertIn("startsWith(github.event.head_commit.message, 'Release v')", self.text)

@@ -15,57 +15,230 @@ jobs:
     name: Verify tagged draft release
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      build_run_id: ${{ steps.provenance.outputs.build_run_id }}
+      native_input_x86_64: ${{ steps.provenance.outputs.native_input_x86_64 }}
+      native_input_arm64: ${{ steps.provenance.outputs.native_input_arm64 }}
     permissions:
+      actions: read
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Match the tag, release subject and private draft
+      - name: Match main, the tag, the private draft and the tested build
+        id: provenance
         env:
           GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           version="$(python3 -c 'from adamcontroller import __version__; print(__version__)')"
           tag="v$version"
+          [[ "$DEFAULT_BRANCH" == "main" ]]
           [[ "$GITHUB_REF" == "refs/tags/$tag" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$DEFAULT_BRANCH" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git rev-parse "origin/$DEFAULT_BRANCH")" == "$GITHUB_SHA" ]]
+          git merge-base --is-ancestor "$GITHUB_SHA" "origin/$DEFAULT_BRANCH"
           [[ "$(git log -1 --format=%s)" == "Release $tag "* ]]
           gh release view "$tag" --json isDraft,targetCommitish > build-release.json
           jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' build-release.json
+          gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?branch=$DEFAULT_BRANCH&event=push&status=success&head_sha=$GITHUB_SHA&per_page=100" \
+            > build-runs.json
+          python3 - build-runs.json <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          payload = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          workflow_runs = payload.get("workflow_runs")
+          total_count = payload.get("total_count")
+          if (
+              not isinstance(workflow_runs, list)
+              or isinstance(total_count, bool)
+              or not isinstance(total_count, int)
+              or total_count != len(workflow_runs)
+          ):
+              raise SystemExit("Build workflow run inventory is incomplete.")
+          PY
+          jq -er \
+            --arg sha "$GITHUB_SHA" \
+            --arg branch "$DEFAULT_BRANCH" \
+            '[.workflow_runs[] | select(
+              .head_sha == $sha and .head_branch == $branch and
+              .event == "push" and .conclusion == "success"
+            )] | sort_by(.run_number) | last' \
+            build-runs.json > selected-build-run.json
+          build_run_id="$(jq -er '.id' selected-build-run.json)"
+          build_run_attempt="$(jq -er '.run_attempt' selected-build-run.json)"
+          [[ "$build_run_id" =~ ^[1-9][0-9]*$ ]]
+          [[ "$build_run_attempt" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$build_run_id/artifacts?per_page=100" \
+            > build-artifacts.json
+          python3 - build-artifacts.json "$GITHUB_OUTPUT" "$build_run_attempt" <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+
+          source, output, run_attempt_text = sys.argv[1:]
+          run_attempt = int(run_attempt_text)
+          pattern = re.compile(
+              r"native-input-(x86_64|arm64)-attempt-([1-9][0-9]*)"
+          )
+          payload = json.loads(Path(source).read_text(encoding="utf-8"))
+          artifacts = payload.get("artifacts")
+          if not isinstance(artifacts, list):
+              raise SystemExit("Build artifact inventory is invalid.")
+          total_count = payload.get("total_count")
+          if (
+              isinstance(total_count, bool)
+              or not isinstance(total_count, int)
+              or total_count != len(artifacts)
+          ):
+              raise SystemExit("Build artifact inventory is incomplete.")
+          seen = set()
+          candidates = {"x86_64": [], "arm64": []}
+          for artifact in artifacts:
+              if not isinstance(artifact, dict):
+                  raise SystemExit("Build artifact inventory is invalid.")
+              name = artifact.get("name")
+              if not isinstance(name, str) or not name.startswith("native-input-"):
+                  continue
+              match = pattern.fullmatch(name)
+              if match is None or not isinstance(artifact.get("expired"), bool):
+                  raise SystemExit("Native input artifact metadata is invalid.")
+              if name in seen:
+                  raise SystemExit("Native input artifact names are not unique.")
+              seen.add(name)
+              architecture, attempt_text = match.groups()
+              attempt = int(attempt_text)
+              if attempt > run_attempt:
+                  raise SystemExit("Native input artifact attempt is invalid.")
+              if artifact["expired"] is False:
+                  candidates[architecture].append((attempt, name))
+          selected = {}
+          for architecture, available in candidates.items():
+              if not available:
+                  raise SystemExit("A current native input artifact is unavailable.")
+              highest = max(attempt for attempt, _ in available)
+              matches = [name for attempt, name in available if attempt == highest]
+              if len(matches) != 1:
+                  raise SystemExit("Native input artifact selection is ambiguous.")
+              selected[architecture] = matches[0]
+          with Path(output).open("a", encoding="utf-8", newline="\n") as destination:
+              destination.write(f"native_input_x86_64={selected['x86_64']}\n")
+              destination.write(f"native_input_arm64={selected['arm64']}\n")
+          PY
+          echo "build_run_id=$build_run_id" >> "$GITHUB_OUTPUT"
 
   notarize:
     needs: preflight
     name: ${{ matrix.arch }} Developer ID preview
-    runs-on: ${{ matrix.os }}
+    runs-on: >-
+      ${{ (endsWith(github.run_attempt, '0') || endsWith(github.run_attempt, '2') ||
+            endsWith(github.run_attempt, '4') || endsWith(github.run_attempt, '6') ||
+            endsWith(github.run_attempt, '8')) && matrix.retry_os || matrix.primary_os }}
     environment: apple-signing
-    timeout-minutes: 45
+    timeout-minutes: 75
+    permissions:
+      actions: read
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {os: macos-26-intel, arch: x86_64}
-          - {os: macos-26, arch: arm64}
+          - {primary_os: macos-15-intel, retry_os: macos-26-intel, arch: x86_64}
+          - {primary_os: macos-15, retry_os: macos-26, arch: arm64}
     env:
       MACOS_ARCH: ${{ matrix.arch }}
-      ADAM_SIGNING_RECEIPT: ${{ runner.temp }}/adam-signing-phase.json
     steps:
-      - uses: actions/checkout@v6
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      # actions/setup-python v7.1.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
           architecture: ${{ matrix.arch == 'x86_64' && 'x64' || 'arm64' }}
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            packaging/requirements-build.txt
-      - name: Install reviewed build dependencies
-        run: python -m pip install -r packaging/requirements-build.txt
       - name: Initialize protected phase receipt
-        run: python3 packaging/apple_signing_diagnostic.py initialize "$ADAM_SIGNING_RECEIPT"
-      - name: Build, sign, notarize and reopen the native preview
         env:
+          ADAM_SIGNING_RECEIPT: ${{ runner.temp }}/adam-signing-phase.json
+        run: python3 packaging/apple_signing_diagnostic.py initialize "$ADAM_SIGNING_RECEIPT"
+      # actions/download-artifact v8.0.2
+      - name: Download the reviewed native preview
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333b
+        with:
+          name: ${{ matrix.arch == 'x86_64' && needs.preflight.outputs.native_input_x86_64 || needs.preflight.outputs.native_input_arm64 }}
+          run-id: ${{ needs.preflight.outputs.build_run_id }}
+          github-token: ${{ github.token }}
+          path: build/native-preview
+      - name: Verify the reviewed native preview
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'from adamcontroller import __version__; print(__version__)')"
+          archive="ADAM-Controller-Swift-Preview-${version}-macos-${MACOS_ARCH}.zip"
+          receipt="${archive%.zip}.json"
+          python3 - "$archive" "$receipt" "$version" "$GITHUB_SHA" "$MACOS_ARCH" <<'PY'
+          import hashlib
+          import json
+          import sys
+          from pathlib import Path
+
+          archive_name, receipt_name, version, source_sha, architecture = sys.argv[1:]
+          root = Path("build/native-preview")
+          archive = root / archive_name
+          receipt = root / receipt_name
+          entries = list(root.iterdir())
+          if (
+              len(entries) != 2
+              or {item.name for item in entries} != {archive_name, receipt_name}
+              or any(not item.is_file() or item.is_symlink() for item in entries)
+          ):
+              raise SystemExit("Reviewed native preview input must contain exactly two regular files.")
+          data = json.loads(receipt.read_text(encoding="utf-8"))
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          if (
+              set(data) != {
+                  "format", "schema", "version", "bundle_id", "minimum_macos",
+                  "executable_sha256", "helper_sha256", "architecture", "source_sha",
+                  "archive_sha256", "signing",
+              }
+              or data.get("format") != "adamaudio-controller/native-preview-receipt"
+              or data.get("schema") != 1
+              or data.get("version") != version
+              or data.get("source_sha") != source_sha
+              or data.get("architecture") != architecture
+              or data.get("archive_sha256") != digest
+              or data.get("signing") != "ad-hoc"
+          ):
+              raise SystemExit("Reviewed native preview input did not match its receipt.")
+          PY
+      - name: Recheck remote release provenance before secrets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'from adamcontroller import __version__; print(__version__)')"
+          tag="v$version"
+          [[ "$DEFAULT_BRANCH" == "main" ]]
+          [[ "$GITHUB_REF" == "refs/tags/$tag" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$DEFAULT_BRANCH" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > remote-tag-ref.json
+          jq -e --arg sha "$GITHUB_SHA" \
+            '.object.type == "commit" and .object.sha == $sha' remote-tag-ref.json
+      - name: Sign, notarize and reopen the reviewed native preview
+        env:
+          ADAM_SIGNING_RECEIPT: ${{ runner.temp }}/adam-signing-phase.json
           APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -75,12 +248,15 @@ jobs:
         run: bash packaging/apple_keychain_native.sh
       - name: Report protected phase predicate
         if: always()
+        env:
+          ADAM_SIGNING_RECEIPT: ${{ runner.temp }}/adam-signing-phase.json
         run: >-
           python3 packaging/apple_signing_diagnostic.py summarize
           "$ADAM_SIGNING_RECEIPT" --summary "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+      # actions/upload-artifact v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: signed-native-preview-${{ matrix.arch }}
+          name: signed-native-preview-${{ matrix.arch }}-attempt-${{ github.run_attempt }}
           path: signed-native/*
           if-no-files-found: error
           compression-level: 0
@@ -91,19 +267,135 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: read
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - name: Select signed native preview artifacts
+        id: signed_artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            > signed-artifacts.json
+          python3 - signed-artifacts.json "$GITHUB_OUTPUT" "$GITHUB_RUN_ATTEMPT" <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+
+          source, output, run_attempt_text = sys.argv[1:]
+          run_attempt = int(run_attempt_text)
+          pattern = re.compile(
+              r"signed-native-preview-(x86_64|arm64)-attempt-([1-9][0-9]*)"
+          )
+          payload = json.loads(Path(source).read_text(encoding="utf-8"))
+          artifacts = payload.get("artifacts")
+          if not isinstance(artifacts, list):
+              raise SystemExit("Signed artifact inventory is invalid.")
+          total_count = payload.get("total_count")
+          if (
+              isinstance(total_count, bool)
+              or not isinstance(total_count, int)
+              or total_count != len(artifacts)
+          ):
+              raise SystemExit("Signed artifact inventory is incomplete.")
+          seen = set()
+          candidates = {"x86_64": [], "arm64": []}
+          for artifact in artifacts:
+              if not isinstance(artifact, dict):
+                  raise SystemExit("Signed artifact inventory is invalid.")
+              name = artifact.get("name")
+              if not isinstance(name, str) or not name.startswith(
+                  "signed-native-preview-"
+              ):
+                  continue
+              match = pattern.fullmatch(name)
+              if match is None or not isinstance(artifact.get("expired"), bool):
+                  raise SystemExit("Signed artifact metadata is invalid.")
+              if name in seen:
+                  raise SystemExit("Signed artifact names are not unique.")
+              seen.add(name)
+              architecture, attempt_text = match.groups()
+              attempt = int(attempt_text)
+              if attempt > run_attempt:
+                  raise SystemExit("Signed artifact attempt is invalid.")
+              if artifact["expired"] is False:
+                  candidates[architecture].append((attempt, name))
+          selected = {}
+          for architecture, available in candidates.items():
+              if not available:
+                  raise SystemExit("A current signed artifact is unavailable.")
+              highest = max(attempt for attempt, _ in available)
+              matches = [name for attempt, name in available if attempt == highest]
+              if len(matches) != 1:
+                  raise SystemExit("Signed artifact selection is ambiguous.")
+              selected[architecture] = matches[0]
+          with Path(output).open("a", encoding="utf-8", newline="\n") as destination:
+              destination.write(f"signed_x86_64={selected['x86_64']}\n")
+              destination.write(f"signed_arm64={selected['arm64']}\n")
+          PY
+      # actions/download-artifact v8.0.2
+      - name: Download the selected x86_64 signed preview
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333b
         with:
-          pattern: signed-native-preview-*
-          merge-multiple: true
-          path: native-evidence
+          name: ${{ steps.signed_artifacts.outputs.signed_x86_64 }}
+          path: selected-signed/x86_64
+      # actions/download-artifact v8.0.2
+      - name: Download the selected arm64 signed preview
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333b
+        with:
+          name: ${{ steps.signed_artifacts.outputs.signed_arm64 }}
+          path: selected-signed/arm64
+      - name: Validate and flatten selected signed previews
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'from adamcontroller import __version__; print(__version__)')"
+          python3 - "$version" <<'PY'
+          import shutil
+          import sys
+          from pathlib import Path
+
+          version = sys.argv[1]
+          selected = Path("selected-signed")
+          verified = []
+          for architecture in ("x86_64", "arm64"):
+              root = selected / architecture
+              archive_name = (
+                  f"ADAM-Controller-Swift-Preview-{version}-macos-{architecture}.zip"
+              )
+              expected = {archive_name, Path(archive_name).with_suffix(".json").name}
+              if not root.is_dir() or root.is_symlink():
+                  raise SystemExit("Selected signed artifact directory is invalid.")
+              entries = list(root.iterdir())
+              if (
+                  len(entries) != 2
+                  or {entry.name for entry in entries} != expected
+                  or any(
+                      not entry.is_file()
+                      or entry.is_symlink()
+                      or entry.stat().st_size <= 0
+                      for entry in entries
+                  )
+              ):
+                  raise SystemExit("Selected signed artifact files are invalid.")
+              verified.extend(sorted(entries, key=lambda entry: entry.name))
+          destination = Path("native-evidence")
+          destination.mkdir(parents=False, exist_ok=False)
+          for source in verified:
+              target = destination / source.name
+              with source.open("rb") as source_stream, target.open("xb") as target_stream:
+                  shutil.copyfileobj(source_stream, target_stream)
+          PY
       - name: Verify receipts and rebuild the complete inventory
         env:
           GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           version="$(python3 -c 'from adamcontroller import __version__; print(__version__)')"
@@ -120,6 +412,14 @@ jobs:
             --source-sha "$GITHUB_SHA" \
             --summary build/native-release-evidence.json
           python3 packaging/release.py
+          [[ "$DEFAULT_BRANCH" == "main" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$DEFAULT_BRANCH" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > build-tag-before-upload.json
+          jq -e --arg sha "$GITHUB_SHA" \
+            '.object.type == "commit" and .object.sha == $sha' build-tag-before-upload.json
+          gh release view "$tag" --json isDraft,targetCommitish > build-draft-before-upload.json
+          jq -e --arg sha "$GITHUB_SHA" \
+            '.isDraft and .targetCommitish == $sha' build-draft-before-upload.json
           gh release upload "$tag" release/* --clobber
           gh release view "$tag" --json assets,isDraft > build/uploaded.json
           jq -e '.isDraft' build/uploaded.json

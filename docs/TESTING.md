@@ -17,7 +17,7 @@ secret values to diagnose that candidate.
 Run the focused repair first:
 
 ```sh
-python -m unittest -v tests.test_apple_signing_diagnostic
+python -m unittest -v tests.test_apple_secret_material tests.test_apple_signing_diagnostic tests.test_apple_keychain_native
 python -m unittest -v tests.test_macos_notarization tests.test_apple_signing_helpers tests.test_ci_policy
 python -m ruff check .
 ```
@@ -40,15 +40,42 @@ Review the workflow as three boundaries: no-secret initialization, one
 secret-bearing process and a no-secret `if: always()` summary. Exactly six
 secret expressions remain in the protected process. The initializer, summary
 and artifact uploader receive none. Keep tracing and environment dumps absent.
-Capture P8 validation, notary-profile storage, PyInstaller/native build and
-Apple tool output. The signed evidence receipt, private until publication,
-retains Apple's UUID; logs and the summary do not.
+The `runner.temp` path exists only in step scope. Capture P8 validation,
+notary-profile storage and Apple tool output. Keep Apple's raw UUID in memory
+only. The transient Actions receipt may carry its SHA-256 digest for assembly;
+logs, phase summaries and public release assets carry neither value.
+
+Exercise P12 Base64 and both accepted P8 forms: original PKCS#8 PEM and one
+Base64 layer containing that PEM. Reject double encoding, malformed or partial
+DER, extra PEM text, excessive input, wrong key/issuer formats, linked or
+existing output paths and non-owner-only output. No failure may echo its input.
+
+The protected job must not install Python dependencies, invoke PyInstaller,
+build Swift code or modify the user keychain search list. Select the exact
+successful `build.yml` push run for the current `main` SHA and independently
+select the latest unexpired, attempt-qualified native input for each
+architecture. Cover a failed-job rerun where one architecture remains from an
+earlier attempt. Reject duplicate, malformed, expired or future-attempt names.
+Before exposing secrets, recheck the remote main head and tag target. Preflight
+and assembly use their established `contents: write` boundary to inspect the
+private draft; the signing matrix must retain `contents: read`.
+
+Verify the downloaded directory contains exactly the expected ZIP and receipt.
+After extraction and before `signing_environment()` or `codesign`, compare the
+exact receipt schema, archive digest, bundle identity, minimum macOS, helper
+digest and executable digest. Reseal a receipt with a false inner digest while
+keeping the archive digest valid and require failure before signing.
 
 Exercise cleanup success, primary failure, primary success plus cleanup
-failure, restored/deleted keychain, retained locked keychain, failed lock and
+failure, deleted keychain, retained locked keychain, failed lock and
 credential/private-directory removal failure. The original primary phase and
 result must survive every cleanup outcome. A sensitive-remnant failure stays
 nonzero and cannot report cleanup completed.
+
+Pin every official action in both producer and protected workflows to a
+reviewed commit. Record separately that version-ranged cross-platform Python
+requirements are not a hashed reproducibility guarantee; a lock, SBOM or
+attestation remains follow-up hardening rather than evidence for this repair.
 
 Then run the complete offline suite, smoke startup, CLI/version checks and the
 six hosted platforms. Build both Windows installers and stage a new private

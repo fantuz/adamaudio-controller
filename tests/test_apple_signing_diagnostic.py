@@ -28,6 +28,28 @@ class AppleSigningDiagnosticTests(unittest.TestCase):
         for phase in diagnostic.PHASES[1:]:
             diagnostic.advance(self.receipt, phase)
 
+    def test_phase_contract_separates_each_private_material_boundary(self):
+        phases = diagnostic.PHASES
+        for required in (
+            "identifier_validation",
+            "p12_decode",
+            "p8_decode",
+            "p8_validate",
+            "issuer_import",
+            "identity_import",
+        ):
+            self.assertIn(required, phases)
+        self.assertLess(phases.index("p12_decode"), phases.index("p8_decode"))
+        self.assertLess(phases.index("p8_decode"), phases.index("p8_validate"))
+        self.assertLess(phases.index("issuer_import"), phases.index("identity_import"))
+        for removed in (
+            "credential_materialize",
+            "credential_validate",
+            "helper_build",
+            "swift_build",
+        ):
+            self.assertNotIn(removed, phases)
+
     def test_initializes_owner_only_closed_receipt_and_advances_in_order(self):
         diagnostic.initialize(self.receipt)
         state = diagnostic.load(self.receipt)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -20,6 +21,19 @@ import macos_native
 import select_apple_identity as apple_identity
 
 NOTARY_PROFILE = "adam-controller-notary"
+INPUT_RECEIPT_FIELDS = {
+    "format",
+    "schema",
+    "version",
+    "bundle_id",
+    "minimum_macos",
+    "executable_sha256",
+    "helper_sha256",
+    "architecture",
+    "source_sha",
+    "archive_sha256",
+    "signing",
+}
 MAX_ARCHIVE_ENTRIES = 20_000
 MAX_ARCHIVE_FILE = 512 * 1024 * 1024
 MAX_ARCHIVE_TOTAL = 1024 * 1024 * 1024
@@ -247,11 +261,22 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
     receipt_path = archive.with_suffix(".json")
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
     if (
-        receipt.get("format") != "adamaudio-controller/native-preview-receipt"
+        not isinstance(receipt, dict)
+        or set(receipt) != INPUT_RECEIPT_FIELDS
+        or receipt.get("format") != "adamaudio-controller/native-preview-receipt"
+        or type(receipt.get("schema")) is not int
+        or receipt.get("schema") != 1
         or receipt.get("version") != version
+        or receipt.get("bundle_id") != macos_native.BUNDLE_ID
+        or receipt.get("minimum_macos") != "15.0"
+        or not isinstance(receipt.get("executable_sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", receipt.get("executable_sha256", ""))
+        or not isinstance(receipt.get("helper_sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", receipt.get("helper_sha256", ""))
         or receipt.get("source_sha") != source_sha
         or receipt.get("architecture") not in ("x86_64", "arm64")
         or receipt.get("archive_sha256") != macos_native.digest(archive)
+        or receipt.get("signing") != "ad-hoc"
     ):
         raise ValueError("Native preview input receipt or checksum does not match.")
     if output_folder.exists():
@@ -262,11 +287,14 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
         ):
             raise ValueError("Choose a new or empty notarization output folder.")
     output_folder.mkdir(parents=True, exist_ok=True)
-    fingerprint, team, leaf_sha256, keychain, requirement = signing_environment()
     with tempfile.TemporaryDirectory(prefix="adam-notary-", dir=output_folder) as folder:
         work = Path(folder)
         app = extract_app(archive, work / "input")
+        layout = macos_native.verify_layout(app)
+        if layout != {field: receipt[field] for field in layout}:
+            raise ValueError("Native preview extracted layout does not match its receipt.")
         verify_architecture(app, receipt["architecture"])
+        fingerprint, team, leaf_sha256, keychain, requirement = signing_environment()
         signing_diagnostic.advance_from_environment("object_sign")
         sign(app, fingerprint, keychain, requirement)
         signing_diagnostic.advance_from_environment("notary_submit")
@@ -281,6 +309,9 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
         native("/usr/bin/ditto", "-x", "-k", final, reopened)
         checked = verify_notarized(reopened / app.name, requirement)
         verify_architecture(reopened / app.name, receipt["architecture"])
+        submission_id_sha256 = hashlib.sha256(
+            submission_id.encode("ascii")
+        ).hexdigest()
         evidence = {
             **receipt,
             **checked,
@@ -292,7 +323,7 @@ def notarize(archive: Path, output_folder: Path, version: str, source_sha: str) 
             "team": team,
             "developer_id_leaf_sha256": leaf_sha256,
             "notarization": {
-                "id": submission_id,
+                "id_sha256": submission_id_sha256,
                 "status": "Accepted",
                 "stapled": True,
             },

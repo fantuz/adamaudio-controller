@@ -24,12 +24,24 @@ remain independent. A no-secret `always()` step emits only fixed phase,
 predicate, count and cleanup tokens; malformed state emits the same four-field
 grammar with invalid sentinels.
 
-Raw P8, notary-profile, PyInstaller, Apple tool and private-path output is
-captured behind generic failures. Submission UUIDs remain only in private
-signed evidence. Credential removal, keychain restoration/deletion/lock and
-private-workspace cleanup fail closed. The strict Developer ID, Team/leaf/OID,
-hardened-runtime, notarization, stapling, reopen and final-inventory gates do
-not change.
+Raw P8, notary-profile, Apple tool and private-path output is captured behind
+generic failures. A bounded decoder accepts either the original PKCS#8 PEM or
+one Base64 layer while rejecting malformed, doubled or trailing input. P12,
+key/issuer identifiers, credential removal, keychain deletion/lock and
+private-workspace cleanup fail closed. The raw submission UUID remains
+process-local; only its SHA-256 digest enters transient Actions evidence and is
+omitted from public release assets.
+
+The protected job no longer resolves dependencies or rebuilds the preview. It
+consumes attempt-qualified ZIP/receipt artifacts from the exact successful
+`main` build, independently handles failed-job reruns, rechecks the remote
+branch and tag immediately before secrets, keeps private-draft inspection in
+the preflight/assembly permission boundary and compares extracted helper/executable
+digests before signing. Official producer and protected actions are commit
+pinned. The strict Developer ID Team/leaf/OID pin, hardened runtime,
+notarization, stapling, reopen and final-inventory gates remain. A hashed
+multi-platform dependency lock or attestation is tracked as later
+supply-chain hardening, not claimed by this repair.
 
 The complete six-platform matrix, installers, new private draft, protected
 dual-architecture run, Windows Sandbox acceptance and Intel macOS 15 hands-on
