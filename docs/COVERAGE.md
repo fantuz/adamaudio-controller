@@ -1,5 +1,24 @@
 # Coverage by model, platform and feature
 
+## v4.2.3 · Temporary keychain activation
+
+[Procedure](TESTING.md#v423-temporary-keychain-activation) ·
+[Results](VALIDATION-v4.2.3.csv) ·
+[Tracker #237](https://github.com/fantuz/adamaudio-controller/issues/237)
+
+This patch changes only the protected macOS temporary-keychain search-list
+lifecycle and safe probe phase granularity. Synthetic tests can establish
+argument-safe snapshot, activation, exact restoration, retention on failure,
+operation ordering and bounded diagnostics. They cannot establish that the
+protected identity satisfies the source-controlled certificate pin or that
+Apple accepts, notarizes, staples or launches the preview. Those claims require
+both protected architectures, complete private inventory, Windows Sandbox and
+Intel macOS 15 acceptance for the exact candidate.
+
+No model, control, calibration, external-DSP or transport capability changes.
+Physical speakers, LAN, phone, microphone, playback and acoustics remain
+**NOT RUN**.
+
 ## v4.2.2 · Explicit PKCS#12 identity import
 
 [Procedure](TESTING.md#v422-explicit-pkcs12-identity-import) ·

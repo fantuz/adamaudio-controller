@@ -116,6 +116,7 @@ class AppleSigningIdentityTests(unittest.TestCase):
             folder = Path(temporary)
             metadata = self.metadata(folder)
             calls = []
+            phases = []
 
             def copy_probe(_source, destination):
                 Path(destination).write_bytes(b"probe")
@@ -130,8 +131,16 @@ class AppleSigningIdentityTests(unittest.TestCase):
                 patch.object(identity.shutil, "copy2", side_effect=copy_probe),
                 patch.object(identity, "quiet_run", side_effect=command),
             ):
-                result = identity.verify_probe(folder, metadata)
+                result = identity.verify_probe(folder, metadata, phases.append)
             self.assertEqual(result, hashlib.sha256(b"leaf").hexdigest().upper())
+            self.assertEqual(
+                phases,
+                [
+                    "identity_probe_policy",
+                    "identity_probe_extract",
+                    "identity_probe_pin",
+                ],
+            )
             self.assertIn("--keychain", calls[0][0])
             verification = " ".join(str(value) for value in calls[1][0])
             self.assertIn("anchor apple generic", verification)
@@ -285,7 +294,10 @@ exit 64
                 f"'{Path(sys.executable).as_posix()}' "
                 f"'{(PACKAGING / 'apple_keychain_search.py').as_posix()}' "
                 f"'{snapshot.as_posix()}'; "
-                f"activate_apple_user_keychain '{tool.as_posix()}' '/private/temp keychain'; "
+                f"activate_apple_user_keychain '{tool.as_posix()}' "
+                f"'{Path(sys.executable).as_posix()}' "
+                f"'{(PACKAGING / 'apple_keychain_search.py').as_posix()}' "
+                f"'{snapshot.as_posix()}' '/private/temp keychain'; "
                 f"restore_apple_user_keychains '{tool.as_posix()}' "
                 f"'{Path(sys.executable).as_posix()}' "
                 f"'{(PACKAGING / 'apple_keychain_search.py').as_posix()}' "
@@ -304,7 +316,9 @@ exit 64
             self.assertEqual(
                 log.read_text(encoding="utf-8").splitlines(),
                 [
-                    "SET\t/private/temp keychain",
+                    "SET\t/private/temp keychain"
+                    "\t/Users/runner/login.keychain-db"
+                    "\t/Users/runner/Keychains/with space.keychain-db",
                     "SET\t/Users/runner/login.keychain-db"
                     "\t/Users/runner/Keychains/with space.keychain-db",
                 ],
@@ -355,10 +369,17 @@ exit 64
         with TemporaryDirectory() as temporary:
             folder = Path(temporary)
             tool = self.fake_security(folder)
+            snapshot = folder / "snapshot.json"
+            snapshot.write_text(
+                '["/Users/runner/login.keychain-db"]\n', encoding="utf-8"
+            )
             result = self.run_shell(
                 folder,
                 "source packaging/apple_keychain_search.sh; "
-                f"activate_apple_user_keychain '{tool.as_posix()}' '/private/ephemeral'",
+                f"activate_apple_user_keychain '{tool.as_posix()}' "
+                f"'{Path(sys.executable).as_posix()}' "
+                f"'{(PACKAGING / 'apple_keychain_search.py').as_posix()}' "
+                f"'{snapshot.as_posix()}' '/private/ephemeral'",
                 FAKE_SECURITY_LISTING='"/unused"',
                 FAKE_SECURITY_LOG=(folder / "security.log").as_posix(),
                 FAKE_SECURITY_SET_STATUS="19",
@@ -510,7 +531,10 @@ exit 64
                 f"'{(PACKAGING / 'apple_keychain_search.py').as_posix()}' "
                 f"'{snapshot.as_posix()}'; "
                 "changed=true; "
-                f"activate_apple_user_keychain '{tool.as_posix()}' '/private/ephemeral'; "
+                f"activate_apple_user_keychain '{tool.as_posix()}' "
+                f"'{Path(sys.executable).as_posix()}' "
+                f"'{(PACKAGING / 'apple_keychain_search.py').as_posix()}' "
+                f"'{snapshot.as_posix()}' '/private/ephemeral'; "
                 "false"
             )
             result = self.run_shell(
@@ -523,7 +547,7 @@ exit 64
             self.assertEqual(
                 log.read_text(encoding="utf-8").splitlines(),
                 [
-                    "SET\t/private/ephemeral",
+                    "SET\t/private/ephemeral\t/Users/runner/login.keychain-db",
                     "SET\t/Users/runner/login.keychain-db",
                 ],
             )

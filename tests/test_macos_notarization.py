@@ -959,7 +959,7 @@ class NativeMacNotarizationTests(unittest.TestCase):
                 )
                 self.assertNotEqual(result.returncode, 0)
 
-    def test_signing_script_decodes_material_without_build_or_search_mutation(self):
+    def test_signing_script_decodes_material_without_build_and_restores_search(self):
         script = (_PACKAGING / "apple_keychain_native.sh").read_text(encoding="utf-8")
         self.assertIn('apple_secret_material.py" identifiers', script)
         self.assertIn('apple_secret_material.py" p12', script)
@@ -988,14 +988,34 @@ class NativeMacNotarizationTests(unittest.TestCase):
         for removed in (
             "packaging/portable_cli.py",
             "packaging/macos_native.py",
-            "snapshot_apple_user_keychains",
-            "activate_apple_user_keychain",
-            "restore_before_apple_keychain_delete",
             "restore_apple_user_keychains",
-            "search_list_changed",
             "PYINSTALLER_CODESIGN_IDENTITY",
         ):
             self.assertNotIn(removed, script)
+        for required in (
+            "snapshot_apple_user_keychains",
+            "activate_apple_user_keychain",
+            "restore_before_apple_keychain_delete",
+            "search_list_changed=true",
+            "identity_probe_sign",
+        ):
+            self.assertIn(required, script)
+        self.assertLess(
+            script.index("snapshot_apple_user_keychains"),
+            script.index("search_list_changed=true"),
+        )
+        self.assertLess(
+            script.index("search_list_changed=true"),
+            script.index("activate_apple_user_keychain"),
+        )
+        self.assertLess(
+            script.index("activate_apple_user_keychain"),
+            script.index('select_apple_identity.py" verify-probe'),
+        )
+        self.assertLess(
+            script.index('select_apple_identity.py" verify-probe'),
+            script.index("notarize_macos_native.py"),
+        )
         self.assertIn("trap cleanup EXIT", script)
         self.assertLess(
             script.index("trap cleanup EXIT"), script.index("mark_phase release_context")

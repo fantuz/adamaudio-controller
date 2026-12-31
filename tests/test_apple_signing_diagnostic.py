@@ -37,11 +37,25 @@ class AppleSigningDiagnosticTests(unittest.TestCase):
             "p8_validate",
             "issuer_import",
             "identity_import",
+            "identity_probe_sign",
+            "identity_probe_policy",
+            "identity_probe_extract",
+            "identity_probe_pin",
         ):
             self.assertIn(required, phases)
         self.assertLess(phases.index("p12_decode"), phases.index("p8_decode"))
         self.assertLess(phases.index("p8_decode"), phases.index("p8_validate"))
         self.assertLess(phases.index("issuer_import"), phases.index("identity_import"))
+        self.assertLess(
+            phases.index("identity_probe_sign"), phases.index("identity_probe_policy")
+        )
+        self.assertLess(
+            phases.index("identity_probe_policy"),
+            phases.index("identity_probe_extract"),
+        )
+        self.assertLess(
+            phases.index("identity_probe_extract"), phases.index("identity_probe_pin")
+        )
         for removed in (
             "credential_materialize",
             "credential_validate",

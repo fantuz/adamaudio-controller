@@ -20,8 +20,23 @@ snapshot_apple_user_keychains() {
 }
 
 activate_apple_user_keychain() {
-    local security_tool=$1 keychain=$2
-    if ! "$security_tool" list-keychains -d user -s "$keychain" >/dev/null 2>&1; then
+    local security_tool=$1 python_tool=$2 codec=$3 snapshot=$4 keychain=$5
+    local encoded item
+    local -a command
+    encoded="${snapshot}.activate"
+    : > "$encoded"
+    if ! "$python_tool" "$codec" emit "$snapshot" > "$encoded"; then
+        rm -f "$encoded"
+        return 1
+    fi
+    command=("$security_tool" list-keychains -d user -s "$keychain")
+    while IFS= read -r -d '' item; do
+        if [[ $item != "$keychain" ]]; then
+            command[${#command[@]}]=$item
+        fi
+    done < "$encoded"
+    rm -f "$encoded"
+    if ! "${command[@]}" >/dev/null 2>&1; then
         echo 'Unable to activate the temporary signing keychain.' >&2
         return 1
     fi

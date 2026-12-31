@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 TEAM = re.compile(r"[A-Z0-9]{10}")
@@ -81,7 +82,11 @@ def quiet_run(*args: object, cwd: Path | None = None) -> None:
         raise ValueError(VERIFY_ERROR) from None
 
 
-def verify_probe(work: Path, metadata: Path) -> str:
+def verify_probe(
+    work: Path,
+    metadata: Path,
+    advance_phase: Callable[[str], None] | None = None,
+) -> str:
     fingerprint = os.environ.get("ADAM_DEVELOPER_ID_FINGERPRINT", "")
     team = os.environ.get("APPLE_TEAM_ID", "")
     keychain = Path(os.environ.get("APPLE_KEYCHAIN", ""))
@@ -111,13 +116,19 @@ def verify_probe(work: Path, metadata: Path) -> str:
             keychain,
             probe,
         )
+        if advance_phase is not None:
+            advance_phase("identity_probe_policy")
         quiet_run(
             "/usr/bin/codesign", "--verify", "--strict", f"-R={policy}", probe
         )
+        if advance_phase is not None:
+            advance_phase("identity_probe_extract")
         quiet_run(
             "/usr/bin/codesign", "-d", "--extract-certificates", probe, cwd=work
         )
         actual = hashlib.sha256((work / "codesign0").read_bytes()).hexdigest().upper()
+        if advance_phase is not None:
+            advance_phase("identity_probe_pin")
     except OSError:
         raise ValueError(VERIFY_ERROR) from None
     finally:
@@ -155,7 +166,13 @@ def main() -> int:
         else:
             if args.work is None or args.metadata is None:
                 raise ValueError(VERIFY_ERROR)
-            verify_probe(args.work, args.metadata)
+            import apple_signing_diagnostic as signing_diagnostic
+
+            verify_probe(
+                args.work,
+                args.metadata,
+                signing_diagnostic.advance_from_environment,
+            )
     except ValueError:
         error = {
             "select": SELECT_ERROR,

@@ -83,11 +83,31 @@ uploaded.
 The immutable v4.2.1 tag then passed protected preflight. Its Intel job reached
 the bounded `identity_import` phase, failed with cleanup completed and uploaded
 no signed preview. Apple-silicon was cancelled with zero steps and final
-assembly was skipped. v4.2.2 supplies macOS `security import` with the explicit
-`pkcs12` format for the decoded identity. This leaves the secret boundary and
-all later identity, signing, Apple and cleanup policy unchanged. The change is
-not considered effective until both protected architectures and final assembly
-pass.
+assembly was skipped. v4.2.2 supplied macOS `security import` with the explicit
+`pkcs12` format for the decoded identity. The exact v4.2.2 release commit then
+passed all six hosted builds, both Windows installers, private 30-asset draft
+staging, independent standard-draft verification and protected preflight. Both
+protected Mac jobs progressed past import before reporting
+`phase=identity_probe predicate=failed count=18 cleanup=completed`; neither
+uploaded a signed preview and final assembly was skipped.
+
+That evidence proves that the explicit PKCS#12 import crossed the earlier
+boundary, but it does not prove why the strict probe failed. Source comparison
+with the working Recordbox and Prolink patterns found the strongest concrete
+code defect: ADAM named the temporary keychain explicitly for `codesign` but
+never activated it in the user keychain search list, so strict Apple chain
+policy could not reliably resolve the imported Developer ID G2 intermediate.
+A mismatched imported leaf remains a secondary, unproven possibility. The
+credentials were not changed.
+
+v4.2.3 snapshots the exact user keychain search list, prepends the isolated
+temporary keychain for the protected lifecycle, and restores the exact snapshot
+before deletion. A restore failure fails closed, locks and retains the
+temporary keychain for ephemeral-runner teardown. The former aggregate probe
+is split into bounded signing, policy, leaf-extraction and pin-comparison phases
+so the next safe receipt distinguishes those boundaries without exposing raw
+tool output. The public leaf pin, Team ID, certificate OIDs, G2 intermediate and
+six-secret boundary remain unchanged.
 
 Protected credential, identity, Apple tool, submission and temporary-path
 output stays captured behind fixed diagnostics. Apple's submission UUID remains
@@ -131,9 +151,11 @@ text, malformed DER, a noncanonical key identifier or malformed issuer UUID and 
 existing or linked output path are rejected with fixed diagnostics.
 
 The workflow exposes these secrets only to the signing step and creates only a
-temporary keychain. It does not change the user's keychain search list. Normal
-success and failure paths delete that keychain. If deletion fails, the job
-fails closed, attempts to lock the retained keychain and leaves it only for
+temporary keychain. v4.2.3 records the exact pre-existing user keychain search
+list and prepends only that temporary keychain while the protected signing
+lifecycle is active. It restores the exact snapshot before deleting the
+temporary keychain. If restoration or deletion fails, the job fails closed,
+attempts to lock the retained keychain and leaves it only for
 ephemeral-runner teardown. A ZIP is not stapled directly: staple and verify the
 enclosed app before producing the final ZIP.
 
@@ -146,9 +168,12 @@ and derives the 40-hex SHA-1 fingerprint from that identity without printing its
 inventory.
 
 Derivation is not sufficient by itself. A disposable Mach-O probe is signed
-with the derived identity and explicit keychain. Its strict requirement checks
-Apple's generic anchor, the exact Team OU, the Developer ID G2 issuer OID and
-Developer ID Application leaf OID. The extracted public leaf must match the
+with the derived identity and active temporary keychain. Its strict requirement
+checks Apple's generic anchor, the exact Team OU, the Developer ID G2 issuer
+OID and Developer ID Application leaf OID. v4.2.3 records signing, strict-policy
+verification, leaf extraction and public-pin comparison as four separate
+bounded phases; a successful protected process therefore ends at the exact
+closed ordinal `count=28`. The extracted public leaf must match the
 source-controlled Team ID and DER SHA-256 in
 `packaging/apple_developer_id.json`. The hash is public metadata, not a private
 key or password. It prevents a valid but wrong, stale or newly substituted
@@ -197,9 +222,11 @@ what was tested but do not claim bit-reproducible dependency resolution. A
 dependency lock, SBOM or build attestation remains separate supply-chain
 hardening.
 
-The v4.2.2 candidate continues the qualified SwiftUI **Preview** plan alongside
-the existing PySide macOS download. Publication still requires the complete
-private draft, Windows Sandbox acceptance and the Intel macOS 15 hands-on pass.
+The v4.2.3 candidate continues the qualified SwiftUI **Preview** plan alongside
+the existing PySide macOS download. Publication still requires both protected
+architectures to report
+`phase=complete predicate=passed count=28 cleanup=completed`, complete private
+draft assembly, Windows Sandbox acceptance and the Intel macOS 15 hands-on pass.
 This does not replace the PySide fallback. Live A7V control, calibration,
 phone, microphone and playback belong to later native milestones and retain
 the existing Python safety engine.
