@@ -16,6 +16,23 @@ because it was skipped. Do not open protected logs or infer whether the
 combined probe failed while signing, checking policy, extracting the leaf or
 comparing the pin.
 
+Retain PR run 52952240026 as **NOT RUN** after its deliberate supersession for
+the private-draft notes repair. Retain run 52954224425 as **FAIL**: four
+Windows/Linux platforms passed, Apple-silicon executed zero steps before an
+allocation cancellation, and Intel exposed both the recurring hosted OpenSSL
+library defect and a candidate harness defect. The fake protected-process
+helper used Bash-4 uppercase expansion, which macOS Bash 3.2 rejects. Use
+portable event labels, statically reject `${name^^}` and `${name,,}` syntax,
+then require a fresh exact-head run; do not reuse the four earlier passes for a
+changed candidate.
+
+Immediately after dependency installation on each hosted Mac, import the public
+`cryptography.x509` API and the `x509` symbol from the compiled
+`cryptography.hazmat.bindings._rust` extension. This preflight must run before
+Swift and the full Python suite, so a broken runner library fails in seconds
+and an affected-job retry selects the configured macOS 26 image. Do not install
+or symlink another OpenSSL and do not skip or weaken TLS tests.
+
 Run the lifecycle and bounded-phase regression first:
 
 ```sh

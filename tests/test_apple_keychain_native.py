@@ -251,7 +251,8 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
                                     "$packaging/apple_signing_diagnostic.py" \
                                     phase "$ADAM_SIGNING_RECEIPT" "$phase" \
                                     >/dev/null || exit 1
-                                printf '%s\n' "${{phase^^}}" >> "$FAKE_EVENT_LOG"
+                                printf 'PROBE_PHASE\t%s\n' "$phase" \
+                                    >> "$FAKE_EVENT_LOG"
                                 [[ ${{FAKE_FAILURE:-}} != "$phase" ]] || exit 1
                             done
                         else
@@ -264,7 +265,7 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
                             "$real_python" "$packaging/apple_signing_diagnostic.py" \
                                 phase "$ADAM_SIGNING_RECEIPT" "$phase" \
                                 >/dev/null || exit 1
-                            printf 'NOTARIZE_%s\n' "${{phase^^}}" \
+                            printf 'NOTARIZE_PHASE\t%s\n' "$phase" \
                                 >> "$FAKE_EVENT_LOG"
                             [[ ${{FAKE_FAILURE:-}} != "notarize_$phase" ]] || exit 1
                         done
@@ -384,18 +385,24 @@ class AppleKeychainNativeHarnessTests(unittest.TestCase):
         self.assertLess(events.index("SNAPSHOT"), events.index(activation))
         self.assertLess(events.index(activation), events.index("PROBE_SIGN"))
         self.assertLess(
-            events.index("IDENTITY_PROBE_PIN"),
-            events.index("NOTARIZE_INPUT_RECEIPT"),
+            events.index("PROBE_PHASE\tidentity_probe_pin"),
+            events.index("NOTARIZE_PHASE\tinput_receipt"),
         )
         restore = (
             "SET\t/Users/runner/login.keychain-db"
             "\t/Users/runner/Keychains/with space.keychain-db"
         )
-        self.assertLess(events.index("NOTARIZE_COMPLETE"), events.index(restore))
+        self.assertLess(
+            events.index("NOTARIZE_PHASE\tcomplete"), events.index(restore)
+        )
         self.assertLess(events.index(restore), events.index(next(
             event for event in events if event.startswith("DELETE\t")
         )))
         self.assert_no_canaries(result)
+
+    def test_fake_helpers_remain_compatible_with_macos_bash_3(self):
+        source = (self.fake_bin / "python3").read_text(encoding="utf-8")
+        self.assertNotRegex(source, r"\$\{[^}]+(?:\^\^|,,)\}")
 
     def test_fixed_receipts_cover_early_and_phase_failures(self):
         cases = (
