@@ -62,7 +62,11 @@ Stage a new private 30-asset draft, create a new immutable v4.2.3 tag and pass
 tag/source/draft preflight. Both protected architectures must independently
 sign, verify the pinned identity, reach Apple acceptance, staple and reopen.
 Final assembly must verify the exact 34-asset private inventory, aliases,
-manifest, checksums and minimal notarization evidence.
+manifest, checksums and minimal notarization evidence. After upload verification,
+recheck the exact remote main, lightweight tag and private-draft target before
+replacing the earlier 30-asset draft text with the generated complete notes.
+Re-read the release and reject a public release, target change or body that is
+not logically identical to `build/release-notes.md`.
 
 Only that unchanged complete draft proceeds to isolated Windows Sandbox x64
 clean-install/upgrade acceptance and the Intel MacBook Pro macOS 15 Gatekeeper,
