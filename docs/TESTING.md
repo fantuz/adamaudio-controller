@@ -75,6 +75,25 @@ every required row passes, and independently re-download and hash all public
 assets. Physical monitors, LAN, phone, microphone, playback and acoustics
 remain **NOT RUN**.
 
+### v4.2.5 source/workflow checkpoint
+
+PR run [53026245818](https://github.com/fantuz/adamaudio-controller/actions/runs/53026245818)
+tested exact source/workflow head `743a8b03d09e0c12609a8e723fd384923c696179`.
+Attempt 1 passed Windows x64/ARM64, Ubuntu x64/ARM64 and macOS ARM64. The
+Intel macOS 15 image retained its known early TLS-library failure before any
+project test or package step; the compiled `cryptography` extension referenced
+a missing Homebrew OpenSSL library. The affected-job-only attempt 2 used the
+configured `macos-26-intel` fallback and passed.
+
+All six platforms completed **1,771 tests**. Both Mac lanes passed the native
+keychain smoke with `phase=complete predicate=passed cleanup=completed`, the
+packaged-helper Swift suite with 8/8 tests and the new real-`ditto` input check
+with `Native preview input verification completed.` Both Windows installers
+also passed; release-draft staging correctly skipped on the pull request. The
+results-only successor commit must repeat the exact-head matrix before merge.
+Exact-main draft staging, protected signing, Windows Sandbox and physical Intel
+macOS 15 acceptance remain **NOT RUN**.
+
 ## v4.2.4 fresh-inode signing probe
 
 [Release/repair tracker #239](https://github.com/fantuz/adamaudio-controller/issues/239) ·
