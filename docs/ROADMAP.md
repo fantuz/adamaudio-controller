@@ -1,5 +1,61 @@
 # ADAM Controller roadmap
 
+## v4.2.6 · Exact public-v3.9.1 Windows upgrade cleanup
+
+[Milestone 36](https://github.com/fantuz/adamaudio-controller/milestone/36) ·
+[Cleanup #246](https://github.com/fantuz/adamaudio-controller/issues/246) ·
+[Release tracker #247](https://github.com/fantuz/adamaudio-controller/issues/247) ·
+[Retained v4.2.5 tracker #242](https://github.com/fantuz/adamaudio-controller/issues/242) ·
+[Procedure](TESTING.md#v426-windows-upgrade-cleanup) ·
+[Candidate results](VALIDATION-v4.2.6.csv)
+
+The immutable v4.2.5 tag points to exact release commit
+`7ebdac4dd2fa2a5dea9b6104b3f92583859e526a`. Exact-main run 53080100962
+attempt 2 passed all six hosted platforms, both Windows installers and private
+standard-draft staging. Protected run 53085430266 passed on Intel and Apple
+silicon with
+`phase=complete predicate=passed count=33 cleanup=completed`. Independent
+verification matched the complete private 34-asset draft, 16 manifest records,
+33 checksum lines and both Accepted, stapled native records. The tag and private
+draft remain unchanged and unpublished.
+
+A fresh, network-disabled Windows Sandbox v4.2.5 install passed 28 of 28 local
+checks. All six staged asset hashes agreed, all 375 portable files matched
+byte-for-byte, uninstall completed in 528 ms and an unrelated setting remained.
+A separate fresh Sandbox upgrade from the public v3.9.1 x64 installer passed 19
+checks through registration, Demo preservation, startup, both CLI entry points,
+self-test and `verify-install` (`checked=374`), then correctly failed release
+qualification: exact payload comparison found 27 obsolete v3.9.1-only runtime
+files still under `_internal/`. Cleanup after the failed test completed. These
+are separate retained **PASS** and **FAIL** results; the clean result does not
+override the upgrade failure.
+
+v4.2.6 adds a reviewed predecessor manifest for each Windows architecture: 27
+x64 paths and 26 ARM64 paths. The manifests cover only installer-owned
+v3.9.1-only runtime files: NumPy 2.5.5 metadata and licences, the old
+architecture-specific OpenBLAS payload and, on x64 only,
+`api-ms-win-crt-private-l1-1-0.dll`. Cleanup runs only when Windows registration
+reports exactly v3.9.1 and the canonical install root, architecture,
+uninstaller identity, predecessor manifest and every target hash all agree.
+All validation completes before the first deletion. A missing, changed,
+damaged or reparse-linked target fails without deleting anything. No wildcard,
+recursive directory or best-effort cleanup is permitted.
+
+User-created `adam_controller.yaml` and `recorder.html` exports are outside
+both installer inventories and must remain byte-for-byte unchanged. Demo mode
+and unrelated preferences must also survive. A clean install and an upgrade
+from v4.2.5 do not enter the public-v3.9.1 cleanup path.
+
+Issue #246 closes only after source and packaged negative cases, both
+architecture manifests and fail-before-delete behavior pass. Issue #247 still
+requires exact-head review and six-platform CI, both Windows installers,
+network-disabled Sandbox clean, v3.9.1-to-v4.2.6 and v4.2.5-to-v4.2.6 cases,
+export and preference preservation, exact-main CI, verified private standard
+and complete drafts, a fresh immutable tag, protected dual-architecture
+receipt count 33, and physical Intel macOS 15 Gatekeeper, visible Swift Preview
+and stapling acceptance before publication. Hardware, LAN, phone, microphone,
+playback and acoustics remain **NOT RUN**.
+
 ## v4.2.5 · Reviewed native-input receipt and archive verification
 
 [Milestone 35](https://github.com/fantuz/adamaudio-controller/milestone/35) ·
@@ -42,13 +98,16 @@ validates the real archive and receipt with the shared protected-input
 validator before upload. The protected verifier remains fail-closed and the
 current dedicated certificate and notarization key remain unchanged.
 
-Publication still requires exact-head and exact-main six-platform CI, both
-Windows installers, an independently verified private 30-asset draft, a fresh
-immutable tag, protected dual-architecture completion at
-`phase=complete predicate=passed count=33 cleanup=completed`, complete 34-asset
-draft verification, Windows Sandbox and physical Intel macOS 15 acceptance.
-Monitor, LAN, phone, microphone, playback and acoustic checks remain
-**NOT RUN**.
+The later exact v4.2.5 release revision completed exact-main six-platform CI,
+both Windows installers, private standard-draft verification, protected
+dual-architecture signing at count 33 and complete private 34-asset draft
+verification. Its fresh Windows Sandbox install passed, while the separate
+public-v3.9.1 upgrade failed exact payload comparison because obsolete
+installer-owned runtime files remained. Physical Intel macOS 15 acceptance was
+not completed. The immutable tag and private drafts remain unpublished; they
+will not be rewritten or relabelled. v4.2.6 carries the Windows repair and new
+release gates. Monitor, LAN, phone, microphone, playback and acoustic checks
+remain **NOT RUN**.
 
 ## v4.2.4 · Fresh-inode signing probe and native keychain smoke
 

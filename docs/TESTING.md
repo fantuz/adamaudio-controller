@@ -2,6 +2,141 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v4.2.6 Windows upgrade cleanup
+
+[Milestone 36](https://github.com/fantuz/adamaudio-controller/milestone/36) ·
+[Cleanup #246](https://github.com/fantuz/adamaudio-controller/issues/246) ·
+[Release tracker #247](https://github.com/fantuz/adamaudio-controller/issues/247) ·
+[Retained v4.2.5 tracker #242](https://github.com/fantuz/adamaudio-controller/issues/242) ·
+[Candidate results](VALIDATION-v4.2.6.csv)
+
+Preserve immutable tag `v4.2.5`, exact release commit
+`7ebdac4dd2fa2a5dea9b6104b3f92583859e526a` and its complete private draft.
+Do not rewrite, retag, relabel or publish v4.2.5. Retain exact-main run
+53080100962 attempt 2, protected run 53085430266 and its two exact
+`phase=complete predicate=passed count=33 cleanup=completed` receipts. The
+private complete draft contains 34 assets, 16 manifest records and 33 checksum
+lines; both native records are Accepted and stapled. This evidence remains
+private historical input, not permission to publish v4.2.5.
+
+### Retained Windows failure and control
+
+Keep the two v4.2.5 Sandbox sessions as separate results:
+
+- **Clean-install control — PASS.** A fresh network-disabled Sandbox passed
+  28/28 checks. Six staged asset hashes agreed, all 375 portable files matched
+  byte-for-byte, uninstall completed in 528 ms and an unrelated setting was
+  preserved.
+- **Public v3.9.1 upgrade — FAIL.** A separate fresh Sandbox passed 19 checks
+  through registration, Demo preservation, startup, bundled and standalone CLI
+  models/self-test and `verify-install` (`checked=374`). Exact payload
+  comparison then found 27 obsolete v3.9.1-only x64 runtime paths. Failure
+  cleanup completed.
+
+Do not convert the clean PASS into an upgrade PASS. The local main-PC clean
+installation is additional clean-path evidence only. User-created
+`adam_controller.yaml` and `recorder.html` are outside the v3.9.1 and v4.2.5
+installer inventories; preserve them as user data rather than reporting them
+as product residue.
+
+### Exact predecessor boundary
+
+The public v3.9.1 release source is exact commit
+`b021823e04c5931d33a347e4defe899075311f97`. Cleanup has exactly two reviewed
+architecture manifests:
+
+| Setup architecture | Obsolete paths | Public-v3.9.1 installation-manifest SHA-256 |
+| --- | ---: | --- |
+| x64 (`x86_64`) | 27 | `7f12b53467ef73cec3942f19efe5ede768a1ae02a4246e73a0de9fbd58bc02cc` |
+| ARM64 | 26 | `96fc882acf9696ee170f46d779c6b7edb899e2abe6bc6849f4301ae6c2eea3eb` |
+
+Every obsolete path is under `_internal/`, with exact size and SHA-256 in the
+reviewed architecture file. They comprise obsolete NumPy 2.5.5 metadata and
+licence files, the old architecture-specific OpenBLAS payload and, only on
+x64, `api-ms-win-crt-private-l1-1-0.dll`.
+
+Before removing any target, require all of the following:
+
+1. Windows uninstall registration reports exactly version `3.9.1` for ADAM
+   Controller and resolves to the expected canonical install root.
+2. The running Setup architecture matches the selected predecessor manifest.
+3. The registered uninstaller identity, exact predecessor inventory and every
+   obsolete target's expected SHA-256 agree with the reviewed data.
+4. The root, parents and targets are ordinary in-root paths, not reparse points,
+   links, substitutions or paths that escape through canonicalization.
+5. Every required target exists exactly as reviewed. Missing, altered, damaged
+   or unexpected state aborts the upgrade before the first delete.
+
+Do not use wildcards, discover candidates by pattern, run the old executable or
+continue after a failed preflight. The deletion phase may address only the
+prevalidated manifest entries. A negative test must snapshot the complete
+target set first, induce one failure and prove that every target byte remains
+after rejection.
+
+### Focused and packaged checks
+
+Run the focused source suite named by issue #246 before the complete regression.
+Cover both manifests, version and architecture selection, registration and
+uninstaller mismatches, canonical-root rejection, missing and changed targets,
+wrong hashes, files outside the install root, reparse points and a simulated
+failure on the first and last manifest entries. Prove that clean installs,
+same-version repair and v4.2.5 upgrades cannot select the v3.9.1 cleanup path.
+
+Repeat the same safety cases against the packaged Setup helper or an equivalent
+frozen boundary. Preserve the first failure and the corrected retest in
+[the v4.2.6 results sheet](VALIDATION-v4.2.6.csv). Then run lint, documentation
+links, the complete offline suite, packaged startup, both CLIs, installer repair
+and uninstall diagnostics. Record actual counts only after each run; an unrun
+case remains **NOT RUN**.
+
+### Isolated Windows acceptance
+
+Use fresh Windows Sandbox instances with external networking and input
+redirection disabled. Stage exact hashes before starting each case.
+
+1. **Clean v4.2.6 x64.** Install with Demo off, check registration, exact
+   payload, startup, models, self-test and `verify-install`; repair, uninstall
+   and prove immediate residue absent while an unrelated sentinel remains.
+2. **Public v3.9.1 x64 → v4.2.6.** Install the unchanged public v3.9.1 asset,
+   create deterministic Demo and unrelated-preference sentinels plus
+   `adam_controller.yaml` and `recorder.html` exports, then upgrade. Require all
+   27 reviewed obsolete paths absent, the exact v4.2.6 payload present, both
+   exports byte-identical, preferences preserved, startup/CLI/integrity checks
+   passing, and uninstall clean.
+3. **Public v3.9.1 ARM64 → v4.2.6.** On native Windows ARM64, repeat the same
+   procedure against the 26-path ARM64 manifest. A Setup build or x64 emulation
+   is not execution evidence.
+4. **v4.2.5 → v4.2.6.** Upgrade the exact private v4.2.5 Windows candidate and
+   prove the v3.9.1 cleanup path was not entered. Require payload, Demo,
+   preferences, exports, startup, CLIs, repair and uninstall to pass.
+5. **Fail before delete.** In an isolated copy of each predecessor layout,
+   alter one gated identity or target at a time. Require a clear refusal and a
+   byte-for-byte unchanged target snapshot after every rejection.
+
+Never add a preserved export to the installer payload comparison. Record it in
+the export-preservation case. A successful x64 case does not pass ARM64.
+
+### Release gates
+
+Issue #246 may close only after the exact implementation and fail-before-delete
+checks pass for both manifests. Under issue #247, publication additionally
+requires:
+
+- independent complete-diff review, exact-head CI and all six hosted platforms;
+- both Windows installers and the isolated acceptance cases above;
+- a release commit on `main` with exact-main CI and private standard-draft
+  verification;
+- a fresh immutable v4.2.6 tag, protected Intel and Apple-silicon completion at
+  `phase=complete predicate=passed count=33 cleanup=completed`, and independent
+  verification of the complete 34-asset private draft; and
+- physical Intel macOS 15 Gatekeeper, visible SwiftUI Preview, accessibility,
+  recovery and stapling acceptance before unchanged verified bytes are made
+  public and independently downloaded again.
+
+Do not infer v4.2.6 results from retained v4.2.5 evidence. Hardware, A7V or
+subwoofer LAN, physical phone, microphone, playback and acoustic checks remain
+**NOT RUN**.
+
 ## v4.2.5 reviewed native input
 
 [Milestone 35](https://github.com/fantuz/adamaudio-controller/milestone/35) ·

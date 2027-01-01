@@ -1,5 +1,41 @@
 # Coverage by model, platform and feature
 
+## v4.2.6 · Public-v3.9.1 Windows upgrade cleanup
+
+[Procedure](TESTING.md#v426-windows-upgrade-cleanup) ·
+[Results](VALIDATION-v4.2.6.csv) ·
+[Cleanup #246](https://github.com/fantuz/adamaudio-controller/issues/246) ·
+[Release tracker #247](https://github.com/fantuz/adamaudio-controller/issues/247)
+
+This patch changes only the Windows installer boundary for an exact public
+v3.9.1 predecessor. It does not add a model, control, calibration, transport or
+external-DSP capability. The x64 and ARM64 allowlists contain 27 and 26
+reviewed installer-owned `_internal/` paths respectively. The architecture
+difference is the old runtime payload: each has its own OpenBLAS file and x64
+alone has `api-ms-win-crt-private-l1-1-0.dll`.
+
+Synthetic and packaged negative tests can establish exact version and
+architecture gating, hash and identity checking, reparse refusal and
+fail-before-delete behavior. They cannot establish a real Windows upgrade. A
+network-disabled Windows Sandbox x64 upgrade from the unchanged public v3.9.1
+installer and a native Windows ARM64 upgrade are separate required cases. A
+clean install and a v4.2.5 upgrade are controls and must not enter the cleanup
+path.
+
+User-created `adam_controller.yaml` and `recorder.html` exports are not
+installer payload. The upgrade must preserve them byte-for-byte, along with
+Demo and unrelated preferences, while removing every reviewed obsolete runtime
+target. Export preservation and exact product payload comparison are recorded
+as different assertions.
+
+The v4.2.5 clean Windows Sandbox result remains a PASS; its separate public
+v3.9.1 upgrade remains a FAIL. The immutable v4.2.5 tag and verified private
+draft stay unpublished. v4.2.6 publication remains gated by issue #247,
+including exact-head and exact-main CI, both Windows installers and upgrade
+architectures, verified private inventories, protected dual-architecture count
+33 and physical Intel macOS 15 visible acceptance. Physical speakers, LAN,
+phone, microphone, playback and acoustics remain **NOT RUN**.
+
 ## v4.2.5 · Reviewed native-input verification
 
 [Procedure](TESTING.md#v425-reviewed-native-input) ·

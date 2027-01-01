@@ -37,9 +37,18 @@ $output = Join-Path $root 'installers'
 $null = New-Item -ItemType Directory -Path $output -Force
 $work = Join-Path $root ('build\windows-' + [Guid]::NewGuid().ToString('N'))
 $scriptFile = Join-Path $PSScriptRoot 'windows.iss'
+$upgradeGenerator = Join-Path $PSScriptRoot 'windows_upgrade.py'
 $targets = @{
-    arm64  = @{ Inno = 'arm64'; Machine = 0xAA64 }
-    x86_64 = @{ Inno = 'x64compatible'; Machine = 0x8664 }
+    arm64  = @{
+        Inno = 'arm64'
+        Machine = 0xAA64
+        Upgrade = (Join-Path $PSScriptRoot 'windows_upgrade_v391_arm64.json')
+    }
+    x86_64 = @{
+        Inno = 'x64compatible'
+        Machine = 0x8664
+        Upgrade = (Join-Path $PSScriptRoot 'windows_upgrade_v391_x86_64.json')
+    }
 }
 foreach ($arch in 'arm64', 'x86_64') {
     $name = "ADAM-Controller-$version-windows-$arch"
@@ -55,8 +64,20 @@ foreach ($arch in 'arm64', 'x86_64') {
             throw "Missing $file in $zip"
         }
     }
+    $upgradeDeleteInclude = Join-Path $stage 'upgrade-delete.iss'
+    $upgradeCodeInclude = Join-Path $stage 'upgrade-code.iss'
+    & python $upgradeGenerator $targets[$arch].Upgrade `
+        (Join-Path $payload 'installation.json') $version `
+        $upgradeDeleteInclude $upgradeCodeInclude
+    if ($LASTEXITCODE -ne 0 -or
+        !(Test-Path -LiteralPath $upgradeDeleteInclude -PathType Leaf) -or
+        !(Test-Path -LiteralPath $upgradeCodeInclude -PathType Leaf)) {
+        throw "Failed to generate reviewed upgrade inputs for $arch."
+    }
     & $iscc /Q "/DAppRelease=$version" "/DTargetArch=$($targets[$arch].Inno)" `
-        "/DOutputFolder=$output" "/DArchiveName=$name" "/DPayload=$payload" $scriptFile
+        "/DOutputFolder=$output" "/DArchiveName=$name" "/DPayload=$payload" `
+        "/DUpgradeDeleteInclude=$upgradeDeleteInclude" `
+        "/DUpgradeCodeInclude=$upgradeCodeInclude" $scriptFile
     $installer = Join-Path $output "$name-setup.exe"
     if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $installer -PathType Leaf)) {
         throw "Failed to compile $installer"
@@ -267,6 +288,112 @@ function Assert-Installation([string]$ExpectedStatus, [int]$ExpectedExit) {
     }
 }
 
+function Assert-ExactInstalledPayload([string]$Root, [string[]]$AllowedExtras) {
+    $manifestPath = Join-Path $Root 'installation.json'
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    if ($manifest.schema -ne 1 -or $manifest.version -cne $version -or
+        $manifest.platform -cne 'windows') {
+        throw 'Installed payload manifest identity is invalid.'
+    }
+    $expected = [Collections.Generic.HashSet[string]]::new(
+        [StringComparer]::OrdinalIgnoreCase
+    )
+    foreach ($entry in $manifest.files.PSObject.Properties) {
+        $relative = [string]$entry.Name
+        if ($relative -match '\\' -or [IO.Path]::IsPathRooted($relative) -or
+            $relative -eq '..' -or $relative.StartsWith('../', [StringComparison]::Ordinal) -or
+            $relative.Contains('/../')) {
+            throw 'Installed payload manifest contains an unsafe path.'
+        }
+        $windowsRelative = $relative.Replace('/', [IO.Path]::DirectorySeparatorChar)
+        if (!$expected.Add($windowsRelative)) { throw 'Installed payload path collision.' }
+        $path = Join-Path $Root $windowsRelative
+        if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
+            throw 'Installed payload file is missing.'
+        }
+        $file = Get-Item -LiteralPath $path -Force
+        if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint -or
+            $file.Length -ne [int64]$entry.Value.size -or
+            ![string]::Equals(
+                (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash,
+                [string]$entry.Value.sha256,
+                [StringComparison]::OrdinalIgnoreCase
+            )) {
+            throw 'Installed payload file does not match its manifest.'
+        }
+    }
+    $null = $expected.Add('installation.json')
+    foreach ($extra in $AllowedExtras) {
+        if ([IO.Path]::IsPathRooted($extra) -or $extra.Contains('..') -or
+            $extra.Contains('/') -or $extra.Contains('\')) {
+            throw 'Allowed payload extra is unsafe.'
+        }
+        $null = $expected.Add($extra)
+    }
+
+    $visited = 0
+    Get-ChildItem -LiteralPath $Root -Force -Recurse -ErrorAction Stop | ForEach-Object {
+        $visited++
+        if ($visited -gt 4096) { throw 'Installed payload enumeration exceeded its bound.' }
+        if ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw 'Installed payload contains a reparse point.'
+        }
+        if ($_.PSIsContainer) { return }
+        $relative = [IO.Path]::GetRelativePath($Root, $_.FullName)
+        if (!$expected.Contains($relative) -and $relative -notmatch '^unins000\.(dat|exe|msg)$') {
+            throw "Installed payload contains unexpected file $relative"
+        }
+    }
+    foreach ($relative in $expected) {
+        if (!(Test-Path -LiteralPath (Join-Path $Root $relative) -PathType Leaf)) {
+            throw 'An expected installed payload file is missing.'
+        }
+    }
+}
+
+function Wait-PreservedExports(
+    [string]$Root,
+    [string]$ExpectedRoot,
+    [string]$RegistrationKey,
+    [hashtable]$ExpectedHashes,
+    [int]$TimeoutMilliseconds,
+    [int]$PollMilliseconds
+) {
+    $allowed = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($relative in $ExpectedHashes.Keys) { $null = $allowed.Add("product:$relative") }
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $state = Get-UninstallResidue `
+        $Root $ExpectedRoot $RegistrationKey $watch $TimeoutMilliseconds
+    Write-UninstallResidue 'Immediate upgrade uninstall residue' $state
+    while ($watch.ElapsedMilliseconds -lt $TimeoutMilliseconds) {
+        $unexpected = @($state.Filesystem | Where-Object { !$allowed.Contains($_) })
+        if ($unexpected.Count -eq 0 -and !$state.RegistrationPresent) { break }
+        Start-Sleep -Milliseconds $PollMilliseconds
+        $state = Get-UninstallResidue `
+            $Root $ExpectedRoot $RegistrationKey $watch $TimeoutMilliseconds
+    }
+    $watch.Stop()
+    $unexpected = @($state.Filesystem | Where-Object { !$allowed.Contains($_) })
+    if ($unexpected.Count -ne 0 -or $state.RegistrationPresent) {
+        Write-UninstallResidue 'Persistent upgrade uninstall residue' $state
+        throw 'Upgrade uninstall left product files or registration.'
+    }
+    foreach ($relative in $ExpectedHashes.Keys) {
+        $path = Join-Path $Root $relative
+        if (!(Test-Path -LiteralPath $path -PathType Leaf) -or
+            (Get-Item -LiteralPath $path -Force).Attributes -band
+                [IO.FileAttributes]::ReparsePoint -or
+            ![string]::Equals(
+                (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash,
+                [string]$ExpectedHashes[$relative],
+                [StringComparison]::OrdinalIgnoreCase
+            )) {
+            throw 'A preserved export changed during uninstall.'
+        }
+    }
+    Write-Host 'Upgrade uninstall removed product files and preserved both exports.'
+}
+
 $installDir = Join-Path $env:RUNNER_TEMP ('adam-controller-smoke-' + [Guid]::NewGuid().ToString('N'))
 if (Test-Path -LiteralPath $installDir) { throw 'Temporary install directory must be new.' }
 $expectedInstallRoot = [IO.Path]::GetFullPath($installDir)
@@ -342,3 +469,105 @@ try {
 Wait-UninstallCleanup $installDir $expectedInstallRoot $uninstallRegistration 15000 250
 Assert-DemoPreference 0
 Write-Host "Verified x64 install, GUI, CLI, missing notice, same-version repair and uninstall for $version"
+
+$predecessorVersion = '3.9.1'
+$predecessorHash = '20cbc0742931b401a334406f87c9e857ab0a6e740c95f08fadf5b2e960091a93'
+$predecessorSetup = Join-Path $env:RUNNER_TEMP 'ADAM-Controller-3.9.1-windows-x86_64-setup.exe'
+$predecessorUri = 'https://github.com/fantuz/adamaudio-controller/releases/download/v3.9.1/ADAM-Controller-3.9.1-windows-x86_64-setup.exe'
+$oldProgressPreference = $ProgressPreference
+try {
+    $ProgressPreference = 'SilentlyContinue'
+    Invoke-WebRequest -Uri $predecessorUri -OutFile $predecessorSetup
+} finally {
+    $ProgressPreference = $oldProgressPreference
+}
+if (!(Test-Path -LiteralPath $predecessorSetup -PathType Leaf) -or
+    ![string]::Equals(
+        (Get-FileHash -LiteralPath $predecessorSetup -Algorithm SHA256).Hash,
+        $predecessorHash,
+        [StringComparison]::OrdinalIgnoreCase
+    )) {
+    throw 'The public v3.9.1 installer does not match its pinned SHA-256.'
+}
+
+$installDir = Join-Path $env:RUNNER_TEMP ('adam-controller-upgrade-' + [Guid]::NewGuid().ToString('N'))
+$expectedInstallRoot = [IO.Path]::GetFullPath($installDir).TrimEnd([char[]]@(
+    [IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar
+))
+$gui = Join-Path $installDir 'ADAM Controller.exe'
+$cli = Join-Path $installDir 'adamctl.exe'
+$uninstall = Join-Path $installDir 'unins000.exe'
+$setupArguments = $silent + @(
+    '/NOICONS', '/NOCLOSEAPPLICATIONS', '/NORESTARTAPPLICATIONS', ('/DIR="{0}"' -f $installDir)
+)
+$exports = @{
+    'adam_controller.yaml' = [Text.Encoding]::UTF8.GetBytes("profile: hosted-upgrade`n")
+    'recorder.html' = [Text.Encoding]::UTF8.GetBytes("<!doctype html><title>hosted-upgrade</title>`n")
+}
+$exportHashes = @{}
+$exportsSeeded = $false
+$previousPlatform = $env:QT_QPA_PLATFORM
+try {
+    Invoke-InstallerCheck $predecessorSetup ($setupArguments + '/DEMO=1')
+    Assert-UninstallRegistration $uninstallRegistration $uninstall $predecessorVersion
+    Assert-DemoPreference 1
+    New-ItemProperty -LiteralPath $preferences -Name upgradeSentinel -PropertyType String `
+        -Value 'preserve-public-v391' -Force | Out-Null
+    foreach ($relative in $exports.Keys) {
+        $path = Join-Path $installDir $relative
+        [IO.File]::WriteAllBytes($path, [byte[]]$exports[$relative])
+        $exportHashes[$relative] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+    }
+    $exportsSeeded = $true
+
+    Invoke-InstallerCheck $setup $setupArguments
+    Assert-UninstallRegistration $uninstallRegistration $uninstall $version
+    Assert-DemoPreference 1
+    if ((Get-ItemPropertyValue -LiteralPath $preferences -Name upgradeSentinel) -cne
+        'preserve-public-v391') {
+        throw 'Upgrade did not preserve the unrelated preference.'
+    }
+    foreach ($relative in $exportHashes.Keys) {
+        if (![string]::Equals(
+                (Get-FileHash -LiteralPath (Join-Path $installDir $relative) -Algorithm SHA256).Hash,
+                [string]$exportHashes[$relative],
+                [StringComparison]::OrdinalIgnoreCase
+            )) {
+            throw 'Upgrade changed a user export.'
+        }
+    }
+    $obsolete = Get-Content -LiteralPath $targets.x86_64.Upgrade -Raw | ConvertFrom-Json
+    foreach ($record in $obsolete.files) {
+        if (Test-Path -LiteralPath (Join-Path $installDir $record.path)) {
+            throw 'Upgrade retained a reviewed obsolete v3.9.1 runtime file.'
+        }
+    }
+    Assert-ExactInstalledPayload $installDir ([string[]]$exports.Keys)
+    $env:QT_QPA_PLATFORM = 'offscreen'
+    Invoke-InstallerCheck $gui @('--smoke-test')
+    $reported = & $cli --version
+    if ($LASTEXITCODE -ne 0 -or $reported -ne $version) { throw 'Upgraded CLI version mismatch.' }
+    Assert-Installation 'ok' 0
+    Write-Host 'Verified public v3.9.1 upgrade, exact cleanup, Demo and user-data preservation.'
+} finally {
+    $env:QT_QPA_PLATFORM = $previousPlatform
+    if (Test-Path -LiteralPath $uninstall -PathType Leaf) {
+        Invoke-InstallerCheck $uninstall $silent
+    }
+    if ($exportsSeeded) {
+        Wait-PreservedExports `
+            $installDir $expectedInstallRoot $uninstallRegistration $exportHashes 15000 250
+        foreach ($relative in $exportHashes.Keys) {
+            [IO.File]::Delete((Join-Path $installDir $relative))
+        }
+        [IO.Directory]::Delete($installDir, $false)
+    } else {
+        Wait-UninstallCleanup $installDir $expectedInstallRoot $uninstallRegistration 15000 250
+    }
+}
+Assert-DemoPreference 1
+if ((Get-ItemPropertyValue -LiteralPath $preferences -Name upgradeSentinel) -cne
+    'preserve-public-v391') {
+    throw 'Upgrade uninstall did not preserve the unrelated preference.'
+}
+Write-Host "Verified hosted public v3.9.1 to v$version upgrade and uninstall preservation"

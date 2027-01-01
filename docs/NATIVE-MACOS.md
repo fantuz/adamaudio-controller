@@ -161,6 +161,28 @@ mock-only gap without claiming protected credential validity. The public leaf
 pin, Team ID, certificate OIDs, G2 intermediate and six-secret boundary remain
 unchanged.
 
+The immutable v4.2.5 tag points to
+`7ebdac4dd2fa2a5dea9b6104b3f92583859e526a`. Exact-main run 53080100962
+attempt 2 passed all six hosted platforms, both Windows installers and private
+standard-draft staging. Protected run 53085430266 completed on Intel and Apple
+silicon with the exact bounded receipt
+`phase=complete predicate=passed count=33 cleanup=completed`. Independent
+verification matched the complete private 34-asset draft, 16 manifest records
+and 33 checksum lines; both native records were Accepted and stapled for Team
+`Z5RR42UDV5` and the source-controlled leaf SHA-256
+`86EAC0EE821EE3508FA38CC2CB1B5AD21C18186673B848718BCEEE9DB5C266F6`.
+
+That success does not make v4.2.5 public. A separate Windows Sandbox upgrade
+from the public v3.9.1 release failed exact payload comparison, and physical
+Intel macOS 15 visible acceptance was not completed. The v4.2.5 tag and private
+draft therefore remain immutable and unpublished. v4.2.6 carries a narrowly
+version-gated Windows installer cleanup; it does not change the Swift source,
+bridge, bundle identifier, pinned Developer ID identity, App Store Connect key,
+protected workflow or notarized v4.2.5 bytes. Any v4.2.6 release must create a
+new immutable tag, repeat protected count-33 completion for both architectures,
+verify a new complete private draft and pass the physical Intel macOS 15
+Gatekeeper, visible Preview and stapling checks before publication.
+
 Protected credential, identity, Apple tool, submission and temporary-path
 output stays captured behind fixed diagnostics. Apple's submission UUID remains
 process-local. Only its SHA-256 digest enters transient Actions evidence used by
@@ -277,11 +299,16 @@ what was tested but do not claim bit-reproducible dependency resolution. A
 dependency lock, SBOM or build attestation remains separate supply-chain
 hardening.
 
-The v4.2.5 candidate continues the qualified SwiftUI **Preview** plan alongside
-the existing PySide macOS download. Publication still requires both protected
-architectures to report
+The v4.2.6 candidate continues the qualified SwiftUI **Preview** plan alongside
+the existing PySide macOS download without changing native behavior. Retained
+v4.2.5 protected success is historical evidence only; v4.2.6 publication still
+requires both protected architectures to report
 `phase=complete predicate=passed count=33 cleanup=completed`, complete private
 draft assembly, Windows Sandbox acceptance and the Intel macOS 15 hands-on pass.
 This does not replace the PySide fallback. Live A7V control, calibration,
 phone, microphone and playback belong to later native milestones and retain
-the existing Python safety engine.
+the existing Python safety engine. The fresh tag, draft and physical acceptance
+decision is tracked in
+[v4.2.6 release issue #247](https://github.com/fantuz/adamaudio-controller/issues/247);
+the Windows cleanup implementation remains separately gated by
+[#246](https://github.com/fantuz/adamaudio-controller/issues/246).

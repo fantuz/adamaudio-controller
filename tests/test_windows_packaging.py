@@ -17,6 +17,7 @@ class WindowsPackagingPolicyTests(unittest.TestCase):
     def setUpClass(cls):
         root = Path(__file__).parents[1]
         cls.script = (root / "packaging" / "windows.ps1").read_text(encoding="utf-8")
+        cls.installer = (root / "packaging" / "windows.iss").read_text(encoding="utf-8")
         cls.workflow = (root / ".github" / "workflows" / "build.yml").read_text(
             encoding="utf-8"
         )
@@ -173,6 +174,63 @@ class WindowsPackagingPolicyTests(unittest.TestCase):
         self.assertIn("./packaging/windows.ps1", installers)
         self.assertIn("github.event_name == 'push'", publish)
         self.assertIn("startsWith(github.event.head_commit.message, 'Release v')", publish)
+
+    def test_upgrade_inputs_are_architecture_and_release_bound(self):
+        self.assertIn("windows_upgrade_v391_arm64.json", self.script)
+        self.assertIn("windows_upgrade_v391_x86_64.json", self.script)
+        self.assertIn("(Join-Path $payload 'installation.json') $version", self.script)
+        self.assertIn("/DUpgradeDeleteInclude=$upgradeDeleteInclude", self.script)
+        self.assertIn("/DUpgradeCodeInclude=$upgradeCodeInclude", self.script)
+        self.assertIn('[InstallDelete]\n#include "{#UpgradeDeleteInclude}"', self.installer)
+        self.assertIn('#include "{#UpgradeCodeInclude}"', self.installer)
+
+    def test_upgrade_preflight_fails_closed_before_exact_cleanup(self):
+        for value in (
+            "CleanupV391Enabled := False;",
+            "function PrepareToInstall",
+            "RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion'",
+            "RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation'",
+            "RegQueryStringValue(HKCU, UninstallKey, 'UninstallString'",
+            "DisplayVersion = '3.9.1'",
+            "DisplayVersion <> '4.2.5'",
+            "GetSHA256OfFile(InventoryPath)",
+            "GetSHA256OfFile(TargetPath)",
+            "FileAttributeReparsePoint",
+            "CleanupV391Enabled := True;",
+            "upgrade preflight raised an exception and failed closed",
+            "could not be safely verified",
+        ):
+            self.assertIn(value, self.installer)
+        preflight = self.installer.split("function PrepareToInstall", 1)[1].split(
+            "procedure InitializeWizard", 1
+        )[0]
+        self.assertLess(
+            preflight.index("Result := ValidateV391Upgrade(AppRoot)"),
+            preflight.index("CleanupV391Enabled := True"),
+        )
+        self.assertIn("except", preflight)
+        self.assertNotIn("GetExceptionMessage", preflight)
+
+    def test_hosted_upgrade_checks_public_predecessor_and_preservation(self):
+        self.assertIn(
+            "releases/download/v3.9.1/ADAM-Controller-3.9.1-windows-x86_64-setup.exe",
+            self.script,
+        )
+        self.assertIn(
+            "20cbc0742931b401a334406f87c9e857ab0a6e740c95f08fadf5b2e960091a93",
+            self.script,
+        )
+        for value in (
+            "Invoke-InstallerCheck $predecessorSetup",
+            "Assert-ExactInstalledPayload",
+            "adam_controller.yaml",
+            "recorder.html",
+            "upgradeSentinel",
+            "Upgrade retained a reviewed obsolete v3.9.1 runtime file.",
+            "Wait-PreservedExports",
+            "preserved both exports",
+        ):
+            self.assertIn(value, self.script)
 
     @unittest.skipUnless(PWSH, "PowerShell is unavailable")
     def test_probe_passes_for_absent_root(self):

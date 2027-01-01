@@ -1,34 +1,40 @@
 # ADAM Controller
 
-**v4.2.5 candidate** preserves the two offline-first v4.2 workstreams and every
-immutable signing attempt. v4.2.4 passed its exact-main six-platform build,
-both Windows installers and independent verification of its private 30-asset
-draft. Both protected Mac jobs then reported the same bounded result,
-`phase=input_receipt predicate=failed count=28 cleanup=completed`; no signed
-preview was uploaded and final assembly was skipped. Replaying the two
-ordinary reviewed inputs found two deterministic producer/consumer defects:
-the extractor rejected the legitimate explicit `.app/` directory emitted by
-`ditto --keepParent`, and the receipt retained pre-ad-hoc-sign executable
-hashes for post-sign archive bytes. v4.2.5 accepts only that exact root
-directory, records post-sign inner hashes and makes the ordinary no-secret Mac
-build reopen and verify the real archive before upload. Existing Apple
-credentials and every earlier tag, draft and failed run remain unchanged. The
-[external-DSP semantic interchange](docs/EXTERNAL-DSP.md) previews fixed
-signal-chain ownership for an A7V pair, legacy analogue Sub8 and a 2×4
-processor without applying settings or opening ADAM LAN or vendor transport.
-The separate macOS 15 [SwiftUI preview](docs/NATIVE-MACOS.md) adds offline
-readiness and opt-in Demo controls while the existing PySide application
-remains the supported fallback. Protected builds derive and prove the intended
-Developer ID identity, isolate the signing keychain, notarize, staple and
-reopen both Mac architectures before release. The phase receipt reports only a
-closed current-phase ordinal and primary/cleanup predicates; it contains no
-credential, identity, submission or path data and is never uploaded.
+**v4.2.6 candidate** preserves the completed, private v4.2.5 release candidate
+and repairs one Windows upgrade boundary found during release qualification.
+The immutable `v4.2.5` tag points to
+`7ebdac4dd2fa2a5dea9b6104b3f92583859e526a`; its verified private drafts and
+signed, notarized and stapled Mac previews stay unchanged and unpublished. A
+fresh Windows Sandbox install passed, but a separate upgrade from the public
+v3.9.1 release failed exact payload comparison because old installer-owned
+runtime files remained under `_internal/`. Those outcomes are retained as a
+distinct **PASS** and **FAIL** rather than being averaged into one result.
 
-[Release notes](docs/releases/v4.2.5.md) ·
+v4.2.6 adds an exact, architecture-specific cleanup only when the registered
+predecessor is public v3.9.1. The reviewed manifests contain 27 x64 paths and
+26 ARM64 paths: obsolete NumPy 2.5.5 metadata and licences, the old
+architecture-specific OpenBLAS payload and, on x64 only,
+`api-ms-win-crt-private-l1-1-0.dll`. Registration, install root, uninstaller,
+architecture, predecessor manifest and every target hash must all agree before
+anything is removed. A linked, damaged, missing or altered target fails before
+the first deletion. There is no wildcard cleanup. User-created
+`adam_controller.yaml` and `recorder.html` exports, Demo choice and unrelated
+preferences are outside the removal manifest and must remain byte-for-byte
+unchanged.
+
+The [external-DSP semantic interchange](docs/EXTERNAL-DSP.md) and macOS 15
+[SwiftUI preview](docs/NATIVE-MACOS.md) are unchanged. The existing PySide
+application remains the supported fallback. Physical monitors, LAN, phone,
+microphone, playback and acoustics remain **NOT RUN** for v4.2.6.
+
+[Release notes](docs/releases/v4.2.6.md) ·
 [External-DSP test plan](docs/TESTING.md#v420-external-dsp-interchange) ·
 [Native test plan](docs/TESTING.md#v420-native-macos-preview) ·
-[v4.2.5 repair procedure](docs/TESTING.md#v425-reviewed-native-input) ·
-[Candidate results](docs/VALIDATION-v4.2.5.csv) ·
+[v4.2.6 upgrade procedure](docs/TESTING.md#v426-windows-upgrade-cleanup) ·
+[Candidate results](docs/VALIDATION-v4.2.6.csv) ·
+[cleanup issue #246](https://github.com/fantuz/adamaudio-controller/issues/246) ·
+[v4.2.6 release tracker #247](https://github.com/fantuz/adamaudio-controller/issues/247) ·
+[retained v4.2.5 results](docs/VALIDATION-v4.2.5.csv) ·
 [v4.2.5 release tracker #242](https://github.com/fantuz/adamaudio-controller/issues/242) ·
 [v4.2.5 repair #241](https://github.com/fantuz/adamaudio-controller/issues/241) ·
 [v4.2.4 release/repair tracker #239](https://github.com/fantuz/adamaudio-controller/issues/239) ·
@@ -43,7 +49,7 @@ remain qualification evidence rather than being relabelled.
 
 **[Validated in Windows x64 A7V Demo](docs/TESTING.md#v391-windows-demo-validation)** on 25 December 2026. The user confirmed normal operation with no visible flicker or Python crashes. [Physical A7V checks](docs/VALIDATION-v3.9.1-A7V.csv) remain **NOT RUN**.
 
-### Try v4.2.5 without equipment
+### Try v4.2.6 without equipment
 
 Enable **Demo mode** in Settings, save and check for the **DEMO** badge. Open Tools and use **F6** to move between search, categories and results. Type a search and press **Enter** to focus the first available match. Press **Enter** again to choose the highlighted action.
 
