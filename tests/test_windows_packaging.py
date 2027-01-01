@@ -181,8 +181,9 @@ class WindowsPackagingPolicyTests(unittest.TestCase):
         self.assertIn("(Join-Path $payload 'installation.json') $version", self.script)
         self.assertIn("/DUpgradeDeleteInclude=$upgradeDeleteInclude", self.script)
         self.assertIn("/DUpgradeCodeInclude=$upgradeCodeInclude", self.script)
-        self.assertIn('[InstallDelete]\n#include "{#UpgradeDeleteInclude}"', self.installer)
-        self.assertIn('#include "{#UpgradeCodeInclude}"', self.installer)
+        self.assertIn("[InstallDelete]\n#include UpgradeDeleteInclude", self.installer)
+        self.assertIn("#include UpgradeCodeInclude", self.installer)
+        self.assertNotIn('#include "{#Upgrade', self.installer)
 
     def test_upgrade_preflight_fails_closed_before_exact_cleanup(self):
         for value in (

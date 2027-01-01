@@ -31,7 +31,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 Source: "{#Payload}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]
-#include "{#UpgradeDeleteInclude}"
+#include UpgradeDeleteInclude
 
 [Icons]
 Name: "{group}\ADAM Controller"; Filename: "{app}\ADAM Controller.exe"; WorkingDir: "{app}"
@@ -56,7 +56,7 @@ var
 function GetFileAttributesW(FileName: String): Cardinal;
   external 'GetFileAttributesW@kernel32.dll stdcall';
 
-#include "{#UpgradeCodeInclude}"
+#include UpgradeCodeInclude
 
 function CanonicalPath(const Path: String): String;
 begin
