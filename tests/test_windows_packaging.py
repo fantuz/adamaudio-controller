@@ -3,12 +3,13 @@
 import queue
 import shutil
 import subprocess
+import sys
 import threading
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-PWSH = shutil.which("pwsh")
+PWSH = shutil.which("pwsh") if sys.platform == "win32" else None
 
 
 class WindowsPackagingPolicyTests(unittest.TestCase):
