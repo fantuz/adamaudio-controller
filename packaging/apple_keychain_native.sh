@@ -260,4 +260,5 @@ fi
 unset APPLE_API_ISSUER APPLE_API_KEY_ID
 python3 packaging/notarize_macos_native.py \
     --archive "build/native-preview/ADAM-Controller-Swift-Preview-${version}-macos-${MACOS_ARCH}.zip" \
-    --output signed-native --version "$version" --source-sha "$GITHUB_SHA"
+    --output signed-native --version "$version" --source-sha "$GITHUB_SHA" \
+    --expected-architecture "$MACOS_ARCH"

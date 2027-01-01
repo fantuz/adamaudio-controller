@@ -1,5 +1,55 @@
 # ADAM Controller roadmap
 
+## v4.2.5 · Reviewed native-input receipt and archive verification
+
+[Milestone 35](https://github.com/fantuz/adamaudio-controller/milestone/35) ·
+[Repair #241](https://github.com/fantuz/adamaudio-controller/issues/241) ·
+[Release tracker #242](https://github.com/fantuz/adamaudio-controller/issues/242) ·
+[Retained v4.2.4 tracker #239](https://github.com/fantuz/adamaudio-controller/issues/239) ·
+[Procedure](TESTING.md#v425-reviewed-native-input) ·
+[Candidate results](VALIDATION-v4.2.5.csv)
+
+The immutable v4.2.4 tag points to exact release commit
+`6119e7c7a7443200db331eb007167f549f452ef8`. Exact-main run 53012918714
+passed all six hosted platforms, both Windows installers and private
+standard-draft staging. Independent verification matched the private 30-asset
+draft, aliases, 14 manifest records, 29 checksum lines, source revision and
+reviewed public signing-leaf pin.
+
+Protected run 53021064766 passed exact-tag and private-draft preflight. Intel
+and Apple silicon then reported the same designed secret-free result:
+
+```text
+phase=input_receipt predicate=failed count=28 cleanup=completed
+```
+
+Neither job uploaded a signed preview and final assembly was skipped. No
+protected log, artifact, credential or private-key material was opened or
+downloaded. The tag, failed run and private unpublished draft remain unchanged;
+v4.2.4 will not be retried, rewritten, retagged or published.
+
+Both ordinary reviewed inputs reproduced two deterministic defects before
+product signing. Their legitimate explicit
+`ADAM Controller Swift Preview.app/` directory from `ditto --keepParent` was
+missing from the extractor allowlist. The producer also captured executable
+and helper hashes before ad-hoc signing, then archived the changed post-sign
+bytes with those stale hashes. This is not an Apple credential failure.
+
+v4.2.5 permits only the exact app-root directory member, retains every existing
+traversal, type, link, duplicate, size and layout rejection, and records inner
+hashes after ad-hoc signing. The ordinary no-secret Mac build reopens and
+validates the real archive and receipt with the shared protected-input
+validator before upload. The protected verifier remains fail-closed and the
+current dedicated certificate and notarization key remain unchanged.
+
+Publication still requires exact-head and exact-main six-platform CI, both
+Windows installers, an independently verified private 30-asset draft, a fresh
+immutable tag, protected dual-architecture completion at
+`phase=complete predicate=passed count=33 cleanup=completed`, complete 34-asset
+draft verification, Windows Sandbox and physical Intel macOS 15 acceptance.
+Monitor, LAN, phone, microphone, playback and acoustic checks remain
+**NOT RUN**.
+
 ## v4.2.4 · Fresh-inode signing probe and native keychain smoke
 
 [Milestone 34](https://github.com/fantuz/adamaudio-controller/milestone/34) ·

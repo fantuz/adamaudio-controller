@@ -1,16 +1,18 @@
 # ADAM Controller
 
-**v4.2.4 candidate** preserves the two offline-first v4.2 workstreams and every
-immutable signing attempt. v4.2.3 passed the exact-main six-platform build,
+**v4.2.5 candidate** preserves the two offline-first v4.2 workstreams and every
+immutable signing attempt. v4.2.4 passed its exact-main six-platform build,
 both Windows installers and independent verification of its private 30-asset
-draft. Its protected Intel job then stopped in the still-broad
-`identity_probe_sign` stage with cleanup completed; Apple silicon acquired no
-runner and executed zero steps. No signed preview was uploaded and final
-assembly was skipped. v4.2.4 creates the disposable signing probe as a fresh
-inode instead of preserving metadata from a SIP-owned system binary, verifies
-keychain activation and restoration by readback, and splits every pre-sign boundary into a
-fixed no-secret phase. A secret-free hosted macOS smoke test exercises the
-native keychain/import/sign/restore sequence before another protected tag. The
+draft. Both protected Mac jobs then reported the same bounded result,
+`phase=input_receipt predicate=failed count=28 cleanup=completed`; no signed
+preview was uploaded and final assembly was skipped. Replaying the two
+ordinary reviewed inputs found two deterministic producer/consumer defects:
+the extractor rejected the legitimate explicit `.app/` directory emitted by
+`ditto --keepParent`, and the receipt retained pre-ad-hoc-sign executable
+hashes for post-sign archive bytes. v4.2.5 accepts only that exact root
+directory, records post-sign inner hashes and makes the ordinary no-secret Mac
+build reopen and verify the real archive before upload. Existing Apple
+credentials and every earlier tag, draft and failed run remain unchanged. The
 [external-DSP semantic interchange](docs/EXTERNAL-DSP.md) previews fixed
 signal-chain ownership for an A7V pair, legacy analogue Sub8 and a 2×4
 processor without applying settings or opening ADAM LAN or vendor transport.
@@ -22,10 +24,13 @@ reopen both Mac architectures before release. The phase receipt reports only a
 closed current-phase ordinal and primary/cleanup predicates; it contains no
 credential, identity, submission or path data and is never uploaded.
 
-[Release notes](docs/releases/v4.2.4.md) ·
+[Release notes](docs/releases/v4.2.5.md) ·
 [External-DSP test plan](docs/TESTING.md#v420-external-dsp-interchange) ·
 [Native test plan](docs/TESTING.md#v420-native-macos-preview) ·
-[Candidate results](docs/VALIDATION-v4.2.4.csv) ·
+[v4.2.5 repair procedure](docs/TESTING.md#v425-reviewed-native-input) ·
+[Candidate results](docs/VALIDATION-v4.2.5.csv) ·
+[v4.2.5 release tracker #242](https://github.com/fantuz/adamaudio-controller/issues/242) ·
+[v4.2.5 repair #241](https://github.com/fantuz/adamaudio-controller/issues/241) ·
 [v4.2.4 release/repair tracker #239](https://github.com/fantuz/adamaudio-controller/issues/239) ·
 [retained v4.2.3 tracker #237](https://github.com/fantuz/adamaudio-controller/issues/237) ·
 [retained v4.2.2 tracker #235](https://github.com/fantuz/adamaudio-controller/issues/235) ·
@@ -38,7 +43,7 @@ remain qualification evidence rather than being relabelled.
 
 **[Validated in Windows x64 A7V Demo](docs/TESTING.md#v391-windows-demo-validation)** on 25 December 2026. The user confirmed normal operation with no visible flicker or Python crashes. [Physical A7V checks](docs/VALIDATION-v3.9.1-A7V.csv) remain **NOT RUN**.
 
-### Try v4.2.4 without equipment
+### Try v4.2.5 without equipment
 
 Enable **Demo mode** in Settings, save and check for the **DEMO** badge. Open Tools and use **F6** to move between search, categories and results. Type a search and press **Enter** to focus the first available match. Press **Enter** again to choose the highlighted action.
 

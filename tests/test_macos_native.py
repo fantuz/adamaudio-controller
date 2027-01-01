@@ -1,3 +1,5 @@
+import hashlib
+import json
 import os
 import plistlib
 import stat
@@ -6,6 +8,7 @@ from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from zipfile import ZipFile, ZipInfo
 
 _SOURCE = Path(__file__).resolve().parents[1] / "packaging" / "macos_native.py"
 _SWIFT_APP = (
@@ -90,6 +93,81 @@ class NativeMacPackagingTests(unittest.TestCase):
         self.assertNotIn("ADAMCTL_PATH", release_block)
         self.assertIn('Window("ADAM Controller Native Preview", id: "main")', source)
         self.assertNotIn("WindowGroup", source)
+
+    def test_build_receipt_hashes_the_post_sign_archive_bytes(self):
+        project = self.root / "project"
+        (project / "docs").mkdir(parents=True)
+        (project / "LICENSE").write_text("license", encoding="utf-8")
+        (project / "docs/NATIVE-MACOS.md").write_text("guide", encoding="utf-8")
+        helper = project / "build/portable-cli/bin/adamctl"
+        helper.parent.mkdir(parents=True)
+        helper.write_bytes(b"helper-before-signing")
+        helper.chmod(helper.stat().st_mode | stat.S_IXUSR)
+        swift_bin = self.root / "swift-bin"
+        swift_bin.mkdir()
+        executable = swift_bin / macos_native.EXECUTABLE
+        executable.write_bytes(b"executable-before-signing")
+        executable.chmod(executable.stat().st_mode | stat.S_IXUSR)
+        output_root = project / "build/native-preview"
+        source_sha = "a" * 40
+
+        def mutate_signatures(app):
+            for path in (
+                app / "Contents/MacOS" / macos_native.EXECUTABLE,
+                app / "Contents/Helpers/adamctl",
+            ):
+                path.write_bytes(path.read_bytes() + b"-signed")
+
+        def write_archive(app, output):
+            with ZipFile(output, "w") as archive:
+                root = ZipInfo(f"{app.name}/")
+                root.external_attr = (stat.S_IFDIR | 0o755) << 16
+                archive.writestr(root, b"")
+                for path in app.rglob("*"):
+                    name = path.relative_to(app.parent).as_posix()
+                    info = ZipInfo(name + ("/" if path.is_dir() else ""))
+                    info.external_attr = path.stat().st_mode << 16
+                    archive.writestr(info, b"" if path.is_dir() else path.read_bytes())
+
+        with (
+            patch.object(macos_native, "ROOT", project),
+            patch.object(macos_native, "PACKAGE", project / "native/macos"),
+            patch.object(macos_native, "OUTPUT", output_root),
+            patch.object(macos_native.sys, "platform", "darwin"),
+            patch.object(macos_native.platform, "machine", return_value="x86_64"),
+            patch.object(macos_native.subprocess, "run"),
+            patch.object(
+                macos_native.subprocess,
+                "check_output",
+                side_effect=[str(swift_bin), source_sha],
+            ),
+            patch.object(macos_native, "helper_smoke"),
+            patch.object(macos_native, "ad_hoc_sign", side_effect=mutate_signatures),
+            patch.object(macos_native, "archive", side_effect=write_archive),
+            patch.dict(os.environ, {"ADAM_NATIVE_SIGNING": "ad-hoc"}, clear=False),
+        ):
+            output = macos_native.build()
+
+        receipt = json.loads(output.with_suffix(".json").read_text(encoding="utf-8"))
+        with ZipFile(output) as archive:
+            archived_executable = archive.read(
+                f"{macos_native.APP_NAME}.app/Contents/MacOS/{macos_native.EXECUTABLE}"
+            )
+            archived_helper = archive.read(
+                f"{macos_native.APP_NAME}.app/Contents/Helpers/adamctl"
+            )
+        self.assertEqual(
+            receipt["executable_sha256"], hashlib.sha256(archived_executable).hexdigest()
+        )
+        self.assertEqual(
+            receipt["helper_sha256"], hashlib.sha256(archived_helper).hexdigest()
+        )
+        self.assertNotEqual(
+            receipt["executable_sha256"], hashlib.sha256(b"executable-before-signing").hexdigest()
+        )
+        self.assertNotEqual(
+            receipt["helper_sha256"], hashlib.sha256(b"helper-before-signing").hexdigest()
+        )
 
 
 if __name__ == "__main__":

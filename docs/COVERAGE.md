@@ -1,5 +1,28 @@
 # Coverage by model, platform and feature
 
+## v4.2.5 · Reviewed native-input verification
+
+[Procedure](TESTING.md#v425-reviewed-native-input) ·
+[Results](VALIDATION-v4.2.5.csv) ·
+[Repair #241](https://github.com/fantuz/adamaudio-controller/issues/241) ·
+[Release tracker #242](https://github.com/fantuz/adamaudio-controller/issues/242)
+
+This patch changes only the macOS native-preview package and release boundary.
+Synthetic tests can establish that the exact explicit app-root directory is
+accepted while a file, link, duplicate, traversal or unexpected member remains
+rejected. They can also prove that ad-hoc signing mutations are reflected in
+the receipt and that mismatched inner hashes fail before Developer ID signing.
+Ordinary hosted Mac checks must reopen the actual `ditto` archive with the same
+no-secret validator used by the protected path before uploading it.
+
+Those results do not establish that the protected Developer ID identity signs,
+that Apple accepts or staples either architecture, or that the downloaded app
+launches visibly. Publication still requires both protected architectures to
+complete at count 33, a verified 34-asset private draft, Windows Sandbox and
+Intel macOS 15 acceptance. No model, control, calibration, external-DSP or
+transport capability changes. Physical speakers, LAN, phone, microphone,
+playback and acoustics remain **NOT RUN**.
+
 ## v4.2.4 · Fresh-inode signing probe
 
 [Procedure](TESTING.md#v424-fresh-inode-signing-probe) ·

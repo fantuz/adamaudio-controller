@@ -80,6 +80,9 @@ class NativeMacNotarizationTests(unittest.TestCase):
         )
         output = self.root / "preview.zip"
         with ZipFile(output, "w") as archive:
+            root = ZipInfo(f"{macos_native.APP_NAME}.app/")
+            root.external_attr = (stat.S_IFDIR | 0o755) << 16
+            archive.writestr(root, b"")
             for path in app.rglob("*"):
                 name = path.relative_to(app.parent).as_posix()
                 if path.is_dir():
@@ -134,6 +137,40 @@ class NativeMacNotarizationTests(unittest.TestCase):
         extracted = self.root / "extracted"
         app = notarize.extract_app(archive, extracted)
         self.assertEqual(macos_native.verify_layout(app)["bundle_id"], macos_native.BUNDLE_ID)
+
+        root_file = self.root / "root-file.zip"
+        with ZipFile(root_file, "w") as output:
+            info = ZipInfo(f"{macos_native.APP_NAME}.app")
+            info.external_attr = (stat.S_IFREG | 0o755) << 16
+            output.writestr(info, b"not a directory")
+        with self.assertRaisesRegex(ValueError, "Unexpected file"):
+            notarize.extract_app(root_file, self.root / "root-file")
+
+        root_link = self.root / "root-link.zip"
+        with ZipFile(root_link, "w") as output:
+            info = ZipInfo(f"{macos_native.APP_NAME}.app/")
+            info.external_attr = (stat.S_IFLNK | 0o777) << 16
+            output.writestr(info, b"outside")
+        with self.assertRaisesRegex(ValueError, "Linked native preview directory"):
+            notarize.extract_app(root_link, self.root / "root-link")
+
+        duplicate_root = self.root / "duplicate-root.zip"
+        with ZipFile(duplicate_root, "w") as output:
+            info = ZipInfo(f"{macos_native.APP_NAME}.app/")
+            info.external_attr = (stat.S_IFDIR | 0o755) << 16
+            output.writestr(info, b"")
+            with self.assertWarns(UserWarning):
+                output.writestr(info, b"")
+        with self.assertRaisesRegex(ValueError, "Unsafe or unexpected"):
+            notarize.extract_app(duplicate_root, self.root / "duplicate-root")
+
+        alternate_root = self.root / "alternate-root.zip"
+        with ZipFile(alternate_root, "w") as output:
+            info = ZipInfo("Other Preview.app/")
+            info.external_attr = (stat.S_IFDIR | 0o755) << 16
+            output.writestr(info, b"")
+        with self.assertRaisesRegex(ValueError, "Unsafe or unexpected"):
+            notarize.extract_app(alternate_root, self.root / "alternate-root")
 
         unsafe = self.root / "unsafe.zip"
         with ZipFile(unsafe, "w") as output:
@@ -306,6 +343,60 @@ class NativeMacNotarizationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "architecture"):
                 notarize.verify_architecture(app, "x86_64")
 
+    def test_input_preflight_rejects_a_different_expected_architecture(self):
+        archive = self.archive()
+        source_sha = "a" * 40
+        archive.with_suffix(".json").write_text(
+            json.dumps(self.receipt(archive, source_sha, architecture="x86_64")),
+            encoding="utf-8",
+        )
+        with (
+            patch.object(notarize, "output", return_value=source_sha),
+            patch.object(notarize, "verify_architecture") as architecture_check,
+        ):
+            with self.assertRaisesRegex(ValueError, "receipt or checksum"):
+                notarize.verify_input_archive(
+                    archive,
+                    macos_native.VERSION,
+                    source_sha,
+                    expected_architecture="arm64",
+                )
+        architecture_check.assert_not_called()
+
+    def test_input_preflight_rejects_wrong_receipt_fields_before_architecture(self):
+        archive = self.archive()
+        source_sha = "a" * 40
+        mutations = {
+            "format": "different/native-preview-receipt",
+            "schema": True,
+            "version": "0.0.0",
+            "bundle_id": "example.invalid.preview",
+            "minimum_macos": "14.0",
+            "source_sha": "b" * 40,
+            "architecture": "ppc64",
+            "archive_sha256": "0" * 64,
+            "signing": "developer-id",
+        }
+        for field, value in mutations.items():
+            with self.subTest(field=field):
+                receipt = self.receipt(archive, source_sha, architecture="x86_64")
+                receipt[field] = value
+                archive.with_suffix(".json").write_text(
+                    json.dumps(receipt), encoding="utf-8"
+                )
+                with (
+                    patch.object(notarize, "output", return_value=source_sha),
+                    patch.object(notarize, "verify_architecture") as architecture_check,
+                ):
+                    with self.assertRaisesRegex(ValueError, "receipt or checksum"):
+                        notarize.verify_input_archive(
+                            archive,
+                            macos_native.VERSION,
+                            source_sha,
+                            expected_architecture="x86_64",
+                        )
+                architecture_check.assert_not_called()
+
     def test_notarize_rejects_wrong_receipt_and_nonempty_output(self):
         archive = self.archive()
         source_sha = "a" * 40
@@ -328,6 +419,7 @@ class NativeMacNotarizationTests(unittest.TestCase):
         with (
             patch.object(notarize.sys, "platform", "darwin"),
             patch.object(notarize, "output", return_value=source_sha),
+            patch.object(notarize, "verify_architecture"),
         ):
             with self.assertRaisesRegex(ValueError, "new or empty"):
                 notarize.notarize(archive, occupied, macos_native.VERSION, source_sha)
@@ -425,6 +517,8 @@ class NativeMacNotarizationTests(unittest.TestCase):
             macos_native.VERSION,
             "--source-sha",
             "a" * 40,
+            "--expected-architecture",
+            "x86_64",
         ]
         stdout, stderr = io.StringIO(), io.StringIO()
         with (
@@ -446,6 +540,60 @@ class NativeMacNotarizationTests(unittest.TestCase):
         )
         self.assertNotIn(canary_uuid, stderr.getvalue())
         self.assertNotIn(str(canary_path), stderr.getvalue())
+
+    def test_verify_only_cli_uses_the_shared_input_validator(self):
+        archive = self.root / "reviewed.zip"
+        argv = [
+            "notarize_macos_native.py",
+            "--verify-only",
+            "--archive",
+            str(archive),
+            "--version",
+            macos_native.VERSION,
+            "--source-sha",
+            "a" * 40,
+            "--expected-architecture",
+            "arm64",
+        ]
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            patch.object(sys, "argv", argv),
+            patch.object(notarize, "verify_input_archive") as verify,
+            patch.object(notarize, "notarize") as sign,
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            status = notarize.main()
+        self.assertEqual(status, 0)
+        self.assertEqual(stderr.getvalue(), "")
+        self.assertEqual(stdout.getvalue().strip(), "Native preview input verification completed.")
+        verify.assert_called_once_with(
+            archive,
+            macos_native.VERSION,
+            "a" * 40,
+            expected_architecture="arm64",
+        )
+        sign.assert_not_called()
+
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            patch.object(sys, "argv", argv),
+            patch.object(
+                notarize,
+                "verify_input_archive",
+                side_effect=ValueError("PRIVATE-INPUT-CANARY"),
+            ),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            status = notarize.main()
+        self.assertEqual(status, 1)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertEqual(
+            stderr.getvalue().strip(),
+            "Native preview signing, notarization or verification failed.",
+        )
+        self.assertNotIn("PRIVATE-INPUT-CANARY", stderr.getvalue())
 
     def test_workflow_uses_protected_tag_only_signing_environment(self):
         workflow = (_ROOT / ".github/workflows/native-macos-notarize.yml").read_text(
@@ -645,6 +793,8 @@ class NativeMacNotarizationTests(unittest.TestCase):
         self.assertIn("len(entries) != 2", verify_step)
         self.assertIn("not item.is_file() or item.is_symlink()", verify_step)
         self.assertIn('data.get("archive_sha256") != digest', verify_step)
+        self.assertIn("notarize_macos_native.py --verify-only", verify_step)
+        self.assertIn('--expected-architecture "$MACOS_ARCH"', verify_step)
         self.assertIn("git/ref/heads/$DEFAULT_BRANCH", recheck_step)
         self.assertIn("git/ref/tags/$tag", recheck_step)
         self.assertIn('.object.type == "commit" and .object.sha == $sha', recheck_step)
@@ -705,6 +855,8 @@ class NativeMacNotarizationTests(unittest.TestCase):
         )
         self.assertIn("build/native-preview/*.zip", build_workflow)
         self.assertIn("build/native-preview/*.json", build_workflow)
+        self.assertIn("notarize_macos_native.py --verify-only", build_workflow)
+        self.assertIn('--expected-architecture "$native_arch"', build_workflow)
         self.assertEqual(build_workflow.count("overwrite: true"), 2)
         self.assertEqual(build_workflow.count("job logs retain failures"), 2)
         desktop_standard_upload = build_workflow.split(
@@ -1062,6 +1214,7 @@ class NativeMacNotarizationTests(unittest.TestCase):
         self.assertIn("normalize_apple_team_id", script)
         self.assertIn("select_apple_identity.py\" select", script)
         self.assertIn("verify-probe", script)
+        self.assertIn('--expected-architecture "$MACOS_ARCH"', script)
         for removed in (
             "packaging/portable_cli.py",
             "packaging/macos_native.py",
