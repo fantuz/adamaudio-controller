@@ -179,7 +179,7 @@ function Write-UninstallResidue([string]$Label, [object]$State, [int]$MaxPaths =
     $shownCount = [Math]::Min($paths.Count, $MaxPaths)
     $shown = if ($shownCount -gt 0) { @($paths[0..($shownCount - 1)]) } else { @() }
     $omitted = $paths.Count - $shownCount
-    $details = if ($shown.Count -eq 0) { '<none>' } else { $shown -join ', ' }
+    $details = if ($shownCount -eq 0) { '<none>' } else { $shown -join ', ' }
     if ($omitted -gt 0) { $details += ", ... ($omitted omitted)" }
     $registration = if ($State.RegistrationPresent) { 'present' } else { 'absent' }
     Write-Host "${Label}: filesystem=$($paths.Count) registration=$registration paths=$details"

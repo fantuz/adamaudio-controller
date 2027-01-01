@@ -39,6 +39,7 @@ class WindowsPackagingPolicyTests(unittest.TestCase):
             if registration_present:
                 registration.write_text("present", encoding="utf-8")
             probe.write_text(
+                "Set-StrictMode -Version Latest\n"
                 "$ErrorActionPreference = 'Stop'\n"
                 "function Get-UninstallResidue"
                 + self.diagnostic
