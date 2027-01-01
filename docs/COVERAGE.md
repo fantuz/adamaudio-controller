@@ -1,15 +1,18 @@
 # Coverage by model, platform and feature
 
-## v4.2.6 · Public-v3.9.1 Windows upgrade cleanup
+## v4.2.6 · Windows cleanup and native cold start
 
-[Procedure](TESTING.md#v426-windows-upgrade-cleanup) ·
+[Procedure](TESTING.md#v426-windows-upgrade-cleanup-and-native-cold-start) ·
 [Results](VALIDATION-v4.2.6.csv) ·
 [Cleanup #246](https://github.com/fantuz/adamaudio-controller/issues/246) ·
+[Native cold start #249](https://github.com/fantuz/adamaudio-controller/issues/249) ·
+[Windows ARM64 acceptance #250](https://github.com/fantuz/adamaudio-controller/issues/250) ·
 [Release tracker #247](https://github.com/fantuz/adamaudio-controller/issues/247)
 
-This patch changes only the Windows installer boundary for an exact public
-v3.9.1 predecessor. It does not add a model, control, calibration, transport or
-external-DSP capability. The x64 and ARM64 allowlists contain 27 and 26
+This patch changes the Windows installer boundary for an exact public v3.9.1
+predecessor and the native Preview's helper-session timeout state. It does not
+add a model, control, calibration, transport or external-DSP capability. The
+x64 and ARM64 allowlists contain 27 and 26
 reviewed installer-owned `_internal/` paths respectively. The architecture
 difference is the old runtime payload: each has its own OpenBLAS file and x64
 alone has `api-ms-win-crt-private-l1-1-0.dll`.
@@ -18,7 +21,9 @@ Synthetic and packaged negative tests can establish exact version and
 architecture gating, hash and identity checking, reparse refusal and
 fail-before-delete behavior. They cannot establish a real Windows upgrade. A
 network-disabled Windows Sandbox x64 upgrade from the unchanged public v3.9.1
-installer and a native Windows ARM64 upgrade are separate required cases. A
+installer and a native Windows ARM64 upgrade are separate required cases. The
+ARM64 job consumes the exact installer artifact already produced and uploaded
+by the x64 build job; it does not rebuild or upload another release input. A
 clean install and a v4.2.5 upgrade are controls and must not enter the cleanup
 path.
 
@@ -27,6 +32,13 @@ installer payload. The upgrade must preserve them byte-for-byte, along with
 Demo and unrelated preferences, while removing every reviewed obsolete runtime
 target. Export preservation and exact product payload comparison are recorded
 as different assertions.
+
+The native Preview allows 15 seconds only until a helper session returns its
+first matched, validated response. Established requests retain five seconds,
+explicit shorter deadlines still win and a stopped or failed session resets
+without replay. Deterministic delayed-response tests and real Intel and
+Apple-silicon packaged integrations are required separately from the Windows
+upgrade checks.
 
 The v4.2.5 clean Windows Sandbox result remains a PASS; its separate public
 v3.9.1 upgrade remains a FAIL. The immutable v4.2.5 tag and verified private

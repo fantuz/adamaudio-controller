@@ -1,7 +1,8 @@
 # ADAM Controller
 
-**v4.2.6 candidate** preserves the completed, private v4.2.5 release candidate
-and repairs one Windows upgrade boundary found during release qualification.
+**v4.2.6 candidate** preserves the completed, private v4.2.5 release candidate,
+repairs one Windows upgrade boundary and bounds a native Preview cold start
+found during release qualification.
 The immutable `v4.2.5` tag points to
 `7ebdac4dd2fa2a5dea9b6104b3f92583859e526a`; its verified private drafts and
 signed, notarized and stapled Mac previews stay unchanged and unpublished. A
@@ -22,17 +23,21 @@ the first deletion. There is no wildcard cleanup. User-created
 preferences are outside the removal manifest and must remain byte-for-byte
 unchanged.
 
-The [external-DSP semantic interchange](docs/EXTERNAL-DSP.md) and macOS 15
-[SwiftUI preview](docs/NATIVE-MACOS.md) are unchanged. The existing PySide
+The [external-DSP semantic interchange](docs/EXTERNAL-DSP.md) is unchanged. In
+the macOS 15 [SwiftUI preview](docs/NATIVE-MACOS.md), only a helper session that
+has not returned a valid response receives a bounded 15-second startup
+deadline; established requests retain five seconds. The existing PySide
 application remains the supported fallback. Physical monitors, LAN, phone,
 microphone, playback and acoustics remain **NOT RUN** for v4.2.6.
 
 [Release notes](docs/releases/v4.2.6.md) ·
 [External-DSP test plan](docs/TESTING.md#v420-external-dsp-interchange) ·
 [Native test plan](docs/TESTING.md#v420-native-macos-preview) ·
-[v4.2.6 upgrade procedure](docs/TESTING.md#v426-windows-upgrade-cleanup) ·
+[v4.2.6 procedure](docs/TESTING.md#v426-windows-upgrade-cleanup-and-native-cold-start) ·
 [Candidate results](docs/VALIDATION-v4.2.6.csv) ·
 [cleanup issue #246](https://github.com/fantuz/adamaudio-controller/issues/246) ·
+[native cold-start issue #249](https://github.com/fantuz/adamaudio-controller/issues/249) ·
+[native Windows ARM64 acceptance #250](https://github.com/fantuz/adamaudio-controller/issues/250) ·
 [v4.2.6 release tracker #247](https://github.com/fantuz/adamaudio-controller/issues/247) ·
 [retained v4.2.5 results](docs/VALIDATION-v4.2.5.csv) ·
 [v4.2.5 release tracker #242](https://github.com/fantuz/adamaudio-controller/issues/242) ·

@@ -157,9 +157,33 @@ jobs:
           # Reruns replace only this reproducible standard artifact; job logs retain failures.
           overwrite: true
 
+  windows_arm64_acceptance:
+    name: Windows ARM64 installer acceptance
+    runs-on: windows-11-arm
+    needs: installers
+    timeout-minutes: 25
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # actions/setup-python v7.1.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+          architecture: arm64
+      # actions/download-artifact v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333b
+        with:
+          name: installers
+          path: installers
+      - name: Test the exact ARM64 installer and public v3.9.1 upgrade
+        shell: pwsh
+        run: ./packaging/windows.ps1 -AcceptanceOnly
+
   publish:
     name: Stage GitHub release draft
-    needs: installers
+    needs: [installers, windows_arm64_acceptance]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v')
     runs-on: ubuntu-latest
     timeout-minutes: 25

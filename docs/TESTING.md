@@ -2,10 +2,12 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
-## v4.2.6 Windows upgrade cleanup
+## v4.2.6 Windows upgrade cleanup and native cold start
 
 [Milestone 36](https://github.com/fantuz/adamaudio-controller/milestone/36) ·
 [Cleanup #246](https://github.com/fantuz/adamaudio-controller/issues/246) ·
+[Native cold start #249](https://github.com/fantuz/adamaudio-controller/issues/249) ·
+[Windows ARM64 acceptance #250](https://github.com/fantuz/adamaudio-controller/issues/250) ·
 [Release tracker #247](https://github.com/fantuz/adamaudio-controller/issues/247) ·
 [Retained v4.2.5 tracker #242](https://github.com/fantuz/adamaudio-controller/issues/242) ·
 [Candidate results](VALIDATION-v4.2.6.csv)
@@ -89,6 +91,16 @@ links, the complete offline suite, packaged startup, both CLIs, installer repair
 and uninstall diagnostics. Record actual counts only after each run; an unrun
 case remains **NOT RUN**.
 
+Exact-head run 53184419755 attempt 4 is retained as a separate failure: the
+packaged Intel `adamctl` did not finish its first `hello` inside the former
+five-second universal deadline. Test the repaired bridge with a delayed valid
+first response, a silent established request and a fresh retry. The first valid
+response in a session has at most 15 seconds; later requests retain five
+seconds. An explicit shorter deadline must still win. Timeout, cancellation and
+stop must terminate the helper, reset the session and never replay a request.
+Repeat the real packaged-helper integration on Intel and Apple silicon without
+a workflow retry, skip or larger job-level allowance masking the result.
+
 ### Isolated Windows acceptance
 
 Use fresh Windows Sandbox instances with external networking and input
@@ -105,7 +117,11 @@ redirection disabled. Stage exact hashes before starting each case.
    passing, and uninstall clean.
 3. **Public v3.9.1 ARM64 → v4.2.6.** On native Windows ARM64, repeat the same
    procedure against the 26-path ARM64 manifest. A Setup build or x64 emulation
-   is not execution evidence.
+   is not execution evidence. The hosted `windows-11-arm` job must download the
+   exact same-run installer artifact from the x64 build job and run it without
+   rebuilding or uploading another copy. Pin the public predecessor Setup to
+   SHA-256
+   `b43803f13a49f8d3a7460a5ce6828edcf2b0c25cdf36110cacb7bd0cec57e713`.
 4. **v4.2.5 → v4.2.6.** Upgrade the exact private v4.2.5 Windows candidate and
    prove the v3.9.1 cleanup path was not entered. Require payload, Demo,
    preferences, exports, startup, CLIs, repair and uninstall to pass.
@@ -123,7 +139,10 @@ checks pass for both manifests. Under issue #247, publication additionally
 requires:
 
 - independent complete-diff review, exact-head CI and all six hosted platforms;
-- both Windows installers and the isolated acceptance cases above;
+- the bounded native-helper cold-start, established timeout, cancellation and
+  packaged-helper integration checks on both hosted Mac architectures;
+- both Windows installers, hosted native x64/ARM64 acceptance and the isolated
+  x64 acceptance cases above;
 - a release commit on `main` with exact-main CI and private standard-draft
   verification;
 - a fresh immutable v4.2.6 tag, protected Intel and Apple-silicon completion at

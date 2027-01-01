@@ -35,6 +35,13 @@ stale revisions, unknown methods, malformed messages and unavailable controls
 fail closed. A lost or timed-out helper response is never replayed. Restarting
 creates a fresh offline session.
 
+The first valid response in each helper session has a bounded 15-second cold-
+start deadline so an architecture-matched packaged helper can initialize on a
+slower Intel Mac. After that response, every request returns to the five-second
+deadline. Explicit shorter test deadlines remain authoritative, and stop,
+timeout or retry resets the session to the cold-start state without replaying a
+request.
+
 The preview can opt into A4V, A44H, A7V, A77H or A8H simulation and rehearse a
 linked ±0.5 dB step, Mute, Dim and reset. Sub8 PRO and Sub10 PRO appear as
 read-only profiles. These changes exist only in the helper's memory and do not
@@ -176,9 +183,10 @@ That success does not make v4.2.5 public. A separate Windows Sandbox upgrade
 from the public v3.9.1 release failed exact payload comparison, and physical
 Intel macOS 15 visible acceptance was not completed. The v4.2.5 tag and private
 draft therefore remain immutable and unpublished. v4.2.6 carries a narrowly
-version-gated Windows installer cleanup; it does not change the Swift source,
-bridge, bundle identifier, pinned Developer ID identity, App Store Connect key,
-protected workflow or notarized v4.2.5 bytes. Any v4.2.6 release must create a
+version-gated Windows installer cleanup and the bounded native bridge cold-start
+deadline described above. It does not change the bundle identifier, pinned
+Developer ID identity, App Store Connect key, protected workflow or notarized
+v4.2.5 bytes. Any v4.2.6 release must create a
 new immutable tag, repeat protected count-33 completion for both architectures,
 verify a new complete private draft and pass the physical Intel macOS 15
 Gatekeeper, visible Preview and stapling checks before publication.
@@ -300,9 +308,13 @@ dependency lock, SBOM or build attestation remains separate supply-chain
 hardening.
 
 The v4.2.6 candidate continues the qualified SwiftUI **Preview** plan alongside
-the existing PySide macOS download without changing native behavior. Retained
-v4.2.5 protected success is historical evidence only; v4.2.6 publication still
-requires both protected architectures to report
+the existing PySide macOS download. Exact-head Intel CI exposed a packaged
+helper cold start that exceeded the former universal five-second deadline. The
+candidate gives only a not-yet-established helper session 15 seconds; normal
+requests remain bounded at five seconds, no request is replayed and a stop or
+retry resets the deadline state. Retained v4.2.5 protected success is historical
+evidence only; v4.2.6 publication still requires both protected architectures
+to report
 `phase=complete predicate=passed count=33 cleanup=completed`, complete private
 draft assembly, Windows Sandbox acceptance and the Intel macOS 15 hands-on pass.
 This does not replace the PySide fallback. Live A7V control, calibration,

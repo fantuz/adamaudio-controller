@@ -1,12 +1,14 @@
 # ADAM Controller roadmap
 
-## v4.2.6 · Exact public-v3.9.1 Windows upgrade cleanup
+## v4.2.6 · Exact Windows cleanup and bounded native cold start
 
 [Milestone 36](https://github.com/fantuz/adamaudio-controller/milestone/36) ·
 [Cleanup #246](https://github.com/fantuz/adamaudio-controller/issues/246) ·
+[Native cold start #249](https://github.com/fantuz/adamaudio-controller/issues/249) ·
+[Windows ARM64 acceptance #250](https://github.com/fantuz/adamaudio-controller/issues/250) ·
 [Release tracker #247](https://github.com/fantuz/adamaudio-controller/issues/247) ·
 [Retained v4.2.5 tracker #242](https://github.com/fantuz/adamaudio-controller/issues/242) ·
-[Procedure](TESTING.md#v426-windows-upgrade-cleanup) ·
+[Procedure](TESTING.md#v426-windows-upgrade-cleanup-and-native-cold-start) ·
 [Candidate results](VALIDATION-v4.2.6.csv)
 
 The immutable v4.2.5 tag points to exact release commit
@@ -46,9 +48,29 @@ both installer inventories and must remain byte-for-byte unchanged. Demo mode
 and unrelated preferences must also survive. A clean install and an upgrade
 from v4.2.5 do not enter the public-v3.9.1 cleanup path.
 
+Exact-head run 53184419755 attempt 4 then exposed a separate production-relevant
+native Preview defect after every earlier Intel gate passed: the packaged
+helper's first valid response exceeded the former universal five-second
+deadline. Issue #249 gives only a not-yet-established helper session a bounded
+15 seconds. After the first matched, validated response, normal requests retain
+five seconds. Explicit shorter deadlines remain authoritative; timeout,
+cancellation, stop and retry reset the session without replay. The original
+failure and corrected exact-head retest remain separate evidence.
+
+Issue #250 adds a native `windows-11-arm` acceptance gate. It downloads the
+same-run installer artifact produced by the existing x64 build job, executes
+the ARM64 Setup without rebuilding it, and pins the public v3.9.1 ARM64 Setup
+to SHA-256
+`b43803f13a49f8d3a7460a5ce6828edcf2b0c25cdf36110cacb7bd0cec57e713`.
+Publication depends on both native Windows acceptance jobs. The ARM job uploads
+no duplicate installer assets.
+
 Issue #246 closes only after source and packaged negative cases, both
-architecture manifests and fail-before-delete behavior pass. Issue #247 still
-requires exact-head review and six-platform CI, both Windows installers,
+architecture manifests and fail-before-delete behavior pass. Issue #249 closes
+only after the deterministic deadline cases and both real packaged Mac
+integrations pass without retry masking. Issue #247 still
+requires exact-head review and six-platform CI, both Windows installers and
+native x64/ARM64 acceptance,
 network-disabled Sandbox clean, v3.9.1-to-v4.2.6 and v4.2.5-to-v4.2.6 cases,
 export and preference preservation, exact-main CI, verified private standard
 and complete drafts, a fresh immutable tag, protected dual-architecture

@@ -1,4 +1,6 @@
-# Compile both per-user installers from the release ZIPs using Inno Setup 6.3+.
+# Compile both per-user installers, or accept the exact same-run artifact natively.
+param([switch]$AcceptanceOnly)
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -6,16 +8,6 @@ $versionFile = Join-Path $root 'adamcontroller\__init__.py'
 $version = & python -c "import runpy,sys; print(runpy.run_path(sys.argv[1])['__version__'])" $versionFile
 if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') {
     throw 'Cannot read the desktop release version.'
-}
-
-$compiler = Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue
-if ($compiler) {
-    $iscc = $compiler.Source
-} else {
-    $iscc = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
-    if (!(Test-Path -LiteralPath $iscc -PathType Leaf)) {
-        throw 'Install Inno Setup 6.3+ and put ISCC.exe on PATH.'
-    }
 }
 
 function Assert-ExecutableArchitecture([string]$Path, [int]$Machine) {
@@ -43,53 +35,88 @@ $targets = @{
         Inno = 'arm64'
         Machine = 0xAA64
         Upgrade = (Join-Path $PSScriptRoot 'windows_upgrade_v391_arm64.json')
+        PredecessorName = 'ADAM-Controller-3.9.1-windows-arm64-setup.exe'
+        PredecessorSha256 = 'b43803f13a49f8d3a7460a5ce6828edcf2b0c25cdf36110cacb7bd0cec57e713'
     }
     x86_64 = @{
         Inno = 'x64compatible'
         Machine = 0x8664
         Upgrade = (Join-Path $PSScriptRoot 'windows_upgrade_v391_x86_64.json')
+        PredecessorName = 'ADAM-Controller-3.9.1-windows-x86_64-setup.exe'
+        PredecessorSha256 = '20cbc0742931b401a334406f87c9e857ab0a6e740c95f08fadf5b2e960091a93'
     }
-}
-foreach ($arch in 'arm64', 'x86_64') {
-    $name = "ADAM-Controller-$version-windows-$arch"
-    $zip = Join-Path $root "dist\$name.zip"
-    $stage = Join-Path $work $arch
-    Expand-Archive -LiteralPath $zip -DestinationPath $stage
-    $payload = Join-Path $stage 'ADAM Controller'
-    foreach ($file in 'ADAM Controller.exe', 'adamctl.exe') {
-        Assert-ExecutableArchitecture (Join-Path $payload $file) $targets[$arch].Machine
-    }
-    foreach ($file in '_internal\LICENSE', '_internal\licenses\Versions.txt', 'installation.json') {
-        if (!(Test-Path -LiteralPath (Join-Path $payload $file) -PathType Leaf)) {
-            throw "Missing $file in $zip"
-        }
-    }
-    $upgradeDeleteInclude = Join-Path $stage 'upgrade-delete.iss'
-    $upgradeCodeInclude = Join-Path $stage 'upgrade-code.iss'
-    & python $upgradeGenerator $targets[$arch].Upgrade `
-        (Join-Path $payload 'installation.json') $version `
-        $upgradeDeleteInclude $upgradeCodeInclude
-    if ($LASTEXITCODE -ne 0 -or
-        !(Test-Path -LiteralPath $upgradeDeleteInclude -PathType Leaf) -or
-        !(Test-Path -LiteralPath $upgradeCodeInclude -PathType Leaf)) {
-        throw "Failed to generate reviewed upgrade inputs for $arch."
-    }
-    & $iscc /Q "/DAppRelease=$version" "/DTargetArch=$($targets[$arch].Inno)" `
-        "/DOutputFolder=$output" "/DArchiveName=$name" "/DPayload=$payload" `
-        "/DUpgradeDeleteInclude=$upgradeDeleteInclude" `
-        "/DUpgradeCodeInclude=$upgradeCodeInclude" $scriptFile
-    $installer = Join-Path $output "$name-setup.exe"
-    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $installer -PathType Leaf)) {
-        throw "Failed to compile $installer"
-    }
-    Write-Host "Built $installer"
 }
 
-# Never run setup on a developer's machine or a persistent self-hosted runner.
-if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
-    $env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64') {
+if (!$AcceptanceOnly) {
+    $compiler = Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue
+    if ($compiler) {
+        $iscc = $compiler.Source
+    } else {
+        $iscc = Join-Path `
+            ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
+        if (!(Test-Path -LiteralPath $iscc -PathType Leaf)) {
+            throw 'Install Inno Setup 6.3+ and put ISCC.exe on PATH.'
+        }
+    }
+
+    foreach ($arch in 'arm64', 'x86_64') {
+        $name = "ADAM-Controller-$version-windows-$arch"
+        $zip = Join-Path $root "dist\$name.zip"
+        $stage = Join-Path $work $arch
+        Expand-Archive -LiteralPath $zip -DestinationPath $stage
+        $payload = Join-Path $stage 'ADAM Controller'
+        foreach ($file in 'ADAM Controller.exe', 'adamctl.exe') {
+            Assert-ExecutableArchitecture (Join-Path $payload $file) $targets[$arch].Machine
+        }
+        foreach ($file in '_internal\LICENSE', '_internal\licenses\Versions.txt',
+                 'installation.json') {
+            if (!(Test-Path -LiteralPath (Join-Path $payload $file) -PathType Leaf)) {
+                throw "Missing $file in $zip"
+            }
+        }
+        $upgradeDeleteInclude = Join-Path $stage 'upgrade-delete.iss'
+        $upgradeCodeInclude = Join-Path $stage 'upgrade-code.iss'
+        & python $upgradeGenerator $targets[$arch].Upgrade `
+            (Join-Path $payload 'installation.json') $version `
+            $upgradeDeleteInclude $upgradeCodeInclude
+        if ($LASTEXITCODE -ne 0 -or
+            !(Test-Path -LiteralPath $upgradeDeleteInclude -PathType Leaf) -or
+            !(Test-Path -LiteralPath $upgradeCodeInclude -PathType Leaf)) {
+            throw "Failed to generate reviewed upgrade inputs for $arch."
+        }
+        & $iscc /Q "/DAppRelease=$version" "/DTargetArch=$($targets[$arch].Inno)" `
+            "/DOutputFolder=$output" "/DArchiveName=$name" "/DPayload=$payload" `
+            "/DUpgradeDeleteInclude=$upgradeDeleteInclude" `
+            "/DUpgradeCodeInclude=$upgradeCodeInclude" $scriptFile
+        $installer = Join-Path $output "$name-setup.exe"
+        if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $installer -PathType Leaf)) {
+            throw "Failed to compile $installer"
+        }
+        Write-Host "Built $installer"
+    }
+}
+
+# Never run Setup on a developer's machine, a self-hosted runner or an
+# unsupported architecture. RUNNER_ARCH is trusted only behind all three
+# GitHub-hosted Windows gates and cannot be selected by a workflow input.
+function Get-HostedInstallerArchitecture {
+    if ($env:GITHUB_ACTIONS -cne 'true' -or
+        $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
+        $env:RUNNER_OS -cne 'Windows') {
+        return $null
+    }
+    switch -CaseSensitive ($env:RUNNER_ARCH) {
+        'X64' { return 'x86_64' }
+        'ARM64' { return 'arm64' }
+        default { return $null }
+    }
+}
+
+$nativeArchitecture = Get-HostedInstallerArchitecture
+if ($null -eq $nativeArchitecture) {
     return
 }
+$nativeTarget = $targets[$nativeArchitecture]
 
 function Invoke-InstallerCheck([string]$Program, [string[]]$Arguments) {
     $process = Start-Process -FilePath $Program -ArgumentList $Arguments -WindowStyle Hidden -PassThru -Wait
@@ -402,7 +429,12 @@ $expectedInstallRoot = $expectedInstallRoot.TrimEnd([char[]]@(
 ))
 $preferences = 'HKCU:\Software\fantuz\ADAM Controller'
 if (Test-Path -LiteralPath $preferences) { throw 'Installer checks require a fresh hosted profile.' }
-$setup = Join-Path $output "ADAM-Controller-$version-windows-x86_64-setup.exe"
+$setup = Join-Path $output "ADAM-Controller-$version-windows-$nativeArchitecture-setup.exe"
+if (!(Test-Path -LiteralPath $setup -PathType Leaf) -or
+    (Get-Item -LiteralPath $setup -Force).Attributes -band
+        [IO.FileAttributes]::ReparsePoint) {
+    throw 'The expected native installer artifact is missing or unsafe.'
+}
 $gui = Join-Path $installDir 'ADAM Controller.exe'
 $cli = Join-Path $installDir 'adamctl.exe'
 $uninstall = Join-Path $installDir 'unins000.exe'
@@ -419,8 +451,8 @@ try {
     Assert-DemoPreference 0
     if (!(Test-Path -LiteralPath $uninstall -PathType Leaf)) { throw 'Missing uninstaller.' }
     Assert-UninstallRegistration $uninstallRegistration $uninstall $version
-    Assert-ExecutableArchitecture $gui $targets.x86_64.Machine
-    Assert-ExecutableArchitecture $cli $targets.x86_64.Machine
+    Assert-ExecutableArchitecture $gui $nativeTarget.Machine
+    Assert-ExecutableArchitecture $cli $nativeTarget.Machine
     $env:QT_QPA_PLATFORM = 'offscreen'
     Invoke-InstallerCheck $gui @('--smoke-test')
     Assert-DemoPreference 0
@@ -468,12 +500,11 @@ try {
 }
 Wait-UninstallCleanup $installDir $expectedInstallRoot $uninstallRegistration 15000 250
 Assert-DemoPreference 0
-Write-Host "Verified x64 install, GUI, CLI, missing notice, same-version repair and uninstall for $version"
+Write-Host "Verified $nativeArchitecture install, GUI, CLI, missing notice, same-version repair and uninstall for $version"
 
 $predecessorVersion = '3.9.1'
-$predecessorHash = '20cbc0742931b401a334406f87c9e857ab0a6e740c95f08fadf5b2e960091a93'
-$predecessorSetup = Join-Path $env:RUNNER_TEMP 'ADAM-Controller-3.9.1-windows-x86_64-setup.exe'
-$predecessorUri = 'https://github.com/fantuz/adamaudio-controller/releases/download/v3.9.1/ADAM-Controller-3.9.1-windows-x86_64-setup.exe'
+$predecessorSetup = Join-Path $env:RUNNER_TEMP $nativeTarget.PredecessorName
+$predecessorUri = "https://github.com/fantuz/adamaudio-controller/releases/download/v3.9.1/$($nativeTarget.PredecessorName)"
 $oldProgressPreference = $ProgressPreference
 try {
     $ProgressPreference = 'SilentlyContinue'
@@ -484,7 +515,7 @@ try {
 if (!(Test-Path -LiteralPath $predecessorSetup -PathType Leaf) -or
     ![string]::Equals(
         (Get-FileHash -LiteralPath $predecessorSetup -Algorithm SHA256).Hash,
-        $predecessorHash,
+        $nativeTarget.PredecessorSha256,
         [StringComparison]::OrdinalIgnoreCase
     )) {
     throw 'The public v3.9.1 installer does not match its pinned SHA-256.'
@@ -511,6 +542,8 @@ try {
     Invoke-InstallerCheck $predecessorSetup ($setupArguments + '/DEMO=1')
     Assert-UninstallRegistration $uninstallRegistration $uninstall $predecessorVersion
     Assert-DemoPreference 1
+    Assert-ExecutableArchitecture $gui $nativeTarget.Machine
+    Assert-ExecutableArchitecture $cli $nativeTarget.Machine
     New-ItemProperty -LiteralPath $preferences -Name upgradeSentinel -PropertyType String `
         -Value 'preserve-public-v391' -Force | Out-Null
     foreach ($relative in $exports.Keys) {
@@ -536,13 +569,15 @@ try {
             throw 'Upgrade changed a user export.'
         }
     }
-    $obsolete = Get-Content -LiteralPath $targets.x86_64.Upgrade -Raw | ConvertFrom-Json
+    $obsolete = Get-Content -LiteralPath $nativeTarget.Upgrade -Raw | ConvertFrom-Json
     foreach ($record in $obsolete.files) {
         if (Test-Path -LiteralPath (Join-Path $installDir $record.path)) {
             throw 'Upgrade retained a reviewed obsolete v3.9.1 runtime file.'
         }
     }
     Assert-ExactInstalledPayload $installDir ([string[]]$exports.Keys)
+    Assert-ExecutableArchitecture $gui $nativeTarget.Machine
+    Assert-ExecutableArchitecture $cli $nativeTarget.Machine
     $env:QT_QPA_PLATFORM = 'offscreen'
     Invoke-InstallerCheck $gui @('--smoke-test')
     $reported = & $cli --version
@@ -570,4 +605,4 @@ if ((Get-ItemPropertyValue -LiteralPath $preferences -Name upgradeSentinel) -cne
     'preserve-public-v391') {
     throw 'Upgrade uninstall did not preserve the unrelated preference.'
 }
-Write-Host "Verified hosted public v3.9.1 to v$version upgrade and uninstall preservation"
+Write-Host "Verified hosted $nativeArchitecture public v3.9.1 to v$version upgrade and uninstall preservation"
