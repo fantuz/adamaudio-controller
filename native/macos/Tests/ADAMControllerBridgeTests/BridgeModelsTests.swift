@@ -16,6 +16,35 @@ final class BridgeModelsTests: XCTestCase {
         return script
     }
 
+    private func delayedFirstReplyHelper() throws -> URL {
+        try helperScript(
+            """
+            read line
+            id=$(printf '%s\\n' "$line" | sed -E 's/.*"id":"([^"]+)".*/\\1/')
+            sleep 0.25
+            printf '{"format":"adamaudio-controller/native-bridge","protocol":1,"id":"%s","ok":true,"version":"4.2.6","capabilities":[],"state":{"revision":0,"demo_enabled":false,"profile":null,"gain_db":0,"muted":false,"dimmed":false,"profiles":[],"controls_enabled":false}}\\n' "$id"
+            read line
+            sleep 5
+            """
+        )
+    }
+
+    private func delayedConcurrentReplyHelper() throws -> URL {
+        try helperScript(
+            """
+            read first
+            read second
+            first_id=$(printf '%s\\n' "$first" | sed -E 's/.*"id":"([^"]+)".*/\\1/')
+            second_id=$(printf '%s\\n' "$second" | sed -E 's/.*"id":"([^"]+)".*/\\1/')
+            sleep 0.25
+            printf '{"format":"adamaudio-controller/native-bridge","protocol":1,"id":"%s","ok":true,"version":"4.2.6","capabilities":[],"state":{"revision":0,"demo_enabled":false,"profile":null,"gain_db":0,"muted":false,"dimmed":false,"profiles":[],"controls_enabled":false}}\\n' "$first_id"
+            printf '{"format":"adamaudio-controller/native-bridge","protocol":1,"id":"%s","ok":true,"version":"4.2.6","capabilities":[],"state":{"revision":0,"demo_enabled":false,"profile":null,"gain_db":0,"muted":false,"dimmed":false,"profiles":[],"controls_enabled":false}}\\n' "$second_id"
+            read line
+            sleep 5
+            """
+        )
+    }
+
     func testDecodesVersionedFixtureAndIgnoresFutureFields() throws {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "hello", withExtension: "json", subdirectory: "Fixtures"))
         var object = try XCTUnwrap(
@@ -94,6 +123,49 @@ final class BridgeModelsTests: XCTestCase {
                 XCTAssertEqual(error as? BridgeClientError, .timedOut)
             }
         }
+    }
+
+    func testColdStartGetsBoundedGraceThenRestoresNormalDeadline() async throws {
+        XCTAssertEqual(BridgeClient.defaultRequestTimeoutSeconds, 5)
+        XCTAssertEqual(BridgeClient.defaultStartupTimeoutSeconds, 15)
+        XCTAssertGreaterThan(
+            BridgeClient.defaultStartupTimeoutSeconds,
+            BridgeClient.defaultRequestTimeoutSeconds
+        )
+        let client = BridgeClient(
+            helperURL: try delayedFirstReplyHelper(),
+            requestTimeoutSeconds: 0.1,
+            startupTimeoutSeconds: 1
+        )
+        defer { client.stop() }
+
+        let hello = try await client.request("hello")
+        XCTAssertTrue(hello.ok)
+
+        do {
+            _ = try await client.request("state")
+            XCTFail("Established silent helper unexpectedly answered")
+        } catch {
+            XCTAssertEqual(error as? BridgeClientError, .timedOut)
+        }
+
+        let retried = try await client.request("hello")
+        XCTAssertTrue(retried.ok)
+    }
+
+    func testConcurrentColdRequestsShareStartupDeadline() async throws {
+        let client = BridgeClient(
+            helperURL: try delayedConcurrentReplyHelper(),
+            requestTimeoutSeconds: 0.1,
+            startupTimeoutSeconds: 1
+        )
+        defer { client.stop() }
+
+        async let first = client.request("hello")
+        async let second = client.request("state")
+        let replies = try await [first, second]
+        XCTAssertEqual(replies.count, 2)
+        XCTAssertTrue(replies.allSatisfy(\.ok))
     }
 
     func testCancellationTerminatesSession() async throws {

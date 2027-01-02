@@ -2,6 +2,218 @@
 
 Use the [quality standard](QUALITY.md) to choose the required cases and the [blank results sheet](VALIDATION-template.csv) to record a decision for each scope. Keep the original failures alongside the results of any retests.
 
+## v4.2.6 Windows upgrade cleanup and native cold start
+
+[Milestone 36](https://github.com/fantuz/adamaudio-controller/milestone/36) ·
+[Cleanup #246](https://github.com/fantuz/adamaudio-controller/issues/246) ·
+[Native cold start #249](https://github.com/fantuz/adamaudio-controller/issues/249) ·
+[Windows ARM64 acceptance #250](https://github.com/fantuz/adamaudio-controller/issues/250) ·
+[Release tracker #247](https://github.com/fantuz/adamaudio-controller/issues/247) ·
+[Retained v4.2.5 tracker #242](https://github.com/fantuz/adamaudio-controller/issues/242) ·
+[Candidate results](VALIDATION-v4.2.6.csv)
+
+Preserve immutable tag `v4.2.5`, exact release commit
+`7ebdac4dd2fa2a5dea9b6104b3f92583859e526a` and its complete private draft.
+Do not rewrite, retag, relabel or publish v4.2.5. Retain exact-main run
+53080100962 attempt 2, protected run 53085430266 and its two exact
+`phase=complete predicate=passed count=33 cleanup=completed` receipts. The
+private complete draft contains 34 assets, 16 manifest records and 33 checksum
+lines; both native records are Accepted and stapled. This evidence remains
+private historical input, not permission to publish v4.2.5.
+
+### Retained Windows failure and control
+
+Keep the two v4.2.5 Sandbox sessions as separate results:
+
+- **Clean-install control — PASS.** A fresh network-disabled Sandbox passed
+  28/28 checks. Six staged asset hashes agreed, all 375 portable files matched
+  byte-for-byte, uninstall completed in 528 ms and an unrelated setting was
+  preserved.
+- **Public v3.9.1 upgrade — FAIL.** A separate fresh Sandbox passed 19 checks
+  through registration, Demo preservation, startup, bundled and standalone CLI
+  models/self-test and `verify-install` (`checked=374`). Exact payload
+  comparison then found 27 obsolete v3.9.1-only x64 runtime paths. Failure
+  cleanup completed.
+
+Do not convert the clean PASS into an upgrade PASS. The local main-PC clean
+installation is additional clean-path evidence only. User-created
+`adam_controller.yaml` and `recorder.html` are outside the v3.9.1 and v4.2.5
+installer inventories; preserve them as user data rather than reporting them
+as product residue.
+
+### Exact predecessor boundary
+
+The public v3.9.1 release source is exact commit
+`b021823e04c5931d33a347e4defe899075311f97`. Cleanup has exactly two reviewed
+architecture manifests:
+
+| Setup architecture | Obsolete paths | Public-v3.9.1 installation-manifest SHA-256 |
+| --- | ---: | --- |
+| x64 (`x86_64`) | 27 | `7f12b53467ef73cec3942f19efe5ede768a1ae02a4246e73a0de9fbd58bc02cc` |
+| ARM64 | 26 | `96fc882acf9696ee170f46d779c6b7edb899e2abe6bc6849f4301ae6c2eea3eb` |
+
+Every obsolete path is under `_internal/`, with exact size and SHA-256 in the
+reviewed architecture file. They comprise obsolete NumPy 2.5.5 metadata and
+licence files, the old architecture-specific OpenBLAS payload and, only on
+x64, `api-ms-win-crt-private-l1-1-0.dll`.
+
+Before removing any target, require all of the following:
+
+1. Windows uninstall registration reports exactly version `3.9.1` for ADAM
+   Controller and resolves to the expected canonical install root.
+2. The running Setup architecture matches the selected predecessor manifest.
+3. The registered uninstaller identity, exact predecessor inventory and every
+   obsolete target's expected SHA-256 agree with the reviewed data.
+4. The root, parents and targets are ordinary in-root paths, not reparse points,
+   links, substitutions or paths that escape through canonicalization.
+5. Every required target exists exactly as reviewed. Missing, altered, damaged
+   or unexpected state aborts the upgrade before the first delete.
+
+Do not use wildcards, discover candidates by pattern, run the old executable or
+continue after a failed preflight. The deletion phase may address only the
+prevalidated manifest entries. A negative test must snapshot the complete
+target set first, induce one failure and prove that every target byte remains
+after rejection.
+
+### Focused and packaged checks
+
+Run the focused source suite named by issue #246 before the complete regression.
+Cover both manifests, version and architecture selection, registration and
+uninstaller mismatches, canonical-root rejection, missing and changed targets,
+wrong hashes, files outside the install root, reparse points and a simulated
+failure on the first and last manifest entries. Prove that clean installs,
+same-version repair and v4.2.5 upgrades cannot select the v3.9.1 cleanup path.
+
+Repeat the same safety cases against the packaged Setup helper or an equivalent
+frozen boundary. Preserve the first failure and the corrected retest in
+[the v4.2.6 results sheet](VALIDATION-v4.2.6.csv). Then run lint, documentation
+links, the complete offline suite, packaged startup, both CLIs, installer repair
+and uninstall diagnostics. Record actual counts only after each run; an unrun
+case remains **NOT RUN**.
+
+Exact-head run 53184419755 attempt 4 is retained as a separate failure: the
+packaged Intel `adamctl` did not finish its first `hello` inside the former
+five-second universal deadline. Test the repaired bridge with a delayed valid
+first response, a silent established request and a fresh retry. The first valid
+response in a session has at most 15 seconds; later requests retain five
+seconds. An explicit shorter deadline must still win. Timeout, cancellation and
+stop must terminate the helper, reset the session and never replay a request.
+Repeat the real packaged-helper integration on Intel and Apple silicon without
+a workflow retry, skip or larger job-level allowance masking the result.
+
+### Isolated Windows acceptance
+
+Use fresh Windows Sandbox instances with external networking and input
+redirection disabled. Stage exact hashes before starting each case.
+
+1. **Clean v4.2.6 x64.** Install with Demo off, check registration, exact
+   payload, startup, models, self-test and `verify-install`; repair, uninstall
+   and prove immediate residue absent while an unrelated sentinel remains.
+2. **Public v3.9.1 x64 → v4.2.6.** Install the unchanged public v3.9.1 asset,
+   create deterministic Demo and unrelated-preference sentinels plus
+   `adam_controller.yaml` and `recorder.html` exports, then upgrade. Require all
+   27 reviewed obsolete paths absent, the exact v4.2.6 payload present, both
+   exports byte-identical, preferences preserved, startup/CLI/integrity checks
+   passing, and uninstall clean.
+3. **Public v3.9.1 ARM64 → v4.2.6.** On native Windows ARM64, repeat the same
+   procedure against the 26-path ARM64 manifest. A Setup build or x64 emulation
+   is not execution evidence. The hosted `windows-11-arm` job must download the
+   exact same-run installer artifact from the x64 build job and run it without
+   rebuilding or uploading another copy. Pin the public predecessor Setup to
+   SHA-256
+   `b43803f13a49f8d3a7460a5ce6828edcf2b0c25cdf36110cacb7bd0cec57e713`.
+4. **v4.2.5 → v4.2.6.** Upgrade the exact private v4.2.5 Windows candidate and
+   prove the v3.9.1 cleanup path was not entered. Require payload, Demo,
+   preferences, exports, startup, CLIs, repair and uninstall to pass.
+5. **Fail before delete.** In an isolated copy of each predecessor layout,
+   alter one gated identity or target at a time. Require a clear refusal and a
+   byte-for-byte unchanged target snapshot after every rejection.
+
+Never add a preserved export to the installer payload comparison. Record it in
+the export-preservation case. A successful x64 case does not pass ARM64.
+
+### v4.2.6 candidate software observations
+
+Exact software parent `e0a821a1ce47ca24029c6ee6273963fa67860fbf` passed
+exact-head run 53200132102 attempt 2 on all six hosted platforms. Both Windows
+installers were built in the x64 job; native x64 and ARM64 acceptance consumed
+the same artifact. The ARM64 job did not rebuild or upload a second copy. The
+first Intel attempt stopped before product tests because its runner image could
+not load a TLS library. Retain that **BLOCKED** result beside the successful
+failed-job-only retry.
+
+Any documentation-only successor is a new candidate head and must pass its own
+exact-head matrix before merge; the software-parent result is not relabelled as
+that future result.
+
+Fresh hash-bound Windows Sandbox package runs produced these qualifying
+results:
+
+- clean v4.2.6 passed 15/15 checks, same-version repair, exact 377-file payload,
+  uninstall and unrelated-preference preservation;
+- public v3.9.1 passed 21/21 checks through removal of all 27 reviewed paths,
+  payload, Demo/preferences/exports, repair and uninstall;
+- private v4.2.5 passed 20/20 checks without entering public-v3.9.1 cleanup,
+  preserving Demo, preferences, two exports and the deletion marker; and
+- damaged-predecessor and junction-linked cases each passed 11/11 checks,
+  returned exit 7 before deletion and kept all 27 snapshots byte-identical.
+
+Every qualifying guest bound its exact WSB, launcher, guest and inputs; disabled
+networking, audio/video input, clipboard, printers and vGPU; stopped Windows
+Audio; and observed zero non-loopback IPv4 and IPv6 addresses. Keep the earlier
+unbound runs **INCONCLUSIVE**, two initialization-only attempts **BLOCKED** and
+the first bound no-output launch **BLOCKED**. Their unchanged retries do not
+erase those records.
+
+The first source guest stopped on a null Windows PowerShell `ExitCode` before
+product tests. The repaired direct process wrapper passed PowerShell 5 and 7
+regressions. A second guest reported 1,800 total cases: 1,759 executed without
+failure and 41 tool-dependent skips. It correctly rejected a zero-skip
+expectation imported from the tool-rich hosted runner. A distinct
+reference-only guest then recorded those 41 Windows-Sandbox tool skips (29
+Bash, 12 PowerShell 7) and explicitly reported `NOT_AN_ACCEPTANCE_PASS`.
+Independent review bound that inventory to the exact candidate.
+
+The fresh acceptance passed Ruff. Of the 1,800-test inventory, 1,759 executed
+with zero failures, errors, unexpected successes or expected failures; all 41
+tool-dependent skips matched the reviewed inventory. Exact-head hosted Windows
+ran all 1,800 with no skip. Demo smoke, CLI 4.2.6, Home Assistant templates,
+32-peer Studio stress and 250,000 linked Demo half-steps also passed.
+The 60.2-second core idle/focus observation grew traced heap by 5,912 B, below
+1 MiB. Separate offscreen gates passed 500/500 pointer selections at 100%,
+125%, 150%, 175% and 200% plus four short scale/focus runs. The uninterrupted
+7,200.3-second 100% observation completed 240 keyboard cycles, 7,085 stable
+frame/focus samples and 72,003 heartbeat ticks, with zero gaps over 500 ms,
+longest 157 ms and p50/p95/p99 94/110/110 ms. Traced heap grew 183,799 B and
+peaked at 249,319 B. No runtime Python or child process survived completion.
+These results do not establish visible native PySide behavior, deployed Home
+Assistant, physical MIDI or other external automation; those remain **NOT
+RUN**.
+
+### Release gates
+
+Issue #246 may close only after the exact implementation and fail-before-delete
+checks pass for both manifests. Under issue #247, publication additionally
+requires:
+
+- independent complete-diff review, exact-head CI and all six hosted platforms;
+- the bounded native-helper cold-start, established timeout, cancellation and
+  packaged-helper integration checks on both hosted Mac architectures;
+- both Windows installers, hosted native x64/ARM64 acceptance and the isolated
+  x64 acceptance cases above;
+- a release commit on `main` with exact-main CI and private standard-draft
+  verification;
+- a fresh immutable v4.2.6 tag, protected Intel and Apple-silicon completion at
+  `phase=complete predicate=passed count=33 cleanup=completed`, and independent
+  verification of the complete 34-asset private draft; and
+- physical Intel macOS 15 Gatekeeper, visible SwiftUI Preview, accessibility,
+  recovery and stapling acceptance before unchanged verified bytes are made
+  public and independently downloaded again.
+
+Do not infer v4.2.6 results from retained v4.2.5 evidence. Hardware, A7V or
+subwoofer LAN, physical phone, microphone, playback and acoustic checks remain
+**NOT RUN**.
+
 ## v4.2.5 reviewed native input
 
 [Milestone 35](https://github.com/fantuz/adamaudio-controller/milestone/35) ·

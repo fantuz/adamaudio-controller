@@ -17,12 +17,19 @@ class WindowsPackagingPolicyTests(unittest.TestCase):
     def setUpClass(cls):
         root = Path(__file__).parents[1]
         cls.script = (root / "packaging" / "windows.ps1").read_text(encoding="utf-8")
+        cls.installer = (root / "packaging" / "windows.iss").read_text(encoding="utf-8")
         cls.workflow = (root / ".github" / "workflows" / "build.yml").read_text(
             encoding="utf-8"
         )
         cls.diagnostic = cls.script.split("function Get-UninstallResidue", 1)[1].split(
             "function Assert-DemoPreference", 1
         )[0]
+        cls.host_selector = (
+            "function Get-HostedInstallerArchitecture"
+            + cls.script.split("function Get-HostedInstallerArchitecture", 1)[1].split(
+                "$nativeArchitecture = Get-HostedInstallerArchitecture", 1
+            )[0]
+        )
 
     def run_probe(
         self,
@@ -97,13 +104,60 @@ class WindowsPackagingPolicyTests(unittest.TestCase):
                 stderr,
             )
 
-    def test_installer_execution_remains_hosted_x64_only(self):
-        self.assertIn("$env:GITHUB_ACTIONS -ne 'true'", self.script)
-        self.assertIn("$env:RUNNER_ENVIRONMENT -ne 'github-hosted'", self.script)
-        self.assertIn("$env:RUNNER_OS -ne 'Windows'", self.script)
-        self.assertIn("$env:RUNNER_ARCH -ne 'X64'", self.script)
-        self.assertIn("if ($env:GITHUB_ACTIONS", self.script)
-        self.assertIn("    return\n}\n\nfunction Invoke-InstallerCheck", self.script)
+    def test_installer_execution_remains_hosted_native_only(self):
+        self.assertIn("$env:GITHUB_ACTIONS -cne 'true'", self.host_selector)
+        self.assertIn("$env:RUNNER_ENVIRONMENT -cne 'github-hosted'", self.host_selector)
+        self.assertIn("$env:RUNNER_OS -cne 'Windows'", self.host_selector)
+        self.assertIn("switch -CaseSensitive ($env:RUNNER_ARCH)", self.host_selector)
+        self.assertIn("'X64' { return 'x86_64' }", self.host_selector)
+        self.assertIn("'ARM64' { return 'arm64' }", self.host_selector)
+        self.assertIn("default { return $null }", self.host_selector)
+        self.assertIn("param([switch]$AcceptanceOnly)", self.script)
+        self.assertIn("if (!$AcceptanceOnly)", self.script)
+        compile_block = self.script.split("if (!$AcceptanceOnly)", 1)[1].split(
+            "# Never run Setup", 1
+        )[0]
+        self.assertIn("Get-Command ISCC.exe", compile_block)
+        self.assertIn("foreach ($arch in 'arm64', 'x86_64')", compile_block)
+        self.assertIn(
+            "$nativeArchitecture = Get-HostedInstallerArchitecture", self.script
+        )
+        self.assertIn("if ($null -eq $nativeArchitecture)", self.script)
+
+    @unittest.skipUnless(PWSH, "PowerShell is unavailable")
+    def test_hosted_architecture_selector_rejects_untrusted_contexts(self):
+        with TemporaryDirectory() as temporary:
+            probe = Path(temporary) / "selector.ps1"
+            probe.write_text(
+                "$env:GITHUB_ACTIONS = $args[0]\n"
+                "$env:RUNNER_ENVIRONMENT = $args[1]\n"
+                "$env:RUNNER_OS = $args[2]\n"
+                "$env:RUNNER_ARCH = $args[3]\n"
+                + self.host_selector
+                + "\n$result = Get-HostedInstallerArchitecture\n"
+                "if ($null -eq $result) { '<none>' } else { $result }\n",
+                encoding="utf-8",
+            )
+            cases = (
+                (("true", "github-hosted", "Windows", "X64"), "x86_64"),
+                (("true", "github-hosted", "Windows", "ARM64"), "arm64"),
+                (("false", "github-hosted", "Windows", "X64"), "<none>"),
+                (("true", "self-hosted", "Windows", "ARM64"), "<none>"),
+                (("true", "github-hosted", "Linux", "ARM64"), "<none>"),
+                (("true", "github-hosted", "Windows", "x64"), "<none>"),
+                (("true", "github-hosted", "Windows", "RISCV64"), "<none>"),
+            )
+            for arguments, expected in cases:
+                with self.subTest(arguments=arguments):
+                    result = subprocess.run(
+                        [PWSH, "-NoProfile", "-File", str(probe), *arguments],
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.strip(), expected)
 
     def test_uninstall_wait_is_bounded_and_reports_relative_residue(self):
         self.assertIn("[Diagnostics.Stopwatch]::StartNew()", self.script)
@@ -166,13 +220,108 @@ class WindowsPackagingPolicyTests(unittest.TestCase):
 
     def test_pr_job_runs_diagnostic_without_entering_release_publish(self):
         installers = self.workflow.split("  installers:", 1)[1].split(
+            "  windows_arm64_acceptance:", 1
+        )[0]
+        arm64 = self.workflow.split("  windows_arm64_acceptance:", 1)[1].split(
             "  publish:", 1
         )[0]
         publish = self.workflow.split("  publish:", 1)[1]
         self.assertIn("runs-on: windows-latest", installers)
         self.assertIn("./packaging/windows.ps1", installers)
+        self.assertIn("runs-on: windows-11-arm", arm64)
+        self.assertIn("needs: installers", arm64)
+        self.assertIn("architecture: arm64", arm64)
+        self.assertIn("name: installers", arm64)
+        self.assertIn("path: installers", arm64)
+        self.assertIn("./packaging/windows.ps1 -AcceptanceOnly", arm64)
+        self.assertNotIn("actions/upload-artifact", arm64)
+        self.assertIn("needs: [installers, windows_arm64_acceptance]", publish)
         self.assertIn("github.event_name == 'push'", publish)
         self.assertIn("startsWith(github.event.head_commit.message, 'Release v')", publish)
+
+    def test_upgrade_inputs_are_architecture_and_release_bound(self):
+        self.assertIn("windows_upgrade_v391_arm64.json", self.script)
+        self.assertIn("windows_upgrade_v391_x86_64.json", self.script)
+        self.assertIn("(Join-Path $payload 'installation.json') $version", self.script)
+        self.assertIn("/DUpgradeDeleteInclude=$upgradeDeleteInclude", self.script)
+        self.assertIn("/DUpgradeCodeInclude=$upgradeCodeInclude", self.script)
+        self.assertIn("[InstallDelete]\n#include UpgradeDeleteInclude", self.installer)
+        self.assertIn("#include UpgradeCodeInclude", self.installer)
+        self.assertNotIn('#include "{#Upgrade', self.installer)
+
+    def test_upgrade_preflight_fails_closed_before_exact_cleanup(self):
+        for value in (
+            "CleanupV391Enabled := False;",
+            "function PrepareToInstall",
+            "RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion'",
+            "RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation'",
+            "RegQueryStringValue(HKCU, UninstallKey, 'UninstallString'",
+            "DisplayVersion = '3.9.1'",
+            "DisplayVersion <> '4.2.5'",
+            "GetSHA256OfFile(InventoryPath)",
+            "GetSHA256OfFile(TargetPath)",
+            "FileAttributeReparsePoint",
+            "CleanupV391Enabled := True;",
+            "upgrade preflight raised an exception and failed closed",
+            "could not be safely verified",
+        ):
+            self.assertIn(value, self.installer)
+        preflight = self.installer.split("function PrepareToInstall", 1)[1].split(
+            "procedure InitializeWizard", 1
+        )[0]
+        self.assertLess(
+            preflight.index("Result := ValidateV391Upgrade(AppRoot)"),
+            preflight.index("CleanupV391Enabled := True"),
+        )
+        self.assertIn("except", preflight)
+        self.assertNotIn("GetExceptionMessage", preflight)
+
+    def test_hosted_upgrade_checks_public_predecessor_and_preservation(self):
+        for architecture, checksum in (
+            (
+                "arm64",
+                "b43803f13a49f8d3a7460a5ce6828edcf2b0c25cdf36110cacb7bd0cec57e713",
+            ),
+            (
+                "x86_64",
+                "20cbc0742931b401a334406f87c9e857ab0a6e740c95f08fadf5b2e960091a93",
+            ),
+        ):
+            self.assertIn(
+                f"ADAM-Controller-3.9.1-windows-{architecture}-setup.exe",
+                self.script,
+            )
+            self.assertIn(checksum, self.script)
+        for value in (
+            "Invoke-InstallerCheck $predecessorSetup",
+            "Assert-ExactInstalledPayload",
+            "adam_controller.yaml",
+            "recorder.html",
+            "upgradeSentinel",
+            "Upgrade retained a reviewed obsolete v3.9.1 runtime file.",
+            "Wait-PreservedExports",
+            "preserved both exports",
+        ):
+            self.assertIn(value, self.script)
+        hosted = self.script.split(
+            "$nativeArchitecture = Get-HostedInstallerArchitecture", 1
+        )[1]
+        self.assertIn(
+            '"ADAM-Controller-$version-windows-$nativeArchitecture-setup.exe"',
+            hosted,
+        )
+        self.assertIn("$nativeTarget = $targets[$nativeArchitecture]", hosted)
+        self.assertIn("$nativeTarget.PredecessorName", hosted)
+        self.assertIn("$nativeTarget.PredecessorSha256", hosted)
+        self.assertIn("$nativeTarget.Upgrade", hosted)
+        self.assertIn("The expected native installer artifact is missing or unsafe.", hosted)
+        self.assertGreaterEqual(
+            hosted.count("Assert-ExecutableArchitecture $gui $nativeTarget.Machine"), 2
+        )
+        self.assertGreaterEqual(
+            hosted.count("Assert-ExecutableArchitecture $cli $nativeTarget.Machine"), 2
+        )
+        self.assertNotIn("$targets.x86_64", hosted)
 
     @unittest.skipUnless(PWSH, "PowerShell is unavailable")
     def test_probe_passes_for_absent_root(self):

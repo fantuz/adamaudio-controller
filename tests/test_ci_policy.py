@@ -45,10 +45,24 @@ class CiPolicy(unittest.TestCase):
         self.assertIn("name: desktop-${{ matrix.name }}", desktop)
         self.assertNotIn("name: desktop-${{ matrix.os }}", desktop)
         self.assertIn("-attempt-${{ github.run_attempt }}", desktop)
-        installers = self.text.split("  installers:", 1)[1].split("  publish:", 1)[0]
+        installers = self.text.split("  installers:", 1)[1].split(
+            "  windows_arm64_acceptance:", 1
+        )[0]
+        arm64 = self.text.split("  windows_arm64_acceptance:", 1)[1].split(
+            "  publish:", 1
+        )[0]
         self.assertIn("pattern: desktop-windows-*", installers)
         self.assertRegex(self.text, r"installers:\s*\n(?:.*\n){0,4}\s*needs: desktop")
-        self.assertRegex(self.text, r"publish:\s*\n(?:.*\n){0,4}\s*needs: installers")
+        self.assertIn("runs-on: windows-11-arm", arm64)
+        self.assertIn("needs: installers", arm64)
+        self.assertIn("name: installers", arm64)
+        self.assertIn("./packaging/windows.ps1 -AcceptanceOnly", arm64)
+        self.assertNotIn("actions/upload-artifact", arm64)
+        self.assertRegex(
+            self.text,
+            r"publish:\s*\n(?:.*\n){0,4}\s*needs: "
+            r"\[installers, windows_arm64_acceptance\]",
+        )
         self.assertIn("startsWith(github.event.head_commit.message, 'Release v')", self.text)
 
     def test_macos_tls_preflight_precedes_native_and_full_tests(self):

@@ -29,12 +29,17 @@ public enum BridgeClientError: LocalizedError, Equatable, Sendable {
 }
 
 public final class BridgeClient: @unchecked Sendable {
+    public static let defaultRequestTimeoutSeconds: Double = 5
+    public static let defaultStartupTimeoutSeconds: Double = 15
+
     private struct Pending {
         let continuation: CheckedContinuation<BridgeResponse, Error>
         let timeout: Task<Void, Never>
     }
 
     private let helperURL: URL
+    private let requestTimeoutSeconds: Double
+    private let startupTimeoutSeconds: Double
     private let lock = NSLock()
     private let startLock = NSLock()
     private let writeLock = NSLock()
@@ -43,9 +48,24 @@ public final class BridgeClient: @unchecked Sendable {
     private var reader: FileHandle?
     private var buffer = Data()
     private var pending: [String: Pending] = [:]
+    private var receivedValidResponse = false
 
-    public init(helperURL: URL) {
+    public convenience init(helperURL: URL) {
+        self.init(
+            helperURL: helperURL,
+            requestTimeoutSeconds: Self.defaultRequestTimeoutSeconds,
+            startupTimeoutSeconds: Self.defaultStartupTimeoutSeconds
+        )
+    }
+
+    init(
+        helperURL: URL,
+        requestTimeoutSeconds: Double,
+        startupTimeoutSeconds: Double
+    ) {
         self.helperURL = helperURL
+        self.requestTimeoutSeconds = requestTimeoutSeconds
+        self.startupTimeoutSeconds = startupTimeoutSeconds
     }
 
     deinit {
@@ -56,7 +76,7 @@ public final class BridgeClient: @unchecked Sendable {
         _ method: String,
         expectedRevision: Int? = nil,
         params: [String: JSONValue]? = nil,
-        timeoutSeconds: Double = 5
+        timeoutSeconds: Double? = nil
     ) async throws -> BridgeResponse {
         try Task.checkCancellation()
         try startIfNeeded()
@@ -77,10 +97,19 @@ public final class BridgeClient: @unchecked Sendable {
         }
         data.append(0x0A)
 
+        lock.lock()
+        let defaultTimeoutSeconds = receivedValidResponse
+            ? requestTimeoutSeconds
+            : startupTimeoutSeconds
+        lock.unlock()
+        let effectiveTimeoutSeconds = timeoutSeconds ?? defaultTimeoutSeconds
+
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 let timeout = Task { [weak self] in
-                    let nanoseconds = UInt64(max(0.1, timeoutSeconds) * 1_000_000_000)
+                    let nanoseconds = UInt64(
+                        max(0.1, effectiveTimeoutSeconds) * 1_000_000_000
+                    )
                     try? await Task.sleep(nanoseconds: nanoseconds)
                     guard !Task.isCancelled else { return }
                     self?.stop(with: BridgeClientError.timedOut)
@@ -130,6 +159,7 @@ public final class BridgeClient: @unchecked Sendable {
         self.reader = nil
         self.writer = nil
         buffer.removeAll(keepingCapacity: false)
+        receivedValidResponse = false
         let waiting = Array(pending.values)
         pending.removeAll()
         lock.unlock()
@@ -247,6 +277,7 @@ public final class BridgeClient: @unchecked Sendable {
     private func finish(id: String, result: Result<BridgeResponse, Error>) -> Bool {
         lock.lock()
         let item = pending.removeValue(forKey: id)
+        if item != nil { receivedValidResponse = true }
         lock.unlock()
         guard let item else { return false }
         item.timeout.cancel()
