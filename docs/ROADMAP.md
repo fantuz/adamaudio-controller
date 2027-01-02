@@ -9,7 +9,7 @@
 [Release tracker #247](https://github.com/fantuz/adamaudio-controller/issues/247) ·
 [Retained v4.2.5 tracker #242](https://github.com/fantuz/adamaudio-controller/issues/242) ·
 [Procedure](TESTING.md#v426-windows-upgrade-cleanup-and-native-cold-start) ·
-[Candidate results](VALIDATION-v4.2.6.csv)
+[Qualification results](VALIDATION-v4.2.6.csv)
 
 The immutable v4.2.5 tag points to exact release commit
 `7ebdac4dd2fa2a5dea9b6104b3f92583859e526a`. Exact-main run 53080100962
@@ -87,14 +87,21 @@ retained evidence rather than being relabelled as passes.
 
 The source and packaged negative cases, both architecture manifests,
 fail-before-delete behavior, deterministic native deadlines and both packaged
-Mac integrations have now passed. Issue #247 still requires the authorized
-documentation successor to pass exact-head CI, then the release commit,
-exact-main CI, verified private standard and complete drafts, a fresh immutable
-tag, protected dual-architecture receipt count 33, and physical Intel macOS 15
-Gatekeeper, visible Swift Preview and stapling acceptance before publication.
-Visible PySide and deployed external-automation checks are **NOT RUN**.
-Hardware, LAN, phone, microphone, playback and acoustics also remain **NOT
-RUN**.
+Mac integrations have now passed. Reviewed final head `e8d98a0` passed
+exact-head run 53256416190 attempt 2. PR #248 landed as exact release commit
+`0756008`; exact-main run 53262461434 attempt 2 repeated the six-platform
+matrix, installers, native ARM64 acceptance and standard-draft staging. The
+30-asset standard draft, immutable tag, protected run 53268139207 and complete
+34-asset draft passed independent server-bound verification; both native
+records are Accepted and stapled. The protected receipt-report steps passed,
+while their exact Summary text remains **INCONCLUSIVE**: supported GitHub
+metadata fields are null, and human inspection of the authenticated run Summary
+showed no job-summary cards. Issue #247 must record how that unavailable
+evidence channel is handled and still requires physical Intel macOS 15
+Gatekeeper, visible Swift Preview, accessibility, recovery, appearance/idle and
+stapling acceptance before publication. Public download verification is
+necessarily **NOT RUN**. Visible PySide, deployed external automation, hardware,
+LAN, phone, microphone, playback and acoustics also remain **NOT RUN**.
 
 ## v4.2.5 · Reviewed native-input receipt and archive verification
 

@@ -10,7 +10,7 @@ Use the [quality standard](QUALITY.md) to choose the required cases and the [bla
 [Windows ARM64 acceptance #250](https://github.com/fantuz/adamaudio-controller/issues/250) ·
 [Release tracker #247](https://github.com/fantuz/adamaudio-controller/issues/247) ·
 [Retained v4.2.5 tracker #242](https://github.com/fantuz/adamaudio-controller/issues/242) ·
-[Candidate results](VALIDATION-v4.2.6.csv)
+[Qualification results](VALIDATION-v4.2.6.csv)
 
 Preserve immutable tag `v4.2.5`, exact release commit
 `7ebdac4dd2fa2a5dea9b6104b3f92583859e526a` and its complete private draft.
@@ -132,7 +132,7 @@ redirection disabled. Stage exact hashes before starting each case.
 Never add a preserved export to the installer payload comparison. Record it in
 the export-preservation case. A successful x64 case does not pass ARM64.
 
-### v4.2.6 candidate software observations
+### v4.2.6 qualification results
 
 Exact software parent `e0a821a1ce47ca24029c6ee6273963fa67860fbf` passed
 exact-head run 53200132102 attempt 2 on all six hosted platforms. Both Windows
@@ -142,9 +142,13 @@ first Intel attempt stopped before product tests because its runner image could
 not load a TLS library. Retain that **BLOCKED** result beside the successful
 failed-job-only retry.
 
-Any documentation-only successor is a new candidate head and must pass its own
-exact-head matrix before merge; the software-parent result is not relabelled as
-that future result.
+Reviewed final head `e8d98a05037609f62044757b169062f5da850352` passed its
+own exact-head run 53256416190 attempt 2 on all six platforms, both installer
+builds and native Windows ARM64 acceptance. Its first Intel attempt stopped at
+runner-image TLS preflight before product tests and remains a separate
+**BLOCKED** result. PR #248 landed as exact release commit
+`0756008d2ce5e3ebe123065730e8fa94c9543f4b`; exact-main run 53262461434
+attempt 2 repeated the full matrix and staged the standard private draft.
 
 Fresh hash-bound Windows Sandbox package runs produced these qualifying
 results:
@@ -209,6 +213,19 @@ requires:
 - physical Intel macOS 15 Gatekeeper, visible SwiftUI Preview, accessibility,
   recovery and stapling acceptance before unchanged verified bytes are made
   public and independently downloaded again.
+
+The complete-diff/exact-head, native-helper, Windows-acceptance and
+exact-main/private-standard-draft gates are complete. Independent verification
+matched the 30-asset standard private draft, immutable tag and the complete
+34-asset draft assembled by protected run 53268139207; both native records are
+Accepted and stapled. Both protected receipt-report steps passed, but supported
+Actions, REST and GraphQL metadata expose no Summary text. Human inspection of
+the authenticated run Summary also showed no job-summary cards. Exact displayed
+confirmation of `phase=complete predicate=passed count=33 cleanup=completed`
+for each job is
+therefore **INCONCLUSIVE** because it was unavailable in the inspected GitHub
+Summary. Physical Intel macOS 15 acceptance and public download verification
+remain **NOT RUN**.
 
 Do not infer v4.2.6 results from retained v4.2.5 evidence. Hardware, A7V or
 subwoofer LAN, physical phone, microphone, playback and acoustic checks remain
