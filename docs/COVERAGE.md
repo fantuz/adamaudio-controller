@@ -62,12 +62,18 @@ remain **NOT RUN**.
 
 The v4.2.5 clean Windows Sandbox result remains a PASS; its separate public
 v3.9.1 upgrade remains a FAIL. The immutable v4.2.5 tag and verified private
-draft stay unpublished. v4.2.6 publication remains gated by issue #247,
-including exact-main CI, verified private inventories, a fresh tag, protected
-dual-architecture count 33 and physical Intel macOS 15 visible acceptance.
-Software-parent CI and both Windows installer architectures passed. The
-documentation-only successor still requires exact-head CI. Physical speakers,
-LAN, phone, microphone, playback and acoustics remain **NOT RUN**.
+draft stay unpublished. Reviewed v4.2.6 final head `e8d98a0` and exact release
+commit `0756008` passed their six-platform matrices, both installer builds and
+native ARM64 acceptance. Exact-main also staged the independently verified
+30-asset standard draft. Immutable tag `v4.2.6` and protected run 53268139207
+produced the independently verified complete 34-asset draft; both native
+records are Accepted and stapled. Both bounded receipt-report steps passed, but
+the exact Summary text is unavailable through supported GitHub metadata. Human
+inspection of the authenticated Summary also showed no job-summary cards, so
+the designed display channel remains **INCONCLUSIVE**. Physical Intel macOS 15
+visible acceptance and public verification remain **NOT RUN**. Visible PySide,
+deployed external automation, physical speakers, LAN, phone, microphone,
+playback and acoustics also remain **NOT RUN**.
 
 ## v4.2.5 · Reviewed native-input verification
 

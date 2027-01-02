@@ -1,6 +1,6 @@
 # ADAM Controller
 
-**v4.2.6 candidate** preserves the completed, private v4.2.5 release candidate,
+**v4.2.6 candidate for a maintenance release** preserves the completed, private v4.2.5 release candidate,
 repairs one Windows upgrade boundary and bounds a native Preview cold start
 found during release qualification.
 The immutable `v4.2.5` tag points to
@@ -23,8 +23,8 @@ the first deletion. There is no wildcard cleanup. User-created
 preferences are outside the removal manifest and must remain byte-for-byte
 unchanged.
 
-Exact software parent `e0a821a1ce47ca24029c6ee6273963fa67860fbf` passed the
-six-platform exact-head matrix, both Windows installer acceptance jobs and
+Exact software parent `e0a821a1ce47ca24029c6ee6273963fa67860fbf` passed its
+six-platform matrix, both Windows installer acceptance jobs and
 fresh hash-bound Windows Sandbox checks for clean install, public v3.9.1 and
 private v4.2.5 upgrades, repair, preservation, uninstall and fail-before-delete
 rejection. Its isolated source qualification ran a 1,800-test inventory: 1,759
@@ -34,10 +34,17 @@ skip. It also passed 500 popup selections across five scales, 250,000 Demo
 steps, 32-peer Studio stress and an uninterrupted 7,200-second interface run.
 Earlier harness failures,
 an Intel runner-image TLS block and non-qualifying Sandbox attempts remain
-recorded separately in the candidate sheet. The documentation-only successor
-still requires its own exact-head CI. Exact-main CI, private drafts, tagging,
-protected notarization, physical Intel macOS 15 acceptance and public download
-verification are still **NOT RUN**.
+recorded separately in the qualification sheet. Reviewed final head `e8d98a0`
+then passed exact-head run 53256416190 attempt 2. PR #248 landed as exact release
+commit `0756008`; exact-main run 53262461434 attempt 2 repeated all six
+platforms, both installer builds, native ARM64 acceptance and standard-draft
+staging. Immutable tag `v4.2.6`, protected run 53268139207 and independent
+server-bound verification establish the complete 34-asset private draft and
+both Accepted, stapled native records. The two bounded receipt-report steps
+passed, but GitHub's supported metadata does not expose their exact Summary
+text. Human inspection of the authenticated run Summary likewise showed no
+job-summary cards, so that evidence channel remains **INCONCLUSIVE**. Physical
+Intel macOS 15 acceptance and public download verification remain **NOT RUN**.
 
 The [external-DSP semantic interchange](docs/EXTERNAL-DSP.md) is unchanged. In
 the macOS 15 [SwiftUI preview](docs/NATIVE-MACOS.md), only a helper session that
@@ -50,7 +57,7 @@ microphone, playback and acoustics remain **NOT RUN** for v4.2.6.
 [External-DSP test plan](docs/TESTING.md#v420-external-dsp-interchange) ·
 [Native test plan](docs/TESTING.md#v420-native-macos-preview) ·
 [v4.2.6 procedure](docs/TESTING.md#v426-windows-upgrade-cleanup-and-native-cold-start) ·
-[Candidate results](docs/VALIDATION-v4.2.6.csv) ·
+[Qualification results](docs/VALIDATION-v4.2.6.csv) ·
 [cleanup issue #246](https://github.com/fantuz/adamaudio-controller/issues/246) ·
 [native cold-start issue #249](https://github.com/fantuz/adamaudio-controller/issues/249) ·
 [native Windows ARM64 acceptance #250](https://github.com/fantuz/adamaudio-controller/issues/250) ·
