@@ -132,6 +132,64 @@ redirection disabled. Stage exact hashes before starting each case.
 Never add a preserved export to the installer payload comparison. Record it in
 the export-preservation case. A successful x64 case does not pass ARM64.
 
+### v4.2.6 candidate software observations
+
+Exact software parent `e0a821a1ce47ca24029c6ee6273963fa67860fbf` passed
+exact-head run 53200132102 attempt 2 on all six hosted platforms. Both Windows
+installers were built in the x64 job; native x64 and ARM64 acceptance consumed
+the same artifact. The ARM64 job did not rebuild or upload a second copy. The
+first Intel attempt stopped before product tests because its runner image could
+not load a TLS library. Retain that **BLOCKED** result beside the successful
+failed-job-only retry.
+
+Any documentation-only successor is a new candidate head and must pass its own
+exact-head matrix before merge; the software-parent result is not relabelled as
+that future result.
+
+Fresh hash-bound Windows Sandbox package runs produced these qualifying
+results:
+
+- clean v4.2.6 passed 15/15 checks, same-version repair, exact 377-file payload,
+  uninstall and unrelated-preference preservation;
+- public v3.9.1 passed 21/21 checks through removal of all 27 reviewed paths,
+  payload, Demo/preferences/exports, repair and uninstall;
+- private v4.2.5 passed 20/20 checks without entering public-v3.9.1 cleanup,
+  preserving Demo, preferences, two exports and the deletion marker; and
+- damaged-predecessor and junction-linked cases each passed 11/11 checks,
+  returned exit 7 before deletion and kept all 27 snapshots byte-identical.
+
+Every qualifying guest bound its exact WSB, launcher, guest and inputs; disabled
+networking, audio/video input, clipboard, printers and vGPU; stopped Windows
+Audio; and observed zero non-loopback IPv4 and IPv6 addresses. Keep the earlier
+unbound runs **INCONCLUSIVE**, two initialization-only attempts **BLOCKED** and
+the first bound no-output launch **BLOCKED**. Their unchanged retries do not
+erase those records.
+
+The first source guest stopped on a null Windows PowerShell `ExitCode` before
+product tests. The repaired direct process wrapper passed PowerShell 5 and 7
+regressions. A second guest reported 1,800 total cases: 1,759 executed without
+failure and 41 tool-dependent skips. It correctly rejected a zero-skip
+expectation imported from the tool-rich hosted runner. A distinct
+reference-only guest then recorded those 41 Windows-Sandbox tool skips (29
+Bash, 12 PowerShell 7) and explicitly reported `NOT_AN_ACCEPTANCE_PASS`.
+Independent review bound that inventory to the exact candidate.
+
+The fresh acceptance passed Ruff. Of the 1,800-test inventory, 1,759 executed
+with zero failures, errors, unexpected successes or expected failures; all 41
+tool-dependent skips matched the reviewed inventory. Exact-head hosted Windows
+ran all 1,800 with no skip. Demo smoke, CLI 4.2.6, Home Assistant templates,
+32-peer Studio stress and 250,000 linked Demo half-steps also passed.
+The 60.2-second core idle/focus observation grew traced heap by 5,912 B, below
+1 MiB. Separate offscreen gates passed 500/500 pointer selections at 100%,
+125%, 150%, 175% and 200% plus four short scale/focus runs. The uninterrupted
+7,200.3-second 100% observation completed 240 keyboard cycles, 7,085 stable
+frame/focus samples and 72,003 heartbeat ticks, with zero gaps over 500 ms,
+longest 157 ms and p50/p95/p99 94/110/110 ms. Traced heap grew 183,799 B and
+peaked at 249,319 B. No runtime Python or child process survived completion.
+These results do not establish visible native PySide behavior, deployed Home
+Assistant, physical MIDI or other external automation; those remain **NOT
+RUN**.
+
 ### Release gates
 
 Issue #246 may close only after the exact implementation and fail-before-delete

@@ -23,6 +23,22 @@ the first deletion. There is no wildcard cleanup. User-created
 preferences are outside the removal manifest and must remain byte-for-byte
 unchanged.
 
+Exact software parent `e0a821a1ce47ca24029c6ee6273963fa67860fbf` passed the
+six-platform exact-head matrix, both Windows installer acceptance jobs and
+fresh hash-bound Windows Sandbox checks for clean install, public v3.9.1 and
+private v4.2.5 upgrades, repair, preservation, uninstall and fail-before-delete
+rejection. Its isolated source qualification ran a 1,800-test inventory: 1,759
+executed with no failure, error or unexpected success and 41 independently
+reviewed tool-dependent skips; exact-head hosted Windows ran all 1,800 with no
+skip. It also passed 500 popup selections across five scales, 250,000 Demo
+steps, 32-peer Studio stress and an uninterrupted 7,200-second interface run.
+Earlier harness failures,
+an Intel runner-image TLS block and non-qualifying Sandbox attempts remain
+recorded separately in the candidate sheet. The documentation-only successor
+still requires its own exact-head CI. Exact-main CI, private drafts, tagging,
+protected notarization, physical Intel macOS 15 acceptance and public download
+verification are still **NOT RUN**.
+
 The [external-DSP semantic interchange](docs/EXTERNAL-DSP.md) is unchanged. In
 the macOS 15 [SwiftUI preview](docs/NATIVE-MACOS.md), only a helper session that
 has not returned a valid response receives a bounded 15-second startup

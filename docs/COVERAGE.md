@@ -19,13 +19,15 @@ alone has `api-ms-win-crt-private-l1-1-0.dll`.
 
 Synthetic and packaged negative tests can establish exact version and
 architecture gating, hash and identity checking, reparse refusal and
-fail-before-delete behavior. They cannot establish a real Windows upgrade. A
-network-disabled Windows Sandbox x64 upgrade from the unchanged public v3.9.1
-installer and a native Windows ARM64 upgrade are separate required cases. The
-ARM64 job consumes the exact installer artifact already produced and uploaded
-by the x64 build job; it does not rebuild or upload another release input. A
-clean install and a v4.2.5 upgrade are controls and must not enter the cleanup
-path.
+fail-before-delete behavior. Exact software parent `e0a821a` passed those boundaries,
+including damaged-predecessor and junction-linked packaged refusals with every
+target byte unchanged. Fresh hash-bound Windows Sandbox x64 clean,
+public-v3.9.1 and private-v4.2.5 cases then passed installation, upgrade,
+preservation, repair and uninstall. The native Windows ARM64 job consumed the
+exact installer artifact already produced and uploaded by the x64 build job,
+removed its 26 reviewed predecessor paths and uploaded no duplicate release
+input. A clean install and a v4.2.5 upgrade remained controls and did not enter
+the cleanup path.
 
 User-created `adam_controller.yaml` and `recorder.html` exports are not
 installer payload. The upgrade must preserve them byte-for-byte, along with
@@ -38,15 +40,34 @@ first matched, validated response. Established requests retain five seconds,
 explicit shorter deadlines still win and a stopped or failed session resets
 without replay. Deterministic delayed-response tests and real Intel and
 Apple-silicon packaged integrations are required separately from the Windows
-upgrade checks.
+upgrade checks. Both hosted integrations passed at the exact head. The first
+Intel attempt was blocked before product tests by the runner image's TLS
+library and remains separate from its failed-job-only retry.
+
+The exact software parent also passed the isolated offline source gate. Its
+1,800-test inventory had 1,759 executed cases with no failure, error or
+unexpected success and 41 independently reviewed tool-dependent skips; hosted
+Windows ran all 1,800 with no skip. Demo and CLI smoke, Home Assistant
+templates, 32-peer Studio stress and 250,000 linked Demo steps also passed. Its
+60.2-second idle/focus observation grew traced
+heap by 5,912 B. Separate offscreen gates passed 500 pointer selections at five
+scales and four short scale/focus runs. The 7,200.3-second 100% run completed
+240 keyboard cycles, 7,085 stable frame/focus samples and 72,003 heartbeat
+ticks with no gap over 500 ms; the longest was 157 ms and p50/p95/p99 were
+94/110/110 ms. Traced heap grew 183,799 B and peaked at 249,319 B. A
+reference-only guest independently established the exact 41-item
+Windows-Sandbox skip inventory. These automated results do
+not establish visible PySide behavior or deployed external automation; those
+remain **NOT RUN**.
 
 The v4.2.5 clean Windows Sandbox result remains a PASS; its separate public
 v3.9.1 upgrade remains a FAIL. The immutable v4.2.5 tag and verified private
 draft stay unpublished. v4.2.6 publication remains gated by issue #247,
-including exact-head and exact-main CI, both Windows installers and upgrade
-architectures, verified private inventories, protected dual-architecture count
-33 and physical Intel macOS 15 visible acceptance. Physical speakers, LAN,
-phone, microphone, playback and acoustics remain **NOT RUN**.
+including exact-main CI, verified private inventories, a fresh tag, protected
+dual-architecture count 33 and physical Intel macOS 15 visible acceptance.
+Software-parent CI and both Windows installer architectures passed. The
+documentation-only successor still requires exact-head CI. Physical speakers,
+LAN, phone, microphone, playback and acoustics remain **NOT RUN**.
 
 ## v4.2.5 · Reviewed native-input verification
 

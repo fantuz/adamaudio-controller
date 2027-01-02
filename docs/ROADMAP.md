@@ -65,18 +65,36 @@ to SHA-256
 Publication depends on both native Windows acceptance jobs. The ARM job uploads
 no duplicate installer assets.
 
-Issue #246 closes only after source and packaged negative cases, both
-architecture manifests and fail-before-delete behavior pass. Issue #249 closes
-only after the deterministic deadline cases and both real packaged Mac
-integrations pass without retry masking. Issue #247 still
-requires exact-head review and six-platform CI, both Windows installers and
-native x64/ARM64 acceptance,
-network-disabled Sandbox clean, v3.9.1-to-v4.2.6 and v4.2.5-to-v4.2.6 cases,
-export and preference preservation, exact-main CI, verified private standard
-and complete drafts, a fresh immutable tag, protected dual-architecture
-receipt count 33, and physical Intel macOS 15 Gatekeeper, visible Swift Preview
-and stapling acceptance before publication. Hardware, LAN, phone, microphone,
-playback and acoustics remain **NOT RUN**.
+Exact software parent `e0a821a1ce47ca24029c6ee6273963fa67860fbf` passed exact-head
+run 53200132102 attempt 2 on all six hosted platforms. Both Windows installers
+were built once; hosted x64 and native ARM64 consumed the same artifact and
+passed public-v3.9.1 upgrade, preservation, repair and uninstall. The first
+Intel attempt remains a separate runner-image TLS **BLOCKED** result; its
+failed-job-only retry passed without a product change.
+
+Fresh hash-bound Windows Sandbox cases passed clean installation, public
+v3.9.1 and private v4.2.5 upgrades, exact payload and export preservation,
+repair, uninstall and damaged/junction fail-before-delete refusals. The
+qualifying source gates separately passed Ruff and ran a 1,800-test inventory:
+1,759 executed with no failure, error or unexpected success and 41 independently
+reviewed tool-dependent skips; hosted Windows ran all 1,800 with no skip. Demo
+and CLI smoke, Home Assistant templates, 32-peer Studio stress, 250,000 linked
+Demo steps, 500 popup selections at five scales, four scale/focus runs and an
+uninterrupted 7,200-second interface endurance run also passed. Original
+unbound attempts, initialization failures, a null
+exit-code harness failure and the first skip-inventory mismatch remain separate
+retained evidence rather than being relabelled as passes.
+
+The source and packaged negative cases, both architecture manifests,
+fail-before-delete behavior, deterministic native deadlines and both packaged
+Mac integrations have now passed. Issue #247 still requires the authorized
+documentation successor to pass exact-head CI, then the release commit,
+exact-main CI, verified private standard and complete drafts, a fresh immutable
+tag, protected dual-architecture receipt count 33, and physical Intel macOS 15
+Gatekeeper, visible Swift Preview and stapling acceptance before publication.
+Visible PySide and deployed external-automation checks are **NOT RUN**.
+Hardware, LAN, phone, microphone, playback and acoustics also remain **NOT
+RUN**.
 
 ## v4.2.5 · Reviewed native-input receipt and archive verification
 
